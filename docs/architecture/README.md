@@ -31,3 +31,6 @@ DFS design check 15 nodes/32 edges DAG PASS, 3/3 cycle fixtures rejected. HA off
 
 ## Owner-approved implementation language
 [Technology stack and C++20 rules](TECHNOLOGY_STACK.md) · [ADR 0002](../adr/0002-cpp20-native-esp-idf.md). Fixed-point + ESP-DSP selected; actual backend and SDK versions remain qualification work. No firmware implementation in this update.
+
+## SDK and optimization review
+[ADR 0003](../adr/0003-sdk6-toolchain-qualification.md) · [Toolchain qualification protocol](TOOLCHAIN_QUALIFICATION.md) · [Candidate manifest](toolchain-candidates.json). C++20 retained, v6.1.1/Picolibc/ESP-DSP 1.8.2 preferred, not release-qualified.

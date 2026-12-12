@@ -39,3 +39,5 @@ Sıfır etki veya tam process isolation garanti edilmez: ortak adres alanı, CPU
 
 ## Bağlayıcı teknoloji eki — ADR 0002
 Kullanıcı seçimi: Modern C++20 + Native ESP-IDF; C low-level drivers/ABI, FreeRTOS, CMake, fixed-point DSP + ESP-DSP (backend qualification required), HTML5/CSS/Vanilla JavaScript. Exceptions/RTTI off; bounded allocation and explicit RAII/lifetime discipline. This supplement implements the existing 30 principles, not a renumbering or relaxation. [Technology policy](TECHNOLOGY_STACK.md) · [ADR 0002](../adr/0002-cpp20-native-esp-idf.md).
+
+Technology refinement: [ADR 0003](../adr/0003-sdk6-toolchain-qualification.md) sets v6.1.1/Picolibc/ESP-DSP 1.8.2 preferred candidates without changing C++20 or the 30 principles. Promotion requires both targets and unchanged safety gates.

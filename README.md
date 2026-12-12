@@ -24,3 +24,6 @@ Historical research preserved; current owner scope overrides old proposals. No f
 
 ## Technology stack
 Owner-approved **Modern C++20 + Native ESP-IDF**, C driver interfaces/adapters, FreeRTOS, CMake, fixed-point DSP + ESP-DSP subject to backend qualification, HTML5/CSS/Vanilla JavaScript. [Technology and coding policy](docs/architecture/TECHNOLOGY_STACK.md) · [ADR 0002](docs/adr/0002-cpp20-native-esp-idf.md). Same standard on both targets; exact SDK/dependency lock and builds pending.
+
+## SDK qualification direction
+[ADR 0003](docs/adr/0003-sdk6-toolchain-qualification.md) · [Toolchain qualification](docs/architecture/TOOLCHAIN_QUALIFICATION.md). Prefer ESP-IDF 6.1.1 + Picolibc + ESP-DSP 1.8.2 candidate, keep C++20 and CMake v1. 5.5.6/Newlib are comparison/fallback only. Actual locks, builds, performance and promotion pending.

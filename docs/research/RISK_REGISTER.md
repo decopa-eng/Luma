@@ -63,3 +63,6 @@ No risk closed. Owner disciplines network/security, architecture/firmware.
 | R37 | Divergent duplicate sources of truth / agent changes stale branch | High | Active authority map, machine checks, pinned input and non-force update | A26 |
 | R38 | Physical test environment unavailable | Critical | Keep qualification NOT RUN, no energization/release claim | A01,A02,A04,A14,A25,A27,A29 |
 No risk is closed by this design audit. Severity qualitative, not a measured probability. R34–R38 owners: release/security, network/security, storage/OTA, architecture, hardware/quality.
+
+## ADR 0003 risk refinement (existing IDs; all remain OPEN)
+SDK6 migration and experimental dialect risk mapped to R37/A26/A30; keep C++20, one SDK and pinned source/toolchain, no promotion without both targets. Picolibc ABI/allocator and new TLS/PSA plus managed MQTT peaks map to R25/R29/R34/A05/A20/A25/A26 as applicable; validate compatibility, dependencies and memory, no assumed savings. Cache-off/driver and C3 ROM changes map to A02/A30 and existing hardware/ownership risks. No new top-level risk IDs, no risk closed. See [qualification](../architecture/TOOLCHAIN_QUALIFICATION.md).

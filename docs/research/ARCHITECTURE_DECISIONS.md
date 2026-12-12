@@ -7,7 +7,7 @@ Kaynak temeli: [V5](DUAL_PLATFORM_BASELINE.md), [92 konu](DUAL_RESEARCH_AUDIT.md
 |---|---|---|
 | ADR-D01 | DEV-01 ve DEV-02 eşit first-class; bir ürün, kaynak, UI, stable IDs/schema, ayrı doğru binary. Reject primary/secondary/Lite/Full/Pro hardware tiers. | Owner scope; A28 |
 | ADR-D02 | 1D WS2812B + INMP441 on both. No matrix/2D/3D, no mandatory PSRAM/FPU/dual core/S3. | Owner; A02–A06 |
-| ADR-D03 | Modern C++20 + Native ESP-IDF (owner choice; ADR 0002), v5.5.6 research anchor, exact sdkconfig/toolchain/commit lock later. Separate esp32/esp32c3 and C3 rev1.1 min101/ECO7. Reject generic old C3 image assumption. | SDK Kconfig/ROM; A26/A30 |
+| ADR-D03 | Modern C++20 + Native ESP-IDF (owner choice; ADR 0002), v6.1.1 preferred qualification candidate (ADR 0003); v5.5.6 historical/comparison anchor; release lock only after evidence. Separate esp32/esp32c3 and C3 rev1.1 min101/ECO7. Reject generic old C3 image assumption. | SDK Kconfig/ROM; A26/A30 |
 | ADR-D04 | Board identity and pin leases explicit; DEV-01 prior candidates, DEV-02 no GPIO until verified. No flash/strap/USB/JTAG collisions. | A01/A29 |
 | ADR-D05 | One-lane non-DMA RMT candidate both; classic 64-word and C3 48-word blocks, bounded refill. Dedicated SPI-DMA experimental alternative; no I2S LED parallel consuming mic peripheral. GDMA presence not RMT DMA. | A02/A25 |
 | ADR-D06 | Single StateOwner; render/output and AudioOwner leases; immutable snapshots, bounded queue and quiesce ACK. C3 valid core0/no affinity; classic extra core optional optimization, no core1 hardcoding. | A08/A25 |
@@ -31,3 +31,5 @@ Kaynak temeli: [V5](DUAL_PLATFORM_BASELINE.md), [92 konu](DUAL_RESEARCH_AUDIT.md
 [ADR 0001 LMA 2.0/HA P0](../adr/0001-lma2-modular-architecture-ha-p0.md) extends V5. 15 groups, 32-edge graph, state/ownership/resource contracts, P0 MQTT opt-in.
 
 [ADR 0002 — C++20 + Native ESP-IDF](../adr/0002-cpp20-native-esp-idf.md) and [technology policy](../architecture/TECHNOLOGY_STACK.md) refine ADR-D03/D07 without changing scope or claiming a selected SDK patch/build or qualified DSP backend.
+
+[ADR 0003](../adr/0003-sdk6-toolchain-qualification.md) updates SDK candidate priority, not existing C++20 or hardware constraints. [Qualification](../architecture/TOOLCHAIN_QUALIFICATION.md) verifies v6.1.1 upstream C3 min101/ECO7 source and toolchain manifest; actual artifact still NOT RUN.
