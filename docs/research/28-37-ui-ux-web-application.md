@@ -229,3 +229,501 @@ Ek referanslar: [WLED JSON API](https://kno.wled.ge/interfaces/json-api/), [WLED
 
 ## Kapanış
 28–37 başlıklarının her biri için araştırma, öneri ve doğrulama yöntemi mevcut. Fakat tüm rakiplerde gerçek cihazla işlem sayımı, geniş sistematik şikayet taraması, eşdeğer framework üretim build'leri, ESP32 HIL ölçümü ve kullanılabilirlik/AT testleri yapılmadı. İlk Deep Research metni erişilemediği için birebir korunduğu iddia edilemez. Bu belge karar girdisi olarak kullanılabilir; release veya nihai frontend seçimi için G0–G4 kapıları açık. Başka research dosyaları ve ortak INDEX değiştirilmemelidir.
+
+
+---
+
+# İkinci tur — Kaynak doğrulama, ayrıntılı tasarım, risk ve karar denetimi
+2026-12-12. Bu ek bölüm önceki hipotezleri genişletir ve uyuşmazlık halinde daha yeni, açıkça gerekçelendirilmiş karar üstün gelir. Durum: desk research genişletildi; fiziksel/insan testi açık; nihai frontend seçimi açık. İlk Deep Research metni halen erişilebilir değil.
+
+## A. Yeniden üretilebilir issue taraması
+
+GitHub araması: repo:wled/WLED is:issue created:>=2024-01-01 ve 7 ayrı terim: preset, segment, "web ui", wifi, "live preview", "accessibility", "settings". Her sorgu en fazla 15, best-match varsayılan sıralama, açık ve kapalı durumlar birlikte; 79 hit, 71 benzersiz issue (issue ID ile dedup). Arama indeksinin zamanla değişmesi ve ilk 15 sınırı nedeniyle bu bir sistematik örneklem değil; sorgu-temelli amaçlı kapsam taraması. Sayısal prevalans veya ürün kalitesi karşılaştırması çıkarılamaz. Gövde ve başlık örnekleri okundu; issue bildirimleri bağımsız reproduksiyon değildir, kapalı issue bug'ın tüm sürümlerde düzeldiği anlamına gelmez. Aşağıdaki kategori ve regresyon yönlendirmeleri tek analistin nitel kodlamasıdır. Tablo dışı önceki 8 örnek bu sayıya katılmadı.
+| Issue | Oluşturma | Durum | Başlık | Kategori | Luma sonucu / test |
+|---|---|---|---|---|---|
+| [#4348](https://github.com/wled/WLED/issues/4348) | 2024-12-05 | open | Handle preset deletion asynchronously for consistency with preset saving | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#6003](https://github.com/wled/WLED/issues/6003) | 2026-11-29 | open | Missing WebSocket state notification when switching between GIF presets | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5836](https://github.com/wled/WLED/issues/5836) | 2026-09-07 | open | The "Time Controlled Presets" dropdown is unclear/misleading | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#6018](https://github.com/wled/WLED/issues/6018) | 2026-12-02 | open | Applying a brightness-only preset stops the running playlist (regression since 0.15.0-b1, #3827 fix) | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5841](https://github.com/wled/WLED/issues/5841) | 2026-09-08 | open | ​Presets UI sorting is confusing | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#4288](https://github.com/wled/WLED/issues/4288) | 2024-11-16 | open | Default presets and playlist in Firmware (Factory Default Filesystem) | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5959](https://github.com/wled/WLED/issues/5959) | 2026-11-05 | open | Folders or sub-sections for saved presets that are used by a playlist | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#3773](https://github.com/wled/WLED/issues/3773) | 2024-02-24 | open | Rearranging presets | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#6007](https://github.com/wled/WLED/issues/6007) | 2026-11-30 | open | FW1906 RGBCCT lights go dark when adjusting brightness or color after upgrading to 16.0.1 | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#5703](https://github.com/wled/WLED/issues/5703) | 2026-06-25 | open | Using np in preset doesn't work when triggered by button | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5868](https://github.com/wled/WLED/issues/5868) | 2026-09-25 | open | Allow applying an existing preset to a specific segment via JSON API | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5840](https://github.com/wled/WLED/issues/5840) | 2026-09-08 | open | Time Controlled Presets/macros drop-downs do not populate on some devices | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5977](https://github.com/wled/WLED/issues/5977) | 2026-11-17 | open | Timer & macros - sunset timer is changed to 254 and turns red | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5275](https://github.com/wled/WLED/issues/5275) | 2026-01-05 | open | presets corrupted after saving without "Overwrite with state" (esp32, needs large presets file or slow flash mode) | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5924](https://github.com/wled/WLED/issues/5924) | 2026-10-21 | open | [16.0.0 / 16.0.1] ESP32: free heap leaks on every UDP sync notification sent → reboot every ~40 min on the sync master | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#5942](https://github.com/wled/WLED/issues/5942) | 2026-10-31 | open | Short UDP sync packets can read beyond segment data | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#5705](https://github.com/wled/WLED/issues/5705) | 2026-06-26 | open | v16.0 - sync across multiple controllers / segments losing colour | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#3719](https://github.com/wled/WLED/issues/3719) | 2024-01-25 | open | Emulate Alexa devices per segment | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5951](https://github.com/wled/WLED/issues/5951) | 2026-11-03 | open | esp32: UDP SYNC (notifier) sends second packet with random data when MAX_NUM_SEGMENTS > 39 | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#4116](https://github.com/wled/WLED/issues/4116) | 2024-08-25 | open | many segment's one relay | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#5952](https://github.com/wled/WLED/issues/5952) | 2026-11-03 | open | UDP sync: current problems and proposal for a v2 protocol | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#5940](https://github.com/wled/WLED/issues/5940) | 2026-10-30 | open | EFFECT DMX modes read beyond short Art-Net/E1.31 packets | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#4564](https://github.com/wled/WLED/issues/4564) | 2025-02-17 | open | Fading transition on external segment renaming | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5135](https://github.com/wled/WLED/issues/5135) | 2025-11-30 | open | Add Delay Between Segment or Effect Activations | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#4619](https://github.com/wled/WLED/issues/4619) | 2025-03-28 | open | Seven Segment Display Reloaded - Send string over MQTT | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#4468](https://github.com/wled/WLED/issues/4468) | 2025-01-08 | open | Sync segments names in a sync group with UDP | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#5979](https://github.com/wled/WLED/issues/5979) | 2026-11-17 | closed | Make a segment for each output - after power cycle, segments delete | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#5904](https://github.com/wled/WLED/issues/5904) | 2026-10-14 | open | AudioReactive UDP Send causes high ping latency and slow web UI on ESP32 | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5570](https://github.com/wled/WLED/issues/5570) | 2026-05-05 | open | [16.0.0] ESP32 crashes (?) when powered through something other than USB | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#5941](https://github.com/wled/WLED/issues/5941) | 2026-10-30 | open | Matter over Thread | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5999](https://github.com/wled/WLED/issues/5999) | 2026-11-28 | open | Feature Request: Automatically Trim Whitespace from mDNS Hostnames / sanitize mDNS Hostname | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#6011](https://github.com/wled/WLED/issues/6011) | 2026-12-01 | open | ESP8266: stuck in eboot copy stage after OTA, application never starts (17.0.0-dev) | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#5716](https://github.com/wled/WLED/issues/5716) | 2026-07-02 | open | Promote WireGuard from usermod to a core feature? | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5562](https://github.com/wled/WLED/issues/5562) | 2026-05-04 | open | "Power button preset override" for on/off are retained after Factory Reset | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#4959](https://github.com/wled/WLED/issues/4959) | 2025-09-24 | open | Better error logging / info for users | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5200](https://github.com/wled/WLED/issues/5200) | 2025-12-16 | open | Glitch when starting playlist after "on":false state | Sahne/zaman | scene scope, stable ID, durable ACK, bağımsız automation owner; UX03/06/17 |
+| [#4774](https://github.com/wled/WLED/issues/4774) | 2025-07-14 | open | Discussion: unified JSON REST-type api calls for page submissions (for UART-over-BLE)  | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5913](https://github.com/wled/WLED/issues/5913) | 2026-10-19 | closed | Web UI: power toggle hidden when the only segment is off (bri 255) – no way to turn it back on | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5285](https://github.com/wled/WLED/issues/5285) | 2026-01-08 | open | Extend configurability for Analog Clock overlay | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5619](https://github.com/wled/WLED/issues/5619) | 2026-05-16 | open | Incorrect "relay off" handling when controlled by HyperHDR (since 16.0.0) | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#5887](https://github.com/wled/WLED/issues/5887) | 2026-10-04 | open | Add native support for UCS2904 RGBW LEDs | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#5792](https://github.com/wled/WLED/issues/5792) | 2026-08-08 | open | RFC: Schema-driven settings UI rewrite (and finishing LED bus type self-description) | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5945](https://github.com/wled/WLED/issues/5945) | 2026-11-01 | open | random crashes (ESP32-C5) when changing from 2.4Ghz to 5Ghz Wi-Fi (same network name) | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#6032](https://github.com/wled/WLED/issues/6032) | 2026-12-04 | open | WPS connect | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#5678](https://github.com/wled/WLED/issues/5678) | 2026-06-11 | open | ESP32-S3 Wifi/Firmware installation Issue | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#6013](https://github.com/wled/WLED/issues/6013) | 2026-12-01 | open | [16.0.1] OTA refused from WLED's own AP when "Only allow update from same network/WiFi" is on | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#5762](https://github.com/wled/WLED/issues/5762) | 2026-07-30 | open | WLED-AP still active when connected over ethernet - expected to deactivate Wifi completely | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#5811](https://github.com/wled/WLED/issues/5811) | 2026-08-18 | open | PPP Network Transport for ESP32 - gauging upstream interest | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5568](https://github.com/wled/WLED/issues/5568) | 2026-05-04 | open | esp32 cannot connect to WPA3/PMF Wi-Fi network on v16 (used to work on v15.4) | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#6033](https://github.com/wled/WLED/issues/6033) | 2026-12-04 | open | support DHCP supplied NTP server | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#4990](https://github.com/wled/WLED/issues/4990) | 2025-10-08 | open | Request: WIFI Toggle via Button | Kurulum/kurtarma | capability, network trial/rollback, AP policy, OTA recovery; UX05/16/18 |
+| [#5709](https://github.com/wled/WLED/issues/5709) | 2026-06-28 | open | UDP Sync between two esp32 does not work in AP mode | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#5582](https://github.com/wled/WLED/issues/5582) | 2026-05-09 | open | Support Esp32-c5 as wifi co-processor for P4 | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5816](https://github.com/wled/WLED/issues/5816) | 2026-08-24 | open | (WLEDMM backport) change DDP/E1.31/Art-Net output driver to AsyncUDP (instead of WiFiUDP) for improved performance | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#5755](https://github.com/wled/WLED/issues/5755) | 2026-07-23 | open | DDP-over-ws: handle fragmented (multi-part) messages | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5903](https://github.com/wled/WLED/issues/5903) | 2026-10-13 | open | Some 2D effects don't work well on large panels (width >= 128 pixels) | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#4308](https://github.com/wled/WLED/issues/4308) | 2024-11-23 | closed | API Command to get all current colors | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#3708](https://github.com/wled/WLED/issues/3708) | 2024-01-20 | closed | Enhancement, allow nodes buttons to be opened in new target, or copy ip address | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5883](https://github.com/wled/WLED/issues/5883) | 2026-10-03 | open | Partial POST /json/cfg resets unrelated settings (linked remotes, FPS, auto-white mode, gamma, I2C, 2D setup, some usermod settings) | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5747](https://github.com/wled/WLED/issues/5747) | 2026-07-19 | open | wled 16.0.x: esp8266 analog pin cannot be chosen in settings | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#4117](https://github.com/wled/WLED/issues/4117) | 2024-08-26 | open | Dynamic UI for LED settings  | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#6034](https://github.com/wled/WLED/issues/6034) | 2026-12-05 | open | Overlapping UDP ports | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#6057](https://github.com/wled/WLED/issues/6057) | 2026-12-08 | open | Toggling Sync receive in HA resets Sync Group setting | Ağ/senkron | bounded queue, revision, explicit source/ownership; UX06/14/20 |
+| [#4132](https://github.com/wled/WLED/issues/4132) | 2024-09-07 | open | Correct mA/LED settings for WS2805 (RGB+WW+CW)? | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#6029](https://github.com/wled/WLED/issues/6029) | 2026-12-03 | open | Investigate potential cross-task race in bus configuration handoff | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#4351](https://github.com/wled/WLED/issues/4351) | 2024-12-06 | open | More customization for usermod configuration, short of a custom settings page | UI/API | schema, hata ve erişim durumu, snapshot, cache; UX02/06/09/12 |
+| [#5867](https://github.com/wled/WLED/issues/5867) | 2026-09-25 | open | Version 17 - key features | Kapsam dışı/sonraki | P0'a taşınmaz; capability/entegrasyon araştırması |
+| [#5772](https://github.com/wled/WLED/issues/5772) | 2026-08-05 | open | When selecting LED GPIO the grayed options can be locked as the "-" button is clicked. | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#6000](https://github.com/wled/WLED/issues/6000) | 2026-11-29 | open | Config is corrupted (garbage pin, 0 LEDs) when a digital bus pin cannot be allocated | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#5993](https://github.com/wled/WLED/issues/5993) | 2026-11-25 | open | WLED SM16825 RGB+CCT compatibility with new GOVEE H706C Outdoor Lights Pro | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+| [#6001](https://github.com/wled/WLED/issues/6001) | 2026-11-29 | open | AudioReactive keeps GPIO15 allocated on ESP32-S3 even when disabled | Donanım | pin/board/driver capability, validate-then-commit; UX19 |
+
+Özellikle #5913 kapalı: master power ile zone power birbirinden bağımsız görünür; tüm zonelar off iken enable yolu korunur. #5841/#3773: ID sıralama bağımsız. #6018: brightness-only patch playback owner değiştirmemeli. #5275/#4348: atomik depolama ve iş kuyruğu. #5883: PATCH semantiği, eksik alan resetlenmez. #6000/#5772: başarısız GPIO tahsisi ve kaldırılan çıkışın reservation rollback testi. #5840: timer listesi stale browser cache'den değil cihazdan; offline seçenek disabled. #5977: güneş saati ayrı enum, magic number yok. #5904/#5924: UI yükü ile render ve ağ soak birlikte. #6034: bind/protocol çakışma doğrulaması. #3708: cihaz linkleri gerçek href/copy ile erişilebilir. #6003: state event bütünlüğü, sadece değişen filename bile revision artırır. #4959: toast tek başına yeterli değil, kalıcı redacted error list. #6013: recovery AP'de OTA policy açık ve testli; security bypass yapılmaz.
+
+## B. Stable kaynak ekran haritası ve karşıt inceleme
+
+[WLED stable data dizini](https://github.com/wled/WLED/tree/v16.0.1/wled00/data). Statik kaynak denetimi; tarayıcı DOM/AT ölçümü yerine geçmez. Dosyalar GitHub üzerinden okunmuştur.
+| Sayfa/kaynak | Konum | Gözlem, olumlu yön ve risk | Luma gereksinimi |
+|---|---|---|---|
+| index.htm | [22–36](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/index.htm#L22-L36) | Power/Timer/Sync/Peek/Info/Nodes/Config/PC Mode; hızlı erişim var, yoğun toolbar | 4 görev sekmesi, görünür master power, ikinci seviye araçlar |
+| index.htm | [51–82](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/index.htm#L51-L82) | H/S/V/K/R/G kontrolleri; renk uzmanlığı iyi, birim öğrenme yükü | Quick swatch, uzman numeric, RGB strip için Kelvin yaklaşımı etiketi |
+| index.js | [258–297](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/index.js#L258-L297) | PC mode UA/localStorage, preset signature cache | responsive breakpoint/explicit tercih, epoch ve cache guard |
+| index.js | [473–490](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/index.js#L473-L490) | clipboard/restore metni | doğrulanmış dosya/önizleme ve rollback |
+| settings.htm | [43–53](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings.htm#L43-L53) | 10 ayar grubu, kapsamlı ama teknik | Ayarlar arama, P0'da 4 amaç grubu, unsupported gizle/yardım |
+| settings_wifi.htm | [209–312](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_wifi.htm#L209-L312) | Scan, Ethernet, DNS/mDNS, AP, power, ESP-NOW, Save & Connect | setup ve gelişmiş ağ ayır; trial config, timeout, AP fallback |
+| settings_leds.htm | [1004–1093](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_leds.htm#L1004-L1093) | form, output +/- , advanced, colors, buttons | capabilities, named output, pin conflict, transactional save |
+| settings_ui.htm | [125–161](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_ui.htm#L125-L161), [222–279](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_ui.htm#L222-L279) | browser preference ve cache reset; cihaz/browsere ait ayarın sınırı belirsiz olabilir | cihaz adı ile tarayıcı tema ayarı ayrılır, reset kapsamı açık |
+| settings_sync.htm | [75–269](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_sync.htm#L75-L269) | broadcast, group, receive/send, realtime, MQTT, voice | opt-in adapter kartı, conflict/owner, QoS ve port validation |
+| settings_time.htm | [40](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_time.htm#L40), [365–452](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_time.htm#L365-L452) | cached preset list, time/macro/timer | stable scene ref, named timer, timezone/DST, next run |
+| settings_sec.htm | [43–91](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_sec.htm#L43-L91) | security, update, preset/config restore | ayrı admin, signed update, checked restore diff |
+| settings_2D.htm | [252–309](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_2D.htm#L252-L309) | matrix generator, panel layout, gap file | P2 mapper, accessible numeric alternative |
+| settings_dmx.htm | [51–70](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_dmx.htm#L51-L70) | optional DMX sayfası ve kanal | P0 WS2812B scope dışında, capability gate |
+| settings_pin.htm | [16–21](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_pin.htm#L16-L21) | settings PIN form | ayrı session ve role, rate limit |
+| liveview.htm | [dosya](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/liveview.htm) | dedicated preview | same-origin bounded preview, stop, age |
+| common.js | [110–135](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/common.js#L110-L135) | local IP ve toast işlevi | address fallback, structured error, no silent failure |
+
+Usermods için tahmin edilen settings_usermods.htm adı 404 verdi; /settings/um navigasyonu settings.htm'de doğrulandı, gerçek implementasyon ayrıca bulunmalı. Pin Info, DMX mapping, update ekranı, upstream mobile/native app, bütün dinamik modallar ve görsel DOM snapshot'ları tam denetlenmedi. WCAG ihlali tespiti sadece statik satırdan kesinleştirilmez.
+
+## C. Rakip görev karşılaştırmasının ikinci geçişi
+Kaynak doğrulaması: [Hue release notes](https://www.philips-hue.com/tr-tr/support/release-notes/android) oda/zone → + → sahne galerisi/oluştur; [Hue app](https://www.philips-hue.com/en-us/explore-hue/apps/bridge) rooms/zones ve sahne galerisi; [Twinkly mapping](https://help.twinkly.com/hc/en-gb/articles/18277831859741-how-do-i-map-my-twinkly-device) kamera taraması + Save and Apply; [Twinkly layout](https://help.twinkly.com/hc/en-gb/articles/18277846949021-what-does-layout-mean) mapping opsiyonel, Squares istisnası; [SignalRGB layouts](https://docs.signalrgb.com/guides/device-configuration/about-layouts/) layout ve ortak efekt koordinatı, konumlandırma, save. Bu sayfalar 2. turda erişildi. Govee, Nanoleaf, OpenRGB ve QLC+ için önceki bağlantılar bu turda yeniden tam okunmadı; link ve adım iddiaları bağımsız teyit bekliyor. Asıl tabloya göre geçerli doğrulanmış alt sınır: Hue sahne seçimine erişim 3; Twinkly mapping kaydetme belgeli akış 5 (izin/yeniden deneme hariç), gerçek fiziksel görevler farklı. Kullanıcının cihaz ve OS versiyonu belirtilmeden gerçek adım sayısı yayınlanmaz.
+
+| Görev | WLED statik | Hue doküman | Twinkly doküman | SignalRGB doküman | Luma hedefi |
+|---|---|---|---|---|---|
+| Güç | ana toolbar 1 | UI kontrol var, sayı N/A | N/A | N/A | 1 |
+| Parlaklık | ana range 1 | slider mevcut, başlangıç N/A | N/A | N/A | 1 |
+| Sahne oluştur | ≥4 | giriş ≥3; save N/A | N/A | N/A | 3 mevcut görünüm |
+| Bölge düzenleme | Segments, Add; tamamı N/A | room/zone, sayı N/A | mapping farklı | layout farklı | 4–6 |
+| Fiziksel mapping | 2D settings, sayı N/A | N/A | ≥5 | Layout + düzenle + Save ≥3, cihaz başına ek | P2, fiziksel 1D test P0 |
+| Hata sonrası kurtarma | kaynak sayfalar var, süre N/A | N/A | restart scan var | refresh list var | tek eylem öner + güvenli rollback |
+
+Sayıların ölçülmemiş olması rakiplerin Luma'dan kötü olduğu anlamına gelmez. Eşit görev ve cihaz yeteneği yoksa N/A korunur.
+
+## D. Ekran kataloğu, navigasyon ve wireframe kapsamı
+
+Her satır bir ekran/overlay durumunun metin wireframe şartnamesidir. Sıra üstten alta; desktop aynı içeriği sidebar + ana alan + inspector ile gösterir. "*" uzman, "!" admin, "?" opsiyonel capability. P0 olmayan ekranlar tasarım girdisi, uygulama zorunluluğu değil.
+| ID | Ekran | Wireframe / hiyerarşi | Giriş → çıkış | Empty/error/geri |
+|---|---|---|---|---|
+| S01 | İlk açılış | logo/cihaz kimliği → dil → başla | QR/IP → S02 | erişim yok → S19 |
+| S02! | Eşleştirme | cihaz adı + fiziksel doğrulama → secret → doğrula | S01 → S03 | yanlış secret, cooldown, geri |
+| S03! | Ağ | SSID listesi → manuel → şifre → dene | S02/S17 → S04 | hidden SSID, scan fail, AP fallback |
+| S04! | Kart/şerit | board → çıktı pin → LED count → PSU → test | S03 → S05 | unknown board, invalid GPIO, no apply |
+| S05! | RGB testi | güvenlik uyarısı → R/G/B → first/last → stop | S04 → S06 | yanlış renk → order, stop timeout |
+| S06 | Tamamlandı | cihaz adı → ilk sahne → bağlantı adresi | S05 → S07 | commit fail → korunmuş config |
+| S07 | Kontrol | cihaz+online → master power → scope → preview → slider → scene → favori | ana sekme → S08/S10/S11 | offline last snapshot; no replay |
+| S08 | Renk sheet | scope → swatches → picker → RGB/hex → uygula | S07 → geri | invalid hex, pending |
+| S09 | Efektler | arama/chip → kartlar → preview → params → dene | ana sekme → S10 | no match, unsupported effect |
+| S10 | Kaydet sheet | isim → kapsam/replace → diff → save | S07/S09 → S11 | çakışan isim, no storage |
+| S11 | Sahneler | favori → arama/filtre → list → apply | ana sekme → S12 | boş liste → ilk sahne |
+| S12 | Sahne detay | scope/diff → apply, duplicate, edit, delete | S11 → S10/S07 | missing zone, old schema |
+| S13* | Bölgeler | strip map → zone list → add → apply | daha fazla → S14 | max zones, overlap warning |
+| S14* | Bölge edit | ad → start/end → color → order → save | S13 → geri | invalid interval, no silent clamp |
+| S15? | Cihazlar | active device → manual add → result | daha fazla → S07 | timeout, identity mismatch |
+| S16 | Daha fazla | günlük olmayan görev → ayar/tanılama/stüdyo | ana sekme → S17–S28 | yetki/capability açıklaması |
+| S17! | Ayarlar | search → donanım/ağ/güvenlik/veri | S16 → S03/S04/S18/S20 | dirty form leave guard |
+| S18! | Güvenlik | role → session → revoke → provisioning lock | S17 → geri | session expire; pending draft |
+| S19 | Tanılama | online → son hata → bağlan → cihaz stats → export | S07/S16 → geri | device unavailable, cached label |
+| S20! | Yedek | seç kapsam → export; restore file → validate | S17 → S21 | quota/invalid format |
+| S21! | Restore diff | version/changes/secrets → onay → progress | S20 → result/reboot | old version, rollback |
+| S22! | OTA | version/board/signature → onay → progress → reboot | S17 → recovery | power loss, fail/rollback |
+| S23 | Tercihler | tema/dil/motion → browser storage status | S16 → geri | quota fallback |
+| S24*? | Otomasyon | schedule list → next run → enable | S16 → S25 | clock unknown, no execution |
+| S25*? | Timer edit | scene ref → trigger → tz → priority → save | S24 → geri | DST ambiguity, missing scene |
+| S26*? | Studio | preview → layers → timeline → inspector | S16 → S27 | no capability, budget exceeded |
+| S27*? | Keyframe edit | time/value/unit/easing → apply → undo | S26 → geri | out of range, duplicate time |
+| S28*? | Realtime owner | source + remaining → release/request → status | S07/S26 → geri | unauthorized, timeout |
+| S29 | Conflict overlay | current vs proposed diff → reload/reapply | herhangi edit → previous | no forced destructive overwrite |
+| S30 | Recovery shell | build ID → reconnect → safe update/reset | failed boot/asset → setup | physical confirmation, no secret |
+| S31 | Yardım/about | firmware/API/license → local help → copy diagnostic | S16 → geri | link external ise açık uyarı |
+| S32! | Factory reset | silinecek kapsam → export → physical confirmation | S17 → S01 | cancel; no hidden leftovers |
+
+Nav invariants: ekran başlığı ve aktif cihaz sabit, Escape yalnız modalı kapatır, history back tehlikeli işlem tetiklemez, unsaved draft warning; route change focus heading. P0 tek cihaz 1D. Mobil 320, 360, 390, 430, tablet 768, desktop 1280 CSS px tasarım noktaları; breakpoint içerik temelli. Landscape 568×320 minimum kısa viewport test. Bottom nav safe area, sticky header focused element'i örtmez. Slider, select, drawer, list key controls klavye erişimli; 2D/drag için numeric ve click-to-move.
+
+## E. Bileşen sözleşmesi ve matematiksel kontrast kontrolü
+
+| Bileşen | Normal / loading | Error / disabled | Klavye/AT ve kabul |
+|---|---|---|---|
+| Button | text + icon, pending spinner ve metin | retry, disabled reason yakınında | Enter/Space, 44 px, focus visible |
+| Toggle | on/off/mixed, pending ayrımı | state unknown ayrı | native checkbox veya switch semantics, name |
+| Slider | value/unit, local immediate, ACK pending | conflict/revert authoritative | arrows/Home/End; numeric alternative |
+| Color picker | swatch+numeric | invalid hex inline | label, numeric, no color-only |
+| Zone range | bar+start/end | bounds/pin overlap explain | numeric buttons; no drag-only |
+| Text/number input | label/unit/help | aria-describedby error; no silent clamp | label+autocomplete uygun |
+| Select/combobox | filter, stable ID | no match/unavailable | native preferred, escape focus |
+| Dialog/sheet | heading, focus trap, explicit primary | cancel no mutation | Escape, focus return |
+| Toast/banner | noncritical kısa bildirim | critical persistent + action | polite status, urgent alert ölçülü |
+| Badge/status | icon+text+age | stale/unknown | not color only; aria label |
+| Progress | stage and determinate if known | timeout/rollback | progressbar, no fake percent |
+| Scene card | name/scope/source | missing dependency | list/button semantic, explicit apply |
+| Preview | sim/real label, frame age | paused/unsupported | text summary, stop |
+| Timeline | time ruler, track, keyframe | budget/conflict | numeric editor, single pointer alternative |
+| Empty | reason + one action | no false empty offline | heading, button link |
+| Error log | code, local time, effect, remedy | redacted export | copy selectable, no secret |
+| Destructive action | scope diff + confirm | reject if no authority | focus cancel, physical confirmation where necessary |
+| File upload | size/type/validate | oversize, invalid, storage full | native file input, progress |
+| Nav | selected item and title | disabled capability reason | nav landmark, aria-current |
+| Table/list | sticky headers if safe | empty/filter/reset | sort announced, proper header |
+
+WCAG sRGB relative luminance formula: c<=0.04045?c/12.92:((c+0.055)/1.055)^2.4; L=0.2126R+0.7152G+0.0722B; contrast=(Lmax+0.05)/(Lmin+0.05). Aşağıdaki statik token çiftleri JavaScript ile hesaplandı; tüm komponentlerin WCAG uygunluğu değildir.
+| Çift | Ön plan | Arka plan | Hesap | Karar |
+|---|---|---|---|---|
+| Koyu metin | #F2F5F8 | #101318 | 17.01:1 | AA normal metin |
+| Koyu ikincil | #ADB6C3 | #1B2028 | 7.99:1 | AA normal metin |
+| Koyu vurgu | #77B9FF | #1B2028 | 7.92:1 | AA normal metin |
+| Koyu hata | #FF9292 | #1B2028 | 7.62:1 | AA normal metin |
+| Koyu uyarı | #FFD38A | #1B2028 | 11.63:1 | AA normal metin |
+| Açık metin | #18202A | #FFFFFF | 16.42:1 | AA normal metin |
+| Açık ikincil | #526071 | #F6F8FB | 6.04:1 | AA normal metin |
+| Açık vurgu | #155BB0 | #FFFFFF | 6.66:1 | AA normal metin |
+| Açık hata | #A32020 | #FFFFFF | 7.54:1 | AA normal metin |
+| Beyaz vurgu metni | #FFFFFF | #155BB0 | 6.66:1 | AA normal metin |
+| Koyu vurgu metni | #101318 | #77B9FF | 9.01:1 | AA normal metin |
+| Yanlış: beyaz açık mavi üstüne | #FFFFFF | #77B9FF | 2.07:1 | Normal metin için reddet |
+
+[WCAG 2.2](https://www.w3.org/TR/2023/REC-WCAG22-20231005/) ve [G219](https://www.w3.org/WAI/WCAG22/Techniques/general/G219) kaynakları 2. turda doğrulandı. Ek gereksinim: focus not obscured (2.4.11 AA), 24 px min target ve istisnalar (2.5.8), tek pointer drag alternative (2.5.7), erişilebilir auth (3.3.8), redundant entry (3.3.7), status messages (4.1.3), 320 CSS px reflow (1.4.10), 200% text (1.4.4), pause/stop/hide (2.2.2), flash (2.3.1). 2 px focus ürün hedefi, AA'nın her durumda 2 px zorunluluğu değildir. WCAG ekranda görülen içerik standardıdır; fiziksel ışıkta fotosensitivite riski ayrıca güvenlik tasarımı ve test gerektirir.
+
+## F. Hata ve uç durum matrisi
+
+| ID | Olay | Beklenen davranış | Kabul/öncelik |
+|---|---|---|---|
+| E01 | Setup secret yanlış/tekrar | cooldown, güvenli retry, log redacted | no brute force P0 |
+| E02 | SSID hidden/yok | manuel giriş, bant ve ülke uyumu | no destructive save P0 |
+| E03 | Şifre yanlış | AP geri dönüşü, önceki network korunur | UX05 P0 |
+| E04 | DHCP yok/IP değişti | hostname/IP/QR fallback, ID teyidi | UX16 P0 |
+| E05 | Captive portal kapanır | manual URL ve step resume | UX01 P0 |
+| E06 | Yeni config ile bağlantı kaybolur | trial timeout/rollback, fiziksel recovery | UX05 P0 |
+| E07 | LED count 0/max+1 | açık validation, sürücü config değişmez | UX19 P0 |
+| E08 | Reserved/strap/occupied pin | board reason, reject or explicit supported warning | UX19 P0 |
+| E09 | Pin allocate fail | eski driver/state korunur, reservation rollback | UX19 P0 |
+| E10 | RGB order yanlış | düşük parlaklık test, stop, config correction | UX01 P0 |
+| E11 | ABL limit altında | istenen/uygulanan ayrımı, gerçek ölçüm değil | UX02 P0 |
+| E12 | Master on, tüm zone off | her iki power kontrolü erişilir | UX02 P0 |
+| E13 | Slider pointercancel | son kabul edilmiş değer, pending komut iptali | UX12 P0 |
+| E14 | ACK kayıp | requestId dedup, read snapshot before retry | UX06 P0 |
+| E15 | WS duplicate/out of order | revision kontrolü, full snapshot on gap | UX06 P0 |
+| E16 | Boot epoch değişir | eski pending sil, no replay, sync | UX16 P0 |
+| E17 | Concurrent command | conflict diff, reapply explicit | UX06 P0 |
+| E18 | Tab background | preview stop, foreground resync | UX15 P0 |
+| E19 | Preview slow consumer | drop old, cap memory, disconnect if needed | UX14/15 P0 |
+| E20 | Malformed binary frame | discard, rate limit, no crash | UX19 P0 |
+| E21 | Effect unsupported | no fake success, compatible fallback explicit | UX02 P0 |
+| E22 | Zone overlap | capability/blend açıklaması; valid bounds | UX04 P0 |
+| E23 | Scene missing zone | diff + merge/replace/keep/off choice | UX03 P0 |
+| E24 | Scene ID referenced by timer delete | dependency warning; block or explicit rebind | UX17 P1 |
+| E25 | Save power-loss | old or validated new generation, never mixed | UX17 P0 |
+| E26 | FS full | required/available, keep draft, no success | UX17 P0 |
+| E27 | Restore wrong schema/board | reject or safe explicit migration preview | UX19 P0 |
+| E28 | Imported malicious name | text only, bounded UTF-8, no HTML/JS | UX19 P0 |
+| E29 | OTA wrong image | verified board/signature; reject | UX18 P0 |
+| E30 | OTA power-loss | valid boot slot/rollback, recovery shell | UX18 P0 |
+| E31 | Old cached assets | build/API mismatch guard, fresh reload | UX18 P0 |
+| E32 | Storage disabled/private mode | in-memory preferences, export draft | UX09 P0 |
+| E33 | Clock invalid | disable time automation with reason, no random run | UX07 P1 |
+| E34 | DST repeated/missing time | explicit once/skip/next policy, next run display | UX07 P1 |
+| E35 | Owner realtime active | visible ownership, stop/request control policy | UX06 P1 |
+| E36 | Session expiry while editing | preserve nonsecret draft, reauth no auto-apply | UX19 P0 |
+| E37 | CSRF/CORS/DNS rebinding | origin/host/session checks, deny action | UX19 P0 |
+| E38 | DNS unreachable WAN down | local P0 no WAN dependencies | UX10 P0 |
+| E39 | Reduced motion / AT | static or stopped preview, semantic alternative | UX09 P0 |
+| E40 | Emergency stop while preview/editor | physical master stop prioritized, automation policy clear | UX19 P0 |
+| E41 | Two devices partial apply | per-device result; no global success | UX06 P2 |
+| E42 | Timeline budget exceeded | before apply reject, cost and smaller option | UX07 P2 |
+| E43 | WebGL context loss | fallback 2D/text, no device mutation | UX15 P2 |
+| E44 | Device ID mismatch at reused IP | verify identity, no credentials or mutation to wrong device | UX19 P0 |
+| E45 | Factory reset interrupted | recovery generation; secrets and config scope explicit | UX17 P0 |
+| E46 | Brightness-only update during playlist | preserves owner/time unless explicit switch | UX06 P0 |
+| E47 | Port overlap | transport+interface conflict validation | UX19 P1 |
+| E48 | Input NaN/Infinity/overflow/invalid UTF-8 | reject before transaction, no crash | UX19 P0 |
+| E49 | Excess parallel clients | 429/503 or close, render protected | UX14 P0 |
+| E50 | Permission revoked mid-request | authorization on commit, no admin state change | UX19 P0 |
+
+## G. 200 adayın tekil ön değerlendirmesi
+
+Önceki adayların sırası ve P0/P1/P2/X sınıfı korunur. 1–5 ölçek: V=potansiyel görev değeri, F=öngörülen kullanım/önem, E=kanıt gücü (1 öneri, 2 tasarım hipotezi; 3+ ancak aday bazında doğrudan doğrulama sonrası), C=uygulama maliyeti. Skor 3V+2F+E−2C. Bu sayılar kural tabanlı ilk tahminlerdir, uzman paneli, kullanıcı oylaması, ölçüm veya bağımsız kişi değerlendirmesi değildir. V/F öncelik sınıfına bağlı başlangıç varsayımıdır; dolayısıyla skor önceliği bağımsız doğrulamaz. Her adayın kapsam ve test bağlantısı bulunur; reddedilenler için somut veto. P0/P1/P2 ayrımı yalnız skor değil bağımlılık/kapasite/güvenlik ile belirlenir. İleri aşamada ayrı analist ve gerçek kullanım verileriyle puan güncellenir.
+| ID | Alan | Aday | V/F/E/C | Skor | Durum | Gerekçe | İzlenebilirlik |
+|---|---|---|---|---|---|---|---|
+| I001 | Günlük kontrol | Güç düğmesi | 5/4/2/2 | 21 | P0 | en sık yapılan doğrudan ışık görevi; temel akış için | Kontrol; UX02 |
+| I002 | Günlük kontrol | master parlaklık | 5/4/2/2 | 21 | P0 | en sık yapılan doğrudan ışık görevi; temel akış için | Kontrol; UX02 |
+| I003 | Günlük kontrol | hızlı renk | 5/4/2/2 | 21 | P0 | en sık yapılan doğrudan ışık görevi; temel akış için | Kontrol; UX02 |
+| I004 | Günlük kontrol | aktif kapsam | 5/4/2/2 | 21 | P0 | en sık yapılan doğrudan ışık görevi; temel akış için | Kontrol; UX02 |
+| I005 | Günlük kontrol | etkin sahne adı | 5/4/2/2 | 21 | P0 | en sık yapılan doğrudan ışık görevi; temel akış için | Kontrol; UX02 |
+| I006 | Günlük kontrol | favori kısayol | 4/3/2/2 | 16 | P1 | en sık yapılan doğrudan ışık görevi; ölçüm ve kullanıcı faydasıyla | Kontrol; UX02 |
+| I007 | Günlük kontrol | son kullanılan | 4/3/2/2 | 16 | P1 | en sık yapılan doğrudan ışık görevi; ölçüm ve kullanıcı faydasıyla | Kontrol; UX02 |
+| I008 | Günlük kontrol | gece düşük limit | 4/3/2/2 | 16 | P1 | en sık yapılan doğrudan ışık görevi; ölçüm ve kullanıcı faydasıyla | Kontrol; UX02 |
+| I009 | Günlük kontrol | kişiselleştirilebilir ana ekran | 3/2/2/4 | 7 | P2 | en sık yapılan doğrudan ışık görevi; POC sonrası | Kontrol; UX02 |
+| I010 | Günlük kontrol | sürekli animasyonlu ana ekran | 1/2/1/2 | 4 | X | boşta GPU/batarya tüketimi; görev kazancı yok | Kontrol; UX02 |
+| I011 | Navigasyon | dört ana sekme | 5/4/2/2 | 21 | P0 | yön bulma ve ekranlar arası bağlam; temel akış için | IA; UX02/09 |
+| I012 | Navigasyon | cihaz bağlamı | 5/4/2/2 | 21 | P0 | yön bulma ve ekranlar arası bağlam; temel akış için | IA; UX02/09 |
+| I013 | Navigasyon | geri navigasyonu | 5/4/2/2 | 21 | P0 | yön bulma ve ekranlar arası bağlam; temel akış için | IA; UX02/09 |
+| I014 | Navigasyon | deep link | 5/4/2/2 | 21 | P0 | yön bulma ve ekranlar arası bağlam; temel akış için | IA; UX02/09 |
+| I015 | Navigasyon | uzman görünümü | 4/3/2/2 | 16 | P1 | yön bulma ve ekranlar arası bağlam; ölçüm ve kullanıcı faydasıyla | IA; UX02/09 |
+| I016 | Navigasyon | ayar arama | 4/3/2/2 | 16 | P1 | yön bulma ve ekranlar arası bağlam; ölçüm ve kullanıcı faydasıyla | IA; UX02/09 |
+| I017 | Navigasyon | breadcrumb desktop | 4/3/2/2 | 16 | P1 | yön bulma ve ekranlar arası bağlam; ölçüm ve kullanıcı faydasıyla | IA; UX02/09 |
+| I018 | Navigasyon | komut paleti | 3/2/2/4 | 7 | P2 | yön bulma ve ekranlar arası bağlam; POC sonrası | IA; UX02/09 |
+| I019 | Navigasyon | zorunlu gesture | 1/2/1/2 | 4 | X | motor erişilebilirliğini engeller | IA; UX02/09 |
+| I020 | Navigasyon | her özellik için sekme | 1/2/1/2 | 4 | X | navigasyon kalabalığı ve öğrenme yükü | IA; UX02/09 |
+| I021 | Renk | RGB sayı girişi | 5/4/2/2 | 21 | P0 | renk hassasiyeti ve yanlış kanal önleme; temel akış için | Renk; UX02/19 |
+| I022 | Renk | hex girişi | 5/4/2/2 | 21 | P0 | renk hassasiyeti ve yanlış kanal önleme; temel akış için | Renk; UX02/19 |
+| I023 | Renk | renk seçici | 5/4/2/2 | 21 | P0 | renk hassasiyeti ve yanlış kanal önleme; temel akış için | Renk; UX02/19 |
+| I024 | Renk | kanal testi | 5/4/2/2 | 21 | P0 | renk hassasiyeti ve yanlış kanal önleme; temel akış için | Renk; UX02/19 |
+| I025 | Renk | palet düzenleme | 4/3/2/2 | 16 | P1 | renk hassasiyeti ve yanlış kanal önleme; ölçüm ve kullanıcı faydasıyla | Renk; UX02/19 |
+| I026 | Renk | renk geçmişi | 4/3/2/2 | 16 | P1 | renk hassasiyeti ve yanlış kanal önleme; ölçüm ve kullanıcı faydasıyla | Renk; UX02/19 |
+| I027 | Renk | renk isimleri | 4/3/2/2 | 16 | P1 | renk hassasiyeti ve yanlış kanal önleme; ölçüm ve kullanıcı faydasıyla | Renk; UX02/19 |
+| I028 | Renk | OKLCH edit | 3/2/2/4 | 7 | P2 | renk hassasiyeti ve yanlış kanal önleme; POC sonrası | Renk; UX02/19 |
+| I029 | Renk | gradient stop edit | 5/2/2/4 | 13 | P2 | renk hassasiyeti ve yanlış kanal önleme; güvenlik/tutarlılık kapısı | Renk; UX02/19 |
+| I030 | Renk | zorunlu renk algısı testi | 1/2/1/2 | 4 | X | kurulum engeli; kullanıcı ihtiyacı yok | Renk; UX02/19 |
+| I031 | Efekt keşfi | arama | 5/4/2/2 | 21 | P0 | katalogdan seçim ve parametre öğrenme; temel akış için | Efekt; UX02/12 |
+| I032 | Efekt keşfi | metadata parametreleri | 5/4/2/3 | 19 | P0 | katalogdan seçim ve parametre öğrenme; temel akış için | Efekt; UX02/12 |
+| I033 | Efekt keşfi | parametre açıklaması | 5/4/2/2 | 21 | P0 | katalogdan seçim ve parametre öğrenme; temel akış için | Efekt; UX02/12 |
+| I034 | Efekt keşfi | default reset | 5/4/2/2 | 21 | P0 | katalogdan seçim ve parametre öğrenme; temel akış için | Efekt; UX02/12 |
+| I035 | Efekt keşfi | kategori | 4/3/2/2 | 16 | P1 | katalogdan seçim ve parametre öğrenme; ölçüm ve kullanıcı faydasıyla | Efekt; UX02/12 |
+| I036 | Efekt keşfi | favori efekt | 4/3/2/2 | 16 | P1 | katalogdan seçim ve parametre öğrenme; ölçüm ve kullanıcı faydasıyla | Efekt; UX02/12 |
+| I037 | Efekt keşfi | benzer efekt | 4/3/2/2 | 16 | P1 | katalogdan seçim ve parametre öğrenme; ölçüm ve kullanıcı faydasıyla | Efekt; UX02/12 |
+| I038 | Efekt keşfi | duraklatılan thumbnail | 4/3/2/2 | 16 | P1 | katalogdan seçim ve parametre öğrenme; ölçüm ve kullanıcı faydasıyla | Efekt; UX02/12 |
+| I039 | Efekt keşfi | yerel mood önerisi | 3/2/2/4 | 7 | P2 | katalogdan seçim ve parametre öğrenme; POC sonrası | Efekt; UX02/12 |
+| I040 | Efekt keşfi | AI zorunlu öneri | 1/2/1/2 | 4 | X | yerel ve deterministik seçim hedefiyle uyumsuz | Efekt; UX02/12 |
+| I041 | Bölge | aralık validasyonu | 5/4/2/2 | 21 | P0 | kapsam hatası ve fiziksel geometri; güvenlik/tutarlılık kapısı | Bölgeler; UX04/19 |
+| I042 | Bölge | bölge adı | 5/4/2/2 | 21 | P0 | kapsam hatası ve fiziksel geometri; temel akış için | Bölgeler; UX04/19 |
+| I043 | Bölge | seçili bölge metni | 5/4/2/2 | 21 | P0 | kapsam hatası ve fiziksel geometri; temel akış için | Bölgeler; UX04/19 |
+| I044 | Bölge | renkli aralık barı | 4/3/2/2 | 16 | P1 | kapsam hatası ve fiziksel geometri; ölçüm ve kullanıcı faydasıyla | Bölgeler; UX04/19 |
+| I045 | Bölge | gruplama | 4/3/2/2 | 16 | P1 | kapsam hatası ve fiziksel geometri; ölçüm ve kullanıcı faydasıyla | Bölgeler; UX04/19 |
+| I046 | Bölge | reverse/mirror | 4/3/2/2 | 16 | P1 | kapsam hatası ve fiziksel geometri; ölçüm ve kullanıcı faydasıyla | Bölgeler; UX04/19 |
+| I047 | Bölge | çakışma uyarısı | 4/3/2/2 | 16 | P1 | kapsam hatası ve fiziksel geometri; ölçüm ve kullanıcı faydasıyla | Bölgeler; UX04/19 |
+| I048 | Bölge | katman sırası | 3/2/2/4 | 7 | P2 | kapsam hatası ve fiziksel geometri; POC sonrası | Bölgeler; UX04/19 |
+| I049 | Bölge | blend inspector | 3/2/2/4 | 7 | P2 | kapsam hatası ve fiziksel geometri; POC sonrası | Bölgeler; UX04/19 |
+| I050 | Bölge | otomatik rastgele bölümleme | 1/2/1/2 | 4 | X | öngörülemez fiziksel kapsam | Bölgeler; UX04/19 |
+| I051 | Sahne | adıyla kaydet | 5/4/2/2 | 21 | P0 | kalıcı görünüm ve kaydetme güveni; temel akış için | Sahneler; UX03/17 |
+| I052 | Sahne | save ACK | 5/4/2/2 | 21 | P0 | kalıcı görünüm ve kaydetme güveni; güvenlik/tutarlılık kapısı | Sahneler; UX03/17 |
+| I053 | Sahne | scope seçimi | 5/4/2/2 | 21 | P0 | kalıcı görünüm ve kaydetme güveni; güvenlik/tutarlılık kapısı | Sahneler; UX03/17 |
+| I054 | Sahne | uygulanmayan bölge politikası | 5/4/2/2 | 21 | P0 | kalıcı görünüm ve kaydetme güveni; temel akış için | Sahneler; UX03/17 |
+| I055 | Sahne | duplicate | 4/3/2/2 | 16 | P1 | kalıcı görünüm ve kaydetme güveni; ölçüm ve kullanıcı faydasıyla | Sahneler; UX03/17 |
+| I056 | Sahne | scene diff | 4/3/2/2 | 16 | P1 | kalıcı görünüm ve kaydetme güveni; ölçüm ve kullanıcı faydasıyla | Sahneler; UX03/17 |
+| I057 | Sahne | etiket | 4/3/2/2 | 16 | P1 | kalıcı görünüm ve kaydetme güveni; ölçüm ve kullanıcı faydasıyla | Sahneler; UX03/17 |
+| I058 | Sahne | geri al silme | 4/3/2/2 | 16 | P1 | kalıcı görünüm ve kaydetme güveni; ölçüm ve kullanıcı faydasıyla | Sahneler; UX03/17 |
+| I059 | Sahne | sahne versiyon geçmişi | 3/2/2/4 | 7 | P2 | kalıcı görünüm ve kaydetme güveni; POC sonrası | Sahneler; UX03/17 |
+| I060 | Sahne | sınırsız cloud gallery | 1/2/1/2 | 4 | X | yerellik ve depolama sınırı ihlali | Sahneler; UX03/17 |
+| I061 | Zaman | basit playlist | 4/3/2/2 | 16 | P1 | zamanlı sahne düzenleme; ölçüm ve kullanıcı faydasıyla | Stüdyo; UX07 |
+| I062 | Zaman | duration birimi | 4/3/2/2 | 16 | P1 | zamanlı sahne düzenleme; ölçüm ve kullanıcı faydasıyla | Stüdyo; UX07 |
+| I063 | Zaman | transition | 4/3/2/2 | 16 | P1 | zamanlı sahne düzenleme; ölçüm ve kullanıcı faydasıyla | Stüdyo; UX07 |
+| I064 | Zaman | cue list | 3/2/2/4 | 7 | P2 | zamanlı sahne düzenleme; POC sonrası | Stüdyo; UX07 |
+| I065 | Zaman | timeline | 3/2/2/3 | 9 | P2 | zamanlı sahne düzenleme; POC sonrası | Stüdyo; UX07 |
+| I066 | Zaman | keyframe | 3/2/2/4 | 7 | P2 | zamanlı sahne düzenleme; POC sonrası | Stüdyo; UX07 |
+| I067 | Zaman | loop region | 3/2/2/4 | 7 | P2 | zamanlı sahne düzenleme; POC sonrası | Stüdyo; UX07 |
+| I068 | Zaman | snapping | 5/2/2/4 | 13 | P2 | zamanlı sahne düzenleme; güvenlik/tutarlılık kapısı | Stüdyo; UX07 |
+| I069 | Zaman | easing editor | 3/2/2/4 | 7 | P2 | zamanlı sahne düzenleme; POC sonrası | Stüdyo; UX07 |
+| I070 | Zaman | cihaza frame-by-frame timeline polling | 1/2/1/3 | 2 | X | ağ/CPU yükü ve jitter | Stüdyo; UX07 |
+| I071 | Önizleme | simülasyon etiketi | 5/4/2/2 | 21 | P0 | fiziksel çıktıyı ve tahmini ayırma; temel akış için | Preview; UX15 |
+| I072 | Önizleme | preview stop | 5/4/2/2 | 21 | P0 | fiziksel çıktıyı ve tahmini ayırma; güvenlik/tutarlılık kapısı | Preview; UX15 |
+| I073 | Önizleme | visibility pause | 5/4/2/2 | 21 | P0 | fiziksel çıktıyı ve tahmini ayırma; temel akış için | Preview; UX15 |
+| I074 | Önizleme | gerçek frame | 4/3/2/2 | 16 | P1 | fiziksel çıktıyı ve tahmini ayırma; ölçüm ve kullanıcı faydasıyla | Preview; UX15 |
+| I075 | Önizleme | 1D mapping | 5/3/2/3 | 17 | P1 | fiziksel çıktıyı ve tahmini ayırma; güvenlik/tutarlılık kapısı | Preview; UX15 |
+| I076 | Önizleme | downsample | 4/3/2/2 | 16 | P1 | fiziksel çıktıyı ve tahmini ayırma; ölçüm ve kullanıcı faydasıyla | Preview; UX15 |
+| I077 | Önizleme | frame age | 4/3/2/2 | 16 | P1 | fiziksel çıktıyı ve tahmini ayırma; ölçüm ve kullanıcı faydasıyla | Preview; UX15 |
+| I078 | Önizleme | WebGL | 3/2/2/3 | 9 | P2 | fiziksel çıktıyı ve tahmini ayırma; POC sonrası | Preview; UX15 |
+| I079 | Önizleme | 2D mapper | 3/2/2/4 | 7 | P2 | fiziksel çıktıyı ve tahmini ayırma; POC sonrası | Preview; UX15 |
+| I080 | Önizleme | zorunlu kamera | 1/2/1/2 | 4 | X | izin, cihaz uyumluluğu ve gizlilik | Preview; UX15 |
+| I081 | Kurulum | dil | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; temel akış için | Wizard; UX01/05 |
+| I082 | Kurulum | cihaz kimliği | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; temel akış için | Wizard; UX01/05 |
+| I083 | Kurulum | setup secret | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; güvenlik/tutarlılık kapısı | Wizard; UX01/05 |
+| I084 | Kurulum | ağ tarama | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; temel akış için | Wizard; UX01/05 |
+| I085 | Kurulum | gizli SSID | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; güvenlik/tutarlılık kapısı | Wizard; UX01/05 |
+| I086 | Kurulum | ağ rollback | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; güvenlik/tutarlılık kapısı | Wizard; UX01/05 |
+| I087 | Kurulum | IP fallback | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; güvenlik/tutarlılık kapısı | Wizard; UX01/05 |
+| I088 | Kurulum | kurulum progress | 5/4/2/2 | 21 | P0 | ilk bağlantı ve geri dönüş; temel akış için | Wizard; UX01/05 |
+| I089 | Kurulum | QR erişim | 4/3/2/2 | 16 | P1 | ilk bağlantı ve geri dönüş; ölçüm ve kullanıcı faydasıyla | Wizard; UX01/05 |
+| I090 | Kurulum | hesap zorunluluğu | 1/2/1/2 | 4 | X | yerel ilk kurulum hedefini bozar | Wizard; UX01/05 |
+| I091 | Donanım | board profil | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; temel akış için | Hardware; UX19 |
+| I092 | Donanım | pin validation | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; güvenlik/tutarlılık kapısı | Hardware; UX19 |
+| I093 | Donanım | LED count | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; temel akış için | Hardware; UX19 |
+| I094 | Donanım | color order | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; temel akış için | Hardware; UX19 |
+| I095 | Donanım | PSU bütçesi | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; temel akış için | Hardware; UX19 |
+| I096 | Donanım | düşük ışık testi | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; temel akış için | Hardware; UX19 |
+| I097 | Donanım | Stop | 5/4/2/2 | 21 | P0 | pin, akım ve çıktı güvenliği; güvenlik/tutarlılık kapısı | Hardware; UX19 |
+| I098 | Donanım | ilk/son piksel | 4/3/2/2 | 16 | P1 | pin, akım ve çıktı güvenliği; ölçüm ve kullanıcı faydasıyla | Hardware; UX19 |
+| I099 | Donanım | wiring yardım | 4/3/2/2 | 16 | P1 | pin, akım ve çıktı güvenliği; ölçüm ve kullanıcı faydasıyla | Hardware; UX19 |
+| I100 | Donanım | otomatik tehlikeli pin tahmini | 1/2/1/2 | 4 | X | donanım güvenliği veto | Hardware; UX19 |
+| I101 | Güvenlik | rol ayrımı | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; temel akış için | Auth; UX19 |
+| I102 | Güvenlik | session expiry | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; temel akış için | Auth; UX19 |
+| I103 | Güvenlik | origin kontrol | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; temel akış için | Auth; UX19 |
+| I104 | Güvenlik | CSRF savunma | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; güvenlik/tutarlılık kapısı | Auth; UX19 |
+| I105 | Güvenlik | rate limit | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; temel akış için | Auth; UX19 |
+| I106 | Güvenlik | gizli veri maskeleme | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; güvenlik/tutarlılık kapısı | Auth; UX19 |
+| I107 | Güvenlik | fiziksel recovery | 5/4/2/2 | 21 | P0 | yetkisiz veya hatalı işlem önleme; güvenlik/tutarlılık kapısı | Auth; UX19 |
+| I108 | Güvenlik | session listesi | 4/3/2/2 | 16 | P1 | yetkisiz veya hatalı işlem önleme; ölçüm ve kullanıcı faydasıyla | Auth; UX19 |
+| I109 | Güvenlik | yerel güvenilen HTTPS | 5/3/2/3 | 17 | P1 | yetkisiz veya hatalı işlem önleme; güvenlik/tutarlılık kapısı | Auth; UX19 |
+| I110 | Güvenlik | global admin unlock | 1/2/1/2 | 4 | X | istemci izolasyonunu ihlal eder | Auth; UX19 |
+| I111 | Bağlantı | offline indicator | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; temel akış için | State; UX06/16 |
+| I112 | Bağlantı | last seen | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; temel akış için | State; UX06/16 |
+| I113 | Bağlantı | revision | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; güvenlik/tutarlılık kapısı | State; UX06/16 |
+| I114 | Bağlantı | ACK | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; güvenlik/tutarlılık kapısı | State; UX06/16 |
+| I115 | Bağlantı | reconnect | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; temel akış için | State; UX06/16 |
+| I116 | Bağlantı | epoch | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; güvenlik/tutarlılık kapısı | State; UX06/16 |
+| I117 | Bağlantı | conflict dialog | 5/4/2/2 | 21 | P0 | otoriter durum ve kopma yönetimi; temel akış için | State; UX06/16 |
+| I118 | Bağlantı | stream owner | 4/3/2/2 | 16 | P1 | otoriter durum ve kopma yönetimi; ölçüm ve kullanıcı faydasıyla | State; UX06/16 |
+| I119 | Bağlantı | client listesi | 4/3/2/2 | 16 | P1 | otoriter durum ve kopma yönetimi; ölçüm ve kullanıcı faydasıyla | State; UX06/16 |
+| I120 | Bağlantı | offline güç komutu otomatik replay | 1/2/1/2 | 4 | X | beklenmedik fiziksel durum | State; UX06/16 |
+| I121 | Erişilebilirlik | label | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; temel akış için | Tüm ekranlar; UX09 |
+| I122 | Erişilebilirlik | focus | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; temel akış için | Tüm ekranlar; UX09 |
+| I123 | Erişilebilirlik | kontrast | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; güvenlik/tutarlılık kapısı | Tüm ekranlar; UX09 |
+| I124 | Erişilebilirlik | 44 px hedef | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; temel akış için | Tüm ekranlar; UX09 |
+| I125 | Erişilebilirlik | klavye | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; güvenlik/tutarlılık kapısı | Tüm ekranlar; UX09 |
+| I126 | Erişilebilirlik | reflow | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; temel akış için | Tüm ekranlar; UX09 |
+| I127 | Erişilebilirlik | reduced motion | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; temel akış için | Tüm ekranlar; UX09 |
+| I128 | Erişilebilirlik | renk dışı status | 5/4/2/2 | 21 | P0 | alternatif erişim ve WCAG; temel akış için | Tüm ekranlar; UX09 |
+| I129 | Erişilebilirlik | screen reader preview özeti | 4/3/2/2 | 16 | P1 | alternatif erişim ve WCAG; ölçüm ve kullanıcı faydasıyla | Tüm ekranlar; UX09 |
+| I130 | Erişilebilirlik | yalnız drag-drop | 1/2/1/3 | 2 | X | tek pointer ve klavye alternatifi yok | Tüm ekranlar; UX09 |
+| I131 | Yerelleştirme | TR | 5/4/2/2 | 21 | P0 | dil ve format bariyeri azaltma; temel akış için | Locale; UX09 |
+| I132 | Yerelleştirme | EN | 5/4/2/2 | 21 | P0 | dil ve format bariyeri azaltma; temel akış için | Locale; UX09 |
+| I133 | Yerelleştirme | string ID | 5/4/2/2 | 21 | P0 | dil ve format bariyeri azaltma; temel akış için | Locale; UX09 |
+| I134 | Yerelleştirme | Intl format | 5/4/2/2 | 21 | P0 | dil ve format bariyeri azaltma; temel akış için | Locale; UX09 |
+| I135 | Yerelleştirme | uzun string reflow | 5/4/2/2 | 21 | P0 | dil ve format bariyeri azaltma; temel akış için | Locale; UX09 |
+| I136 | Yerelleştirme | RTL altyapısı | 4/3/2/2 | 16 | P1 | dil ve format bariyeri azaltma; ölçüm ve kullanıcı faydasıyla | Locale; UX09 |
+| I137 | Yerelleştirme | dil export workflow | 4/3/2/2 | 16 | P1 | dil ve format bariyeri azaltma; ölçüm ve kullanıcı faydasıyla | Locale; UX09 |
+| I138 | Yerelleştirme | glossary | 4/3/2/2 | 16 | P1 | dil ve format bariyeri azaltma; ölçüm ve kullanıcı faydasıyla | Locale; UX09 |
+| I139 | Yerelleştirme | community translations | 3/2/2/3 | 9 | P2 | dil ve format bariyeri azaltma; POC sonrası | Locale; UX09 |
+| I140 | Yerelleştirme | runtime cloud çeviri | 1/2/1/2 | 4 | X | offline ve gizlilik riski | Locale; UX09 |
+| I141 | Depolama | checked save | 5/4/2/2 | 21 | P0 | veri bütünlüğü ve kurtarma; temel akış için | Storage; UX17/18 |
+| I142 | Depolama | version schema | 5/4/2/2 | 21 | P0 | veri bütünlüğü ve kurtarma; temel akış için | Storage; UX17/18 |
+| I143 | Depolama | rollback | 5/4/2/2 | 21 | P0 | veri bütünlüğü ve kurtarma; güvenlik/tutarlılık kapısı | Storage; UX17/18 |
+| I144 | Depolama | quota uyarısı | 5/4/2/2 | 21 | P0 | veri bütünlüğü ve kurtarma; temel akış için | Storage; UX17/18 |
+| I145 | Depolama | explicit save | 5/4/2/2 | 21 | P0 | veri bütünlüğü ve kurtarma; temel akış için | Storage; UX17/18 |
+| I146 | Depolama | backup | 5/3/2/2 | 19 | P1 | veri bütünlüğü ve kurtarma; güvenlik/tutarlılık kapısı | Storage; UX17/18 |
+| I147 | Depolama | restore diff | 4/3/2/3 | 14 | P1 | veri bütünlüğü ve kurtarma; ölçüm ve kullanıcı faydasıyla | Storage; UX17/18 |
+| I148 | Depolama | draft export | 4/3/2/2 | 16 | P1 | veri bütünlüğü ve kurtarma; ölçüm ve kullanıcı faydasıyla | Storage; UX17/18 |
+| I149 | Depolama | scene import compatibility | 3/2/2/3 | 9 | P2 | veri bütünlüğü ve kurtarma; POC sonrası | Storage; UX17/18 |
+| I150 | Depolama | slider her adım flash write | 1/2/1/2 | 4 | X | flash aşınması ve gecikme | Storage; UX17/18 |
+| I151 | Performans | gzip build | 5/4/2/2 | 21 | P0 | cihaz bütçesi ve tepki süresi; temel akış için | Build/Runtime; UX11–15 |
+| I152 | Performans | hashed asset | 5/4/2/2 | 21 | P0 | cihaz bütçesi ve tepki süresi; temel akış için | Build/Runtime; UX11–15 |
+| I153 | Performans | bounded queue | 5/4/2/2 | 21 | P0 | cihaz bütçesi ve tepki süresi; temel akış için | Build/Runtime; UX11–15 |
+| I154 | Performans | system font | 5/4/2/2 | 21 | P0 | cihaz bütçesi ve tepki süresi; temel akış için | Build/Runtime; UX11–15 |
+| I155 | Performans | coalesced slider | 5/4/2/2 | 21 | P0 | cihaz bütçesi ve tepki süresi; temel akış için | Build/Runtime; UX11–15 |
+| I156 | Performans | lazy advanced | 5/4/2/2 | 21 | P0 | cihaz bütçesi ve tepki süresi; temel akış için | Build/Runtime; UX11–15 |
+| I157 | Performans | dynamic import | 4/3/2/3 | 14 | P1 | cihaz bütçesi ve tepki süresi; ölçüm ve kullanıcı faydasıyla | Build/Runtime; UX11–15 |
+| I158 | Performans | worker | 4/3/2/3 | 14 | P1 | cihaz bütçesi ve tepki süresi; ölçüm ve kullanıcı faydasıyla | Build/Runtime; UX11–15 |
+| I159 | Performans | Brotli ölçümü | 3/2/2/4 | 7 | P2 | cihaz bütçesi ve tepki süresi; POC sonrası | Build/Runtime; UX11–15 |
+| I160 | Performans | runtime gzip | 1/2/1/2 | 4 | X | render CPU ve heap rekabeti | Build/Runtime; UX11–15 |
+| I161 | Tanılama | anlamlı hata kodu | 5/4/2/2 | 21 | P0 | hata nedenini öğrenme ve onarma; temel akış için | Diagnostics; UX05/20 |
+| I162 | Tanılama | recovery page | 5/4/2/2 | 21 | P0 | hata nedenini öğrenme ve onarma; güvenlik/tutarlılık kapısı | Diagnostics; UX05/20 |
+| I163 | Tanılama | firmware sürümü | 5/4/2/2 | 21 | P0 | hata nedenini öğrenme ve onarma; temel akış için | Diagnostics; UX05/20 |
+| I164 | Tanılama | API compatibility | 5/4/2/3 | 19 | P0 | hata nedenini öğrenme ve onarma; temel akış için | Diagnostics; UX05/20 |
+| I165 | Tanılama | heap watermark | 4/3/2/2 | 16 | P1 | hata nedenini öğrenme ve onarma; ölçüm ve kullanıcı faydasıyla | Diagnostics; UX05/20 |
+| I166 | Tanılama | FPS/dropped frame | 4/3/2/2 | 16 | P1 | hata nedenini öğrenme ve onarma; ölçüm ve kullanıcı faydasıyla | Diagnostics; UX05/20 |
+| I167 | Tanılama | redacted export | 4/3/2/2 | 16 | P1 | hata nedenini öğrenme ve onarma; ölçüm ve kullanıcı faydasıyla | Diagnostics; UX05/20 |
+| I168 | Tanılama | Wi-Fi RSSI | 4/3/2/2 | 16 | P1 | hata nedenini öğrenme ve onarma; ölçüm ve kullanıcı faydasıyla | Diagnostics; UX05/20 |
+| I169 | Tanılama | storage capacity | 4/3/2/2 | 16 | P1 | hata nedenini öğrenme ve onarma; ölçüm ve kullanıcı faydasıyla | Diagnostics; UX05/20 |
+| I170 | Tanılama | zorunlu telemetry | 1/2/1/2 | 4 | X | gizlilik/yerellik veto | Diagnostics; UX05/20 |
+| I171 | Çoklu cihaz | manual IP | 4/3/2/2 | 16 | P1 | cihazlar arası koordinasyon; ölçüm ve kullanıcı faydasıyla | Devices; UX06/16 |
+| I172 | Çoklu cihaz | stable device id | 4/3/2/2 | 16 | P1 | cihazlar arası koordinasyon; ölçüm ve kullanıcı faydasıyla | Devices; UX06/16 |
+| I173 | Çoklu cihaz | mDNS host | 4/3/2/2 | 16 | P1 | cihazlar arası koordinasyon; ölçüm ve kullanıcı faydasıyla | Devices; UX06/16 |
+| I174 | Çoklu cihaz | gateway discovery | 3/2/2/3 | 9 | P2 | cihazlar arası koordinasyon; POC sonrası | Devices; UX06/16 |
+| I175 | Çoklu cihaz | grup sahne | 3/2/2/4 | 7 | P2 | cihazlar arası koordinasyon; POC sonrası | Devices; UX06/16 |
+| I176 | Çoklu cihaz | per-device result | 3/2/2/4 | 7 | P2 | cihazlar arası koordinasyon; POC sonrası | Devices; UX06/16 |
+| I177 | Çoklu cihaz | clock sync status | 3/2/2/3 | 9 | P2 | cihazlar arası koordinasyon; POC sonrası | Devices; UX06/16 |
+| I178 | Çoklu cihaz | layout canvas | 3/2/2/3 | 9 | P2 | cihazlar arası koordinasyon; POC sonrası | Devices; UX06/16 |
+| I179 | Çoklu cihaz | role per device | 3/2/2/4 | 7 | P2 | cihazlar arası koordinasyon; POC sonrası | Devices; UX06/16 |
+| I180 | Çoklu cihaz | browser UDP scan varsayımı | 1/2/1/2 | 4 | X | standart web API ile genel UDP tarama yok | Devices; UX06/16 |
+| I181 | Otomasyon | boot scene | 4/3/2/2 | 16 | P1 | tekrarlı görevlerin güvenli yürütümü; ölçüm ve kullanıcı faydasıyla | Automation; UX06/07 |
+| I182 | Otomasyon | timer | 4/3/2/2 | 16 | P1 | tekrarlı görevlerin güvenli yürütümü; ölçüm ve kullanıcı faydasıyla | Automation; UX06/07 |
+| I183 | Otomasyon | schedule editor | 4/3/2/2 | 16 | P1 | tekrarlı görevlerin güvenli yürütümü; ölçüm ve kullanıcı faydasıyla | Automation; UX06/07 |
+| I184 | Otomasyon | timezone | 4/3/2/2 | 16 | P1 | tekrarlı görevlerin güvenli yürütümü; ölçüm ve kullanıcı faydasıyla | Automation; UX06/07 |
+| I185 | Otomasyon | automation owner | 4/3/2/2 | 16 | P1 | tekrarlı görevlerin güvenli yürütümü; ölçüm ve kullanıcı faydasıyla | Automation; UX06/07 |
+| I186 | Otomasyon | HA integration | 3/2/2/4 | 7 | P2 | tekrarlı görevlerin güvenli yürütümü; POC sonrası | Automation; UX06/07 |
+| I187 | Otomasyon | MQTT UI | 3/2/2/4 | 7 | P2 | tekrarlı görevlerin güvenli yürütümü; POC sonrası | Automation; UX06/07 |
+| I188 | Otomasyon | dry run | 3/2/2/4 | 7 | P2 | tekrarlı görevlerin güvenli yürütümü; POC sonrası | Automation; UX06/07 |
+| I189 | Otomasyon | conflict policy | 3/2/2/4 | 7 | P2 | tekrarlı görevlerin güvenli yürütümü; POC sonrası | Automation; UX06/07 |
+| I190 | Otomasyon | bulut otomasyonu zorunlu | 1/2/1/2 | 4 | X | yerel otomasyon hedefini bozar | Automation; UX06/07 |
+| I191 | Stüdyo ve kapsam | edit/operate ayrımı | 3/2/2/4 | 7 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I192 | Stüdyo ve kapsam | layer lock | 3/2/2/4 | 7 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I193 | Stüdyo ve kapsam | undo history | 3/2/2/3 | 9 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I194 | Stüdyo ve kapsam | A/B comparison | 3/2/2/4 | 7 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I195 | Stüdyo ve kapsam | asset import validator | 3/2/2/3 | 9 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I196 | Stüdyo ve kapsam | capability cost badge | 3/2/2/4 | 7 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I197 | Stüdyo ve kapsam | deterministic seed | 3/2/2/4 | 7 | P2 | profesyonel düzenleme ve kapsam kontrolü; POC sonrası | Studio; UX07/19 |
+| I198 | Stüdyo ve kapsam | arbitrary uploaded JS | 1/2/1/2 | 4 | X | sınırsız kaynak ve güvenlik riski | Studio; UX07/19 |
+| I199 | Stüdyo ve kapsam | 3D dashboard dekorasyonu | 1/2/1/2 | 4 | X | göreve katkısı belirsiz, GPU maliyeti | Studio; UX07/19 |
+| I200 | Stüdyo ve kapsam | marketplace ilk sürüm | 1/2/1/2 | 4 | X | güvenlik, moderasyon ve kapsam yükü | Studio; UX07/19 |
+
+## H. Frontend gerçek derleme denemesi ve teknik kaynak kontrolü
+
+Yerel çalışma ortamı Node v22.16.0, npm 10.9.2, /usr/bin/chromium mevcut. npm cache listesi boştu. `npm view preact version --fetch-retries=0 --fetch-timeout=5000`, Lit ve Svelte için eşdeğer komutlar çalıştırıldı; üçü de registry.npmjs.org DNS EAI_AGAIN hatası verdi. Bu nedenle gerçek framework bağımlılıkları temin edilemedi; paket boyutu/parse/heap karşılaştırması yapılmadı. Preact+TS yalnız hipotez. Nihai uygulama yazılmadı. Sonraki ortamda kilitli paketler/registry erişimiyle aşağıdaki deney tekrarlanır: aynı işlev, aynı 60 efekt/12 zone/20 sahne fixture, aynı compiler target, production minification, gzip ve brotli, Chrome trace/PerformanceObserver, 30 cold/warm tekrar; artifact SHA, npm lock, browser/OS, median/p95, accessibility tree, test result. Sadece framework core boyutu karşılaştırılmaz. Framework eşdeğer uygulama yoksa sayısal karşılaştırma N/A.
+
+Kaynaklar 2. tur:
+- [ESP-IDF v5.3 provisioning](https://docs.espressif.com/projects/esp-idf/en/release-v5.3/esp32/api-reference/provisioning/provisioning.html) ve [stable provisioning](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/provisioning/provisioning.html): Security 2 SRP6a/AES-GCM; SDK pinlenince sürüm bazında API doğrulanır.
+- [ESP-IDF protocomm](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/provisioning/protocomm.html): üretimde security0 kullanmama. Browser-only SRP implementation hazır ve güvenli varsayılmamalı. P0 provisioning kararının güvenlik gate'i, explicit trusted transport ve fiziksel yakınlık; plaintext admin HTTP güvenli varsayılamaz.
+- [MDN Secure Contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts), [Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API), [Local Network Access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access): HTTP özel IP, loopback değildir; secure origin, izinler, browser sürümü, mixed content ve worker koşulları birlikte test edilir.
+- [WCAG 2.2](https://www.w3.org/TR/WCAG22/): erişilebilirlik testleri için normatif temel; statik kontrast hesapları yeterli değil.
+
+## I. Karşıt inceleme ve revizyon kararları
+
+Tek analistin self-review'ı bağımsız inceleme değildir. Aşağıdaki açık riskler test olmadan kapatılmaz:
+1. Raporun önceki "stable/main okundu" genellemesi: ikinci turda stable dosya okumaları yapıldı; main hareketli ve issue'lar farklı sürümlerden. WLED tüm UI/AT denetimi tamamlandı denmez.
+2. Rakip adım sayıları ölçüm değil ve görev başlangıcı değişebilir. Alt sınırlar ve N/A'lar korunur, Luma üstünlük iddiası yok.
+3. 80/200 KiB bütçeleri ve 24 KiB ek heap cihaz kapasitesi değil. OTA slot/driver/TLS bütçesi verilmeden release olmaz.
+4. Preact önceliği bağlayıcı değil; npm DNS engeli ile gerçek POC açık.
+5. Browser cache offline kontrol değildir. Offline güç replay reddedilir. Güvenli origin yoksa SW/PWA garanti yok.
+6. 44px, contrast, focus tokenları aday; AA uygunluk ilanı yok.
+7. 128 RGB×3+16=400 B; 10Hz=4000 B/s (SI), 3.90625 KiB/s; tam RGB karşılaştırması 90,000 B/s. 22.5× iki farklı sampling hızı/çözünürlüğü örneği, eşdeğer görüntü kalitesi değildir.
+8. "GPIO riskli pin" hükmü board bazlı, MCU datasheet tek başına değil; pin allocation rollback zorunlu.
+9. Düşük parlaklık test donanımsal güvenliğin yerine geçmez; gerçek PSU, sigorta, wire gauge ve strip revision hardware araştırmasına bağlı.
+10. Fiziksel Stop ile off-state, driver fault ve automation restart politikası firmware/hardware ortak karar; UI kapatma fiziksel elektriği kesmez.
+11. "Tüm P0 fikirleri" tek başına feature değildir. Güvenlik ve erişilebilirlik yatay gereksinimlerdir.
+12. Uygulama kabul hedefi UX01–20 ölçüm değildir; n=12/profil ile güven aralığı raporlanır, büyük örneklemde tekrar.
+13. İki kişi kodlaması, topluluk/Reddit geniş örneklem ve bağımsız karşıt inceleme bu oturumda yapılmadı.
+14. İlk Deep Research metni erişilebilir değil; önceki raporun bütün bulgularının korunduğu kanıtlanamaz.
+
+## J. Kapanış kapıları ve kullanıcıdan gerekecek girdiler
+Masa başı kapsam önemli ölçüde genişletildi; "hatasız ve eksiksiz" onayı yok. Önceki 200 aday tablosu korundu, yeni tekil değerlendirme satır sayısı 200, issue register 71, ekran kataloğu 32, edge-case 50, bileşen 20, kontrast 12. Öncelik sırası: (1) kalan upstream/rakip kaynakları ve community örneklemi; (2) registry erişimiyle eşdeğer POC ve browser test; (3) board/strip revizyonu + PSU + partition + firmware build ile HIL, (4) gerçek novice/advanced/pro katılımcılarla görev/AT testi; (5) bağımsız inceleme, güvenlik/firmware/hardware research ile cross-review. Bu maddelerden 2 ortam erişimi, 3 fiziksel donanım/firmware, 4 katılımcılar, 5 ayrı inceleyici gerektirir. Kullanıcıdan zorunlu olmayan tasarım tercihi istenmedi. Şu anda ürün koduna geçilmedi. Yalnız bu dosya değiştirilmeli.
