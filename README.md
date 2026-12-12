@@ -21,3 +21,6 @@ Historical research preserved; current owner scope overrides old proposals. No f
 
 ## Karar ve geliştirme yönetişimi
 [Current decision authority](docs/architecture/DECISION_AUTHORITY.md) · [Operational contracts](docs/architecture/OPERATIONAL_CONTRACTS.md) · [Audit report](docs/architecture/DECISION_AUDIT_2026-12-13.md) · [Repository agent instructions](AGENTS.md). Design checks are not product qualification.
+
+## Technology stack
+Owner-approved **Modern C++20 + Native ESP-IDF**, C driver interfaces/adapters, FreeRTOS, CMake, fixed-point DSP + ESP-DSP subject to backend qualification, HTML5/CSS/Vanilla JavaScript. [Technology and coding policy](docs/architecture/TECHNOLOGY_STACK.md) · [ADR 0002](docs/adr/0002-cpp20-native-esp-idf.md). Same standard on both targets; exact SDK/dependency lock and builds pending.

@@ -7,11 +7,11 @@ Kaynak temeli: [V5](DUAL_PLATFORM_BASELINE.md), [92 konu](DUAL_RESEARCH_AUDIT.md
 |---|---|---|
 | ADR-D01 | DEV-01 ve DEV-02 eşit first-class; bir ürün, kaynak, UI, stable IDs/schema, ayrı doğru binary. Reject primary/secondary/Lite/Full/Pro hardware tiers. | Owner scope; A28 |
 | ADR-D02 | 1D WS2812B + INMP441 on both. No matrix/2D/3D, no mandatory PSRAM/FPU/dual core/S3. | Owner; A02–A06 |
-| ADR-D03 | Native ESP-IDF v5.5.6 research anchor, exact sdkconfig/toolchain/commit lock later. Separate esp32/esp32c3 and C3 rev1.1 min101/ECO7. Reject generic old C3 image assumption. | SDK Kconfig/ROM; A26/A30 |
+| ADR-D03 | Modern C++20 + Native ESP-IDF (owner choice; ADR 0002), v5.5.6 research anchor, exact sdkconfig/toolchain/commit lock later. Separate esp32/esp32c3 and C3 rev1.1 min101/ECO7. Reject generic old C3 image assumption. | SDK Kconfig/ROM; A26/A30 |
 | ADR-D04 | Board identity and pin leases explicit; DEV-01 prior candidates, DEV-02 no GPIO until verified. No flash/strap/USB/JTAG collisions. | A01/A29 |
 | ADR-D05 | One-lane non-DMA RMT candidate both; classic 64-word and C3 48-word blocks, bounded refill. Dedicated SPI-DMA experimental alternative; no I2S LED parallel consuming mic peripheral. GDMA presence not RMT DMA. | A02/A25 |
 | ADR-D06 | Single StateOwner; render/output and AudioOwner leases; immutable snapshots, bounded queue and quiesce ACK. C3 valid core0/no affinity; classic extra core optional optimization, no core1 hardcoding. | A08/A25 |
-| ADR-D07 | Shared audio contract, Q15 candidate for C3; float/fixed oracle equivalence, same feature schema/quality, no artificial catalogue difference. Actual backend/CPU measured. | 18 host model cases; A04/A05 |
+| ADR-D07 | Shared audio contract, fixed-point DSP + ESP-DSP selected subject to backend qualification, Q15 initial candidate; float/fixed oracle equivalence, same feature schema/quality, no artificial catalogue difference. Actual backend/CPU measured. | 18 host model cases; A04/A05 |
 | ADR-D08 | Linear RGB16 composition 1D, RGB8 double output buffer, LUT; calibrated final code current cap, no frame allocation or per-pixel OKLab. | A03/A14/A21 |
 | ADR-D09 | Common 4MiB candidate, two 1792KiB signed A/B slots, separate boot offsets, no factory third slot, local eligible recovery. Reject larger-flash requirement. | A09/A10/A30 |
 | ADR-D10 | Identical compressed local UI assets, streaming/bounded transport, one preview subscriber initial both, TLS trust bootstrap gate, no plaintext admin. | A07/A11/A15/A28 |
@@ -29,3 +29,5 @@ Kaynak temeli: [V5](DUAL_PLATFORM_BASELINE.md), [92 konu](DUAL_RESEARCH_AUDIT.md
 - Remaining exact strip/mic lot, electrical ratings, C3 raw esptool and header, both actual heap/size/timing, TLS trust, security provisioning, SDK/third-party license/advisory/actual builds and tests open. No C3 physical pin assumption. No target result implied by source or model. See [risk register](RISK_REGISTER.md).
 
 [ADR 0001 LMA 2.0/HA P0](../adr/0001-lma2-modular-architecture-ha-p0.md) extends V5. 15 groups, 32-edge graph, state/ownership/resource contracts, P0 MQTT opt-in.
+
+[ADR 0002 — C++20 + Native ESP-IDF](../adr/0002-cpp20-native-esp-idf.md) and [technology policy](../architecture/TECHNOLOGY_STACK.md) refine ADR-D03/D07 without changing scope or claiming a selected SDK patch/build or qualified DSP backend.

@@ -36,3 +36,6 @@
 30. Ölçülmeyen performans ve yapılmayan test PASS sayılmaz.
 
 Sıfır etki veya tam process isolation garanti edilmez: ortak adres alanı, CPU, heap, interrupt ve güç. Hedef etkileri sınırlamak/ölçmek. WLED iki kartta sorunsuz kullanıcı gözlemi, benchmark değil. Mevcut kapsam yeni MCU eklemeyi içermez.
+
+## Bağlayıcı teknoloji eki — ADR 0002
+Kullanıcı seçimi: Modern C++20 + Native ESP-IDF; C low-level drivers/ABI, FreeRTOS, CMake, fixed-point DSP + ESP-DSP (backend qualification required), HTML5/CSS/Vanilla JavaScript. Exceptions/RTTI off; bounded allocation and explicit RAII/lifetime discipline. This supplement implements the existing 30 principles, not a renumbering or relaxation. [Technology policy](TECHNOLOGY_STACK.md) · [ADR 0002](../adr/0002-cpp20-native-esp-idf.md).

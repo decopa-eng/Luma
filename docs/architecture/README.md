@@ -28,3 +28,6 @@ DFS design check 15 nodes/32 edges DAG PASS, 3/3 cycle fixtures rejected. HA off
 [Decision authority](DECISION_AUTHORITY.md) · [Operational contracts](OPERATIONAL_CONTRACTS.md) · [Audit report](DECISION_AUDIT_2026-12-13.md). These refine V5 and LMA without changing owner scope; A20 and A27 mandatory for final qualification.
 
 [Static decision check results](DECISION_CHECK_RESULTS.md) · [Reproducible checker](../../tests/reference/decision_consistency.js) · [Operational reference model](../../tests/reference/operational_contract_models.js). Both are design-only tests, not production source guard.
+
+## Owner-approved implementation language
+[Technology stack and C++20 rules](TECHNOLOGY_STACK.md) · [ADR 0002](../adr/0002-cpp20-native-esp-idf.md). Fixed-point + ESP-DSP selected; actual backend and SDK versions remain qualification work. No firmware implementation in this update.

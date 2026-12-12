@@ -9,7 +9,7 @@ No duration promises; gates depend on evidence. User authorized research, not fl
 | Gate | Deliverable | Exit conditions | State |
 |---|---|---|---|
 | G0 | 01–92 consolidated research, index, product/audit/blueprint/decisions/risks/acceptance | all 92 topic numbers represented; scope limits and SHA preserved | documentation delivered subject to commit readback |
-| G1 | design decision/implementation planning | owner dual-device scope, pinned esp32 and esp32c3 rev1.1 SDK/revision selection and actual build authorization, risk review, architecture acceptance, test constraints recorded | not started |
+| G1 | design decision/implementation planning | owner dual-device scope and C++20/Native ESP-IDF choice (recorded), pinned esp32 and esp32c3 rev1.1 SDK/revision selection and actual build authorization, risk review, architecture acceptance, test constraints recorded | not started |
 | G2a | host core models / contracts | state/parse/storage/color/admission reference tests, Q15 oracle and separate actual backend tests, dependency locks and provenance | reference model only executed, implementation not started |
 | G2b | diagnostic firmware / board validation | DEV-01 raw identity and DEV-02 owner summary; re-read C3 revision/flash/board/header, both actual flash mode/heap, device-bound dual backup and separate consent, unknown GPIO no output | not started |
 | G2c | one-lane non-DMA RMT + local INMP441 + 1D UI | A01–A06, A08, A11, A12, A15, A20, A25 on BOTH reference devices, A28/A29/A30 | not started |
@@ -26,3 +26,5 @@ F23 calibration P0 on both; F51 bounded playlist P1 common. No primary/secondary
 LMA [roadmap](../architecture/DEFINITION_OF_DONE.md): G1/G2a contracts/guard/virtual; G2c-d MQTT discovery + light/preset; G3 A20/HA P0 both, G4 advanced entities, G5 native optional. All actual tests NOT RUN.
 
 G3 exit: applicable P0 A/E/HA gates including A20, A27 and A28, predeclared thresholds. G1 selects exact SDK/revision, trust provisioning design, release license/provenance and budget; G2a executable host contracts and guard. Documentation audit alone does not authorize production build, flash, eFuse, release or physical energization.
+
+G1 records [ADR 0002](../adr/0002-cpp20-native-esp-idf.md) and [technology policy](../architecture/TECHNOLOGY_STACK.md); remaining exact SDK/toolchain/ESP-DSP lock, actual build authorization and tests stay open. G2a enforces C++20 on first-party target/host code, exceptions/RTTI disabled, C ABI and bounded RAII, validates real C++/C builds and fixed-point backend equivalence. No G1/G2 completion inferred.
