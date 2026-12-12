@@ -26,3 +26,5 @@ DFS design check 15 nodes/32 edges DAG PASS, 3/3 cycle fixtures rejected. HA off
 
 ## Cross-audit hardening
 [Decision authority](DECISION_AUTHORITY.md) · [Operational contracts](OPERATIONAL_CONTRACTS.md) · [Audit report](DECISION_AUDIT_2026-12-13.md). These refine V5 and LMA without changing owner scope; A20 and A27 mandatory for final qualification.
+
+[Static decision check results](DECISION_CHECK_RESULTS.md) · [Reproducible checker](../../tests/reference/decision_consistency.js) · [Operational reference model](../../tests/reference/operational_contract_models.js). Both are design-only tests, not production source guard.
