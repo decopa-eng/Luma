@@ -94,7 +94,7 @@ SDK sabit araştırma referansı: [ESP-IDF v5.4.1 / 4c2820d377d1375e787bcef612f0
 
 | Özellik | ESP32 | ESP32-S3 |
 |---|---|---|
-| RMT | 8 ortak TX/RX adayı, toplam 8; 64 word/blok | 4 TX + 4 RX, 48 word/blok; TX sync desteği |
+| RMT | 8 ortak TX/RX adayı, toplam 8; 64 word/blok | 4 TX + 4 RX, 48 word/blok; TX sync desteği; native DMA TX en fazla 1 (§20) |
 | RMT DMA | Yok | SOC_RMT_SUPPORT_DMA=1, driver ve DMA allocation'a bağlı |
 | Paralel LCD yolu | I2S LCD mode | LCD_CAM I80/RGB ayrı; normal I2S audio seri çıkışla aynı değil |
 | SPI | Genel amaçlı SPI host + DMA; flash bus ayrılır | Genel amaçlı SPI host + GDMA; flash/PSRAM cache bus ayrılır |
@@ -114,7 +114,7 @@ Sabit snapshot'lar (K): FastLED aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33 (2026-1
 |---|---|---|---|
 | ESP-IDF native RMT | rmt_transmit queue + encoder; caller payload immutable; completion fence; DMA S3 | Classic IRQ refill, S3 DMA; HAL finite timeout mümkün; CPU/flash ölçülmedi | IDF Apache-2.0 genel, dosya lisanslarını kontrol; düşük abstraction ihtiyacı |
 | Espressif led_strip RMT | pixel_buf N×C; refresh, refresh_async, refresh_async_done, atomic trans_state; wait_all_done(-1) | blocking completion; encoder CPU ve RMT SRAM; finite wait için native HAL değerlendirilir | Component lisansı ve IDF compatibility manifest pinlenmeli |
-| Espressif led_strip SPI | encoded buffer; DMA internal zorunlu bu implementation'da; async submit/completion; owns host | encode maliyeti, dedicated bus; finite SPI timeout | Aynı component; resource conflict testi |
+| Espressif led_strip SPI | encoded buffer; DMA internal zorunlu bu implementation'da; async submit/completion; owns host | encode maliyeti, dedicated bus; incelenen wrapper portMAX_DELAY kullanır, native HAL'de finite timeout zorunlu (§21) | Aynı component; resource conflict testi |
 | Adafruit NeoPixel | Arduino 3.x global show mutex, static expanded rmt_data_t buffer; rmtWrite WAIT_FOR_EVER; legacy RMT translator | Show seri, allocation on resize; 4 byte symbol ×8 ×N×C = 96N RGB /128N RGBW B expanded (H, Arduino3 path) | LGPL-3.0 genel bildirimi; exact lisans verify; Arduino API bağımlılığı |
 | NeoPixelBus legacy RMT | editing/sending buffer swap, optional consistency copy, IsReadyToUpdate | IRQ refill, previous completion wait; IDF4 legacy API; IDF5 uyumu release bazında | LGPL-3.0 genel bildirimi, doğrula; geniş backend seçenekleri |
 | FastLED LCD RGB | 16-bit parallel bitplanes, double frame, scratch copy, busy frame drop; PSRAM requested | encode+DMA; blank/reset/gap scope testi; current source legacy I80 files disabled | MIT genel bildirimi, doğrula; çok backend ve API değişimi |
@@ -548,3 +548,44 @@ Pinned repository tree was retrieved recursively, truncated=false; root LICENSE 
 
 ### Kapanış
 Bu turda son raporun 19 bölümünün GitHub blob SHA'sı tekrar doğrulandı; 20. bölüm native driver kaynak doğrulaması ve lisans izini ekler. Fiziksel kart ve gerçek LED revizyonu olmadan performans sınırını kesinleştirmek mümkün değildir. Araştırma arşivi mühendislik tasarım girdisi olarak tamamlanmış kabul edilebilir; mutlak kapsam/hatasızlık iddiası yoktur. Üretime geçmeden önce kullanıcıdan gerekli olan tek karar kümesi: hedef kart/LED/kapasite profili (§19.4), ardından ayrı uygulama ve ölçüm aşaması. Bu turda test/flash/üretim kodu değişikliği yapılmadı.
+
+## 21. Son tutarlılık denetimi: gerçek encoder zamanlaması ve kapatma kriterleri
+
+### Sürücü varsayılanları ve gerçek zaman bütçesi (K/H)
+[Espressif led_strip RMT model tablosu, sabit snapshot L203–248](https://github.com/espressif/idf-extra-components/blob/6e8245736dc39758e738a8ec21d4ea8b94f50d99/led_strip/src/led_strip_rmt_dev.c#L203-L248): WS2812 default T0H/T0L=300/900ns (1200ns), T1H/T1L=900/600ns (1500ns), reset=280µs. LED_MODEL_CUSTOM ayrı. Default 10MHz clock ile bu değerler tam tick'lere dönüşür; yeni V6/V7 minimum Tdata 1250ns koşuluna zero-bit 1200ns uymaz, reset nominal değeri strict >280µs şartına marj bırakmaz. Bu yalnız datasheet uygunluk analizi, sahada çalışmadığı iddiası değildir. [Encoder L108–150](https://github.com/espressif/idf-extra-components/blob/6e8245736dc39758e738a8ec21d4ea8b94f50d99/led_strip/src/led_strip_rmt_encoder.c#L108-L150) her high/low süresini yukarı yuvarlar, 1..32767 tick kontrol eder ve iki low duration'dan reset symbol oluşturur. Yuvarlama upper-bound ihlaline yol açabilir; yalnız minimumu karşılaması yeterli değil. Luma HAL gerçek clock üzerinden her iki sınırı doğrulamalı.
+
+Asimetrik bit süreleri olan backend için önceki eşit-bit FPS tablosu doğrudan geçerli değildir. N piksel, b bit/pixel, Hamming weight w (bir frame'deki 1 sayısı), süre T_frame=(Nb-w)T0+wT1+Treset. Paralel lane'de max(T_i), serialized batch'lerde max sürelerin toplamı. Default RMT örneği 1000 RGB: 0-bit pattern 28.8ms+0.28ms=29.08ms (~34.39FPS); 1-bit pattern 36ms+0.28ms=36.28ms (~27.56FPS); yarı 1 bit pattern 32.4ms+0.28ms=32.68ms (~30.60FPS). Bunlar nominal wire bound; brightness/current scaling veri dağılımını değiştirebilir. Deadline admission all-ones worst-case + actual overhead kullanmalı; sabit-period özel encoder tercih edilir.
+
+[Espressif SPI L20–70](https://github.com/espressif/idf-extra-components/blob/6e8245736dc39758e738a8ec21d4ea8b94f50d99/led_strip/src/led_strip_spi_dev.c#L20-L70): default 2.5MHz (WS2816 2.7MHz), 100/110 code, actual 400/800ns high ve 800/400ns low nominal; 3 SPI bits/LED bit. 2.4MHz earlier example is illustrative, not this library's default. For new V6/V7 nominal 2.5MHz, T0H=400ns >380ns, T1L=400ns <580ns, Tdata=1200ns <1250ns. Source defines SPI_TRANS_TIMEOUT=portMAX_DELAY for queue and result; **not finite wait**, prior table corrected. [SPI L235–305](https://github.com/espressif/idf-extra-components/blob/6e8245736dc39758e738a8ec21d4ea8b94f50d99/led_strip/src/led_strip_spi_dev.c#L235-L305) uses dedicated host, CS absent, internal DMA memory if enabled, actual clock check requested ±300kHz, 10µs init delay; no per-frame reset padding in trans.length. Actual inter-frame low interval depends on MOSI idle and scheduling, so guarantee reset duration explicitly in Luma. Native SPI backend with finite result wait, GPIO idle low, per-lot encoding and measured actual clock only. Confirm 1000 RGB encoded buffer 9000 B (plus object and any reset padding); no automatic 3× raw copies in native RMT.
+[IDF S3 caps L281–296](https://github.com/espressif/esp-idf/blob/880a203ae603d08a94d06aa01e0d6761958e5e9e/components/soc/esp32s3/include/soc/soc_caps.h#L281-L296) explicitly SOC_RMT_GROUPS=1. [Private header L80](https://github.com/espressif/esp-idf/blob/880a203ae603d08a94d06aa01e0d6761958e5e9e/components/esp_driver_rmt/src/rmt_private.h#L80) explicitly 2 DMA ping-pong nodes. These confirm §20 calculation. [Official RMT 6.1 docs](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/rmt.html) distinguishes DMA and peripheral block mem_block_symbols semantics and allocation failures. Attempted old HAL path on 6.1.1 returned 404; do not claim source symbol path remained unchanged across migration.
+
+### Reproducible timing sensitivity search (H, no hardware)
+Illustrative engineering design search, **not** measured oscillator tolerance or certified datasheet compliance. Assume requested and realized RMT resolution equal, frequency error ±1%, zero additional jitter, same bit period for 0/1, nominal bit period 1200–1350ns in 25ns increments, legal high and low tick multiples, with V6/V7/2020-V6 Tdata≥1250ns imposed on modern and intersected profiles. For each candidate t, actual pulse spans [t/1.01,t/0.99]. Calculate signed min margin over four pulse lower and upper limits and modern minimum cycle (T/1.01−1250). Maximize minimum margin; ties choose first by total then T0H then T1H ascending. Negative means no feasible candidate in searched grid. Old and old-2020 rows use pulse bounds only; exact additional part-specific requirements still apply. All 12 combinations calculated programmatically from §9/16/19 pulse bounds.
+
+| Profile | Nominal resolution | T0H/T0L ns | T1H/T1L ns | T nominal ns | Worst min margin ns |
+|---|---:|---:|---:|---:|---:|
+| Eski WS2812B | 10 MHz | 400/800 | 800/400 | 1200 | 92.08 |
+| Eski WS2812B | 20 MHz | 400/850 | 800/450 | 1250 | 141.41 |
+| Eski WS2812B | 40 MHz | 400/850 | 800/450 | 1250 | 141.41 |
+| V5/W pulse + V6/V7 min cycle | 10 MHz | 300/1000 | 600/700 | 1300 | -10.10 |
+| V5/W pulse + V6/V7 min cycle | 20 MHz | 350/950 | 650/650 | 1300 | 26.46 |
+| V5/W pulse + V6/V7 min cycle | 40 MHz | 350/950 | 625/675 | 1300 | 26.46 |
+| Eski 2020 | 10 MHz | 300/900 | 900/300 | 1200 | 76.97 |
+| Eski 2020 | 20 MHz | 300/900 | 900/300 | 1200 | 76.97 |
+| Eski 2020 | 40 MHz | 300/900 | 875/325 | 1200 | 76.97 |
+| Eski + V5/W/V6/V7 kesişimi | 10 MHz | 300/1000 | 700/600 | 1300 | -10.10 |
+| Eski + V5/W/V6/V7 kesişimi | 20 MHz | 350/950 | 700/600 | 1300 | -6.06 |
+| Eski + V5/W/V6/V7 kesişimi | 40 MHz | 300/975 | 675/600 | 1275 | -6.06 |
+
+This demonstrates why 10MHz rounding is not universally adequate and why old+modern overlap may fail even at higher tick resolution under the illustrative clock-error allowance. Even positive margin must budget rise/fall, propagation, actual peripheral clock selection, temperature, voltage, ISR stalls and measurement uncertainty. 40MHz candidate availability is not assumed; validate clock source/divider/actual resolution. No common profile exists between old-2020 T1L max420ns and modern min580ns irrespective of tick resolution. Expose explicit profiles and conservative unknown-lot mode (no guaranteed timing compatibility); don't auto-detect revision from RGB data without feedback. Default 350µs reset in modern candidate adds margin but still measure actual low duration. These are design candidates, not approved production timings.
+
+### Research closure: distinct verification gates
+All 20 preceding sections are retained. The research deliverable is now closed as a bounded, source-based architecture study: original 08–17 scope is mapped to framework/RTOS (§5,7,8,18), LED backends (§6,13,15,20,21), memory/FPS (§9,13,16,19,20,21), modularity/state machine (§8,10,11), build/security/licensing (§7,14,15,18,19,20), upstream/competitor review (§3,4,13,14,19), validation plan (§10,17,18,19). Prior open source findings and actual data gaps are distinguished; do not count repeated report revisions as independent experiments. No claim of absolute exhaustive coverage of every historical issue, every LED clone or proprietary implementation. No arbitrary further research cycle is required simply to increase report length.
+ 
+Remaining evidence gates are separate from desk research:
+- Actual product profile and electrical implementation: board/module, flash/PSRAM, available GPIOs, LED lot, max pixels/lane count, target refresh and supply. If user does not have these yet, keep parameterized profiles and label hardware unverified; do not invent inputs.
+- Implementation/build: resolve dependencies from chosen code and SDK, compile actual target, generate SBOM and size/heap results, run host tests, verify security/recovery. Not part of this documentation-only change.
+- Physical validation: comparative scope/HIL/soak and real measurements before promising supported capacity, performance or production reliability. If hardware/tests unavailable, release claims stay unverified. This limitation is not another research task that can be solved with public links.
+- Every source claim remains falsifiable; subsequent upstream versions are separate snapshots, not an obligation to endlessly reopen a closed bounded study. The scope cannot honestly be certified 100% error-free; engineering gates replace that absolute assertion.
+
+This final closure is an evidence-based documentation decision, not a user-approved hardware or software architecture mandate. No other file changed.
