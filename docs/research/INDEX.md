@@ -23,6 +23,15 @@ Tarih: 2026-12-12. Hedef: ESP32 + WS2812B tabanlı Luma projesinin araştırma v
 | [77 — Koşullu nihai tasarım baseline](77-LUMA-MASTER-BLUEPRINT.md) | Koşullu nihai tasarım baseline; kaynak temelli rapor, ürün doğrulaması ayrı |
 | [78–92 — INMP441 I2S DSP](78-92-inmp441-i2s-dsp-audio-reactive.md) | INMP441 I2S DSP; kaynak temelli rapor, ürün doğrulaması ayrı |
 
+## Güncel bağlayıcı tasarım — HW-394 Rev4
+- [HW-394 ana tasarım ve yeniden bütçeleme](HW394_BASELINE.md)
+- [01–92 uyarlama matrisi](HW394_RESEARCH_CROSSWALK.md)
+- [Donanım profili JSON](HW394_PROFILE.json)
+- [4MiB bölümleme taslağı CSV](HW394_PARTITIONS_CANDIDATE.csv)
+- [Statik tasarım denetim kaydı](HW394_DESIGN_CHECKS.md)
+
+Kullanıcı kapsamı: gerçek HW-394 ESP32-D0WD-V3 rev3.1, 4MiB flash, PSRAM bağımlılığı yok, WS2812B yalnız 1D şerit, INMP441 P0 opt-in. S3 ve matrix/2D/3D artık hedef değil. Tarihsel 01–92 raporları kanıt olarak korunur, çelişen önerilerde yeni baseline geçerli. 77 eski sürümü sabit Git commit'te erişilebilir. Tüm hedef/ürün testleri NOT RUN.
+
 ## Sentez kayıtları
 - [Özellik kararları](FEATURE_DECISIONS.md)
 - [Riskler](RISK_REGISTER.md)
