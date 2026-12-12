@@ -828,3 +828,210 @@ This is a set of audio integration proposals, not unilateral modifications to sh
 New defects found: G1 misses colored noise, G2 loses sustained music transients, IOI metrical ambiguity and boundary candidate filtering, FastLED default fmax exceeds candidate Nyquist and high CQ bands degenerate, potential per-context/global cache memory duplication and shared-state race to verify, xLights host allocation-failure path hypothesis, GPIO pin collisions, latency/heap target inconsistencies. Corrected proposals or marked pending with exact tests; no claim of confirmed upstream vulnerabilities. 
 A4: xLights source now accessed, FastLED CQ model and third-party Apache2 license established; exact target build/NNZ and third-party dependency review remain. A6: new Python host experiments performed; do not promote tempo or universal noise gate to production; need normalized feature detector, independently licensed annotated music corpus, real-time MCU benchmark. A10: concrete conflicting GPIO/targets identified, proposed reconciliation; all report lines/external citations not exhaustively audited. A11: Harris Table I and Fitzgerald text examined, latter screenshot access failed; link-by-link validation remains. A1/A2 physical pin/clock and supplier signoff; A3/A5 whole source diff and SDK corner cases; A7/A8/A9 physical tests, safety, native sync protocol and threat model. 
 Prior HEAD f4ad09b283af3e31fb978a3bd723195dbf454125, blob f5e4a2a2f96c4e8a3bc489900945fd5087bfed52. Prior 92493 characters preserved verbatim, append-only. GitHub readback, diff and HEAD verification outside this document; no other file modification. **INCOMPLETE**, remaining actionable research gaps, not just physical validation. 
+
+
+## 20. Altıncı revizyon — çok bantlı onset, native sync ve karşıt testler
+2026-12-12. Durum **INCOMPLETE**. Bu bölümdeki deneyler bu turda Python/NumPy/SciPy ile gerçekten çalıştırıldı. Fiziksel cihaz, üretim firmware, gerçek müzik testi veya FastLED binary benchmark yok. Önceki belge korunur; yeni bulgular çelişen eski önerilere göre önceliklidir.
+
+### 20.1 Çok bantlı onset karşılaştırması
+120 farklı 12 saniyelik sentetik waveform (12 kategori ×10 seed 6100–6109), üç algoritma, 360 detector çalıştırması. Fs24k N512 H256 Hann. B0 §18.3 global log1p magnitude-squared flux + preceding94 frames median/MAD, RMS P20 gate, 100ms refractory. B1 dört bant [60,250,1000,3500,10000]Hz, normalized sum squared magnitude/(N*sum(w²)), log1p(P/1e-8), positive band differences, preceding94 median/MAD, min .35, P20 power ratio3 and min1e-7, per-band150ms/global100ms refractory. B2 adds fast EMA .2 and slow .01 updated before decision, current band power >1.8*max(fast,slow). B1/B2 normalized band feature is half-spectrum without factor2; constants specific to this definition, not absolute SPL.
+Truth16 synthetic events per rhythmic clip, one-to-one nearest match within ±50ms, timestamp frame end. No musical truth on environment cases; amplitude changes are physical transients but not intended musical accent. Clip hard-clipped ±1; no calibrated mic overload model. Motor synthetic 100/200Hz tones with fade, not real fan recording.
+| Category (10 clips) | B0 TP/FP/FN; F1; p95 signed delay ms | B1 same | B2 same |
+|---|---|---|---|
+|silence|0/0/0; N/A; —|0/0/0; N/A; —|0/0/0; N/A; —|
+|stationary white noise|0/0/0; N/A; —|0/549/0; 0; —|0/368/0; 0; —|
+|white step|0/60/0; 0; —|0/575/0; 0; —|0/381/0; 0; —|
+|colored step|0/60/0; 0; —|0/584/0; 0; —|0/388/0; 0; —|
+|colored ramp|0/34/0; 0; —|0/637/0; 0; —|0/407/0; 0; —|
+|motor proxy|0/8/0; 0; —|0/220/0; 0; —|0/132/0; 0; —|
+|gain step|0/60/0; 0; —|0/533/0; 0; —|0/345/0; 0; —|
+|bass|160/0/0; 1; 13.33|136/432/24; .374; 12.00|160/28/0; .920; 13.33|
+|continuous tone bed+pulses|160/0/0; 1; 12.00|143/417/17; .397; 13.20|160/26/0; .925; 14.67|
+|long cymbal proxy|136/50/24; .786; 18.67|159/475/1; .401; 14.67|160/33/0; .907; 18.67|
+|clipped pulses|160/0/0; 1; 10.67|144/430/16; .392; 17.13|160/28/0; .920; 14.67|
+|music start proxy|160/0/0; 1; 12.00|142/422/18; .392; 13.33|160/28/0; .920; 14.67|
+Precision=TP/(TP+FP), recall=TP/(TP+FN), F1=2TP/(2TP+FP+FN); undefined denominators N/A. Long cymbal B0 precision73.12%, recall85%, B2 precision82.90%, recall100%; stationary noise B2 368/120s=184 false/min, unacceptable. Delay percentiles signed timestamp errors, not acoustic or end-to-end latency.
+**Reject B1/B2**: band-level multiple testing, low thresholds and adaptive random band power cause massive false positives; EMA gate insufficient. B0 reference only, six false/clip steps and long cymbal FP remain. Do not optimize F1 only on pulse categories. Next candidate: normalized robust aggregate with calibrated noise-only tail distribution and quiet/transition state. Calm render governor distinct from detector, preserves diagnostic events; not implemented/tested this round. Avoid unproductive tuning without real data.
+Reproducible research Python (same executable logic):
+```python
+import numpy as np
+from scipy.signal import lfilter
+fs=24000;n=512;h=256;w=np.hanning(n+1)[:-1];fr=fs/h
+edges=[60,250,1000,3500,10000];bins=np.fft.rfftfreq(n,1/fs)
+def detect(x):
+ a=np.lib.stride_tricks.sliding_window_view(x,n)[::h];p=abs(np.fft.rfft(a*w))**2
+ rms=np.sqrt(np.mean(a*a,axis=1));flux=np.r_[0,np.maximum(np.diff(np.log1p(p),axis=0),0).sum(1)]
+ bands=np.stack([p[:,(bins>=lo)&(bins<hi)].sum(1)/(w@w*n) for lo,hi in zip(edges,edges[1:])],axis=1)
+ log=np.log1p(bands/1e-8);v=np.vstack([np.zeros(4),np.maximum(np.diff(log,axis=0),0)])
+ hist=np.lib.stride_tricks.sliding_window_view(flux,94)[:-1];med=np.median(hist,1);mad=np.median(abs(hist-med[:,None]),1)
+ floor=np.quantile(np.lib.stride_tricks.sliding_window_view(rms,94)[:-1],.2,axis=1)
+ base=(flux[94:]>np.maximum(1,med+6*1.4826*mad))&(rms[94:]>np.maximum(.008,1.8*floor))
+ vh=np.lib.stride_tricks.sliding_window_view(v,94,axis=0)[:-1];vm=np.median(vh,2);vd=np.median(abs(vh-vm[:,:,None]),2)
+ bh=np.lib.stride_tricks.sliding_window_view(bands,94,axis=0)[:-1];bf=np.quantile(bh,.2,axis=2)
+ cand=(v[94:]>np.maximum(.35,vm+6*1.4826*vd))&(bands[94:]>np.maximum(1e-7,3*bf))
+ result=[]
+ for mode in range(3):
+  last=-1000;lastb=np.full(4,-1000);hits=[];fast=bands[0].copy();slow=fast.copy()
+  for i in range(94,len(flux)):
+   fast=.8*fast+.2*bands[i];slow=.99*slow+.01*bands[i]
+   if mode==0:fire=base[i-94]
+   else:
+    cb=cand[i-94]&(i-lastb>=round(.15*fr))
+    if mode==2:cb &= bands[i]>1.8*np.maximum(fast,slow)
+    fire=cb.any()
+   if fire and i-last>=round(.1*fr):
+    hits.append(i);last=i
+    if mode:lastb[cb]=i
+  result.append((np.asarray(hits)*h+n)/fs)
+ return result
+def match(hits,truth):
+ pairs=sorted((abs(a-b),i,j,b-a) for i,a in enumerate(truth) for j,b in enumerate(hits) if abs(a-b)<=.05)
+ ua=set();ub=set();delays=[]
+ for _,i,j,d in pairs:
+  if i not in ua and j not in ub:ua.add(i);ub.add(j);delays.append(d*1000)
+ return len(ua),len(hits)-len(ub),len(truth)-len(ua),delays
+T=np.arange(fs*12)/fs;truth=np.arange(2,10,.5);out={}
+for seed in range(6100,6110):
+ rng=np.random.default_rng(seed);z=rng.normal(size=len(T));c=lfilter([1],[1,-.85],z);c/=c.std();bed=.025*np.sin(2*np.pi*440*T)
+ cases={'silence':(np.zeros(len(T)),[]),'noise':(.025*z,[]),'white_step':(np.where(T<6,.003,.03)*z,[]),'colored_step':(np.where(T<6,.003,.03)*c,[]),'ramp':((.003+.027*np.clip((T-5)/2,0,1))*c,[]),'motor':(.003*z+np.clip((T-5)/.2,0,1)*(.04*np.sin(2*np.pi*100*T)+.015*np.sin(2*np.pi*200*T)),[]),'gain_step':(np.where(T<6,1,5)*(.003*z+bed),[]),'bass':(.003*z.copy(),truth),'bed':(.003*z+bed,truth),'cymbal':(.003*z.copy(),truth),'clip':(.003*z.copy(),truth),'music_start':(.003*z.copy(),truth)}
+ for t in truth:
+  i=round(t*fs);u=np.arange(1200)/fs;pulse=.3*np.sin(2*np.pi*100*u)*np.exp(-u/.012);noise=.15*rng.normal(size=len(u))*np.exp(-u/.02)
+  for key,v in [('bass',pulse),('bed',pulse+noise),('clip',pulse*8+noise*8),('music_start',pulse+noise)]:cases[key][0][i:i+len(u)]+=v
+  u=np.arange(12000)/fs;cases['cymbal'][0][i:i+len(u)]+=.15*rng.normal(size=len(u))*np.exp(-u/.18)
+ cases['clip']=(np.clip(cases['clip'][0],-1,1),truth)
+ cases['music_start'][0][:]+=bed*(T>=2)
+ for k,(x,ref) in cases.items():
+  for mode,hits in enumerate(detect(x)):
+   tp,fp,fn,d=match(hits,ref);v=out.setdefault((k,mode),[0,0,0,[]]);v[0]+=tp;v[1]+=fp;v[2]+=fn;v[3]+=d
+for k in cases:
+ print(k,[(v[:3],round(2*v[0]/(2*v[0]+v[1]+v[2]),3) if 2*v[0]+v[1]+v[2] else None,round(float(np.percentile(v[3],95)),2) if v[3] else None) for v in [out[k,i] for i in range(3)]])
+```
+
+### 20.2 Real music datasets and tempo decision
+Official [Groove MIDI](https://magenta.tensorflow.org/datasets/groove) and [Expanded Groove MIDI](https://magenta.tensorflow.org/datasets/e-gmd) CC BY 4.0 human drum performances with MIDI-aligned data, useful actual percussion reference. MIDI drum onsets not equal musical beat truth; use session/drummer-separated held-out split. [GiantSteps tempo](https://github.com/GiantSteps/giantsteps-tempo-dataset) 664 previews and annotations; [mirdata loader](https://github.com/mir-dataset-loaders/mirdata/blob/master/mirdata/datasets/giantsteps_tempo.py) warns audio unavailable; [new annotations](https://zenodo.org/records/3553625) separate audio rights. [Ballroom annotations](https://github.com/CPJKU/BallroomAnnotations) 698 files cited, audio rights separate. [IDMT-SMT-Drums](https://www.idmt.fraunhofer.de/en/publications/datasets/drums.html) additional candidate, verify dataset terms. [Beat This spectrograms](https://zenodo.org/records/13922116) feature-only alternative, cannot validate PCM input chain. [mshoxxDB](https://zenodo.org/records/15881577) CC BY-NC-SA 4.0, not presumed commercial permission.
+Actual attempt curl -IL --max-time 5 https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip returned curl (6) Could not resolve host storage.googleapis.com. MIDI-only URL access test, not successful audio download. No real audio or annotations obtained; no real music benchmark or confidence/phase-tracker experiment in this revision. Prior §19 periodicity-only estimates retained. Defer automatic musical BPM until held-out audio+metrical truth available. Evaluate precision/coverage, calibrated probability only if meaningful, strict vs alternate metrical accuracy separately, CML/AML continuity, onset precision/recall/F1; split before tuning.
+
+### 20.3 FastLED CQ numerical proxy and precision
+[fft_precision.h](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/third_party/cq_kernel/fft_precision.h) blob 21a420b4517fe645cb7f40ca8de9877c4de8494e: default FIXED16, float/double configurable; FIXED16 uses double internal math macros. Previous threshold5000 Q15-specific, float mode requires audit. Source _mag r*r+i*i in native promoted arithmetic: both components -32768 imply 2147483648 > INT32_MAX2147483647 (calculated); reachability not established, no confirmed upstream defect. Widen intermediate or safe magnitude. Fixed scaling cast/truncation/saturation and sparse accumulator need actual UBSan build.
+Executed mathematical proxy, NOT actual KissFFT fixed-point transform, FastLED binary or measured host heap: centered Hamming/cosine kernel, NumPy rfft*32767/k, threshold5000. B16,N512,fmin30.
+| Fs | Fmax | nnz by band | total | structural Q15 kernel payload (8B entry/header) |
+|---:|---:|---|---:|---:|
+|24000|10000|2,3,4,5,7,11,16,23,33,50,75,107,175,0,0,257|768|6272B|
+|24000|14080|2,3,4,6,8,12,18,26,40,62,94,142,191,0,257,257|1122|9104B|
+|44100|14080|2,2,3,5,7,11,16,23,35,56,85,135,257,0,257,257|1151|9336B|
+Proxy shows potential degenerate/zero/dense kernels. Counts NOT actual NNZ; no final allocation budget. Integer scaling/rounding and cos phase affect actual. Earlier conservative bounds until instrumented build.
+```python
+import numpy as np
+N=512;B=16
+for fs,hi in [(24000,10000),(24000,14080),(44100,14080)]:
+ s=[]
+ for v in np.geomspace(30,hi,B):
+  k=int(N*30/v);a=np.zeros(N);start=(N-k)//2
+  a[start:start+k]=np.hamming(k);a*=np.cos(2*np.pi*v/fs*(np.arange(N)-N//2))
+  z=np.fft.rfft(a)*32767/k;s.append(int(np.sum(abs(z)>5000)))
+ print(fs,hi,s,sum(s),8*B+8*sum(s))
+```
+Actual host memory profiling not performed. §19.3 decimation and cache findings preserved, not remeasured. Target tests precision modes, allocation failure, thread ownership, alias sweep. ESP-DSP baseline remains.
+
+### 20.4 Native audio sync reference — not approved wire format
+Big endian, exact body80 + HMAC-SHA256 truncated16. No PCM/encryption; authenticated metadata still observable.
+| Offset | Bytes | Field |
+|---:|---:|---|
+|0|4|magic LUMA|
+|4|1|version1|
+|5|1|flags 0 invalid,1 active,2 muted|
+|6|2|length96|
+|8|8|device ID|
+|16|8|session epoch|
+|24|8|seq (never wrap in session)|
+|32|8|sender sample timestamp µs (mapped clock assumed)|
+|40|8|onset event ID|
+|48|16|bands|
+|64|2|RMS quantized|
+|66|2|peak quantized|
+|68|2|tempo centi-BPM,0 absent|
+|70|2|confidence permille|
+|72|8|reserved zero|
+|80|16|HMAC tag|
+[RFC2104](https://datatracker.ietf.org/doc/html/rfc2104), [RFC8085](https://www.rfc-editor.org/info/rfc8085/), [RFC1982](https://datatracker.ietf.org/doc/html/rfc1982.html) reference; prototype uses u64 strictly increasing and session reset before wrap. Random per-session keys via authenticated control plane, constant-time compare, fixed-size/rate cap before HMAC, group shared key not member-specific identity. HMAC not confidentiality; reviewed DTLS/AEAD alternative.
+Executed Python 21 assertions including 768 individual single-bit mutations rejected; malformed length, wrong device/epoch, duplicate/old seq, stale/future bounds, invalid flags/tempo/confidence/reserved, onset dedup, mute/expiry and state preservation. Test-only key bytes0..31. Mapped clocks assumed identical, no actual provisioning. Golden seq1,t100000,event1:
+4c554d4101010060000000000000002a0000000000000007000000000000000100000000000186a00000000000000001000102030405060708090a0b0c0d0e0f03e807d0000000000000000000000000d1d0ae133efdede45b66c1bf5fc55c46
+```python
+import struct,hmac,random
+F=struct.Struct('!4sBBHQQQQQ16sHHHH8s');KEY=bytes(range(32));EPOCH=7;DEVICE=42
+assert F.size==80
+def packet(seq,t,event=0,flags=1,epoch=EPOCH,device=DEVICE,bpm=0,conf=0,reserved=bytes(8)):
+ b=F.pack(b'LUMA',1,flags,96,device,epoch,seq,t,event,bytes(range(16)),1000,2000,bpm,conf,reserved)
+ return b+hmac.digest(KEY,b,'sha256')[:16]
+class Receiver:
+ def __init__(self):self.seq=-1;self.t=-1;self.event=0;self.last=None;self.active=False;self.fired=0
+ def accept(self,p,now):
+  if len(p)!=96 or not hmac.compare_digest(hmac.digest(KEY,p[:80],'sha256')[:16],p[80:]):return False
+  magic,ver,flags,length,dev,epoch,seq,t,event,bands,rms,peak,bpm,conf,res=F.unpack(p[:80])
+  if (magic,ver,length,dev,epoch,res)!=(b'LUMA',1,96,DEVICE,EPOCH,bytes(8)):return False
+  if flags not in (0,1,2) or bpm>18000 or (bpm and bpm<6000) or (not bpm and conf) or conf>1000:return False
+  if seq<=self.seq or t<self.t or not -10000<=now-t<=250000 or event<self.event:return False
+  self.seq=seq;self.t=t;self.last=t;self.active=flags==1
+  if self.active and event>self.event:self.fired+=1
+  self.event=event
+  return True
+ def valid(self,now):return self.active and self.last is not None and 0<=now-self.last<=250000
+r=Receiver();checks=[]
+def ck(name,x):checks.append((name,bool(x)));assert x,name
+p=packet(1,100000,1)
+ck('valid',r.accept(p,110000));ck('duplicate',not r.accept(p,110001))
+ck('older',not r.accept(packet(0,100000),110001))
+ck('wrong epoch',not r.accept(packet(2,120000,epoch=8),130000))
+ck('wrong device',not r.accept(packet(2,120000,device=43),130000))
+ck('future',not r.accept(packet(2,150000),130000))
+ck('stale',not r.accept(packet(2,120000),400000))
+ck('timestamp regression',not r.accept(packet(2,90000,1),110000))
+ck('event regression',not r.accept(packet(2,120000,0),130000))
+ck('bad flags',not r.accept(packet(2,120000,1,flags=3),130000))
+ck('invalid bpm',not r.accept(packet(2,120000,1,bpm=18100),130000))
+ck('confidence without bpm',not r.accept(packet(2,120000,1,conf=1),130000))
+ck('reserved',not r.accept(packet(2,120000,1,reserved=b'12345678'),130000))
+ck('repeat event accepted no repeat flash',r.accept(packet(2,120000,1),130000) and r.fired==1)
+ck('mute',r.accept(packet(3,140000,2,flags=2),150000) and not r.valid(150000))
+ck('muted event not replayed',r.accept(packet(4,160000,2),170000) and r.fired==1)
+ck('expiry',not r.valid(410001));ck('malformed length',not r.accept(p[:-1],110000))
+ck('rejections no state mutation',r.seq==4)
+p=packet(5,180000,3);count=0
+for i in range(96*8):
+ q=bytearray(p);q[i//8]^=1<<(i%8);count+=not r.accept(q,190000)
+ck('all single bit mutations',count==768 and r.seq==4)
+ck('valid after attacks',r.accept(p,190000) and r.fired==2)
+print(len(checks),count,packet(1,100000,1).hex())
+```
+**Three actual counterexamples disprove safety despite green checks**:
+```python
+r=Receiver()
+print(r.accept(packet(99,1000000,55),1010000),r.fired) # True,1: old event ID in fresh packet can trigger on join
+print(r.accept(packet(100,1020000,56),1011000),r.valid(1011000),r.fired) # True,False,2: future event fired prematurely
+print(Receiver().accept(packet(1,100000,1),110000)) # True: restart with reused session/key allows replay
+```
+Reject release protocol. Fix: explicit event timestamp (reserved8 in NEW version, not silently changing v1 semantics); first snapshot seeds watermark without flash; independent event expiry; future events queue only after authenticated mapping and deadline; clear on mute/fault/epoch; receiver restart fresh authenticated challenge/session key and epoch negotiation, old packets cannot authorize reset; sender reboot new epoch. Enforce muted/invalid semantic coherence and rate/auth budget. These are proposed, not tested fixes. Tests not cryptographic security proof.
+50pps×96×8=38.4kbps payload, +28B IPv4 UDP overhead=49.6kbps/unicast, 4 peers198.4kbps IP aggregate excluding Wi-Fi airtime. Sim: independent Bernoulli loss, two peers,10000 samples/loss level, random.Random(6200), delay max(0,Gaussian(12,8)+70ms with .02 probability). Perfect clocks/render/no CPU. Both peers same sample on time:
+| loss |20ms|40ms|80ms|
+|---:|---:|---:|---:|
+|0|6724|9598|9757|
+|.05|6182|8686|8837|
+|.10|5534|7764|7899|
+```python
+for loss in [0,.05,.10]:
+ rng=random.Random(6200);N=10000
+ delays=[[None if rng.random()<loss else max(0,rng.gauss(12,8)+(70 if rng.random()<.02 else 0)) for _ in range(N)] for _ in range(2)]
+ for buf in [20,40,80]:
+  both=sum(a is not None and b is not None and a<=buf and b<=buf for a,b in zip(*delays))
+  total=sum(d is not None and d<=buf for peer in delays for d in peer)
+  print(loss,buf,both,total)
+```
+Individual timely packets per20000:0% loss16423/19597/19756;5%15727/18640/18801;10%14836/17618/17772. Larger buffer cannot recover lost packets. Not actual device skew or sockets. Need drift/asymmetric delays, burst loss, queue overflow, scheduler and replay with actual receiver; no guaranteed20ms skew.
+
+### 20.5 New pinned WLED/SDK source evidence
+- [WLED main audio_source.h L257–282](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/usermods/audioreactive_v1/audio_source.h#L257-L282), blob 027bf61328ddcb954a83b37f9ffb93864a1b2820: sequential WS then SD short-circuit, SCK/MCLK allocated separately, early returns without rollback in local branches. Confirms partial-acquisition pattern, not whole caller lifecycle or every build failure. [Stable L247–306](https://github.com/wled/WLED/blob/v16.0.1/usermods/audioreactive/audio_source.h#L247-L306), blob 5afb83bd3ac7de569720525c6f5a38d7652a113c: MCLK allocation, driver install, uninstall on set_pin/set_clk failure, not full pin cleanup in excerpt. Luma transactional reverse release, driver stop/deinit before pin release, report failures. Full main diff/runtime reproduction open.
+- [ESP-IDF v5.5.1 i2s_common.c L1349–1387](https://github.com/espressif/esp-idf/blob/v5.5.1/components/esp_driver_i2s/i2s_common.c#L1349-L1387) blob 05637081d08e09cf0f0be306c4d4e8a61c6c5fb2. **Important correction** timeout_ms used for semaphore and AGAIN for each queue receive, not one absolute whole-call deadline. Partial bytes possible; state change may exit loop. Prior §2 20ms is not guaranteed wall limit. Aligned small block, sole RX owner, external deadline, check short reads/status, no busy retry. Strict deadline avoid multiple descriptor waits or use notification + nonblocking/bounded remaining budget; actual SDK/stop behavior and RTOS tick quantization test. Rate tuning API follows L1388+, no blind mic clock changes.
+- xLights additional source not fetched; §19.4 remains. Full source diff/dependency checks open.
+
+### 20.6 Repository and remaining gates
+Start HEAD 3a46543b1f52ad7aabbf5614f79454604b7ae151, blob 32bf2268330f8a041977774718d3abcb0c3736ee, 120038 chars. Directory unchanged; 68–77 absent. No new full re-read of all 13 reports; §19.6 latest targeted cross-check. New network model follows leader epoch/seq/expiry principle but not approved; safety veto always outranks audio. A6: reject both new detectors, no real music or MCU; A9: reference and simulation executed, 3 critical counterexamples; A3/A5: pin and timeout semantics reviewed, full diff open; A4: CQ proxy only, actual build memory/runtime open; A11: dataset/RFC sources checked, exhaustive link audit open; A10: directory checked, full cross-audit open. A1/A2/A7/A8 physical/supply unchanged. **INCOMPLETE** due actionable source/protocol/detector gaps. Next prioritize sync counterexamples and detector acceptance; explicitly defer unnecessary advanced features instead of endless tuning. Independent external reviewer/hardware required separately. No production firmware/flash. Prior content preserved; only assigned file changed.
