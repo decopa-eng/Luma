@@ -93,3 +93,7 @@ Input main `d6d2bfa3a5e806b286452d76dfb66a5087995b71`; actual F/A/R table text f
 ```
 
 [Plan](../planning/MASTER_WORK_PLAN.md) / [progress](../planning/PROGRESS.md) / [blockers](../planning/BLOCKERS.md). No release or physical test authorized by this ledger.
+
+
+## EV-ENV-001 — Initial environment inventory
+Input main `788281d82736f1366e82716bc2c2ded674fb725a`. 2026-12-13 execution container: `command -v` for git/node/python3/cmake/ninja/g++/clang++/idf.py/xtensa-esp32-elf-g++/riscv32-esp-elf-g++; git 2.47.3, Node 22.16.0, CMake 3.31.6, G++ 14.2.0. Host executables present; SDK and cross compilers not found on PATH. `timeout 8 git ls-remote https://github.com/decopa-eng/Luma.git refs/heads/main` failed (DNS resolution); GitHub connector fetched pinned files successfully. Inventory PASS for observed host access, direct Git network FAIL, SDK qualification and both target builds NOT RUN. No physical operation or license/release authorization. Artifact hash not captured; partial readiness evidence only.

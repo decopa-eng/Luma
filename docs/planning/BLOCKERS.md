@@ -6,7 +6,7 @@ Plan kaydı engelleri kapatmaz. Risk asıl kaydı [R01–38](../research/RISK_RE
 
 | ID | Açık engel | Etkilenen iş/gate | Gerekli çözüm / sahibi | Bağımsız yapılabilir iş |
 |---|---|---|---|---|
-| B01 | Üretim kodu ve gerçek build başlangıç yetkisi | WP02–13 | Kullanıcı açık yetki; bu plan onayı değil | WP01 plan/ortam envanteri |
+| B01 | CLOSED — başlangıç geliştirme/build yetkisi | WP02–13 | 2026-12-13 açık kullanıcı talimatı; kapsam ve kalite kapıları korunur | Yetkili host/build çalışmaları |
 | B02 | SDK/toolchain/component lock ve gerçek araç erişimi | WP02/03, T01–08 | Geliştirme ortamı ve kaynak/hash/ABI gerçek build | Contract ve fixture tasarımı |
 | B03 | DEV-02 fiziksel kart/pin/order code ve yedek | WP05, A01/A29/A30 | Cihaz bazlı pasif kimlik, foto/pin, iki 4MiB backup ve hash | Fail-closed host profil |
 | B04 | DEV-01 bildirilen çift yedek gerçek dosya/restore doğrulaması | WP05, A29 | Yerel manifest, ayrı yetkili restore; bildirilen SHA eşitliği dosya doğrulaması değil | Host recovery model |
@@ -21,4 +21,8 @@ Plan kaydı engelleri kapatmaz. Risk asıl kaydı [R01–38](../research/RISK_RE
 | B13 | Support lifetime, release channel, vulnerability policy | WP16/13 | Hak sahibi kararı public release öncesi | Politika taslağı |
 | B14 | Eski belge senkronizasyonları | WP01 | SDK aday ve F21/HA aralığı bu plan commit'inde güncellenir; diğer çelişkiler kanıtla açılır | Plan denetimi |
 
-B14 yalnız burada belirtilen iki metin senkronizasyonu için plan commit'iyle çözülmesi beklenen kalemdir; uzak içerik doğrulaması gerekir. Diğer bütün engeller OPEN; fiziksel doğrulama yoksa HIL/ürün kapıları NOT RUN. İstek üzerine tekrar tekrar kullanıcıdan erişemeyeceği laboratuvar talep edilmez; bağımsız yetkili iş sürdürülür.
+B14 yalnız burada belirtilen iki metin senkronizasyonu için plan commit'iyle çözülmesi beklenen kalemdir; uzak içerik doğrulaması gerekir. B01 hariç diğer engeller OPEN; fiziksel doğrulama yoksa HIL/ürün kapıları NOT RUN. İstek üzerine tekrar tekrar kullanıcıdan erişemeyeceği laboratuvar talep edilmez; bağımsız yetkili iş sürdürülür.
+
+
+## 2026-12-13 execution authorization
+Owner explicitly authorized production source development, accessible builds, tests and scoped GitHub changes under the existing work plan. B01 authorization resolved; no flash/erase/eFuse, provisioning, energization, license selection, spending, scope change or release authorization. Existing quality and dependency gates unchanged. WP01.07 remains in progress; see EV-ENV-001. Historical planning-only statements describe the initial plan, not the current authorization.

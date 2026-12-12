@@ -7,20 +7,20 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | Paket | İş durumu | Uygulama | Hedef/ürün yeterliliği | Not |
 |---|---|---|---|---|
 | WP01 | IN_PROGRESS | Plan kayıtları teslim; kalan hazırlık açık | NOT RUN | G1 kapısı açık |
-| WP02 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP03 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP04 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
+| WP02 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP03 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP04 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
 | WP05 | BACKLOG | NOT STARTED | NOT RUN | Kart/izin/araç koşulları |
-| WP06 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP07 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP08 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP09 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP10 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP11 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP12 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP13 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP14 | DEFERRED | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
-| WP15 | DEFERRED | NOT STARTED | NOT RUN | Ön koşullar ve yetki bekler |
+| WP06 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP07 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP08 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP09 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP10 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP11 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP12 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP13 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP14 | DEFERRED | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP15 | DEFERRED | NOT STARTED | NOT RUN | Ön koşullar bekler |
 | WP16 | BACKLOG | NOT STARTED | NOT RUN | WP01 ile başlayan sürekli yönetişim |
 
 ## Tamamlanan planlama alt görevleri (belge kapsamı)
@@ -32,7 +32,7 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | WP01.04 | DONE | [İş paketleri](WORK_PACKAGES.md) / [machine plan](work-packages.json) |
 | WP01.05 | DONE (plan yapısı) | [İzlenebilirlik](TRACEABILITY_MATRIX.md), yapısal test; uzman test applicability daha sonra |
 | WP01.06 | IN_PROGRESS | [Engeller](BLOCKERS.md), teknik kararların çözümü açık |
-| WP01.07 | BACKLOG | Gerçek ortam/araç yeterliliği ölçülmedi |
+| WP01.07 | IN_PROGRESS | EV-ENV-001: host araçları ve GitHub connector erişimi doğrulandı; SDK ve doğrudan Git ağ erişimi açık |
 | WP01.08 | BACKLOG | Hak sahibi lisans/provenance kararı |
 | WP01.09 | BACKLOG | Var olan tehdit modeli yeniden uygulanabilir kapsamda gözden geçirilecek |
 | WP01.10 | DONE (şablon) | [Evidence index](../validation/EVIDENCE_INDEX.md) |
@@ -43,3 +43,7 @@ Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum
 
 ## Güncelleme biçimi
 Görev ID / iş durumu / uygulama durumu / test sonucu ve evidence ID / girdi HEAD ve değişiklik commit / engel ID / sonraki hazır görev. Değişiklikler aynı yetkili commit/PR ile ilgili sözleşme/test/risk/index kayıtlarına bağlanır. Birden fazla sohbet aynı paket üzerinde çalışıyorsa görev sahipliği/branch notunu koordine et; stale update yok.
+
+
+## 2026-12-13 execution authorization
+Owner explicitly authorized production source development, accessible builds, tests and scoped GitHub changes under the existing work plan. B01 authorization resolved; no flash/erase/eFuse, provisioning, energization, license selection, spending, scope change or release authorization. Existing quality and dependency gates unchanged. WP01.07 remains in progress; see EV-ENV-001. Historical planning-only statements describe the initial plan, not the current authorization.
