@@ -44,7 +44,7 @@ Dosyalar GitHub'dan yeniden çekildi; yukarıdaki SHA'lar blob kimlikleridir, co
 
 ## 3. WLED sabit kaynak, sorunlar ve ihtiyaçlar
 
-Baseline: [v16.0.1 commit 29b389df1c1aaec6ff53aea742d17063b985906c](https://github.com/wled/WLED/commit/29b389df1c1aaec6ff53aea742d17063b985906c), commit zamanı 2026-06-30. Release tarihi ile commit tarihi aynı kabul edilmez. Arşiv EUPL-1.2 bildirir; dağıtım öncesi [LICENSE](https://github.com/wled/WLED/tree/29b389df1c1aaec6ff53aea742d17063b985906c) ve bundled bağımlılık lisansları kontrol edilmeli. WLED'in tüm özelliklerini taşımak gerekmiyor.
+Baseline: [v16.0.1 commit 29b389df1c1aaec6ff53aea742d17063b985906c](https://github.com/wled/WLED/commit/29b389df1c1aaec6ff53aea742d17063b985906c), commit zamanı 2026-06-30. [Release kaydı](https://github.com/wled/WLED/releases/tag/v16.0.1) 2026-07-07 18:19:48 UTC yayınını doğruluyor; commit tarihi ayrıdır. GitHub repo metadata EUPL-1.2 doğruladı; dağıtım öncesi [LICENSE](https://github.com/wled/WLED/tree/29b389df1c1aaec6ff53aea742d17063b985906c) ve bundled bağımlılık lisansları kontrol edilmeli. WLED'in tüm özelliklerini taşımak gerekmiyor.
 
 K: [loop 41–247](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/wled.cpp#L41-L247) usermod, playlist, preset ve strip.service() sıralamasını gösterir; [1318–1390](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/FX_fcn.cpp#L1318-L1390) segment yürütme, transition, show. Luma için bounded user callbacks, render deadline ve network ayrımı; WLED'in driver abstraction, stable feature discovery, segment mapping fikirleri korunmalı. Kod kopyalama kararı ayrı lisans ADR'si.
 
@@ -56,12 +56,24 @@ Aşağıdaki örnekler GitHub issue sorgusundan alınmıştır. Açık/kapalı b
 | [5358](https://github.com/wled/WLED/issues/5358) 2026-02-07 açık | ESP32-WROOM, 30 WS2813, GPIO33; I2S 3-step yaklaşık 417 ns T0H, RMT alternatifleri çalışmış | Bildirilen karşılaştırma, gerçek LED revizyonu teyitsiz | Chip-specific timing profili; scope ile T0H/T1H/reset |
 | [5924](https://github.com/wled/WLED/issues/5924) 2026-10-21 açık | ESP32 Dig-Quad Ethernet, 16.0.0/16.0.1, 60 s preset UDP sync; bildirilen heap düşüşü ve reboot | Leak mekanizması doğrulanmadı | Per-event heap delta, bounded TX queue, 72 h sync soak |
 | [4779](https://github.com/wled/WLED/issues/4779) 2025-07-17 açık | ESP32/S3, 32×32+ 2D, 1D FX, Aurora→Android, büyük segmentte crash | Hata raporu, kesin kök neden yok | Geometry invariant, allocation failure ve transition stress |
-| [6023](https://github.com/wled/WLED/issues/6023) 2026-12-02, kapalı 12-03 | ESP32 varyantlarında realloc fallback | [kaynak](https://github.com/wled/WLED/blob/0e1f77a899d7fb02166418708e065ea94afb8c4e/wled00/util.cpp#L893-L919) d_realloc_malloc satır 895–898: realloc sonrası validate ve eski ptr free görülüyor; successful move + validation reject halinde eski ptr invalid olabilir. p_ yolu aynı snapshot'ta farklı; aynı hatayı otomatik varsayma. Fix commit doğrulanmadı | Başarı sonrası eski pointer kullanılmaz; fault injection ve sanitizer |
+| [6023](https://github.com/wled/WLED/issues/6023) 2026-12-02, kapalı 12-03 | ESP32 varyantlarında realloc fallback | [kaynak](https://github.com/wled/WLED/blob/0e1f77a899d7fb02166418708e065ea94afb8c4e/wled00/util.cpp#L893-L919) d_realloc_malloc satır 895–898: realloc sonrası validate ve eski ptr free görülüyor; successful move + validation reject halinde eski ptr invalid olabilir. p_ yolu aynı snapshot'ta farklı; aynı hatayı otomatik varsayma. Fix [PR 6024](https://github.com/wled/WLED/pull/6024) ve merge bee516b220d0f948a0c719dbe9e2a77d9e7aed38 ile doğrulandı | Başarı sonrası eski pointer kullanılmaz; fault injection ve sanitizer |
 | [5570](https://github.com/wled/WLED/issues/5570) 2026-05-05 açık | 16.0.0 TM1814, PSU ile erişim yok, USB ile erişim; 0.15.5 çalışmış | Elektrik/firmware ayrımı yapılmadan kök neden bilinmiyor | Brownout, rail ve reset reason birlikte ölç |
 | [5931](https://github.com/wled/WLED/issues/5931) 2026-10-23 açık | ESP8266 50 WS2812B, audio, buffer RAM hatası | Luma hedefi değil, leak/fragmentation hipotezi | Fallback, heap watermark, uzun süreli audio testi |
 | [5211](https://github.com/wled/WLED/issues/5211) 2025-12-19 açık | iki SM16825 portu, save sonrası flicker | Chip-specific, nedensellik belirsiz | Atomic reconfigure, port ownership |
 
-PR kapsamı: arşivdeki release ve upstream değişiklikleri işaret eder; bu turdaki PR sorgusu issue sonuçları döndürdü. Bu nedenle PR numarası, merge SHA, fix sürümü uydurulmadı. Forum/Reddit kullanıcı görüşleri ayrı düşük kanıt sınıfı olmalı; doğrudan thread örnekleri bu turda doğrulanmadı. Sonraki audit: her issue için linked PR/timeline, diff, release ancestry ve regression test; closed durumunu fixed ile eşitleme.
+### PR ve fix doğrulaması (12 Aralık 2026)
+
+| PR | Tarih/durum ve merge | Kanıt ve Luma etkisi |
+|---|---|---|
+| [6024](https://github.com/wled/WLED/pull/6024/files) | 2026-12-03 main merged [bee516b](https://github.com/wled/WLED/commit/bee516b220d0f948a0c719dbe9e2a77d9e7aed38) | #6023 timeline ve diff doğrulandı; d_realloc_malloc reallocOK bilgisini validation öncesinde kaydediyor, old ptr ancak realloc failure durumunda free; iki fonksiyonda size=0 ayrı. Test: move/in-place/fail/zero/min-heap reject. Stable v16.0.1'den sonraki merge. |
+| [5704](https://github.com/wled/WLED/pull/5704) | 2026-11-03 main merged [c827698](https://github.com/wled/WLED/commit/c82769893143b488cbd1f6f12abc13c454f08645) | Changed-files listesi yeni WLEDpixelBus ve RmtHiDriver, bus_wrapper/config, FX, settings değişikliklerini doğruluyor; PR açıklaması paralel ping-pong DMA, ayarlanabilir timing ve bazı durumlarda %30 FPS artışı iddia ediyor (I, bağımsız ölçüm değil). Stable NeoPixelBus mimarisi güncel main için otomatik geçerli değil. Luma: ikinci benchmark baseline olarak bu merge ve sonraki sabit main snapshot, timing profile, bounded DMA staging. |
+| [5631](https://github.com/wled/WLED/pull/5631/files) | 2026-05-20 main merged [2d3c8c9](https://github.com/wled/WLED/commit/2d3c8c9920bf97c8545fbee560a6d59c44d3cfe2) | Diff: BFRALLOC_ENFORCE_PSRAM doğrudan SPIRAM-only malloc yerine p_malloc fallback; issue #5629 bağlantısı PR'da. Luma: strict DMA capability ile preferred PSRAM ayrı API; fallback internal reserve tüketimini sınırla. |
+| [5691](https://github.com/wled/WLED/pull/5691) | 2026-11-04 closed, merged değil | C3 glitch azaltmak için LED idle wait önerisi; kapalı olması düzeltme garantisi değil; #5435 portu olarak tanımlanmış. |
+| [5316](https://github.com/wled/WLED/pull/5316) | 2026-01-24 açıldı, açık | DMX channel bounds düzeltmesi önerisi; Luma kapsamı dışı protokol, ortak typed bounds validation gereksinimi. Diff doğrulanmadı. |
+
+PR 6024 ve 5631 patch'leri doğrudan incelendi; diğerlerinin tüm diff'i veya merge ancestry release bazında henüz doğrulanmadı.
+
+Topluluk kanıtı (I, kontrollü deney değil): [Reddit, 0.15.0 sonrası firmware ile beyaz/flicker](https://www.reddit.com/r/WLED/comments/1ppnori/esp32_controller_breaks_on_firmwares_over_0150/); [Reddit, PSU'ya göre segment flicker](https://www.reddit.com/r/WLED/comments/1naa4dh); [WLED forum, Wi-Fi etkinliğinde analog PWM flicker](https://wled.discourse.group/t/analog-leds-flicker-when-esp32-has-wifi-activity/2576) — analog örnek WS2812B ile aynı kök neden değildir. [WLED release notes](https://github.com/wled/WLED/releases) 0.15.1'de RMT flicker/network yükü gerekçesiyle I2S önceliği bildiriyor. Sonuç: sürüm, IRQ, power, data level, kablo ve Wi-Fi testlerini faktöriyel ayır; forumdan hata yaygınlığı veya kesin kök neden hesaplama.
 
 ## 4. Rakip/ekosistem ayrımı
 
@@ -74,7 +86,7 @@ PR kapsamı: arşivdeki release ve upstream değişiklikleri işaret eder; bu tu
 | [ESPixelStick](https://github.com/forkineye/ESPixelStick) | Network pixel receiver firmware; stream ve sync | Lokal effect UX hedefi farklı |
 | [xLights](https://xlights.org/), [FPP](https://github.com/FalconChristmas/fpp), [LedFx](https://github.com/LedFx/LedFx) | Harici sequencing/playback/audio host; Luma için DDP ve diğer stream interoperability | ESP32 firmware rakibiyle CPU/RAM doğrudan kıyaslanamaz |
 
-Rakiplerin güncel release, lisans ve kaynak içi CPU/RAM/flash ölçümleri bu turda doğrulanmadı. Ürün sınıfı karşılaştırması bir ön elemedir. Luma hedefi: yerel hızlı UI, güvenli config, p99 frame pacing, kaynak sınırları ve restore; özellik sayısı yarışı değil.
+GitHub repository metadata kontrolü (12 Aralık 2026): WLED ve MoonModules EUPL-1.2, Tasmota GPL-3.0; ESPHome NOASSERTION ve ESPixelStick için SPDX alanı yok, bu ikisi için dosya düzeyi lisans doğrulaması gerekli. Rakiplerin güncel release ve kaynak içi CPU/RAM/flash ölçümleri bu turda doğrulanmadı. Ürün sınıfı karşılaştırması bir ön elemedir. Luma hedefi: yerel hızlı UI, güvenli config, p99 frame pacing, kaynak sınırları ve restore; özellik sayısı yarışı değil.
 
 ## 5. SoC ve SDK gerçekleri (K/D)
 
@@ -122,6 +134,8 @@ Kaynaklar: [led_strip RMT L40–151](https://github.com/espressif/idf-extra-comp
 | Adafruit | CPU/flash bilinmiyor; expanded memory yukarıda; blocking | global mutex ve sınırsız wait | basit demo, pipeline için zayıf aday |
 | FastLED | CPU/flash bilinmiyor; RGB LCD kesin formül yukarıda; wire bound | backend ve pin/PSRAM/IRQ çeşitliliği, regression | efekt araçları güçlü; output bağımlılığı karmaşık |
 
+GitHub repository metadata: FastLED MIT, NeoPixelBus LGPL-3.0, Adafruit NeoPixel LGPL-3.0. Bunlar proje genelindeki SPDX etiketleridir, her dosya ve bağımlılık için lisans denetimi yerine geçmez. Espressif component manifest'i ayrıca kontrol edilmeli.
+
 Hiçbir CPU yüzdesi, FPS benchmark sonucu, binary boyutu veya hata oranı uydurulmadı. Güvenlik değerlendirmesi API/resource ownership riskidir, tam güvenlik denetimi değil.
 
 ## 7. Framework, build ve bağımlılıklar
@@ -168,7 +182,14 @@ Frame scheduler: esp_timer_get_time monotonic µs, absolute deadline next += per
 
 ## 9. Fiziksel FPS ve bellek bütçeleri
 
-H: nominal 800 kbit/s, 1.25 µs/bit, RGB 24 bit, RGBW 32 bit, reset low 300 µs plan varsayımı. WS2812B RGB, RGBW SK6812 vb ayrı part. Eski datasheet reset >50 µs, bazı yeni revizyonlar >280 µs bildirir; kesin pulse limits ve reset satın alınan lotun datasheet'iyle doğrulanmalı. [Worldsemi ürün sitesi](https://www.world-semi.com/), [Espressif RMT LED example](https://github.com/espressif/esp-idf/tree/v5.4.1/examples/peripherals/rmt/led_strip). Exact WS2812B revizyon PDF'leri bu turda bağımsız doğrulanmadı, 300 µs ölçülmüş uygunluk değil. Formula T_us=ceil(N/k)×b×1.25+300; FPS=1e6/T. Gerçek asimetrik dağılımda max(N_i). Eşzamanlı başlangıç varsayımı; ardışık transferde süreler toplanır. Gösterilen RGB / RGBW FPS ceiling; render ve driver maliyeti hariç.
+H: nominal 800 kbit/s, 1.25 µs/bit, RGB 24 bit, RGBW 32 bit, reset low 300 µs plan varsayımı. WS2812B RGB, RGBW SK6812 vb ayrı part. Eski datasheet reset >50 µs, bazı yeni revizyonlar >280 µs bildirir; kesin pulse limits ve reset satın alınan lotun datasheet'iyle doğrulanmalı. [Worldsemi ürün sitesi](https://www.world-semi.com/), [Espressif RMT LED example](https://github.com/espressif/esp-idf/tree/v5.4.1/examples/peripherals/rmt/led_strip). İki üretici datasheet kopyasının 3. sayfası hem metin hem sayfa görüntüsü üzerinden kontrol edildi (D): [eski WS2812B, Adafruit mirror](https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf#page=3) ve [V5/W V6.0, TME mirror](https://www.tme.eu/Document/83abb3faee82fb745a9fc1c574c0a8a3/WS2812B-V5W%20Datasheet_V6.0_EN.pdf#page=3). 300 µs ölçülmüş uygunluk değil.
+
+| Veri sayfası | T0H ns | T0L ns | T1H ns | T1L ns | Reset | VIH min |
+|---|---:|---:|---:|---:|---|---|
+| Eski WS2812B | 250–550 | 700–1000 | 650–950 | 300–600 | >50 µs | 0.7 VDD |
+| V5/W V6.0 | 220–380 | 580–1000 | 580–1000 | 580–1000 | >280 µs | 0.63 VDD |
+
+Önemli: iki datasheet'in T1L kesişimi yalnız 580–600 ns; 3-step SPI 110 kodu yaklaşık 417 ns low ile V5/W dokümanına uymaz. 4-step 1100 (625/625 ns) eski T1H min 650 ns, eski T1L max 600 ns ile uyuşmaz. RMT 20 MHz tick 50 ns ve nominal 1.25 µs örnek 0=350/900 ns, 1=650/600 ns her iki tablonun sınırında; tolerans marjı yetersiz olduğundan tek evrensel profil ilan etme. Ayrı profil + gerçek lot scope ölçümü. V5/W 5 V için VIH 3.15 V, eski 3.5 V; 3.3 V doğrudan çıkış için garanti/marj yok, uygun level shifting. V5/W modelindeki PWM scan 2 kHz wire frame rate ile karıştırılmaz. Manufacturer [V6.1 PDF](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) tam sayfa erişimi başarısız; V6.0 mirror esas. [2017 Adafruit revision report](https://blog.adafruit.com/2017/05/03/psa-the-ws2812b-rgb-led-has-been-revised-will-require-code-tweak/) reset değişimini ayrıca bildiriyor. Tüm üretim revizyonları/lotları doğrulanmış değil. Formula T_us=ceil(N/k)×b×1.25+300; FPS=1e6/T. Gerçek asimetrik dağılımda max(N_i). Eşzamanlı başlangıç varsayımı; ardışık transferde süreler toplanır. Gösterilen RGB / RGBW FPS ceiling; render ve driver maliyeti hariç.
 
 | Toplam N | 1 hat RGB / RGBW | 4 hat RGB / RGBW | 8 hat RGB / RGBW |
 |---:|---:|---:|---:|
@@ -252,7 +273,7 @@ P0: host model+tests, native RMT single output, known board, solid/rainbow, loca
 | Original research scope | State |
 |---|---|
 | Prior documents | fetched all eight, visible content reviewed; full line-by-line audit not claimed |
-| WLED issue and source | representative 8 issues, 2 stable functions and one historical allocator inspected; PR merge/fix mapping and forum corpus still incomplete |
+| WLED issue and source | 8 issue, 2 stable fonksiyon, historical allocator; 5 PR metadata, 2 PR diff, topluluk örnekleri doğrulandı; kapsamlı tüm PR/issue taraması ve release ancestry eksik |
 | Competitors | categories and concepts, not exhaustive current version/license/code audit |
 | Framework/FreeRTOS | design and official versioned references; exact patch security/support review and actual task affinity measurement pending |
 | RMT/SPI/I2S/LCD/PARLIO | target caps verified at v5.4.1, detailed FastLED LCD RGB source, remaining FastLED RMT/I2S and NeoPixelBus I2S implementation audit pending |
@@ -260,6 +281,6 @@ P0: host model+tests, native RMT single output, known board, solid/rainbow, loca
 | Memory/FPS | formulas, profile tables, separate DMA/internal/PSRAM, no measured heap capacity |
 | Scheduler/modules/build | bounded architecture, test plan, ADR candidates; not implemented |
 | Test and performance | measurement protocol and thresholds specified, **no hardware, compilation, flash, dynamic measurements performed** |
-| WS2812B revs | nominal model and timing risk, exact lot/revision datasheet audit still open |
+| WS2812B revs | iki üretici datasheet'i sayfa düzeyi doğrulandı, timing profile ayrımı; gerçek lot ve diğer revizyonlar açık |
 
-Next evidence gates: (1) identify exact module/flash/PSRAM/LED lot and maximum requested N/lanes; (2) verify remaining PR links, release ancestry and library compatibility/licensing; (3) get part-specific datasheets; (4) implement authorized minimal benchmark separately; (5) run HIL and compare WLED; (6) record actual ADR approval. No report should describe these as complete before evidence exists. This document is a usable engineering baseline, not a claim that all external evidence or physical validation is finished.
+Next evidence gates: (1) identify exact module/flash/PSRAM/LED lot and maximum requested N/lanes; (2) verify remaining PR links, release ancestry and library compatibility/file-level licensing; (3) match actual LED lot to part-specific datasheets; (4) implement authorized minimal benchmark separately; (5) run HIL and compare WLED; (6) record actual ADR approval. No report should describe these as complete before evidence exists. This document is a usable engineering baseline, not a claim that all external evidence or physical validation is finished.
