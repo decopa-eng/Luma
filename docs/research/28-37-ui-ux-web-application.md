@@ -931,3 +931,307 @@ Bu değişiklikler orijinal 84/57/36/23 sınıf sayılarını tarihsel yapar. Ye
 - Kapsam eksikliği: native WLED app ve her dinamik DOM etkileşimi, rakip tüm görevlerin fiziksel ölçümü, 100 Reddit örneği hedefi, kullanıcı/AT, eşdeğer framework bundle ve gerçek ESP32 HIL testleri, bağımsız review. Önceki Deep Research tam metni yok.
 - İlerleme kapıları: A) bağımlılıklara erişen, yerel HTTP browser testine izin veren ortam (veya önceden güvenli paketler); B) gerçek board/strip/PSU ve firmware build; C) cihazları ve katılımcıları olan UX test lab; D) bağımsız review ve G0 ortak ADR. Bu ihtiyaçlar olmadan doğrulanmış başarı veya hatasızlık garantisi yok. Kaynaklar hareketlidir ve source snapshot değişirse audit tekrarlanır.
 - Bu belge araştırma ve karar girdisidir. G0–G4 release gate açık, nihai frontend yazılmadı. Kullanıcı tercih sorusu gerekmiyor; ölçüm erişimi gerekiyor. 48–57 dosyası eklendiğinde donanım çapraz denetimi yapılmalı.
+
+
+---
+
+# Beşinci tur — Tamamlanma denetimi, donanım uyumu ve yerel mobil uygulama
+
+## T. Sabit depo snapshot'ı ve yeni araştırmalar
+12 Aralık 2026, main commit b9dd6788d6b562e2ce6dc3487564a3383008c0b8. Bu snapshot üzerinde yeni donanım araştırması ve diğer dört belgenin güncellenen içerikleri getirildi. İlgili bölümler kontrol edildi; N'deki önceki snapshot korunur.
+| Belge | Okunan blob SHA | UI kararı |
+|---|---|---|
+| [08–17 firmware](https://github.com/decopa-eng/Luma/blob/b9dd6788d6b562e2ce6dc3487564a3383008c0b8/docs/research/08-17-firmware-architecture-performance.md) | 345725b98707613bf3964b70dd363b43b0bd046a | SDK seçim ve security advisory, DMA/stack bütçeleri; UI device capabilities; kesin kapasite ölçmeden gösterilmez |
+| [18–27 effects](https://github.com/decopa-eng/Luma/blob/b9dd6788d6b562e2ce6dc3487564a3383008c0b8/docs/research/18-27-effects-color-rendering.md) | 02b3c51da39a4926680510105df2ab41c2744d79 | linear sRGB/D65, measured LED profile, dither sonrası cap, frame completion optik doğrulama değil |
+| [38–47 network](https://github.com/decopa-eng/Luma/blob/b9dd6788d6b562e2ce6dc3487564a3383008c0b8/docs/research/38-47-network-automation-integrations.md) | 8b273792ce07091172e957fbc0c4a2ac31ba04bc | strict DDP varsayılan, legacy ayrı opt-in; SignalRGB/OpenRGB gerçek capture bekler, UI unsupported feature iddiası yok |
+| [48–57 hardware](https://github.com/decopa-eng/Luma/blob/b9dd6788d6b562e2ce6dc3487564a3383008c0b8/docs/research/48-57-hardware-electronics.md) | 041ca66fdd2d102210dc2d06334dd8fe1d20729a | Basic/Advanced sensor policy, power/voltage/thermal/fault, örnek board pin profile ve H01–H16 |
+| [58–67 security](https://github.com/decopa-eng/Luma/blob/b9dd6788d6b562e2ce6dc3487564a3383008c0b8/docs/research/58-67-security-reliability-quality.md) | 7141c777c4c240b9680ff97ceda89f40c495e0e5 | security G17–G20, dependency manifest/SBOM, trusted recovery; 4 KiB/depth8 native command ve 16 KiB genel cap ayrı |
+
+### T.1 Donanım güvenliği ve UI capability sözleşmesi
+| ID | UI bilgi/eylem | Kaynak / kural | Test bağı |
+|---|---|---|---|
+| HWUI01 | Basic sensör yok: "Tahmini akım", ölçülen değer yok | 48–57 §51–52; model gerçek ölçüm değil | H02, UX02 |
+| HWUI02 | Advanced: A/V/°C, sensör adı, sample age, valid/stale/saturated | §51; gerçek örnek timestamp; zero current != missing | H03/H10 |
+| HWUI03 | İstenen/uygulanan parlaklık, global/dal limit ve limiter reason | §52: min validated limits; guard; dither sonrası model yeniden kontrol | H11 |
+| HWUI04 | Critical fault latched banner, normal power toggle engelli; fiziksel kontrol ve yetkili reset yolu | §52; UI latch'i temizleyemez; arıza otomatik remote retry yok | H07/H10/G13 |
+| HWUI05 | Sensor required ve stale/invalid => Advanced off; Basic bilinçli sensorless profile | §52/H10; örnek timeout 100ms, UI polling süresi değildir | H10 |
+| HWUI06 | Board model/revision/flash/PSRAM ve allowed pins, reservation reason | §54.2; örnek pinler default otomatik uygulanmaz | UX19/H16 |
+| HWUI07 | Tel süresi, hedef FPS ve gerçekten teslim edilen FPS ayrımı | §54.1, 800kbps/30µs per pixel, reset revision; longest lane | H01/H09 |
+| HWUI08 | PSU, dal ve sigorta sınıfı kullanıcıya açıklanır; bilinmeyen değerle riskli apply yok | §49/52; yazılımsal tahmin bağımsız fuse/eFuse yerine geçmez | H04/H05/H07 |
+| HWUI09 | Brownout/watchdog/driver failure reason ve last valid config | §52; hardware default-off EN/OE, bağımsız watchdog | H08/H15 |
+| HWUI10 | Kalibrasyon "tahmini/nominal" veya "ölçülmüş profil", tarih/lot; gerçek dijital frame optik garanti değil | 18–27 §G.2; 48–57 §57 | H14 |
+| HWUI11 | OFF her kaynağı inhibe eder; LED'lerin fiziksel gücü kesildi iddiası yalnız feedback/interlock doğrulaması varsa | §52, network lease; user command != electrical verification | N10/G13 |
+| HWUI12 | Sensör ve cihaz offline iken son teyitli veri + age; canlı ölçüm görünümü yok | §51; no phantom success | UX16/H10 |
+
+Önerilen telemetry şeması (üretim contract değil): source: estimated/measured/unavailable; validity: valid/stale/saturated/fault; sampleAgeMs, frameId, profileId, currentMilliamp, voltageMillivolt, temperatureDeciC, userBrightness, effectiveBrightness, limiterReasons[], faultLatched, outputInhibited, hardwarePowerFeedback (supported ise). Birimler wire integer; null ile 0 ayrılır. Read-only telemetry ayrı, hiçbir kullanıcı isteği hardware latch veya hard cap'i bypass etmez. Arıza görüntüleme ve kontrol yetkisi ayrı. Basic/Advanced farkı capability descriptor ile belirlenir, kullanıcı checkbox ile güvenliğin zorunlu sensörünü kapatamaz. Tasarımda live telemetry sıklığı 1–2Hz başlangıç hedefi; alarm event ayrı, preview 10Hz ile birleşmez. 100ms sensor stale tepki cihazda; browser bağlantısı güvenlik döngüsü değildir. Voltaj drop ancak remote-end measurement varsa "ölçüldü" denir.
+
+## U. WLED resmi native uygulama — seçili kaynak denetimi
+[Moustachauve/WLED-App](https://github.com/Moustachauve/WLED-App/tree/b8971665f7e46154cf94ccb46af3741ac30e9cfb), main snapshot b8971665f7e46154cf94ccb46af3741ac30e9cfb. Repo tree recursive, truncated=false. README Android/iOS resmi uygulamasını tanımlar. Android ve iOS discovery, manual add, connection management, WebView yolları seçilerek okunmuştur; tüm repo, build ve mobil cihaz testleri yapılmadı. URL'ler bu sabit snapshot'a bağlıdır.
+| Kaynak | Doğrudan gözlem | Luma sonucu |
+|---|---|---|
+| [Android DeviceAddViewModel.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/app/src/main/java/ca/cgagnier/wlednativeandroid/ui/homeScreen/deviceAdd/DeviceAddViewModel.kt#L38-L80) | input validation, first contact, error form | manual IP/hostname validasyon, yanlış adres ve bağlantı hatası ayrı |
+| [DeviceAdd.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/app/src/main/java/ca/cgagnier/wlednativeandroid/ui/homeScreen/deviceAdd/DeviceAdd.kt#L118-L121) | inline address error | label+error relation, draft korunur |
+| [LocalNetworkPermissionController.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/app/src/main/java/ca/cgagnier/wlednativeandroid/ui/homeScreen/LocalNetworkPermissionController.kt#L24-L45) | permission request ve explicit retry state | izin reddi ile cihaz offline karıştırılmaz; kullanıcıya OS action |
+| [Android DeviceList.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/app/src/main/java/ca/cgagnier/wlednativeandroid/ui/homeScreen/list/DeviceList.kt#L67-L132) | 60s offline grace, refresh, preference | grace sırasında uncertain status, never fake online |
+| [DeviceWebsocketListViewModel.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/app/src/main/java/ca/cgagnier/wlednativeandroid/ui/homeScreen/list/DeviceWebsocketListViewModel.kt#L85-L105) | brightness/power/refresh shared manager | duplicate state stores önle; global coordinator |
+| [Android DeviceWebview.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/app/src/main/java/ca/cgagnier/wlednativeandroid/ui/components/DeviceWebview.kt#L110-L123) | Android WebView wrapper | native shell alternatif, UI ortak kalabilir; navigation origin/auth gate gerekir |
+| [AndroidDeviceDiscovery.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/shared/src/androidMain/kotlin/ca/cgagnier/wlednativeandroid/service/AndroidDeviceDiscovery.kt#L23-L43) | NsdManager, permission, resolve queue | browser genel discovery yapamaz, native/gateway opsiyonel |
+| [DeviceConnectionManager.kt](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/shared/src/commonMain/kotlin/ca/cgagnier/wlednativeandroid/service/DeviceConnectionManager.kt#L48-L70) | shared realtime coordinator, optimistic commands | pending UI, authoritative applied ACK; connection lifecycle |
+| [iOS DiscoveryService.swift](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/iosApp/wled/Service/DiscoveryService.swift#L21-L47) | NWBrowser, local network permission callback | OS permission ve manual fallback |
+| [iOS DeviceAddViewModel.swift](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/iosApp/wled/View/DeviceAdd/DeviceAddViewModel.swift#L31-L69) | validation/connect error ve localized text | localized actionable message, connection step |
+| [iOS WebView.swift](https://github.com/Moustachauve/WLED-App/blob/b8971665f7e46154cf94ccb46af3741ac30e9cfb/iosApp/wled/View/WebView.swift#L14-L59) | WKWebView config, navigation/error binding | optional native host, not P0 mandatory |
+
+Kaynak ağacında Android screenshot tests, historical device database migrations tests, API snapshot tests, DeviceConnectionManagerTest, iOS navigation/snapshot/Discovery tests mevcut; dosya adı varlığı başarılı test anlamına gelmez. Luma için aynı tür state and navigation regression suite önerilir. Native app ayrı ürün maliyeti ve store/permissions getirir; P0 web, native P2 kullanıcı ihtiyacı ve kaynak ölçümüyle. Browser-only IP/QR fallback bu nedenle korunur.
+
+## V. Web standardı tekrar doğrulaması ve cache kararları
+Bu turda resmi [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [dragging movements açıklaması](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements), [MDN Secure Contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts), [Service Worker API](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API), [Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access), [WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), [HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching), [Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control), [Lit docs](https://lit.dev/docs/) ve [Preact v11 upgrade guide](https://preactjs.com/guide/v11/upgrade-guide/) sonuçları tekrar kontrol edildi. LNA mixed-content gevşemeleri bazı izinli istekler içindir, HTTP private origin'i secure context yapmaz. WebSocket bfcache davranışı tarayıcıya göre değişebilir; pagehide/freeze sırasında preview ve socket policy, pageshow persisted durumunda snapshot + epoch check. no-cache history navigation'da kesin revalidation garantisi değildir; auth/logout/restore ve epoch kontrolü istemci state machine'de zorunlu. no-store gizli endpoint'ler için, geçmişte cache edilmiş veri temizleme garantisi değil; SW API'nin explicit cache policy'si ayrı. Lit yaklaşık 5KB vendor core beyanı, final bundle değil. Preact major upgrade migration riskleri var; pinned lock + reproducibility + SDK security gate. WCAG dragging alternative yalnız klavye değil tek pointer ile sürüklemeden gerçekleştirilebilen seçenek de gerektirir. Geniş release accessibility testi açık.
+
+## W. Yeni izole referans testleri (gerçekten çalıştırıldı)
+Node v22.16.0, node:assert/strict. 20/20 kontrol geçti (önceki Q'daki 11'den ayrı; toplam 31 çalıştırılmış model assertion, benzersiz coverage sayısı değil). Model firmware veya browser değildir; fiziksel latch/sensor/driver davranışını kanıtlamaz. Decimal uint64 için type=string, regex ^(0|[1-9][0-9]{0,19})$, BigInt <=18446744073709551615n. Event modeli önce schema guard, epoch farkında resync, eski/eşit rev ignore, prev mismatch veya rev != current+1 resync, kalan apply. Bu referans modeli tek artımlı state delta varsayar; batch olay desteklenirse ayrı açık aralık sözleşmesi veya snapshot gerekir. Power modeli: latched || critical || (requiredSensor && !sensorValid) => inhibited; requestedOff => off; budget<=idle => inhibited; else on. Donanım doğrulaması değil, UI/firmware sözleşmesi için en küçük güvenlik mantığı.
+| Test | Girdi | Gözlenen |
+|---|---|---|
+| W01 | rev uint64 max | valid |
+| W02 | max+1 | invalid |
+| W03 | leading zero 01 | invalid |
+| W04 | exponent 1e3 | invalid |
+| W05 | JSON number 1 | invalid |
+| W06 | -1 | invalid |
+| W07 | leading whitespace | invalid |
+| W08 | empty string | invalid |
+| W09 | 9007199254740992 → 9007199254740993, correct prev | apply |
+| W10 | next revision skips one | resync |
+| W11 | epoch changed | resync |
+| W12 | duplicate current revision | ignore |
+| W13 | malformed prev | reject |
+| W14 | Basic sensorless, requested on, positive budget | on |
+| W15 | Advanced required sensor invalid | inhibited |
+| W16 | hardware fault latched | inhibited |
+| W17 | critical fault | inhibited |
+| W18 | requested off | off |
+| W19 | budget 0.05 < idle 0.1 | inhibited |
+| W20 | Advanced sensor valid and safe budget | on |
+
+npm cache listesi yine boş; `npm view preact version --fetch-retries=0 --fetch-timeout=5000` yeniden çalıştırıldığında registry.npmjs.org EAI_AGAIN. Önceki tarayıcı localhost politika engeli bu turda tekrar denenmedi; herhangi bir erişim politikası atlatılmadı. Eşdeğer bundle için çalışma ortamı erişimi hâlâ dış bağımlılık. Nihai frontend yazılmadı.
+
+## X. 200 fikrin tekil, aday-özel nitel karar kaydı
+G'nin otomatik ordinal skorları bağımsız nicel veri değildir. R'deki düzeltmelere ek olarak aşağıda bütün adayların ayrı görev/değer/risk gerekçesi verilir. Orijinal sınıf ve tarihsel skor korunur ancak Uygulama G0–G4 kapıları, C01–C18 ve HWUI01–12 geçerlidir; bu nitel karar tablosu skorları doğrulamış gibi kullanılmaz. Kullanıcı sıklığı bilinmeyen özelliklerde test koşulu açık. Adayları P0/P1/P2 olarak nihai ürün taahhüdüne dönüştürmeden önce ortak ADR ve ölçüm gerekir.
+| Aday ID | Aday | Tekil gerekçe / kapı |
+|---|---|---|
+| I001 | Güç düğmesi | En sık komut; zone off iken dahi master erişilir; UX02 |
+| I002 | master parlaklık | Tüm zone için tek üst sınır; efektif değerden ayrı |
+| I003 | hızlı renk | Renk menüsüne girmeden sık renk seçimi; UX02 |
+| I004 | aktif kapsam | Yanlış zone mutasyonunu önler; UX04 |
+| I005 | etkin sahne adı | Görünen etkin snapshot ile otomasyon kaynağını ayırt eder |
+| I006 | favori kısayol | Tekrarlı scene görevini kısaltır; kullanım sıklığı ölç |
+| I007 | son kullanılan | Son kullanılanlar yeniden aramayı azaltabilir; privacy/local storage |
+| I008 | gece düşük limit | Gece parlama riskini azaltır; fiziksel güvenlik limiti yerine geçmez |
+| I009 | kişiselleştirilebilir ana ekran | Farklı görev profillerine fayda; öğrenme/ayar maliyeti test |
+| I010 | sürekli animasyonlu ana ekran | Boşta CPU/GPU ve dikkat maliyeti; kullanıcı görevi yok |
+| I011 | dört ana sekme | Dört görev grubu ile yer bulma; IA test |
+| I012 | cihaz bağlamı | Yanlış cihaz kontrolünü önler; sabit identity |
+| I013 | geri navigasyonu | Browser back ve modal close ayrımı; veri kaybı olmamalı |
+| I014 | deep link | Doğrudan destek/ekran erişimi; auth ayrı |
+| I015 | uzman görünümü | Uzman ayarları saklama, temel kontroller görünür; discoverability test |
+| I016 | ayar arama | Teknik ayar bulma süresini azaltır; indeks boyutu ölç |
+| I017 | breadcrumb desktop | Desktop derin ekran konumu; mobilde nav yeterli olabilir |
+| I018 | komut paleti | Çok sayıda uzman komutu için P2; keyboard/role |
+| I019 | zorunlu gesture | Gesture-only motor erişimini engeller |
+| I020 | her özellik için sekme | Her özellik için sekme öğrenme yükü ve taşma |
+| I021 | RGB sayı girişi | RGB8 kanal hassas ayarı; valid 0–255 |
+| I022 | hex girişi | Paylaşılabilir altı hex hane; sRGB semantiği |
+| I023 | renk seçici | Hızlı görsel keşif; numeric alternative |
+| I024 | kanal testi | Düşük parlaklıkta fiziksel kanal sırası teyidi |
+| I025 | palet düzenleme | Tekrar kullanılabilir renk gradyanı; stop sayısı sınırlı |
+| I026 | renk geçmişi | Tekrarlı renk seçimi; local quota/privacy |
+| I027 | renk isimleri | Adlandırma öğrenme kolaylığı; isim renk tek başına değil |
+| I028 | OKLCH edit | Uzman algısal kontrol; gamut mapping ve kullanıcı faydası ölç |
+| I029 | gradient stop edit | Palet edit hassasiyeti; numeric stop P1 palet ile ortak |
+| I030 | zorunlu renk algısı testi | Kurulum bariyeri; kullanıcıya zorunlu test yok |
+| I031 | arama | Katalog büyüdükçe ismi bulma; fixture 60 |
+| I032 | metadata parametreleri | Backend capability ile form üretimi, drift azaltma |
+| I033 | parametre açıklaması | Birimi ve fiziksel/efekt anlamını açıklar |
+| I034 | default reset | Bir parametreyi güvenle varsayılana döndür; tüm sahne reset değil |
+| I035 | kategori | Mood/tür ile keşif; yanlış kategori test |
+| I036 | favori efekt | Sık kullanılan efektlere erişim |
+| I037 | benzer efekt | Gerçek metadata benzerliği varsa fayda; gereksiz öneri kaldır |
+| I038 | duraklatılan thumbnail | Animasyon durdurulur, render ve data maliyeti azaltılır |
+| I039 | yerel mood önerisi | Yerel metadata ile öneri; başarısı kullanıcı testine bağlı |
+| I040 | AI zorunlu öneri | Zorunlu AI yerellik ve deterministik kontrolü bozar |
+| I041 | aralık validasyonu | Out-of-bounds ve boş/ters aralık reddi |
+| I042 | bölge adı | İndeks yerine görev ismi; stable ID ayrı |
+| I043 | seçili bölge metni | Renk/power yanlış alana uygulanmasın |
+| I044 | renkli aralık barı | Fiziksel aralık ilişkisini göster; text/numeric eşdeğer |
+| I045 | gruplama | Tekrarlı LED paterni; fixture ve mapping maliyeti |
+| I046 | reverse/mirror | Fiziksel yön uyumsuzluğunu config ile gider |
+| I047 | çakışma uyarısı | Overlap destekli ise bilinçli seçim, değilse reject |
+| I048 | katman sırası | Compositing görünür, P1/P2 capability; render ölç |
+| I049 | blend inspector | Blend anlamı, opacity ayrı; karmaşık modlar ertelenir |
+| I050 | otomatik rastgele bölümleme | Rastgele bölümleme fiziksel kapsamı öngörülemez kılar |
+| I051 | adıyla kaydet | Slot numarası yerine anlaşılır isim ve stable ID |
+| I052 | save ACK | Flash durable ACK gelmeden başarı yok |
+| I053 | scope seçimi | Kaydedilen alanlar ve hedef zone açık |
+| I054 | uygulanmayan bölge politikası | Merge/replace, keep/off varsayımı görünür |
+| I055 | duplicate | Benzer sahne için güvenli kopya; yeni ID |
+| I056 | scene diff | Önceki/mevcut farkı yanlış apply azaltır |
+| I057 | etiket | Büyüyen katalog filtreleme, gereksiz başlangıç yükü yok |
+| I058 | geri al silme | Kazara silmede bounded undo ve dependency kontrolü |
+| I059 | sahne versiyon geçmişi | Geçmiş veri flash/budget; ancak gerçek ihtiyaç varsa |
+| I060 | sınırsız cloud gallery | Sınırsız cloud zorunlu kaynak, privacy ve quota sorunu |
+| I061 | basit playlist | Kısa yerel sıralı oynatma, browser bağımsız; advanced timeline ayrı |
+| I062 | duration birimi | ms/s gösterimi ve canonical integer time; overflow guard |
+| I063 | transition | Geçiş ani değişimi azaltabilir; power cap öncelikli |
+| I064 | cue list | Profesyonel GO/Stop ihtiyacı varsa; P2 |
+| I065 | timeline | PC/tablet düzenleme; bounded compiler gerektirir |
+| I066 | keyframe | Tekrarlanabilir zaman+parametre; duplicate time policy |
+| I067 | loop region | Tekrar aralığı ve stop; finite bounds |
+| I068 | snapping | Hassas hizalama kolaylığı; güvenlik değil |
+| I069 | easing editor | Algısal geçiş; monotonic ve interpolation tipi açık |
+| I070 | cihaza frame-by-frame timeline polling | Frame başı ağ polling jitter/CPU; cihaz schedule |
+| I071 | simülasyon etiketi | Simülasyonun fiziksel görünüm olmadığını belirt |
+| I072 | preview stop | Tarayıcı animasyonu durdur, fiziksel ışık ayrı |
+| I073 | visibility pause | Hidden tab sampling ve GPU yükünü durdur |
+| I074 | gerçek frame | Dijital frame kaynağı; optik ölçüm iddiası yok |
+| I075 | 1D mapping | Şerit yönü ve zone konumu anlaşılır; MVP basit |
+| I076 | downsample | Payload ve queue sınırla; kalite kaybını etiketle |
+| I077 | frame age | Eski frame yeni gibi görünmesin; zaman ve mode |
+| I078 | WebGL | 2D performans kanıtlanırsa; context loss fallback |
+| I079 | 2D mapper | Geometrik kurulum; 1D MVP sonrası |
+| I080 | zorunlu kamera | Kamera izin ve erişilebilirlik engeli; manuel eşdeğer |
+| I081 | dil | İlk ekrandan anlaşılabilir dil; çevrim dışı |
+| I082 | cihaz kimliği | IP/isim değişse de yanlış cihaz pairing önle |
+| I083 | setup secret | Per-device secret ve fiziksel izin; TLS trust |
+| I084 | ağ tarama | SSID seçimi yazım hatasını azaltır; scan failure |
+| I085 | gizli SSID | Hidden SSID için manuel giriş zorunlu |
+| I086 | ağ rollback | Yanlış parola yeni ağda kilitlemesin; eski config |
+| I087 | IP fallback | mDNS başarısızsa manual IP; identity check |
+| I088 | kurulum progress | Uzun işlemde aşama ve hata görünür; fake progress yok |
+| I089 | QR erişim | QR convenience; unique secret güvenlik işlevi ayrı |
+| I090 | hesap zorunluluğu | Yerel ilk kurulumda hesap zorunluluğu yok |
+| I091 | board profil | Board/revision ile capability ve reserved pins |
+| I092 | pin validation | Backend pin ownership/strap risk; no unsafe override |
+| I093 | LED count | Doğru piksel aralığı ve resource admission |
+| I094 | color order | Kanal eşleme fiziksel testle; RGB/GRB |
+| I095 | PSU bütçesi | PSU/dal/termal/user minimum limit; tahmin ayrı |
+| I096 | düşük ışık testi | İlk ışık kontrollü; donanım koruması şart |
+| I097 | Stop | STOP physical output command; fault latch bypass yok |
+| I098 | ilk/son piksel | İlk/son piksel ile count/map kontrolü |
+| I099 | wiring yardım | Wiring sınırı ve sigorta hakkında anlaşılır yerel yardım |
+| I100 | otomatik tehlikeli pin tahmini | Board bilinmeden pin tahmini ve otomatik enable güvensiz |
+| I101 | rol ayrımı | Admin/control/viewer/stream ayrımı; default deny |
+| I102 | session expiry | Süresi dolmuş yetki ile mutasyon yok |
+| I103 | origin kontrol | Cross-origin/Host kontrolü, DNS rebind savunması |
+| I104 | CSRF savunma | Cookie auth varsa CSRF; WS handshake ayrı |
+| I105 | rate limit | Burst/flood kaynak tüketimini sınırla |
+| I106 | gizli veri maskeleme | Secrets log/URL/export dışı |
+| I107 | fiziksel recovery | Ağ yokken güvenli fiziksel recovery; açık AP değil |
+| I108 | session listesi | Aktif session revoke; kullanıcı ihtiyacı ve RAM ölç |
+| I109 | yerel güvenilen HTTPS | Üretim yönetim için güvenilen TLS P0 veto; sertifika bypass yok |
+| I110 | global admin unlock | Global unlock diğer istemcileri yanlış yetkilendirir |
+| I111 | offline indicator | Offline ve stale state görünür, phantom success yok |
+| I112 | last seen | Son doğrulama yaşı; clock domain açık |
+| I113 | revision | Canonical revision; yanlış sıra/gap engeli |
+| I114 | ACK | Accepted/applied/durable farklı |
+| I115 | reconnect | Backoff+snapshot; yeni epoch eski command yok |
+| I116 | epoch | Reboot state reset ayrımı, retry cache scoped |
+| I117 | conflict dialog | Concurrent edit diff, destructive overwrite default yok |
+| I118 | stream owner | Stream lease ve source görünür; OFF üstün |
+| I119 | client listesi | Client listesi/role, privacy ve resource cap |
+| I120 | offline güç komutu otomatik replay | Offline güç otomatik replay beklenmedik ışık açabilir |
+| I121 | label | Her kontrol name/unit/role, AT |
+| I122 | focus | Visible ve unobscured focus; modaldan restore |
+| I123 | kontrast | Ölçülen token çiftleri, her gerçek state test |
+| I124 | 44 px hedef | 44 CSS px ürün hedefi; WCAG AA min istisnaları ayrı |
+| I125 | klavye | Bütün P0 görevleri keyboard, drag alternatifi |
+| I126 | reflow | 320px reflow, 200% text ve zoom |
+| I127 | reduced motion | Animasyon durdurma ve reduced motion; fiziksel flash ayrı |
+| I128 | renk dışı status | Status metin+ikon; renge tek başına güvenme |
+| I129 | screen reader preview özeti | Preview varsa nonvisual equivalent aynı sürümde |
+| I130 | yalnız drag-drop | Drag-only WCAG erişim ve tek pointer engeli |
+| I131 | TR | Türkçe doğal terim, uzun string ve i/İ testi |
+| I132 | EN | İngilizce başlangıç locale; fallback |
+| I133 | string ID | Hard-coded string yerine ID; schema ID çevrilmez |
+| I134 | Intl format | Sayı/tarih/çoğul locale; canonical wire ayrı |
+| I135 | uzun string reflow | Kırpılmayan hata ve form layout |
+| I136 | RTL altyapısı | RTL ihtiyacında logical CSS; dil kapsamı ayrı |
+| I137 | dil export workflow | Çeviri review ve missing key kontrolü |
+| I138 | glossary | Teknik terim tutarlılığı; novice testi |
+| I139 | community translations | Community katkısı kalite ve lisans review sonrası |
+| I140 | runtime cloud çeviri | Runtime cloud çeviri yerel işlevi ve privacy bozar |
+| I141 | checked save | Checked durable commit + readback; hatalı success yok |
+| I142 | version schema | Versioned schema ve migration/unknown version reject |
+| I143 | rollback | Last valid generation, old slot uyumu |
+| I144 | quota uyarısı | Boş alan ve gerekli byte; kullanıcı taslağı korunur |
+| I145 | explicit save | Slider anlık flash yazmaz, explicit save |
+| I146 | backup | Kalıcı kullanıcı verisi olduğunda export/recovery P0 |
+| I147 | restore diff | Restore diff, board/scope ve secrets; güvenli import P0 |
+| I148 | draft export | Cihaz erişilemezse nonsecret taslağı export; local quota |
+| I149 | scene import compatibility | Eski format dönüştürücü ayrı schema ve test |
+| I150 | slider her adım flash write | Her slider adımında flash aşınması ve gecikme |
+| I151 | gzip build | Build-time gzip; CPU/render rekabeti yok |
+| I152 | hashed asset | Content hash ve asset/API epoch, OTA reload |
+| I153 | bounded queue | Sınırlı bellek, kontrol önceliği |
+| I154 | system font | Web font isteği yok, offline ve layout |
+| I155 | coalesced slider | 20Hz aday, final ACK; load ve render testi |
+| I156 | lazy advanced | İlk kontrol işlevini ağır editörden ayır |
+| I157 | dynamic import | Gerçek bundle bölme faydası, request overhead ölç |
+| I158 | worker | Worker browser CPU faydası; fallback ve memory cap |
+| I159 | Brotli ölçümü | Brotli kazancı/çift kopya flash maliyeti ölçülmeden yok |
+| I160 | runtime gzip | Runtime gzip gereksiz MCU CPU/heap |
+| I161 | anlamlı hata kodu | Ne oldu/etki/sonraki eylem; durable errors |
+| I162 | recovery page | Main bundle bozuksa minimal versioned shell |
+| I163 | firmware sürümü | Build ID ve API capability, destek/rollback |
+| I164 | API compatibility | Mismatch'te güvenli okuma/recovery, mutation yok |
+| I165 | heap watermark | Free/min/largest internal+DMA ayrımı |
+| I166 | FPS/dropped frame | Requested/delivered/drop ve frame zamanı |
+| I167 | redacted export | Redaction, kullanıcı seçimi ve export limit |
+| I168 | Wi-Fi RSSI | RSSI tek başına bağlantı kalitesi değil; sınıflandırma |
+| I169 | storage capacity | Free/used/reserved, FS quota, write error |
+| I170 | zorunlu telemetry | Zorunlu telemetry yerellik ve privacy veto |
+| I171 | manual IP | mDNS başarısızsa adres ekle; identity teyidi |
+| I172 | stable device id | UUID IP ve isimden bağımsız; collision |
+| I173 | mDNS host | mDNS P0 network capability; browser scan değil |
+| I174 | gateway discovery | Çoklu cihaz gerekirse gateway/native permission; opt-in |
+| I175 | grup sahne | Grup uygulama partial/strict, timing gate |
+| I176 | per-device result | Her cihaz sonucu, global phantom success yok |
+| I177 | clock sync status | Monotonic/UTC uncertainty, senkron iddiası ölçüme bağlı |
+| I178 | layout canvas | Virtual layout P2; fiziksel 1D mapping P0 |
+| I179 | role per device | Device-specific auth; gateway trust boundary |
+| I180 | browser UDP scan varsayımı | Browser genel UDP scan API varsayımı geçersiz |
+| I181 | boot scene | Açılış sahnesi P0, safe output ve invalid time policy |
+| I182 | timer | Basit yerel timer P0; browser kapanınca devam |
+| I183 | schedule editor | Zamanlama editor P1; DST ve missing scene |
+| I184 | timezone | Timezone explicit; RTC/NTP yoksa untrusted |
+| I185 | automation owner | Manual/automation/stream owner; OFF üstün |
+| I186 | HA integration | HA adapter opsiyonel, broker yoksa yerel devam |
+| I187 | MQTT UI | MQTT credentials/ACL, retained set replay yok |
+| I188 | dry run | Dry-run sonuç tahmini; fiziksel apply ayrı |
+| I189 | conflict policy | Eşzamanlı rule conflict, hop limit, priority |
+| I190 | bulut otomasyonu zorunlu | Zorunlu cloud otomasyon yerellik veto |
+| I191 | edit/operate ayrımı | Edit ve operate ayrımı yanlış canlı değişimi azaltır |
+| I192 | layer lock | Yanlış layer edit engeli; role ve lock scope ayrı |
+| I193 | undo history | Non-destructive bounded undo; durable restore ayrı |
+| I194 | A/B comparison | Kullanıcı karşılaştırması; sim/real farkı açık |
+| I195 | asset import validator | Import byte/decode/format validation; dosya boyutu yeterli değil |
+| I196 | capability cost badge | Capability rejection ve maliyet etiketi; ölçülmemiş kesin sayı yok |
+| I197 | deterministic seed | Parity ve tekrar üretim; seed/version aynı |
+| I198 | arbitrary uploaded JS | Arbitrary JS upload güvenlik ve kaynak sınırı ihlali |
+| I199 | 3D dashboard dekorasyonu | 3D dekorasyon görev katkısı kanıtlanmamış, GPU maliyeti |
+| I200 | marketplace ilk sürüm | İlk sürüm marketplace moderasyon, güvenlik, bakım yükü |
+
+## Y. Araştırma kapanış sınıflandırması ve gerekli erişim
+İlk talebin 10 başlığının her biri için uygulanabilir tasarım, erişilebilir kaynak, risk, hedef ve doğrulama yöntemi belgelenmiştir. Doküman araştırması **mimari karar girdisi olarak teslim edilebilir**. Sınırsız kaynak, her historical issue/PR, tüm proprietary UI etkileşimleri, gerçek kullanıcı sayıları veya sıfır hata garantisi ilk kaynak araştırmasının kanıtından çıkarılamaz. 100 GitHub issue ve 24 community örneği amaçlı taramadır; önceki önerilen 100 Reddit ve iki bağımsız kodlayıcılı çalışma gerçekleşmedi, bu sayı keyfi şekilde doldurulmayacak. Ayrıntılı kullanıcı etnografisi bağımsız test işi olarak kalır. İlk Deep Research tam metni erişilemediğinden birebir arşivlenmiş olduğu iddia edilmez.
+
+| Kapanış kalemi | Masa başı teslim | Gerçek doğrulama için gereken |
+|---|---|---|
+| 28 WLED source/UX | stable web ve seçili Android/iOS audit, issue register | gerçek DOM ve tüm native görevler, pinned build |
+| 29 Rakipler | 10 araç/ürün, docs ve task alt sınırları | aynı donanım sınıfında fiziksel görev ölçümü, sürüm kayıtları |
+| 30 UI/IA | 32 ekran, ek flows, design tokens, 20 bileşen | wireframe prototip/AT ve gerçek kullanıcı |
+| 31 Framework | eşdeğer fixture ve ölçüm yöntemi | npm/locked dependencies erişimi, izinli yerel browser |
+| 32 Flash/CPU/RAM | analitik model, cross-gates | exact board/SDK, signed build, heap/CPU trace |
+| 33 Preview | bounded queue, stage/format, model assertions | gerçek ESP32 + browser, mapping/optical calibration |
+| 34 Studio | typed bounded design, limits and acceptance | prototype, renderer parity, task test |
+| 35 Onboarding | safe flow, hardware capability ve fault policy | gerçek router/board, TLS pairing/rollback, electrical HIL |
+| 36 PWA/accessibility | official standards, cache/permission, contrast checks | secure origin, browser/AT devices, user test |
+| 37 Idea/QA | 200 candidate-specific rationales, 50 edge cases, 20 UX gates | independent review, empirical priority refinement |
+
+**İlk gerekli dış girdi:** npm registry/locked dependency erişimi ve yerel HTTP/HTTPS test sunucularına izin veren geliştirici ortamı; kurum kısıtlarını atlatmadan. Bu erişim olmadan framework ölçümünün yapıldığı iddia edilemez. Sonraki fiziksel doğrulama için kesin ESP32 modül/board rev, flash/PSRAM, WS2812B lot/uzunluk, güvenli PSU/koruma ve çalışan firmware veya laboratuvar erişimi; gerçek görev/AT için katılımcı ve rakip cihaz/uygulama sürümleri; bağımsız uzman review. Kullanıcının yalnız araştırmayı arşivletmesi için başka işlem gerekmez. Tam deneysel doğrulama isteniyorsa bu girdiler gerekir. Kaynak araştırması açıkça sınırlanmış ve teslim edilebilir; fiziksel ve release gate'ler açık, hatasızlık garantisi verilmez. Bu dosya dışında araştırma/INDEX/nihai frontend değiştirilmedi.
