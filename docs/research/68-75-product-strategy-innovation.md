@@ -1155,3 +1155,112 @@ Retain four tabs Control/Effects/Scenes/More; keep setup/recovery independent of
 
 Full-document reading now complete for 01–07, 08–17, 18–27, 28–37, 38–47, 48–57, 58–67, 76, 77 and shared index/roadmap/risk/F/A documents. Remaining full-document reading: additional 78–92 INMP441/I2S/DSP (previously section-level reviewed; all lines not yet reviewed). No missing specialist report files. All 127 innovation group decisions and 50 common feature traces preserved; 200 UI candidate checks are separate, all 24 common risks still OPEN. This pass executes document structure/score checks, 3000 finite state cases, 12 color contrast calculations. No actual target, browser/AT, real user, full external source/PR/license audit. New group mapping and UI intent policy are research recommendations, not owner-approved implementation or release. No other research file, shared index or production code changed. No new user input needed for remaining document review.
 
+---
+
+# Onuncu araştırma turu — INMP441/DSP tam metin denetimi ve nihai ürün stratejisi (2026-12-12)
+
+**Kapanış: COMPLETE-DESK-RESEARCH — tanımlanmış kaynak temelli ürün stratejisi ve sistematik inovasyon kapsamı.** Üretim onayı, bağımsız doğrulama veya mutlak hatasızlık iddiası değildir. Bu kapanış önceki T3–T9'da belirtilen eksik tam metin okuma durumunu günceller; geçmiş testler, retler, belirsizlikler ve dış doğrulama kapıları aynen korunur.
+
+Girdi commit [4d2142e7837179bbf911836908a305aaffe0991b](https://github.com/decopa-eng/Luma/tree/4d2142e7837179bbf911836908a305aaffe0991b/docs/research), hedef başlangıç blob `77f805097159eedef0fa4547f8ae03ccea1b9e31`. 78–92 INMP441/I2S/DSP raporu blob f9cd50e974c45c23df543681cbf0832c85f434ae tam metin getirildi ve incelendi: L1–110,111–253,254–376,377–495,496–626,627–832,833–1039,1040–1199,1200–1362,1363–1489. Toplam 1489 satır. §22'nin D01–20 ve V01–18 nihai konsolidasyonu önceki INCOMPLETE durumları ile çelişen eski örnekleri geçersiz kılar. Bu tur FEATURE_DECISIONS, ACCEPTANCE_CRITERIA, RISK_REGISTER, 77 ve hedef X/G tabloları yeniden çapraz kontrol edildi; kaynak blob kimlikleri önceki turlarla aynı. Diğer raporlar ve INDEX salt okunur. 01–07, altı 08–67 uzman dosyası, 76–77 ve 78–92 tam metin okuma önceki ve bu turun kayıtlarına göre tamamlandı (16 numaralı kaynak dosyası, hedef hariç), ortak beş yönetim belgesi de incelendi. Eksik araştırma dosyası yok. Dizin 22 Markdown dosyası içeriyor (16 kaynak + hedef + 5 ortak). Tüm harici URL/PR/build/license zincirinin bağımsız satır düzeyi denetimi değil.
+
+## T10.1 Ses raporundan ürün stratejisine
+
+| 78–92 kaynak bölümü | Nihai karar / karşıt kanıt | Ürün izi |
+|---|---|---|
+| §1–3/D01–04 | INMP441 fiziksel gereksinim, mono signed24 Philips I2S; 32-bit stereo slots, bir kanal seçimi; gerçek alignment ve board lot doğrulaması gerekir. Eski pin örnekleri LED/button/encoder ile çakıştığından geçersiz. | F04/A01/A04; R16 |
+| §4/16/17/19/22.3 | WLED stable/main, MoonModules, LedFx, FastLED ve xLights kaynak kanıtı; daha fazla detector veya cache otomatik üstünlük değildir. Lisans/provenance ve gerçek build gerekir. | F46/49; A26/27 |
+| §5–6/16.3/19.5/22.2/22.5 | Bir FFT, RMS/bass envelope, bounded feature gain, periodic Hann; 42 profil hesabı ve 126 float32 host referans deneyi kaynak raporda kayıtlı. Tüm DSP veya ESP-DSP hedef benchmarkı değildir. | F05/23/A05/A25 |
+| §7/17–21 | Metronom başarısı gerçek müzik BPM garantisi değil; 60/120/180 gibi alternatif metrik seviyeler, mekanik gürültü ve kaçan vuruşlar. Zayıf ses girişlerinde başarısız B0/B3/B4; B1/B2 ve G1/G2 olumsuz karşı örnekleri. | F29 P2, X27, A23 |
+| §8/21.3 | VU, spectrum, bass envelope, mono simetrik wave, ambient ve bounded mapping. Calm/Dynamic estetik rate limit, fiziksel flash güvenliği kanıtı değil. Onset/particles/beat orbit yalnız doğrulanırsa. | F03/05/15/26/35; A05/21/23 |
+| §9/21.4/22.2 | Tek AudioOwner, queue by value, shared immutable snapshot, no PCM renderer. Gap→invalidate/reset history, disable/delete ACK before lease release, quarantine on failure. | F04–06; A04–06/25 |
+| §10–11/22.1 | Açık izin, quiet calibration 2–5s, manuel sensitivity, sınırlı gain. Silence/zero/unknown/stale ayrı; ses seviyesini SPL diye sunma. | F06/13/23; A05/06/12/15 |
+| §12/20/21/22.4 | Native audio sync V1 reddedildi; V2 araştırma modeli koşullu, güvenli session renewal, gerçek clock bound ve standart transport doğrulanmalı. WLED legacy ayrı adapter. | F30/31 P2; A24/R21 |
+| §13–15/22.6–8 | Yerel PCM, no logs/dumps/storage/network, explicit opt-in; V01–18 ve A1–11 handoff. Mandatory hardware capability != always-on recording. | F06; A06/25/26; R05/06/16 |
+ 
+Yeni doğrudan kaynak kontrolü: [TDK INMP441 ürün sayfası](https://product.tdk.com/en/search/sw_piezo/mic/mems-mic/info?part_no=INMP441) erişilen arama kaydında Production (NRND); yeni tasarım için önerilmeme, anında üretimin durduğu veya parça stokta olduğu anlamına gelmez. Üretici/distributor teyidi ve lot izlenebilirliği olmadan tedarik garantisi yok. Kullanıcının INMP441 gereksinimi korunur, sessizce başka mikrofona geçilmez. [ESP-IDF v5.5 S3 I2S](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/peripherals/i2s.html) blocking read ve reconfigure öncesi disable sözleşmesi tekrar kontrol edildi. 78–92 §20–22 pinned kaynakta timeout ve disable ownership ayrıntıları daha dardır; genel doküman ifadesiyle tüm-call/stop süresi garanti edilmez. Exact production SDK henüz pinlenmiş/derlenmiş değildir. 
+
+### T10.2 Çelişkileri çözme
+
+- D02 ve 77 aday pin profilleri aynı: classic BCLK14/WS26/SD35, S3 BCLK15/WS16/SD17. §3 eski örnekleri entegrasyon için kullanılmaz. Bunlar üretim pinout veya enerjilendirme izni değil. Bilinmeyen kartta capture/output yok; pasif tanı ve güvenli simülasyon ayrı.
+- D08/11/18 ile F29/A23/77: temel ses tepkisi P0, **onset accent zorunlu değil**. T3 G gruplarındaki audio trigger ve T5 Boolean automation rule soyut koşulları temel RMS/feature threshold olarak yorumlanır; gerçek müzikal beat/BPM, weak onset veya accent çıkarımı P2/deneysel. P1 calibrated transient araştırması ayrı, onaylı release özelliği değil. 78–92 B3 800 güçlü sentetik pulse matched, 160 weak/quiet missed; B3 deneysel kalır. Reddetme/abstention yanlış kesinlikten daha iyi. Manual tap ayrı kaynaktır.
+- X11/G audio quiet calibration ve mic UI: explicit opt-in, warmup, manual fallback; mic kapalıyken stale feature veya yeni session ile kendiliğinden etkinleşmez. Fiziksel durum UNKNOWN ile software publication veto ayrı. Stop/delete başarısızlığı resource quarantine ve bounded recovery; gerçek power-off doğrulaması ayrıca. No automatic retry into capture without authorized consent policy. Veri sızıntısı riskinin feature telemetry için de geçerli olduğu kabul edilir.
+- X12 shared DSP default 24k/N512/H256; low16k/N256/H128, detail24k/N1024/H512 experimental. 35,848B eski tempo dahil bütçe yerine 31,752B P0 estimate; bu 40KiB post-peak free reserve içine sayılamaz. General/DMA largest ayrı. T7 render 12N core bytes ile audio ve RMT symbol reserve ayrı lifetime ve allocator kontrolü; ölçülmüş heap değil. 
+- X23 deterministik yerel generative scenes P1; audio-derived frame depends on exact feature trace + generation + algorithm/time, sadece seed yeterli değil. X13 comfort yalnız çıkış estetiği ve güç sınırı, güvenlik sertifikası değil. Feature-only gain dijital/akustik clipping geri getiremez.
+- X30/F30/31 P2 ve F20 P1 adapter: native audio sync yeni bir P0 dependency değildir. V2/HMAC example confidentiality sağlamaz; proven fresh authenticated session, key lifecycle, actual clock uncertainty and bounded admission şart. WLED live adapter desteklense dahi otomatik raw audio stream veya authenticated native sync iddiası yok. 
+- A05 p99 DSP<=3ms (stretch2), p95 audio-to-light<=100ms (stretch50) at reference300px/60Hz; conditional fps floor55 at admitted profile. V11 24h soak ve shared extended engineering/release gates farklı. Mic startup ~170.67ms @24k first enable, normal steady latency ayrı. A04 actual module/slot/clock/signed capture; A06 privacy/stop; A23 optional real dataset/metrics. None passed on device. 
+- Local V01–18, D01–20 ve audio A1–A11 closure ledger ortak A01–27 ile aynı ID namespace değil. 78–92 §22 A10'da eski snapshot'ta 68–77 yok ifadesi artık tarihsel; bu tur tüm bu dosyalar mevcut ve okunmuştur. Bağımsız uzman/onay ve gerçek doğrulama hâlâ açık. 76 dosyasının adı bağımsız teknik denetim olsa da model self-review, ayrı insan denetimi yapılmış anlamına gelmez.
+
+## T10.3 Bu tur gerçekten yürütülen yeni hesap ve referans modelleri
+
+JavaScript izole model. 7 signed24 değeri [0,1,-1,8388607,-8388608,4194304,-4194304] × 256 low-byte varyasyonu. Left-aligned unsigned32 word model: w=((signed & 0xffffff)*256+low)>>>0; u=(w>>>8)&0xffffff; decoded=u>=0x800000?u-0x1000000:u. 1792/1792 exact match, 0 mismatch. Lower pad ignored; actual wire/slot/byte ordering not tested. 24-bit signed carrier not real ENOB. Actual decode must use measured packing and correct slot. This test is not all 2^24 input values nor hardware capture validation.
+
+Publication predicate: 9 Boolean inputs consent, generation matches, driver confirmed, contiguous history, required window filled, finite features, fresh timestamp, fault, muted. Enumerated 512 combinations. Ordered classification fault→FAULT, muted or no consent→SUPPRESS, unconfirmed driver or wrong generation→UNKNOWN, noncontiguous/unfilled→WARMUP, nonfinite/stale→INVALID, else PUBLISH. Assertions: PUBLISH only all positive prerequisites and not fault/muted. Results:
+
+| Status | Count |
+|---|---:|
+| FAULT |256|
+| SUPPRESS |192|
+| UNKNOWN |48|
+| WARMUP |12|
+| INVALID |3|
+| PUBLISH |1|
+| Total |512|
+
+Zero defined predicate violations. These are eligibility combinations, not probability of usable audio. WARMUP also covers needing reset after gap, not inference of fault duration. Mute veto checked at each actual consumer/StateOwner/feature delivery boundary; old queued snapshot must not be delivered merely because earlier check passed. This predicate doesn't model races, memory fences, driver stop/clear, snapshot readers, event delivery, hardware mute or fail-safe electrical output. All physical/implementation tests open.
+
+New arithmetic cross-check (full count of nominal audio bytes =19456+24N+8; DMA coverage 768/Fs; 64 clocks per frame; passband feature upper min(10000,.423Fs,15000)):
+
+| Profile Fs/N/H | BCLK MHz | Window/hop ms | Nominal DMA ms | Feature top Hz | Audio bytes | FFT history blocks128 |
+|---|---:|---|---:|---:|---:|---:|
+|16000/256/128|1.024|16/8|48|6768|25608|2|
+|24000/512/256|1.536|21.333/10.667|32|10000|31752|4|
+|24000/1024/512|1.536|42.667/21.333|32|10000|44040|8|
+
+For illustrative independent core RGB arrays 12P + RMT 4096B + above audio (audio stack included):
+| Pixels | Low | Default | Detail |
+|---:|---:|---:|---:|
+|300|33304 B|39448 B|51736 B|
+|1000|41704 B|47848 B|60136 B|
+
+All results arithmetic only, actual same-time lifetimes, overhead, allocation caps, buffer fences, TLS/network/storage/OTA/layer and stack reserve not included. 1000px/60fps not promised. Initial DMA startup zeros and valid-history fill are distinct; 4096/24k≈170.67ms plus 512/24k≈21.33ms for fully fresh FFT history in conservative discard-first sequence (not universal startup deadline). Gap history reset and fresh data after warmup before spectrum valid; fast RMS may become valid earlier if separately represented, not pretend all features valid. Feature and event validity per type/profile. No retuning of onset threshold without relevant real data.
+
+## T10.4 Final product strategy — eight original research questions
+
+| Original area | Final decision, evidence and boundary |
+|---|---|
+|68 Migration/acquisition|Native scenes/recovery P0, P1 import data-only dry-run with scope, version/build catalogue and explicit approximate/unsupported classification. 60 public records studied (historical/unknown builds, all need review), 42-case model. No verified two-release real-device export corpus, exact compatibility or acquisition rate.|
+|69 User problems/competition|Documented regressions and workflow signals, WLED strengths retained. Prioritize safe setup, recoverability, intelligible state/errors, predictable local control, calibrated sound. Purposeful sample of issues/communities, not representative survey, no competitor inferiority claim.|
+|70 Segments/learning|Novice daily control, enthusiasts/tinkerers and installers as distinct hypotheses; same four tabs, progressive capability-gated controls, optional expert tools. Task/action/first-light goals, no measured task success or SUS.|
+|71 Cost/feasibility|Resource and lifetime budgets, hardware/power/thermal constraints, backend ownership, measured gate definitions. 50 F decision traces, score sensitivity, cost classes per package. No exact physical BOM or measured CPU/RAM/flash/energy and maintenance schedule.|
+|72 Contextual automation|Simple timer P0; typed opt-in local rules P1, clock/validity, owner/revision, manual OFF and fault veto, no inference of presence/speech from mono audio. Context and automation reason visible; explicit safe fallback.|
+|73 Energy/resource management|Power-domain vs logical pixel distinction, final quantized output cap, independent hardware protection, degrade optional preview/quality before safety reserve. No unmeasured savings or electrical safety claim.|
+|74 Local generative effects/control|Deterministic seed/time primitives and bounded audio feature mapping P1; simple shared audio/render P0. No runtime arbitrary code, mandatory cloud, LLM or autonomous BPM. Reproducibility scoped to algorithm, profile, seed, time and input trace.|
+|75 SDK/ecosystem|Stable typed metadata, compile-time curated contributions P1, tests/fixtures/license and provenance. No arbitrary native runtime plugin/marketplace, no commitment to copy WLED or proprietary internals; sustainable owner-defined support lifecycle.|
+
+These areas retain detailed prior analysis and test requirements, not replacement by a short summary. Product positioning: **predictability, honest state, local privacy and recoverability first; visual quality and customization admitted within verified resource and safety profile.** Acquisition through safe migration and transparent compatibility is P1 hypothesis; no feature-count arms race. Counter-review: if trusted browser pairing cannot be achieved within setup target, choose qualified secure path (possibly optional helper) and measure friction rather than weaken trust. If real audio usefulness not confirmed, retain required hardware and core continuous features, defer unreliable classification. If WLED compatibility is costly, native workflows and a limited transparent importer have lower maintenance risk. If exact optical appearance across lots is not possible, explain and calibrate rather than promise equality. If optional quality consumes reserves, reduce features, not security or safety.
+
+### Portfolio and dependency order
+
+Common F decision distribution retained: P0=20, P1=12, P2=8, P3=2, X=8. Research X packages 36 (15 MVP/11 next/3 experimental/3 deferred/4 rejected per earlier register); some conditional/deferred experiments overlap F P2, no numerical equivalence implied. 23,040 generated structural tuples ->1,067 filter survivors ->127 manually described group dispositions (58 M,67 N,2 E); all 127 IDs unique and memberships sum1067 on this turn recheck. This is not 23,040 individual human expert assessments. UI specialist 200 candidates, effective 99/42/36/23, not additional independent features. 50 F links are document-level coverage. No new scope count.
+
+Dependency order (not implementation authorization or schedule): G0 desk research and traceability; G1 exact board/profile, SDK and license lock, safety and trusted management ADR, state/output/audio ownership; G2 native local controls, persistence/recovery and safe calibration/diagnostic flows; G3 signed update, stress, fault, actual safety/privacy/accessibility qualification; P1 features only after corresponding core gates; P2 experiment gates before adoption. If excluded real-world validation never becomes available, do not advance to verified production or authorize energization from this report. No production code started.
+
+## T10.5 Research closure ledger and evidence boundary
+
+| Item | Desk status | Residual limitations |
+|---|---|---|
+| Initial 01–07 and six specialist 08–67 reports | Full text read | no independent re-validation of every external claim |
+| Extra 76/77/78–92 and common 5 docs | Full text read | shared risks/gates open; source snapshot fixed |
+| 8 requested topics | Reported, consolidated | hypotheses not empirical claims |
+| Combination generation/filter and 127 group review | completed within enumerated design space | not all conceivable products or 23,040 manual reviews |
+| Cost/benefit/risks/alternative/criteria | documented per X package and group refinements | class estimates, not per-feature actual target costs |
+| F/A/UX consistency | checked in prior turns, audio decisions rechecked | no alteration of common decisions, no formal guarantee of coherence |
+| Public preset/source/issues | sampled, direct sources and versions recorded | exhaustive source/PR ancestry, every external link and verified source-build exports not completed |
+| Model/arithmetic tests | executed as explicitly noted per round | policy-by-construction, finite samples, no actual device/production pass |
+| Actual build/hardware/UX/independent expert | NOT RUN / OUT OF SCOPE for bounded desk delivery | product validation and release remain blocked |
+| Risks R01–24 | OPEN | no closure through documentation alone |
+
+Original user constraints exclude added network-enabled build/browser lab, physical prototype testing, actual participant/rival device testing and separate expert review as research delivery prerequisites. They are not requested again; the decision to close desk scope is based on covered topics and documented evidence, not removal of product release safety gates. Exact board, power/LED/mic lot, real source-build exports, trusted local management solution, supplier lifecycle confirmation, actual pinned build/SBOM, performance and usability data remain unresolved. No whole-web exhaustiveness, all conceivable ideas, universal accuracy, "100% error-free", measured superiority, product compliance or release-ready claim. Previously unread report gap closed. No missing source report at pinned snapshot. The remaining external verification is distinct from this research delivery, and optional source/dependency deep audits should be pursued if adopting those dependencies or making corresponding compatibility claims. Repeated speculative additions without meaningful evidence are not necessary for this bounded product-strategy deliverable. A new request or materially new evidence may reopen specific decisions; this document alone cannot authorize implementation.
+
+Final state: **COMPLETE-DESK-RESEARCH / PRODUCT VALIDATION NOT RUN.** All eight topics, 127 group dispositions and accepted/rejected package criteria documented; all requested source reports read. Prior ten rounds and negative evidence preserved. Only this target file is written; other research, common index and production code unchanged. Caller verifies commit and readback.
+
