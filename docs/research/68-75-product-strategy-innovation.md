@@ -1057,3 +1057,101 @@ Flash wear nuance: debounce/max-dirty values 2s/30s do not by themselves enforce
 
 Complete document-level reading now includes 01–07, 08–17, 18–27, 38–47, 48–57, 58–67, 76, 77 and shared index/roadmap/risk/F/A records. Two large specialist reports remain only section-level reviewed: 28–37 UI/UX and 78–92 INMP441/DSP. No report missing. The 127 group decisions, 50 common feature traces and 36 design packages remain unchanged; all 24 common risks still OPEN. New 2048+32+16+400 abstract decisions have distinct model boundaries; no aggregation with past production results. No hardware, actual SDK build, full external citation/fix-chain audit, independent expert/user study or new primary GHSA text obtained. Prior owner scope exclusions accepted; no new input required to complete document review. This turn adds design proposals for transaction/revocation/boot boundary, not implemented features or release approval. Only this research file updated.
 
+---
+
+# Dokuzuncu araştırma turu — UI/UX tam metin denetimi, öncelik izlenebilirliği ve istemci durum sözleşmesi (2026-12-12)
+
+Girdi [808b8d7a33bee5ca207c0b57c8649e8ed69e7d99](https://github.com/decopa-eng/Luma/tree/808b8d7a33bee5ca207c0b57c8649e8ed69e7d99/docs/research), hedef başlangıç blob `397061207ff5311cc15e445a6465f255d8b7b841`. Önceki sekiz tur korunur. 28–37 UI/UX raporu blob a3ee941bd683dd4610d2b911d0766ad217795ca4, L1–120, 121–235, 236–355, 356–493, 494–699, 700–841, 842–1015, 1016–1118, 1119–1241, 1242–1384 aralıkları tam metin getirildi ve incelendi. Bir aralık ilk çağrıda başarısız oldu, tekrar çağrıda başarılı. Toplam 1384 satır. Son AA–AE kapsam ve mimari kararları tarihsel Preact POC/HTTP/PWA ve ortam engeli önerilerinin yerine geçer. Dış referansların tüm sayfalarını yeniden okuma, DOM/AT, npm build veya gerçek kullanıcı deneyleri bu turda yapılmadı.
+
+## T9.1 Bölüm bazında ürün etkisi
+
+| 28–37 bölümü | Sentez, ürün etkisi ve sınır | Ortak iz |
+|---|---|---|
+| §0/28, A/B/K/L/O | WLED stable statik UI/API, cache, dinamik metadata, preset ve zone yönetimi; olumlu işlevler korunur. Issue ve topluluk kayıtları hata hipotezi, prevalans değil. | F03/08/11/12/19; A03/08/11/18/27 |
+| §29/C/P/U | 10 ürün/araç (WLED dahil), docs görev alt sınırları, seçili Android/iOS native WLED kaynakları; native discovery/OS permissions web ile aynı değil. | F11/20/21; A11/19/20/27 |
+| §30/D/E | 4 ana görev sekmesi, 32 ekran kataloğu, 20 bileşen sözleşmesi; progressive disclosure, aktif cihaz/kapsam, erişilebilir kontrol. | F03/11/12/13; A03/11/12 |
+| §31/H/AB | Vanilla JS ES modules, semantik HTML, modern CSS, sistem fontu, bağımlılıksız başlangıç. Preact/Lit/Svelte ölçülmedi. | F11/13/49; A11/12/26 |
+| §32 | 80/200 KiB UI, 15 KiB recovery, signed image <=85% slot; build-time gzip, versioned immutable public asset, private state no-store. 24 KiB UI delta TLS hariç, 40/24 KiB whole-system floor ayrı. | F09/10/11/49; A09/10/11/25/26 |
+| §33 | Simülasyon, cihaz dijital frame, fiziksel uygula üç ayrı mod. 128 RGB/10Hz +16 B başlık, ortak iki abonelik, latest-only. | F16; A15, A06/25 |
+| §34/O.1 | Typed metadata, stable IDs, scope diff, palette, native scene; timeline/graph bounded future. Arbitrary JS/URL execution yok. | F12/19/22/27/33/35/37/43/46; A03/18/21/22/26 |
+| §35/T | Güvenli pairing, trial network config, identity ve rollback, pin/lot/power capability, kontrollü ilk renk, fault semantiği. | F01/02/07/09/11/14/15; A01/02/07/09/11/13/14 |
+| §36/V/Z | WAN yok vs cihaz offline ayrı; bfcache/cache restore, no replay, trusted transport, PWA opsiyonel. WCAG AA tasarım hedefi, uygunluk kanıtı değil. | F07/08/11/13/16; A07/08/11/12/15 |
+| §37/G/X/AC | 200 aday ve özgül gerekçeleri, 15 yükseltme, 23 ret; UI gereksinimi bağımsız ürün özelliği değildir. | F01–50 portföyüyle birleştirme; A01–27 |
+| F/Q/W/Z.3 | 50 hata senaryosu, izole örnekler ve aritmetik testler; üretim browser/MCU testleri değil. | A06/07/08/09/11/12/14/15/16/25 |
+| I/J/M/N/R/S/Y/Z/AA–AE | Tarihsel öncelik/limit farkları çözüldü; ortam ve fiziksel testler research closure gereksinimi değil. | R01–24 OPEN; production gates unchanged |
+
+## T9.2 200 aday ve 50 ortak özellik kararı — yeni çapraz denetim
+
+Bu tur JavaScript ile G'deki 8 sütunlu aday tablosu, X'teki 3 sütunlu tekil gerekçe tablosu ve AC'deki P0 yükseltme listesi ayrıştırıldı. Gerçek sonuç: 200/200 benzersiz başlangıç ID, 200/200 gerekçe ID, eksik gerekçe=0, 15/15 yükseltme eski P1 satırına karşılık geliyor; 200 aritmetik tarihsel skor yeniden hesaplandı (3V+2F+E−2C), hata=0. Bu skor ürün F kararlarının farklı 3V+2F−C−2R formülü ile karıştırılmaz ve aday değerinin bağımsız ölçümü değildir. A/L tablolarındaki issue ID'leri ayrı sayıldı: 71+29=100 benzersiz kayıt. Dış issue gövdeleri bu tur yeniden tek tek sorgulanmadı; belge envanteri doğrulandı, güncel issue status/prevalence değil.
+
+| UI sınıfı | Tarihsel G | Etkin AC |
+|---|---:|---:|
+| P0 |84|99|
+| P1 |57|42|
+| P2 |36|36|
+| X |23|23|
+| Toplam |200|200|
+
+Aşağıdaki 20 grup I001–I200'ün tamamını kapsayan **grup düzeyinde** ürün izidir, her I için ayrı yeni F kararı/benchmark değildir. Bir UI grubu birden çok F ve yatay gate'e bağlanabilir. Koşullu P0 yalnız sunulan yetenek için zorunlu; P0 stream owner UI var diye P1 DDP P0'a yükselmez. Ortak F/A/77 otoritesi korunur; özellikle I186/187'nin tarihsel P2 UI etiketi F21 P1'i otomatik P2 yapmaz, entegrasyon UI'si özelliğin sunulduğu sürümde gerekli olduğu kadar birlikte gelir.
+
+| Aday aralığı | Ana iş ve ürün karar izi | Kapsam/karşıt görüş |
+|---|---|---|
+| I001–010 | F03/12/13/15 | Günlük kontrol ve favori; animasyonlu dashboard yok. |
+| I011–020 | F11/13 | Dört görev sekmesi, erişilebilir geri/navigasyon; her özellik için sekme yok. |
+| I021–030 | F02/03/22/13 | RGB/hex, güvenli kanal testi; ileri renk editörü koşullu. |
+| I031–040 | F12/35/46 | Stable metadata, arama ve curated efekt; AI zorunlu değil. Runtime SDK P1 olsa da temel descriptor P0 bağımlılığı. |
+| I041–050 | F01/12/28 | 1D geometri/overlap; 2D ve ileri layer editor ertelenmiş. |
+| I051–060 | F09/12/48 | Açık scope, native kayıt, recovery; cloud gallery reddi. |
+| I061–070 | F17/22/33 | Temel timer P0, bounded basit playlist P1 adayı, timeline P2. No frame-by-frame polling. |
+| I071–080 | F16/28 | Dijital preview ve text equivalent; 2D/kamera şartı yok. |
+| I081–090 | F01/07/11/13 | Kurulum, kimlik, rollback; QR kolaylık, güvenli alternatif zorunlu. |
+| I091–100 | F01/02/15/24/25/50 | Capability ve güç doğrulaması; tahmini pin/lot yok. |
+| I101–110 | F07/49 | Session isolation/trusted transport; global unlock reddi. |
+| I111–120 | F08/11/18/20/21 | Authoritative state, lease, revoke ve resync; no offline replay. |
+| I121–130 | F13/16 | Semantik kontrol, non-drag, reduced motion; WCAG ölçümü yok. |
+| I131–140 | F13/46 | TR/EN, locale-independent wire IDs, katkı sonrası çeviri; cloud zorunlu değil. |
+| I141–150 | F09/10/19/48 | Native save/export/restore P0; WLED migration P1, flash spam yok. |
+| I151–160 | F11/16/34/49 | Build-time asset, coalesce, bounded queue; runtime compression yok. |
+| I161–170 | F06/14/49 | Redacted diagnostics, valid/unknown data; telemetry zorunlu değil. |
+| I171–180 | F11/30/31 | Tek cihaz kimliği/IP P0, multi-device P2, browser UDP scan yok. |
+| I181–190 | F17/21/44 | Basit timer P0; HA/kurallar P1; opt-in ve OFF veto. |
+| I191–200 | F22/26/27/33/35/37/46/47 | Advanced editor koşullu, seed ve typed bounded grammar, arbitrary JS/GPU ve marketplace yok. |
+
+I129 screen reader summary, I118 stream owner, I167 redaction, I147 restore diff gibi conditional P0 öğeleri güvenlik/erişilebilirlik gereksinimi olarak aynı özellik tesliminde zorunludur; bağımsız feature veya yeni ekran değildir. Gerçek frame/düşük örnek sayısı/age (I074/076/077) tarihsel UI P1 kalabilse de ortak F16 P0 dijital preview sunulduğunda A15/N09 doğruluk ve kapasite sınırı bağlayıcıdır. Aynı biçimde I007/008/006 önceliği günlük favorite/comfort araştırma tasarımıyla farklı granülerdir; temel favori erişimi mümkünse F03/12 altında, history ve gelişmiş quiet scheduler ayrı. Bu sentez 200 UI adayını 127 G grubu ve 50 F kararına toplayıp 377 benzersiz ürün özelliği olarak sunmaz.
+
+## T9.3 İstemci olay sırası ve kullanıcı niyeti: yeni çalıştırılmış referans modelleri
+
+JavaScript izole yürütme, actual browser/firmware değil. Canonical uint64 revs: type string, regex ^(0|[1-9][0-9]{0,19})$, BigInt <=2^64−1. Test dizisi: ["0","1","2","9007199254740992","9007199254740993","18446744073709551614","18446744073709551615","18446744073709551616","01","1e3",1,"-1","",null]. İlk 7 değer valid. Her valid current ×14 prev×14 next×2 sameEpoch =2744. Policy: malformed prev/next -> REJECT; new epoch -> RESYNC; next<=current -> IGNORE; prev mismatch veya next != current+1 -> RESYNC; else APPLY. Check APPLY only same epoch, exact prev, exact increment. Epoch authentication and identity are upstream assumptions; malformed event of different epoch rejected first, authenticated transport still required. Batch delta requires separate contract. At uint64 max do not wrap to 0 within same epoch; controlled new epoch and snapshot after qualified state-owner decision. BigInt wire parse only; JSON number is rejected rather than rounded.
+
+Second model 8 Boolean flags (connected, verified identity, epoch matches, auth valid, revision valid, active gesture, OFF, already in flight) all 256 states:
+- OFF -> CANCEL_PENDING; else if connection/identity/epoch/auth/revision invalid -> RESYNC_OR_DENY; else inactive gesture -> DISCARD; else already in flight -> COALESCE; otherwise SEND.
+- Assertion: SEND requires connected, verified identity, same epoch, valid auth, valid revision, active gesture, no OFF, no other in-flight.
+- This models deferred intermediate slider intents only. Final user-confirmed pointerup command needs separate bounded final intent, sent once while continuous trusted session remains valid, after authoritative ACK if necessary. Pointercancel or disconnect/epoch/auth/conflict invalidates final intent; never auto-replay after reconnect. CANCEL_PENDING means local queued drafts invalidated, **not** guarantee an already in-flight network command was canceled. StateOwner orders OFF/revocation and invalidates old stream/slider generation; any actual prior apply is reported honestly.
+
+| Model | States | Observed |
+|---|---:|---|
+| Revision event |2744|REJECT 2058, RESYNC 486, IGNORE 196, APPLY 4|
+| Slider policy |256|CANCEL_PENDING 128, RESYNC_OR_DENY 124, DISCARD 2, COALESCE 1, SEND 1|
+
+No violations of the specified assertions. 3000 finite cases, **not 3000 independent usability or security tests**. Models check desired policy by construction; no WebSocket concurrency, real event ordering, async callback, transport delivery, auth implementation, hardware power, or real browser run. A07/08/11/12/15/16/25 remain NOT RUN.
+
+Counterexamples:
+- Device IP reused by another device: valid-looking revision and a cached local page insufficient. Verify identity and current authorization before writes; QR or display name not proof of TLS peer.
+- Old tab restored from bfcache: DOM could contain old power state and in-memory pending request; require fresh identity/epoch/snapshot even if browser doesn't revalidate cached index. Never persist credentials or replay old destructive commands from browser cache.
+- Coalescing slider from multiple clients: one in-flight per client is not one writer globally. StateOwner checks exact revision; conflict prompts explicit new user intent after resync, not blind force-overwrite.
+- Preview freeze or hidden tab: pause preview only, not physical LEDs; browser close events not guaranteed to deliver OFF. Physical safety and timers remain independent.
+- Local UI can mark requested OFF pending immediately, but applied OFF, data OE disabled, rail power cut and optical darkness are different evidence states. Distinct wording in diagnostics.
+- UI health freshness based on device monotonic timestamps plus browser receipt age and epoch; not subtracting unrelated clocks as if synchronized. Unknown time, unavailable sensor, zero current and stale reading separate.
+
+## T9.4 Accessibility and workload check
+
+Recomputed all 12 static sRGB contrast pairs from UI §E using JavaScript relative luminance function (linearize 8-bit sRGB, weights .2126/.7152/.0722, ratio with .05 offset). Values rounded to 3 decimals in same order: 17.008,7.989,7.920,7.617,11.634,16.421,6.036,6.656,7.541,6.656,9.011,2.065. Matches prior rounded values; 11 selected pairs exceed 4.5, white on light blue fails normal text and 3:1 large text. This is contrast arithmetic, no CSS/layout/computed opacity, actual component states, WCAG compliance or physical LED safety test. Use dark text on light accent. Recheck W3C WCAG 2.2 as implementation reference ([normative standard](https://www.w3.org/TR/WCAG22/), [dragging movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements), [accessible authentication](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html)); links from specialist, not a newly completed independent standards audit. 44px product target not universal AA minimum. Keyboard and single-pointer non-drag alternatives both needed. Don't announce every audio/preview frame via live region; summarize meaningful state changes and provide explicit control.
+
+Workload: 128×3+16=400B, 10Hz two clients=8000B/s payload; degraded 32×3+16=112B×5×2=1120B/s; reduction 86% payload in this example, not measured Wi-Fi/power savings. Browser drawing, device sampling, audio feature telemetry and socket buffers measured separately; common max two preview/audio subscribers, not two plus two. No raw PCM. Use static preview/no subscription when not visible. Initial gzip 80 KiB/P0 total 200 KiB/recovery 15 KiB separate upper-bound assumption; if recovery included in actual total count once. At 1.5MiB slot and 85% target, with 215 KiB assets, floor(1536*.85−215)=1090 KiB remaining for signed app/overhead; 3MiB gives 2396 KiB. Not exact partition guarantee. Vanilla JS is selected by documented constraints, not measured speed superiority. Shared 40 KiB internal/24 KiB general largest and DMA/stack criteria not waived. UI 24 KiB delta excludes TLS and cannot be mistaken for actual total available heap.
+
+## T9.5 Product acceptance refinements and scope
+
+Retain four tabs Control/Effects/Scenes/More; keep setup/recovery independent of advanced editor. First-light 3 min specialist median goal and A12 setup <=5min hypothesis refer to potentially different completion points: record first safe light and full setup including explicit confirmation separately, no reducing security for time. Daily power/brightness <=2 interactions; existing-view Save 3 interactions candidate, scope diff may need explicit review, do not hide material scope to hit count. Local setup failure offers diagnostic/help or safe rollback rather than untrusted HTTP fallback. Pairing 5min and protected recovery AP policy separate T6. Native backup/restore P0 distinct from WLED import P1; scene import format compatibility not arbitrary filesystem upload. Recovery UI and normal UI need authenticated channel as applicable. User request for no physical test/participant/independent expert/extra build environment respected; actual source state cannot be replaced with invented scores or performance.
+
+Full-document reading now complete for 01–07, 08–17, 18–27, 28–37, 38–47, 48–57, 58–67, 76, 77 and shared index/roadmap/risk/F/A documents. Remaining full-document reading: additional 78–92 INMP441/I2S/DSP (previously section-level reviewed; all lines not yet reviewed). No missing specialist report files. All 127 innovation group decisions and 50 common feature traces preserved; 200 UI candidate checks are separate, all 24 common risks still OPEN. This pass executes document structure/score checks, 3000 finite state cases, 12 color contrast calculations. No actual target, browser/AT, real user, full external source/PR/license audit. New group mapping and UI intent policy are research recommendations, not owner-approved implementation or release. No other research file, shared index or production code changed. No new user input needed for remaining document review.
+
