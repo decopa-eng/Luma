@@ -191,7 +191,7 @@ Bu yalnız seri tel sınırı; PWM/optik ve UI gerçek FPS değil. Dengesiz bus'
 |---|---|---|
 | Data 1/2/3/4 | 18/19/23/27 | 4/5/6/7 |
 | I²C SDA/SCL | 21/22 | 8/9 |
-| NTC ADC1 | 34 (input-only) | 1 |
+| NTC ADC1 | 34 (input-only) | 1 (tek NTC; dört dal için harici ADC) |
 | Button | 32 | 10 |
 | Encoder A/B | 33/25 | 11/12 |
 | I²S mic BCLK/WS/SD | 14/26/35 | 15/16/17 |
@@ -219,7 +219,8 @@ ADVANCED: 5V PSU -> Fmain/reverse/OVP -> DC distribution
           |-> F4 -> latching eFuse -> Kelvin shunt -> zone4
           +-> Fc -> 3.3V regulator -> ESP32-S3 N16R8
 S3 -> gated 4xAHCT -> D1..D4 (or optional differential transmitter)
-4x INA226 -> I2C (unique addresses); NTC -> ADC; fault -> hardware latch
+4x INA226 + optional 4-channel ADC -> I2C (unique addresses);
+4x NTC -> ADC + independent critical thermal cutoff; fault -> hardware latch
 independent watchdog + comparator + power good -> eFuse EN and data OE
 I2S mic / encoder / optional sensor -> S3; USB debug power isolated/ORed
 ```
@@ -247,10 +248,11 @@ USD, 2026-12-12 **planlama varsayımı**; fiyat teklifi/mağaza verisi değil, 1
 | USB servis portu + CC/ESD, buton |1|1|1–3|
 | logic PCB / dağıtım PCB maliyet payı |1|1|2–6 Basic, 5–15 Advanced|
 | muhafaza |1|1|2–6 Basic, 5–12 Advanced|
+| 4 kanal ADC (ADS1115 sınıfı; NTC telemetrisi, bağımsız cutoff değil) |0|1|2–5|
 | I²S/PDM mikrofon opsiyon |0|1|1–4|
 | encoder opsiyon |0|1|0.6–2|
 
-Toplam yaklaşık Basic 20–55 USD, Advanced 47–126 USD (geniş yuvarlatılmış planlama aralığı; üretim maliyeti değil). TPS25947'nin 28 mΩ tipik yol direnci 3 A'da 0.252 W ve 84 mV nominal düşüm; worst case ve sıcaklık ayrıca. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC kullanılacaksa fault/ADC mantığı profilin parçasıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
+Tablo adet×birim aralığı toplamı Basic 22.30–61.80 USD, Advanced 50.55–142.70 USD (opsiyonel mic ve encoder dahil, üretim maliyeti değil). TPS25947'nin 28 mΩ tipik yol direnci 3 A'da 0.252 W ve 84 mV nominal düşüm; worst case ve sıcaklık ayrıca. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC fault/ADC mantığı profilin parçasıdır. Advanced dört NTC için ADS1115 sınıfı dört kanallı ADC tek uçlu girişleri 3.3 V referanslı bias ile kullanılabilir; seçilen örnekleme hızı ve kanal tarama gecikmesi kontrol edilir. Bağımsız termal kesme devresi harici ADC veya I²C'nin çalışmasına bağlı olmamalıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
 
 PCB: 2 katmanlı logic prototip düşük maliyet, 4 katman GND plane ve EMC açısından Advanced aday. 1/2 oz seçimi yalnız termal/akım hesapları sonrası. RF anten keep-out, yüksek akım connector ve fuse erişimi, shunt Kelvin test pad, açıkça etiketlenmiş 5V/GND/DIN ve polarity, tamper-safe muhafaza, strain relief, tork spec, üretim fixture. FR-4 UL94 V-0 tek başına ürün yangın güvenliği kanıtı değildir; IP ve EMC sistem testi gerekir. Servis: ayrılabilir logic/dağıtım, sigorta etiketi ve model, fabrika test logu, firmware board profile ID. Değiştirilebilir yüksek akım sigortaları muhafaza açılmadan güvenli erişim hedefi; enerjisiz değişim.
 
