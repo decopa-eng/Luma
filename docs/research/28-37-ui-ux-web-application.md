@@ -1,6 +1,6 @@
 # 28–37 — LUMA: Premium UI/UX ve yerel web uygulaması
 
-Tarih: 2026-12-12 | Durum: kaynak temelli tasarım araştırması; prototip/HIL/kullanıcı testi bekliyor.
+Tarih: 2026-12-12 | Durum: COMPLETE-DESK-RESEARCH — kullanıcı tarafından belirlenen kaynak temelli kapsamda tamamlandı. Geçerli kapanış ve mimari karar: AA–AE (belgenin sonunda); önceki bekleyen deney koşulları araştırma teslim şartı değildir.
 Hedef: ESP32 + WS2812B, internet ve hesap zorunluluğu olmadan, ilk defa kullanan kişiye basit, uzman kullanıcıya güçlü kontrol. Bu belge nihai frontend kodu veya ürün onayı değildir.
 
 ## 0. Kapsam, yöntem ve dürüstlük
@@ -1309,3 +1309,75 @@ Bu oturumda tekrar shell kontrolü: Node v22.16.0, npm 10.9.2, chromium PATH'te.
 **Somut dış girdi ve teslim koşulu:** kullanıcının yetkilendirdiği izole internet erişimli frontend build/test ortamı (npm paketleri veya doğrulanabilir pinned dependency cache, Node ve izinli local browser); sonraki aşamada kesin modül/board revizyonu, LED üretici part/lot ve maksimum lane/pixel hedefi, güvenli PSU/koruma ve çalışan prototip/HIL düzeneği. Gerçek karşılaştırmalı kullanıcı çalışması için test cihazları, uygulama sürümleri ve katılımcılar; bağımsız uzman denetimi için ayrı inceleyici. Bu girdiler olmadan gerçek build, DOM/AT, güç/latency/thermal, rakip görev süreleri veya sıfır hata iddiası yapılamaz.
 
 Araştırma kapsamı: başlık 28–37'nin her biri tasarım önerisi, kaynak, risk ve test yöntemi içerir. 100 issue register, 24 community örneği ve 200 aday-özel gerekçe vardır. Tüm tarihsel kayıtlar, kapalı ticari uygulama internalleri, 100 Reddit örneklemi/ikinci kodlayıcı, ilk Deep Research tam metni ve tam bağımsız denetim yoktur; bunların eksikliği gizlenmez. Arşivleme aşaması tamamlanabilir, ancak deneysel çalışma ve release sign-off açıkça tamamlanmamıştır. Araştırma dosyasından başka dosya veya nihai frontend kodu değiştirilmemelidir. Kullanıcıdan yeni tasarım tercihi istemek yerine, tam deneysel kapanış talebinin ilk girdisi yetkili build/test ortamı erişimidir. Bu erişim yoksa çalışma durumu BLOCKED-ENV; sonraki somut adım yeni kanıtla ölçüm, tekrar belgeyi uzatmak değil.
+
+
+---
+
+# Nihai kapsam kararı — Kullanıcı kısıtlarıyla araştırmanın kapanışı
+**Tarih:** 2026-12-12. **Araştırma durumu: COMPLETE-DESK-RESEARCH (tanımlanmış kapsamda tamamlandı).** Bu bölüm 0–37 ve A–Z arasındaki önceki araştırma kayıtlarını saklar; araştırma teslim durumu, frontend başlangıç tercihi, öncelik ve kullanıcıdan istenecek girdiler konusunda önceki kararların yerine geçer. Tarihsel ölçüm hedefleri sonuç olarak yorumlanamaz. Nihai frontend veya firmware yazılmadı.
+
+## AA. Proje sahibinin açık kapsam kararı
+Proje sahibi, npm paketlerine erişebilen ve yerel tarayıcı testlerine izin veren ek geliştirme ortamının, fiziksel ESP32/WS2812B ve çalışan prototipin, gerçek katılımcı/rakip cihaz erişiminin ve bağımsız uzman denetiminin bu araştırma için sağlanmayacağını bildirdi. Dolayısıyla bu dört koşul **araştırma teslim kriteri değildir**, araştırma engeli olarak tutulmaz ve kullanıcıdan tekrar istenmez. Önceki Y/Z.4'teki BLOCKED-ENV durumu bu araştırma için kapatılmıştır. Gerçek derleme/benchmark, DOM/AT doğrulaması, fiziksel ölçümler, katılımcı araştırması ve bağımsız review yapılmadı; bunlar geçmiş veya gelecek için yapılmış sayılmaz. Önceki Deep Research tam metni de erişilemedi; bağımsız oluşturulan bu rapor önceki metnin birebir arşivi değildir.
+
+Bu karar yalnız **araştırma kapsamı** hakkındadır. Üretim yazılımının güvenli çalıştığı, elektriksel korumanın yeterli olduğu, WCAG 2.2 AA uyumluluğu, gerçek performans veya ticari ürünlerden üstünlük iddiası değildir. Fiziksel güvenlik interlock'ları, kimlik doğrulama, güvenli boot ve veri bütünlüğü gereksinimleri kaldırılmadı. Bu doğrulamaların hiç yapılmayacağı bir ürün profili için doğrulanmış üretim/release veya elektriksel güvenlik onayı verilemez. Araştırmanın kapanması ürünün onaylanması anlamına gelmez.
+
+## AB. Nihai mimari tercih — Ek paket veya ölçüm ortamı gerektirmeyen başlangıç
+| Karar | Seçilen yaklaşım | Gerekçe ve sınır |
+|---|---|---|
+| Frontend | Vanilla JavaScript (ES modules), semantik HTML, modern CSS, sistem fontu; bağımlılıksız kaynak | Preact/TS, Lit/TS ve Svelte/TS adayları bölüm 31'de korundu, ancak eşdeğer build karşılaştırması yapılamayacağı için npm tabanlı başlangıç zorunlu değil. Vanilla JS'nin en hızlı veya en küçük olduğu iddia edilmez. |
+| Kod organizasyonu | state, transport, capabilities, views, components, i18n, preview ve persistence-adapter ayrı modüller | Global mutable state/innerHTML temelli monolit yerine tek state reducer ve dar modül sözleşmeleri; JSDoc tip belgeleri, runtime schema validation. TypeScript ve framework dönüşümü zorunlu değil. |
+| Build | Önceden sıkıştırılmış, içerik hash'li statik asset; mevcut Python stdlib (gzip/hashlib/json) veya eşdeğer standart araçlarla deterministik manifest | Ek npm paketi, CDN, web font veya runtime compression yok. gzip mtime=0, sabit dosya sırası ve araç sürümü kaydı. Bu bir build yöntemi önerisi, üretim bundle ölçümü değil. |
+| Flash | UI/recovery assets firmware slot ile sürümlü; kullanıcı sahnesi ve ayarları ayrılmış persistent storage | 80 KiB initial, 200 KiB P0, 15 KiB recovery, signed image ≤85% OTA slot hedefleri analitik bütçe; gerçek slot kapasitesi ilan edilmez. |
+| Navigasyon | Kontrol / Efektler / Sahneler / Daha fazla; mobile-first; aktif cihaz/kapsam ve bağlantı görünür | 32 ekran şartnamesi esas; uzman ve admin ayarları ayrı, capability-gated. |
+| Gerçek zamanlı durum | Native JSON API/WS, decimal-string uint64 revision+epoch, ayrı configRevision, bir in-flight slider mutation, bounded queue | Applied/durable/TX/optical anlamları ayrılır. Cihaz otoritesi; offline destructive replay yok. HTTP fallback yalnız izinli taşıma kanalında ve aktif görünümde. |
+| Preview | Canvas 2D/1D; simülasyon ile dijital frame ve fiziksel uygulama ayrımı | 128 RGB×10 Hz +16 B header = 4000 B/s payload başlangıç modeli; 32×5 Hz degrade, queue=1, en çok 2 abone hipotezi. Capability gerçek sınırı belirler; optik eşleşme iddiası yok. |
+| Onboarding | Fiziksel eşleme, cihaz başına secret, korumalı ağ, IP/QR fallback, trial config + rollback, güvenli çıkış profili | Browser-only güvenli pairing protokolü ve trusted management channel uygulama kararıdır. Plaintext admin üretim varsayılanı olmaz; donanım belirsizken otomatik pin/LED enable yok. |
+| Erişilebilirlik | Native form controls, klavye, tek pointer non-drag alternatif, 44 CSS px ürün hedefi, metin+ikon, reduced motion | Tasarım kuralı, uygunluk sertifikası değil. Türkçe ve İngilizce; locale wire ID'den ayrı. |
+| Offline / PWA | WAN yokken erişilebilir cihazla yerel web; cihaz erişilemiyorsa açık stale/draft durumu; service worker zorunlu değil | Secure origin olmayan IP'de SW/PWA garantisi yok. TLS güvenilirliği olmayan durumda hassas işlem engellenir; sertifika bypass yok. |
+| Cihaz profili | Board/revision/capability descriptor zorunlu; Basic sensorless ve Advanced measured ayrımı | GPIO, lane, LED count, PSU, current cap, thermal limit uydurulmaz. Bilinmeyen profil riskli mutasyonları reddeder; 48–57/58–67 safety veto geçerli. |
+| Studio/entegrasyon | P1 curated palette/playlist/advanced workflow; P2 bounded timeline, keyframes, mapping, multi-device, gateway/native shell | Kesin kapasite veya uyumluluk kanıtı olmayan özellikler çekirdek kullanıcı akışına zorunlu eklenmez. No arbitrary uploaded JS, no mandatory cloud/account/telemetry. |
+
+Bu tercih kaynak ve proje kısıtı temelinde alınmış mühendislik kararıdır. Bölüm 31'deki Preact birincil POC/karşılaştırma şartı tarihsel olarak korunmuştur ama artık araştırma kapanışını veya başlangıç mimarisini bloke etmez. Gerçek build boyutu, gecikme, heap ve fiziksel FPS ölçülmemiştir. Ürün onayı veya performans karşılaştırması ancak gerçek kanıt oluşursa yapılabilir; bu araştırmanın yeniden açılmasının koşulu değildir.
+
+## AC. Etkin fikir öncelikleri ve kapsam sadeleştirmesi
+I001–I200 tarihsel satırları ve X'teki 200 tekil gerekçe korunmuştur. Aşağıdaki P1→P0 yükseltmeleri önceki R/C/HWUI kararlarını tek geçerli listeye dönüştürür. "P0 koşullu" bir özellik uygulanmışsa aynı sürümde zorunlu yatay gereksinim anlamındadır; örneğin stream veya restore yoksa olmayan özelliğin ayrı ekranı zorunlu değildir. P0 adayı bağımsız feature sayılmaz. I068'in hatalı safety regex skoru R'de düzeltilmiştir, P2 kalır. Diğer sınıflar G tablosundaki gibidir; bu son dağılım kullanıcı oylaması veya nicel ölçüm değildir.
+| Aday | İşlev | Etkin sınıf | Gerekçe |
+|---|---|---|---|
+| I047 | çakışma uyarısı | P0 | Bölge çakışmasını reddet veya destekli davranışı açıkla. |
+| I056 | scene diff | P0 | Sahne kapsamı ve değişiklik farkının görünür olması. |
+| I075 | 1D mapping | P0 | Temel 1D çıktı eşleme ve kapsam gösterimi. |
+| I098 | ilk/son piksel | P0 | İlk/son piksel düşük enerjili kontrollü eşleme testi. |
+| I109 | yerel güvenilen HTTPS | P0 | Güvenli ürün yönetimi için güvenilen taşıma kanalı; HTTPS güveni veya eşdeğer doğrulanmış çözüm. |
+| I118 | stream owner | P0 | Realtime giriş etkinse source ve lease sahibi görünür. |
+| I129 | screen reader preview özeti | P0 | Önizleme sunuluyorsa görsel olmayan eşdeğer aynı sürümde. |
+| I146 | backup | P0 | Kalıcı kullanıcı verisi varsa güvenli dışa aktarma/kurtarma. |
+| I147 | restore diff | P0 | Geri yükleme sunuluyorsa kapsam, şema, kart ve değişiklik önizlemesi. |
+| I167 | redacted export | P0 | Tanılama dışa aktarımı varsa veri maskeleme ve kullanıcı onayı. |
+| I171 | manual IP | P0 | Yerel manuel IP/hostname erişimi, keşif başarısızlığına karşı. |
+| I172 | stable device id | P0 | Cihaz kimliğinin IP ve görünen addan ayrılması. |
+| I173 | mDNS host | P0 | Cihazın mDNS capability'si + manuel fallback; tarayıcı scan değil. |
+| I181 | boot scene | P0 | Güvenli başlangıç sahnesi ve geçerli durum. |
+| I182 | timer | P0 | Basit cihaz içi zamanlayıcı, geçerli saat koşuluyla. |
+
+**Etkin aday sayısı:** 99 P0 (temel veya koşullu yatay gereksinim), 42 P1, 36 P2, 23 X; toplam 200. Tarihsel 84/57/36/23 sayıları geçersiz sayım değil, önceki revizyonun dağılımıdır. P0 kapsamı birleştirilerek şu ürün modüllerine ayrılır: güvenli bootstrap/recovery; bağlantı ve state store; temel kontrol; efekt kataloğu; zone/mapping; sahne ve kalıcı kayıt; basit cihaz içi timer; donanım güvenlik görünümü; tanılama; yatay erişilebilirlik/yerelleştirme/güvenlik/asset. P2 stüdyo ve eklentiler ilk sürüm zorunluluğu değildir. 23 X aday tekrar eklenmez.
+
+## AD. Kanıt ve kabul: araştırma ile ürün doğrulaması ayrı
+| Araştırma bölümü | Araştırma teslim sonucu | Ürün hakkında yapılamayan iddia |
+|---|---|---|
+| 28 WLED source/UX | stable web, seçili Android/iOS, issue ve source map | tüm dinamik davranışların denenmiş olduğu |
+| 29 Rakipler | doküman temelli 10 araç/ürün, görev alt sınırı ve N/A | gerçek görev süresi, üstünlük veya kullanıcı tercihi |
+| 30 Bilgi mimarisi | ekranlar, metin wireframe, bileşenler, kullanıcı senaryoları | gerçek kullanılabilirlik veya eksiksiz görsel uygulama |
+| 31 Frontend | karşılaştırmalı nitel karar, Vanilla JS ES modules başlangıç | en küçük/en hızlı üretim bundle |
+| 32 Kaynak bütçesi | flash/RAM/ağ modeli, asset ve cache sözleşmesi | gerçek hedef MCU'da ölçülmüş kaynak tüketimi |
+| 33 Preview | üç mod, bounded sampling ve semantik sözleşme | optik doğruluk, gerçek FPS veya gecikme |
+| 34 Studio | typed metadata, scene, bounded timeline tasarımı | çalışan timeline/renderer veya parity ölçümü |
+| 35 Onboarding | kurulum ve hata akışları, güvenli profil/admission | fiziksel kartta çalışmış pairing veya elektrik güvenliği |
+| 36 Offline/AT | web standartları, offline ayrımı, token kontrast hesapları | WCAG sertifikası veya tüm tarayıcılarda PWA desteği |
+| 37 Fikir/QA | 200 özgül gerekçe, risk ve 20 UX hedefi | kullanıcı verisiyle doğrulanmış sıralama veya release onayı |
+
+UX01–UX20, C01–C18, HWUI01–12 ve diğer disiplinlerdeki kabul kapıları tasarım hedefi olarak korunur; kullanıcı testi, HIL ve gerçek browser/build deneyleri araştırma kapsamında "NOT RUN / OUT OF SCOPE" olarak işaretlenir, "PASS" yapılmaz. SUS, task success ve p95/p99 gibi ölçümler sayı hedefi olarak kalır; yeni sahte sonuç üretilmez. 100 GitHub issue ve 24 ek community örneği amaçlı örneklemdir; bütün internet/kapalı kaynak ve temsili kullanıcı istatistiği iddiası yok. 100 Reddit hedefi, iki kodlayıcı ve bütün dinamik native/DOM akışları genişletmesi bu kapanışta zorunlu araştırma teslim koşulu olmaktan çıkarılmıştır. Bağımsız denetim yapılmadı; self-review bağımsız değildir.
+
+## AE. Son belge bütünlüğü kontrolü ve kapanış
+Bu güncelleme sırasında GitHub'dan mevcut rapor yeniden getirildi ve JavaScript ile başlık/ID eşleşmeleri kontrol edildi: 28–37'nin 10 benzersiz başlığı, G'de 200 benzersiz aday ve X'te birebir 200 gerekçe, S01–S32, E01–E50, UX01–UX20, HWUI01–HWUI12; 15 öncelik değişiminin tamamı mevcut P1 kayıtlarıyla eşleşti ve etkin sınıf toplamı 200. Bu **belge yapısı kontrolüdür**, gerçek ürün testi değildir.
+
+**Son karar: Tanımlanmış, kaynak temelli araştırma kapsamı tamamlandı; kullanıcıdan beklenen araştırma girdisi veya onayı yoktur.** Önceki dört dış koşul araştırmayı tekrar açmak için talep edilmez. Hatasızlık mutlak olarak kanıtlanamaz; bilinen sınırlamalar burada açıkça sınıflandırılmıştır. Yeni araştırma isteği veya önemli yeni kanıt olmadıkça sırf sayfa/issue sayısını artırmak için rapor uzatılmaz. Yalnız bu araştırma dosyası güncellenir; diğer disiplinlerin belgeleri, INDEX ve nihai uygulama kodu değiştirilmez.
