@@ -52,7 +52,7 @@ OKLab dönüşümü: linear sRGB -> LMS (M1) -> eleman bazında işaret koruyan 
 
 ### 18.2 Fiziksel çıkış pipeline'ı
 
-UI hex/sRGB -> decode -> linear çalışma rengi -> palette bake (opsiyonel OKLab/OKLCH) -> katman blend -> tone/gamut -> brightness (linear) -> kanal profili / inverse optical response -> power governor -> quantize/dither -> RGB/GRB byte sıralama -> driver.
+UI hex/sRGB -> decode -> linear sRGB D65 çalışma rengi -> palette bake (opsiyonel OKLab/OKLCH) -> katman blend -> tone/gamut -> brightness (linear) -> physical mapping (fan-out/overlap resolved) -> per-output kanal profili / inverse optical response -> total and per-port power governor -> quantize/dither -> RGB/GRB byte sıralama -> driver.
 
 WS2812B kodu PWM duty ile yaklaşık ilişkili olduğundan, linear framebuffer'a tekrar standart sRGB encode uygulamak hatalıdır. LED kodu için ölçülmüş inverse electro-optical LUT kullan; profil yoksa yaklaşık linear duty, açıkça tahmin olarak. sRGB encode yalnız web preview/export için. Algısal brightness slider örneği b=u^2.2, bu kullanıcı kontrol eğrisi olup ikinci gamma correction değildir. User brightness ile power governor ayrı telemetri. Matrix calibration A: ölçümde RGB primarilerinden oluşturulan 3x3; negatif kanal fiziksel değil, constrained gamut çözümü gerekir. White balance daha basit diagonal gain ile başla. PWM frekansı/revizyon ve sıcaklık/voltaj değişimi ölçülmeden profil genellenmez.
 
@@ -62,10 +62,11 @@ Pseudocode:
         c = shade_linear16(i,t,palette)
         c = compose(c,layers)
         c = clamp_or_tone_map(c * user_linear_brightness)
-        desired[i] = device_inverse_response(profile, c)
-    scale = solve_current_bound(desired, device_current_model)
-    codes = quantize_bounded(desired, scale, dither_state, hard_budget)
-    submit(map_and_swizzle(codes))
+        desired[i] = c  # per-output profile is applied after physical mapping
+    physical = resolve_mapping_and_profiles(desired)  # count each actual LED once
+    scale = solve_current_bound(physical, device_current_model)
+    codes = quantize_bounded(physical, scale, dither_state, hard_budget)
+    submit(swizzle(codes))
 
 LUT: 256 RGB16 stop örneği 1536 B/palet; 3×256×2 B response LUT 1536 B/profil; opsiyonel 1024 nokta daha düzgün low end fakat 6 KiB. 256 entry tablosu + linear interpolasyon P0. LUT cache immutable, scene değişiminde worker üzerinde yapılır. RGB16 = 6 B/pixel (packed ve sizeof doğrulanmalı); uint32 ara çarpım ve rounding overflow test, additive için wider accumulator. Float referans host üzerinde tutulur.
 
@@ -246,7 +247,7 @@ I2S digital mic (board/pin/clock/format profile), DMA ring bounded, producer aud
 
 Hann w[n]=0.5-0.5 cos(2πn/(F-1)); periodic variant denominator F for STFT with matching library convention. X[k]=Σ x[n]w[n]exp(-j2πkn/F). One-sided magnitude/amplitude compensate coherent gain sum(w); DC/Nyquist not double. For power density S[k]=|X[k]|²/(fs Σw²), double interior bins; integrate band via Δf, use fractional bin weights or mel/log filters. Don't confuse amplitude 20log10 with power 10log10. RMS sqrt(mean x²), dBFS 20 log10(max(rms,ε)/reference) with full-scale convention and calibration stated.
 
-AGC: envelope estimate e(t) with fast attack and slow release, a=1-exp(-dt/τ); τ_attack 20–50ms, release 0.3–1.5s as tunable start. Target gain=clamp(target/(e+ε),gmin,gmax); apply separate gain slew and noise gate/hysteresis; silence freeze/decay, avoid boosting room noise; clipping measured. Band normalization per-band adaptive baseline capped. Spectral flux O[k]=Σ max(0,log(ε+mag[k])-log(ε+prev[k])); median/MAD or running adaptive threshold, local peak plus refractory e.g. 80ms; local peak adds one hop latency. Onset ≠ beat; beat tracking candidate lag autocorrelation onset envelope: BPM=60/(lag*hop_s); e.g. 60–180 BPM -> relevant lags; multi-second history, peak confidence relative second peak/baseline, ambiguity 2x/0.5x, consistency. Phase-locked predictor bounded corrections; low confidence fall back on energy, not false beat. Music/speech/silence/noise modes; no claim beat always correct.
+AGC: envelope estimate e(t) with fast attack and slow release, a=1-exp(-dt/τ); τ_attack 20–50ms, release 0.3–1.5s as tunable start. Target gain=clamp(target/(e+ε),gmin,gmax); apply separate gain slew and noise gate/hysteresis; silence freeze/decay, avoid boosting room noise; clipping measured. Band normalization per-band adaptive baseline capped. Spectral flux O[k]=Σ_k max(0,log(ε+mag[k])-log(ε+prev[k])); median/MAD or running adaptive threshold, local peak plus refractory e.g. 80ms; local peak adds one hop latency. Onset ≠ beat; beat tracking candidate lag autocorrelation onset envelope: BPM=60/(lag*hop_s); e.g. 60–180 BPM -> relevant lags; multi-second history, peak confidence relative second peak/baseline, ambiguity 2x/0.5x, consistency. Phase-locked predictor bounded corrections; low confidence fall back on energy, not false beat. Music/speech/silence/noise modes; no claim beat always correct.
 
     pcm = ring.read_hop()
     filter_dc_and_update_rms(pcm)
@@ -267,7 +268,7 @@ AGC: envelope estimate e(t) with fast attack and slow release, a=1-exp(-dt/τ); 
 | Bands / mel | O(F+B) sparse contiguous weights / O(F+B) | linear bands; correct summation/power |
 | AGC/attack-release | O(B)/O(B) | fixed gain; silence not flash, bounded gain |
 | Spectral flux | O(F)/O(F) | band derivative; synthetic transient threshold |
-| BPM autocorr | O(history·lages) bounded low-rate / O(history) | host librosa reference; 60/90/120/180 BPM, low-confidence noise |
+| BPM autocorr | O(history·lags) bounded low-rate / O(history) | host librosa reference; 60/90/120/180 BPM, low-confidence noise |
 | Phase predictor | O(1)/O(1) | direct onset; max drift, recovery test |
 
 DSP memory illustrative F512: PCM ring 1024 int16 samples=2048 B, float window 2048 B, complex interleaved FFT buffer 4096 B (full complex F), power/mag/prev arrays each 257×4 ~1028 B, twiddle/library table and I2S DMA descriptors separately. ~11.0 KiB explicit arrays before tables, bands/history, stack/DMA. A real-FFT API may use less; verify actual allocation and license. ESP-DSP example [FFT](https://github.com/espressif/esp-dsp/blob/master/examples/fft/main/dsps_fft_main.c), [docs](https://docs.espressif.com/projects/esp-dsp/en/latest/esp32/esp-dsp-examples.html); [librosa spectral flux](https://librosa.org/doc/1.0.1/api/generated/librosa.onset.onset_strength.html) and [beat tracking](https://librosa.org/doc/main/api/generated/librosa.beat.beat_track.html) host references, not MCU dependencies.
@@ -378,7 +379,7 @@ Bright rapidly alternating patterns can be uncomfortable and dangerous for photo
 
 ### A.1 Physical serialization
 
-Nominal RGB WS2812B 800 kbit/s, 24 bits =30 μs/pixel. Reset low duration varies by revision: V5/W source index reports >280 μs; older parts often >50 μs. Adopt 300 μs illustrative design margin, exact pulse widths/tolerances and reset verify actual lot; this document is not hardware sign-off. [Worldsemi V5/W datasheet link](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) indexed text available; direct PDF retrieval failed, full sheet/page visual verification remains open. Independent [WS2812Tester findings](https://github.com/cpldcpu/WS2812Tester/blob/master/docs/findings.md) supports revision-specific test approach. No exact lot PWM rate guaranteed. Assume simultaneous balanced lanes, no overhead except reset: T_wire_ms=0.03*ceil(N/lanes)+0.3. f_wire=1000/T_wire. Serial unpipelined adds render+map+driver overhead; ideal overlapped double buffering period≥max(T_render,T_wire), plus overhead/fences. Don't sum theoretical FPS across lanes unless actual parallel controller capability confirmed.
+Nominal RGB WS2812B 800 kbit/s, 24 bits =30 μs/pixel. Reset low duration varies by revision: V5/W source index reports >280 μs; older parts often >50 μs. Adopt 300 μs illustrative design margin, exact pulse widths/tolerances and reset verify actual lot; this document is not hardware sign-off. [Worldsemi V5/W datasheet link](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) indexed text available; direct producer-host retrieval failed initially; the complete V6.0 and V6.1 archived manufacturer PDFs were subsequently retrieved and relevant pages visually checked (Ek G). Independent [WS2812Tester findings](https://github.com/cpldcpu/WS2812Tester/blob/master/docs/findings.md) supports revision-specific test approach. No exact lot PWM rate guaranteed. Assume simultaneous balanced lanes, no overhead except reset: T_wire_ms=0.03*ceil(N/lanes)+0.3. f_wire=1000/T_wire. Serial unpipelined adds render+map+driver overhead; ideal overlapped double buffering period≥max(T_render,T_wire), plus overhead/fences. Don't sum theoretical FPS across lanes unless actual parallel controller capability confirmed.
 
 | Total pixels | 1 lane ms / max fps | 2 lanes ms / max fps | 4 lanes ms / max fps | 60fps lanes min* | 30fps lanes min* |
 |---:|---:|---:|---:|---:|---:|
@@ -507,7 +508,7 @@ User study proposed: compare 6 curated scene families vs equivalent WLED presets
 7. Performance headroom and power safety absolute; graceful quality degrade and diagnostics.
 8. Full physics/PC GPU/advanced timeline offloaded or deferred, physical LED constraints respected.
 
-Open work not resolvable from documentary sources alone: actual LED revision datasheet complete visual check, board/driver capability and DMA buffer measurements, calibrated spectra/current/LUT, prototype firmware host tests and HIL, comparative user study, exact SDK/dependency and per-file license clearance. See Ek F for additional xLights/OpenRGB source inspection. Entire competitor source trees and proprietary firmware are not audited; architecture comparison does not imply exhaustive source audit. These are explicit acceptance gates, not hidden completion claims. No user intervention needed for research delivery; hardware access needed for eventual experimental validation.
+Open work not resolvable from documentary sources alone: actual installed LED lot identification and waveform validation (archived V6.1 document visually checked, Ek G), board/driver capability and DMA buffer measurements, calibrated spectra/current/LUT, prototype firmware host tests and HIL, comparative user study, exact SDK/dependency and per-file license clearance. See Ek F for additional xLights/OpenRGB source inspection. Entire competitor source trees and proprietary firmware are not audited; architecture comparison does not imply exhaustive source audit. These are explicit acceptance gates, not hidden completion claims. No user intervention needed for research delivery; hardware access needed for eventual experimental validation.
 
 ## Ek E. Source index
 
@@ -519,7 +520,7 @@ Open work not resolvable from documentary sources alone: actual LED revision dat
 - [Pixelblaze language reference](https://electromage.com/docs/language-reference/); [LedFx source](https://github.com/LedFx/LedFx/blob/main/ledfx/effects/audio.py), [xLights repo](https://github.com/xLightsSequencer/xLights), [xLights render docs](https://github.com/xLightsSequencer/manual/blob/main/chapters/chapter-four-sequencer/rendering.md), [Hyperion smoothing source](https://github.com/hyperion-project/hyperion.ng/blob/master/libsrc/hyperion/LinearColorSmoothing.cpp), [OpenRGB SDK](https://github.com/CalcProgrammer1/OpenRGB/blob/master/Documentation/OpenRGBSDK.md).
 - [ESP RMT FAQ](https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/peripherals/rmt.html), [ESP32-S3 RMT](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/rmt.html), [ESP LED strip driver](https://github.com/espressif/idf-extra-components/blob/master/led_strip/docs/src/index.md), [RMT/Wi-Fi issue](https://github.com/espressif/esp-idf/issues/11907).
 - [ESP-DSP examples](https://docs.espressif.com/projects/esp-dsp/en/latest/esp32/esp-dsp-examples.html), [ESP FFT source](https://github.com/espressif/esp-dsp/blob/master/examples/fft/main/dsps_fft_main.c), [librosa onset](https://librosa.org/doc/1.0.1/api/generated/librosa.onset.onset_strength.html), [librosa beat](https://librosa.org/doc/main/api/generated/librosa.beat.beat_track.html).
-- [Worldsemi V5/W datasheet (indexed text only; full PDF not retrieved)](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf), [WS2812Tester](https://github.com/cpldcpu/WS2812Tester/blob/master/docs/findings.md).
+- [Worldsemi V5/W manufacturer URL (direct fetch unavailable; complete archived V6.1 in Ek G)](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf), [WS2812Tester](https://github.com/cpldcpu/WS2812Tester/blob/master/docs/findings.md).
 - [WCAG 2.2 flashes guidance (web context)](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
 - Further bibliographic reading, not fully accessed this session: Stam 1999 Stable Fluids; Pearson 1993 Gray-Scott patterns; GPU Gems chapter 38. Use source-specific license terms before reusing any code.
 
@@ -563,3 +564,53 @@ Bu oturumda JavaScript ile aşağıdaki aritmetik kontroller gerçekten çalış
 ### F.4 Delivery record
 
 İlk ekleme commit'i [952f3963745272d54e72d8f05b7181a8c70843ba](https://github.com/decopa-eng/Luma/commit/952f3963745272d54e72d8f05b7181a8c70843ba): GitHub commit metadata ve immutable ref üzerinden yeniden okuma ile kontrol edildi; yalnız bu dosya, 526 eklenen satır, 0 silme. Bu ek doğrulama aynı dosyanın revizyonudur, diğer araştırma belgeleri ve INDEX değiştirilmemiştir. Güncel commit ayrıca dışarıdan doğrulanır; kendi SHA'sı belgeye yazılmaz (self-referential hash problemi).
+
+## Ek G. Son karşıt denetim, veri sayfası ve çalıştırılmış referans testleri
+
+**Denetim kapsamı:** 12 Aralık 2026, önceki doğrulanmış blob d0ee3e1b363623b82eec4f758950238269f62829. Belge içi matematiksel tutarlılık, kaynakların erişilebilirliği, renk uzayı sözleşmesi, elektriksel model ve çalışma zamanı sınırları tekrar incelendi. Önceki açık veri sayfası engeli arşiv kopyasıyla giderildi. Fiziksel ürün doğrulaması bundan ayrı kalır.
+
+### G.1 Veri sayfası ve sürücü uyumsuzluğu
+
+- Worldsemi WS2812B-V5/W [V6.0, 2021-12-02, TME arşivi](https://www.tme.eu/Document/83abb3faee82fb745a9fc1c574c0a8a3/WS2812B-V5W%20Datasheet_V6.0_EN.pdf) ve [V6.1, 2022-09-08, LEDYi arşivi](https://media.ledyi.com/ws2812b-v5w-datasheet_01e61408de6271e685fe51d9b5c05fa85edd5ae53082284f8d9e2c57782c29b8.pdf), her biri 8 sayfa, metin ve sayfa 1,3,4,8 görselleri kontrol edildi. Üretici URL doğrudan açılmadı; arşiv dosyalarının üreticiye ait görünümü ve revision record birbiriyle uyumlu, üretici-host dosyasıyla byte/hash eşliği doğrulanmadı.
+- İki sürümde de 800 kbit/s nominal, 24 bit GRB MSB-first, 8 bit/kanal, reset >280 µs, belirtilen 2 kHz tarama; uygulama frame rate ile karıştırılmaz. V6.1 s.3 idle 0.6 mA merkez değer ve optik test 12 mA koşulu; bunlar garantili tam beyaz maksimum akım değil. V6.1 s.8 revision record çalışma/depolama sıcaklıklarının eklendiğini belirtir.
+- V6.1 s.3 bit aralıkları: T0H 220–380 ns, T0L 580–1000 ns, T1H 580–1000 ns, T1L 580–1000 ns (V6.0 da aynı, son değer görselde teyit edildi). Bu değerler eski WS2812B zamanlamalarıyla aynı değildir; yayın tablosundaki olası tutarsızlık sessizce düzeltilmez. Gerçek şerit/lot doğrulaması şart.
+- [ESP-IDF v5.5.1 örnek encoder](https://github.com/espressif/esp-idf/blob/v5.5.1/examples/peripherals/rmt/led_strip/main/led_strip_encoder.c), blob 243c4273ed76dbf2b60b21d98391660a33c98e7e, Apache-2.0 header: T0H/L 0.3/0.9 µs, T1H/L 0.9/0.3 µs, reset 50 µs. V5/W belgesindeki T1L ve reset aralığını karşılamaz. Bu doğrudan kaynak karşılaştırmasıdır, örnek sürücünün gerçek LED'de mutlaka başarısız olduğu iddiası değildir. Örnek kodu profile bakmadan kullanma.
+- [Espressif FAQ](https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/peripherals/rmt.html) ve [S3 v5.3 RMT](https://docs.espressif.com/projects/esp-idf/en/release-v5.3/esp32s3/api-reference/peripherals/rmt.html) non-DMA/interrupt riskini ve target-dependent DMA'yı teyit eder.
+- S3/klasik sürücü seçiminde actual datasheet profile + tested pulse counts: 20MHz örnek çözünürlükte tick 50ns; V6.1 tablosu ve 1.25 µs nominal per-bit period ile kesişen *hesap örneği* 0-bit 0.30/0.95 µs, 1-bit 0.65/0.60 µs, reset 300 µs. Bu bir uygulanmış veya doğrulanmış hardware preset değil; gerçek osiloskop ölçümü, worst-case tick/clock, first/last LED, voltage/temp ve vendor clarification sonrası onaylanır. Eski profil ile aynı değerleri körlemesine kullanma. TX waveform, level shifter, power supply ve fuse kararları donanım araştırmasıyla alınır.
+- 300 ns belirtilen DIN→DOUT max delay ile kaba üst sınır 2047 hop için 0.6141 ms; bağımsız frame periyoduna otomatik eklenen bir sabit değildir (stream pipeline). Far-end latch/çoklu lane skew ve actual propagation ayrı ölçülür. İlk FPS tablosu nominal wire-only model olarak geçerli, actual clock farklıysa yeniden hesaplanır.
+
+### G.2 Renk, güç ve zaman sözleşmesinin kesinleştirilmesi
+
+1. Çalışma uzayı açık olarak linear sRGB/D65; calibrated LED primaries ayrı fiziksel uzay. Palette OKLab conversion yalnız linear sRGB (veya XYZ D65 üzerinden) yapılır; LED duty triplet'ini sRGB sanma. Device gamut check ölçülmüş profille, profil yokken nominal sRGB preview ve approximation etiketi.
+2. Fiziksel fan-out, overlap ve port mapping final power hesabından **önce** çözülür; aynı logical pixel birden çok physical output'a kopyalanıyorsa hepsi ayrı akım sayılır. Dither residual physical port/index/channel kimliğiyle tutulur; remap, profile change veya power-off'ta reset. Profile conversion only once per physical output. Port and global caps must both hold.
+3. RGB16 Q0.16 için 65535×65535=4294836225 unsigned32'e sığar; ancak summed products/accumulators ve rounding için 64-bit veya ispatlı staged saturating arithmetic. Float ref ve MCU fixed point ayrı. Palette entries color tags and revision; crossfade snapshot final post-composite linear, **pre-brightness/pre-power** domain unless capture explicitly inverses scale (which may not be invertible). Master off/current protection immediately overrides transition. Avoid double-application of brightness.
+4. Dither with safety cap: floor weighted physical codes first; optional +1 carries only when both port and total integer weighted budgets permit. Rounding reserve, hard cap on modeled average current, no future debt accumulation; clipping counters; current calibration uncertainty and instantaneous PWM phase/transients mean software estimate is not an electrical safety guarantee. On driver failure residual commit only with accepted completion and invalidate after ambiguous output; no LED acknowledgment.
+5. Clock: scene revision and monotonic time separate; time-dependent parameters integrated in phase. Crossfade interrupted while frame pending must refer to last completed frame estimate rather than queued frame. No physical display confirmation without optical readback. Fixed-step backlog policy explicit: discard whole excess steps or carry bounded residual, count missed simulation time; pure effects remain absolute-time.
+6. Gamut mapper binary search assumes contiguous in-gamut interval along tested chroma ray. For arbitrary device profiles, first boundary detect by bounded coarse scan then local bisection; disconnected regions and numerical tolerance test. Do not claim full CSS gamut algorithm equivalence. Calibration matrix maps device primaries to XYZ with a constrained inverse, measured whitepoint/response; use forward model for preview.
+7. Pin primary color source references: [Ottosson original, matrices updated 2021-01-25](https://bottosson.github.io/posts/oklab/), [CSS Color 4 CRD 2026-12-07 §19](https://www.w3.org/TR/2026/CRD-css-color-4-20261207/#color-conversion-code), [W3C Compositing CRD 2024-03-21](https://www.w3.org/TR/2024/CRD-compositing-1-20240321/), [Perlin GPU Gems ch.5](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-5-implementing-improved-perlin-noise), [Pixelblaze language reference](https://electromage.com/docs/language-reference/) (public render lifecycle docs; proprietary implementation not inferred). These were accessed this pass.
+
+### G.3 Executed independent numerical checks
+
+JavaScript float64 reference calculations were actually executed for the following cases, separate from firmware. The earlier Ek F checks are retained. These checks do not establish production implementation correctness.
+
+| Check | Result | Observed |
+|---|---|---|
+| OKLab round trip 4913 linear RGB samples | PASS | max 2.612846e-7 |
+| hue wrapping | PASS | 350→10 = +20°, 10→350 = −20° |
+| quintic fade | PASS | 10001 monotone samples, endpoints 0 and 1 |
+| premultiplied compositing | PASS | {"A":[[0.5,0,0.5],1],"B":[[0.25,0.5,0],0.75]} |
+| 4x3 serpentine | PASS | 0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11 |
+| DAG topology | PASS | valid DAG, cycle, self-loop, out-of-range |
+| dither prefix error | PASS | max 0.996093750 code-frames; 1531×256=391936 |
+| Hann + DFT reference (not FFT benchmark) | PASS | peak 32 (1500 Hz), amplitude 1.000000000, integrated power 0.500000000, RMS 0.707106781 |
+| conservative integer code budget | PASS | 1000/1000 modeled frames within bound; equal channel weights, not electrical test |
+| semi-implicit Euler constant acceleration | PASS | x=1.008333333, v=2.000000000, analytic discrete x=1+1/120 |
+| exponential smoothing time consistency | PASS | 60 steps vs closed form, y=0.864664717 |
+
+Reproduction notes: OKLab uses Ottosson updated published M1/M2 and inverse matrices, 17 uniformly spaced linear values/axis. Dither enumerates all integer codes 0–255 and six fractional numerators 0,1,64,127,128,255 /256, skips impossible code255 fractions; 256 steps each. DFT is direct complex sum, F512, fs24k, sinusoid 1500Hz, symmetric Hann; peak amplitude normalized by sum(window), one-sided PSD by fs*sum(w²), integrate Δf. Power check uses synthetic 12 equal-weight codes, floor after uniform scale; no measurement of amps. Graph check Kahn topological ordering and bounds. Euler constant a=2, h=1/120 for 120 steps. Tests only representative reference functions; no source code was placed outside this Markdown.
+
+### G.4 Kapanış ve gerçek doğrulama sınırı
+
+- 18–27 kapsamı belgesel düzeyde karşılandı; tüm ana alanlar, alternatifler, karmaşıklıklar, uygulama sırası, bağımlılıklar ve ölçülebilir kabul kapıları tanımlı. Previous deep research text unavailable, integrated original replacement retained. Full proprietary competitor source, every open-source effect and every dependency license not exhaustively audited.
+- Research can be used as input to architecture ADR and prototype; it is not a release sign-off. Actual board model, SDK commit, WS2812B strip lot and calibrated power/optical response require hardware access. No claim of zero errors or experimentally proven performance. Necessary user-side gate later: provide/choose representative hardware or grant access to actual lab measurements when implementation/validation starts. No additional user action required merely for committing documentary research.
+- Only target research file modified. Repo changes verified by commit metadata and reading immutable ref plus main after write.
