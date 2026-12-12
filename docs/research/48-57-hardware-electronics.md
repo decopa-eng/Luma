@@ -1,0 +1,364 @@
+# Luma — 48–57: Elektronik, donanım ve WS2812B araştırması
+
+**Tarih:** 2026-12-12 | **Durum:** Masa başı tasarım araştırması; üretim onayı değil.  
+**Kapsam:** 5 V adreslenebilir RGB LED, ESP32 ailesi, yerel kontrol; 10 araştırma başlığı. Önceki iki derin araştırma çıktısındaki doğrulanmamış/hatalı iddialar yerine bu bütünleşik metin kullanılmalıdır.  
+**Bağlam:** [05 — WLED donanım](05-wled-hardware.md), [06 — Luma tasarım yönleri](06-luma-design-directions.md), [araştırma arşivi](INDEX.md). Bunlar WLED kaynak incelemesi olup fiziksel yeterlilik belgesi değildir. 05'teki S3 birincil / klasik ESP32 ikincil önerisi korunur. Bu çalışma yeni firmware veya PCB üretmez.
+
+## 0. Yönetici özeti ve kanıt sınıfları
+
+- **Doğrulanmış belge bilgisi:** Parça numarası, belge revizyonu ve koşulları ile birlikte verilen üretici özelliği. **Hesap:** açık varsayımlı matematik. **Öneri:** tasarım seçeneği, henüz kabul edilmemiş. **Test:** uygulanması gereken doğrulama; hiçbir fiziksel test bu çalışmada yapılmadı.
+- P0: ESP32-S3 modülü (tercihen N16R8 geliştirme profili), klasik ESP32 uyumluluk profili, 5 V giriş, bağımsız dal sigortaları, TTL girişli 5 V buffer, güvenli boot, her çıkış için zamanlama profili ve tahmini akım sınırlaması. Basic 1 veri çıkışı; Advanced 4 veri çıkışı hedefi, gerçek eşzamanlılık testi şart.
+- P1: INA226 ile ölçülen dal akımı ve gerilim, NTC, donanımsal yük kesici ve latched fault; gerçek akım ile tahminin çapraz denetimi. Yüksek akım tek kontrolcü PCB'sinden geçirilmek zorunda değildir; harici sigortalı dağıtım daha servis edilebilir.
+- P2: diferansiyel veri uzatması, çevresel sensörler, optik kalibrasyon; ayrı opsiyonlar.
+- Güvenlik: Yazılım parlaklık limiti, ölçüm IC'si, watchdog ve sıfır renk komutu bir sigorta veya bağımsız güç kesici değildir. LED son alınan kareyi tutabilir. Şebeke gerilimi devresi bu kapsam dışındadır; uygun onaylı izole DC PSU kullanılmalı, şebeke bağlantısı yetkin kişi tarafından yapılmalı.
+- Açık donanım bilgileri: gerçek ESP kartı/modül sipariş kodu, LED parça ve lotu, güç kaynağı toleransı/kısa devre davranışı, kablo uzunluğu ve ortam sıcaklığı, muhafaza ve hedef akım. Bu eksikler kesin ürün limitleri koymaya engeldir; araştırmadaki örnek değerler kurulum talimatı veya güvenlik sertifikası değildir.
+
+## 48. WS2812B revizyonları, protokol ve akım
+
+24 bit/piksel, çoğu WS2812B GRB/MSB-first; renk sırası profilden ayarlanabilir. Veri hattı DIN→DOUT tek yönlü zincir, besleme bununla aynı topoloji olmak zorunda değil. Veri yenileme hızı ile LED iç PWM/scan frekansı ayrı büyüklüklerdir. 800 kbit/s nominal değer; eski WS2812/WS2811 hızları parça ve mod bazında ayrı değerlendirilmeli.
+
+| Üretici belgesi | T0H (ns) | T0L (ns) | T1H (ns) | T1L (ns) | Reset düşük | VIH min / VIL max | PWM/scan | Akım bilgisi |
+|---|---:|---:|---:|---:|---|---|---|---|
+| Eski WS2812B [S1], s.1,3 | 400±150 | 850±150 | 800±150 | 450±150 | >50 µs | 0.7VDD / 0.3VDD | ≥400 Hz | evrensel 60 mA üst sınırı belgelenmemiş |
+| WS2812B-V4 [S2], s.1,3–4 | 220–380 | 580–1000 | 580–1000 | 220–420 | >280 µs | 0.7VDD / 0.3VDD | 2 kHz (belge özelliği) | 12 mA/kanal optik test koşulu; 0.7 mA boşta |
+| WS2812B-V5/W, dosya V6.1 [S3], s.1,3 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.63VDD / 0.7 V | 2 kHz | 12 mA/kanal test koşulu; 0.6 mA boşta merkez |
+| WS2812B-2020-V6, dosya V1.2 [S4], s.3–4 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.55VDD / 0.7 V | belge/lot bazında teyit | 12 mA/kanal test koşulu; 36 mA beyaz optik koşulu, boşta ≤1 µA olarak basılmış |
+
+*Belge tablosunun yazıldığı şekliyle: V5/W ve 2020-V6 T1L, V4 ile çakışmaz; V6 belgesi toplam bit süresini ≥1.25 µs olarak verir. Bunları sessizce yazım hatası varsayarak değiştirmeyin. V5/W ve V6 için metin tablosu erişilebilir olsa da sayfa görüntüsü alınamadı; üreticiden teyit, gerçek lot üzerinde osiloskop ve sıcaklık/gerilim köşeleri testi gerekir. Üretici V6/V7 yükseltme duyurusu [S5] farklı eşik ve revizyonlar olduğunu bildirir; duyurudaki genel değer ile belirli 2020-V6 tablosunu birbirine eşitlemeyin. V7 ve diğer paketler için tam veri sayfası tedarik edilmeden sayısal profil yayımlanmaz. Eski WS2812B ve V4 veri sayfalarının mutlak sınır ve test koşulları arasında tutarsız görünen besleme değerleri vardır; bunlardan genel güvenli aralık türetilmez.
+
+**Önerilen zamanlama deneyi:** eski/V4 ortak pencere için 0: 0.35+0.90 µs; 1: 0.90+0.35 µs; reset 350 µs. V5/W ve 2020-V6 ayrı deney profili 0: 0.35+0.90, 1: 0.65+0.60 µs, reset 350 µs. Bunlar ölçülmemiş başlangıç adayları, garanti değil. RMT saat 20 MHz olursa 50 ns tick; çözünürlük, buffer underrun, kablo distorsiyonu, DIN eşikleri dahil doğrulanır. Profil tanımı: part/lot, color_order, bits_per_pixel, T0H/L, T1H/L, reset, VDD sınırları, datasheet URL/hash, güven düzeyi, ölçülmüş idle ve kanal akımları. Bilinmeyen şeritte düşük enerjiyle kurulum testi ve muhafazakâr limit; kimliği yazılımla otomatik tespit edildiği iddia edilmez.
+
+60 mA/piksel eski yaygın planlama varsayımıdır, evrensel maksimum değil. RGB kanal akımları, kontrol IC boşta yükü, PWM, gerilim ve sıcaklığa bağlıdır. R/G/B tam ve farklı duty seviyelerinde ayrı ölçüm yapılır; mümkünse her lot için ≥3 şerit numunesi. 2020 paketi 2×2 mm sınıfıdır, 5050 ile pad uyumluluğu yoktur.
+
+## 49. Güç dağıtımı, kablo, enjeksiyon ve sigorta
+
+### 49.1 Senaryolar
+Toplam LED akımı I=N×i/1000. Aşağıdaki mA/piksel değerleri **toplam** piksel akımı senaryosudur; boşta akımı tekrar eklemeyin. Denetleyici/aksesuarlar için girişte örnek 0.5 A payı; 25% planlama rezervi (PSU sürekli çalışma kapasitesi ayrıca ortam/üretici derating ile sınırlanır). 5 V sabit varsayımı.
+
+| LED | 20 mA A | 36 mA A | 60 mA A | 60 mA senaryosu LED W | PSU örnek A =1.25×(I60+0.5) | PSU örnek W |
+|---:|---:|---:|---:|---:|---:|---:|
+|30|0.60|1.08|1.80|9|2.875|14.375|
+|60|1.20|2.16|3.60|18|5.125|25.625|
+|150|3.00|5.40|9.00|45|11.875|59.375|
+|300|6.00|10.80|18.00|90|23.125|115.625|
+|600|12.00|21.60|36.00|180|45.625|228.125|
+
+PSU kapasitesi akım limiti değildir; 45 A kaynak bir kısa devrede ciddi enerji sağlayabilir. Düşük akımlı prototipte akım sınırlı laboratuvar kaynağı, daha büyük kurulumda ayrı dağıtım barası, kapalı uygun DC PSU. MCU 3.3 V beslemesi regüle edilir; 5 V doğrudan 3.3 V pinine verilmez.
+
+### 49.2 Düşüm ve ısı
+Bakır için 20°C yaklaşık ρ=0.01724 Ω·mm²/m, Rloop=2Lρ/A; ΔV=I×Rloop, P=I²Rloop. Uzunluk tek yön; konnektör/şerit bakır kaybı dahil değil. Eşit kesit gidiş/dönüş; 60°C'de bakır direnci yaklaşık 1.157 kat. Bu örnekler ampacity veya güvenli kablo kesiti önerisi değildir.
+
+| Tek yön L | Kesit | Akım | Rloop | ΔV | Kablo toplam kayıp |
+|---:|---:|---:|---:|---:|---:|
+|1 m|0.82 mm² (~18 AWG)|3 A|0.042 Ω|0.126 V|0.38 W|
+|5 m|0.82 mm²|10 A|0.210 Ω|2.10 V|21.0 W|
+|5 m|2.08 mm² (~14 AWG)|10 A|0.083 Ω|0.83 V|8.3 W|
+|2 m|2.08 mm²|5 A|0.033 Ω|0.166 V|0.83 W|
+|5 m|0.82 mm²|18 A|0.210 Ω|3.78 V|68.0 W|
+
+Son satır sabit akım varsayımıdır, gerçek LED gerilim düştüğünde akım değişebilir; kabul edilemez düşüm/ısı tehlikesini gösterir. Kablo boyutu hem gerilim bütçesi hem izolasyon/sıcaklık, döşeme, demet ve konektör koşullarında akım kapasitesiyle seçilir. 5 A ve 0.25 V düşüm bütçesi için toplam loop ≤50 mΩ; 2 m tek yön bakır için teorik kesit ≥1.38 mm² (temas ve sıcaklık hariç). 0.25 V sadece örnek tasarım hedefi, LED alt sınırı değil. Konektörde 10 mΩ temas ve 10 A, 1 W lokal kayıp demektir; sıcak nokta olabilir. PCB genişliği sabit bir 3 mm kuralıyla belirlenmez; IPC-2152 temelli hesap, bakır kalınlığı, via, terminal pad, sıcaklık ve ölçüm gerekli.
+
+### 49.3 Topoloji ve koruma
+```text
+Regüle izole 5 V PSU (+) -> giriş DC sigorta -> uygun ters polarite / OVP katı
+                            -> dağıtım barası -> F1 -> bölge A +5V (enjeksiyon)
+                                              -> F2 -> bölge B +5V (enjeksiyon)
+                                              -> Fc -> 3.3V reg -> MCU
+PSU (-) -> boyutlandırılmış dönüş barası -> A/B/MCU GND
+MCU -> 5V buffer -> DIN A -> ... DOUT -> DIN B (referans GND korunur)
+```
+Aynı PSU'nun farklı enjeksiyon dalları pozitif şerit hattı üzerinden birbirini besleyebilir. Sigorta koruması ve geri besleme analizi için bölge pozitif raylarını ayırmak veya uygun tüm olası akım yollarını korumak gerekir. Ayrı PSU'ların +5 V uçlarını doğrudan paralelleme; üretici açıkça paralel paylaşım desteklemiyorsa her pozitif bölgeyi ayır. Ortak referans gerektiğinde PSU izolasyonu ve dönüş akımı yolu kontrol edilir; uzak farklı toprak potansiyellerinde izole diferansiyel bağlantı değerlendir. Kabloyu veri hattından dönüş güç kablosu yerine kullanma. Enjeksiyon aralığı sabit 2–5 m değil; strip bakır direnci, akım dağılımı, terminal ve uzak uç gerilim ölçümlerine göre.
+
+Dal sigortası normal olarak pozitif iletkende, kaynağa yakın; ortak negatif dönüşü tek başına açma. DC gerilim sınıfı, olası kısa devre akımından yüksek DC kesme kapasitesi, ortam ve tutucu derating, zaman-akım/I²t eğrisi, inrush ve kablo/terminal/PCB hasar eğrileri ile koordine edilir [S6]. AC sınıfından DC güvenliği çıkarılmaz; PTC kalıcı izolasyon sağlamaz ve sızıntı/ısıl davranışı vardır. Her dal için en zayıf bileşen ve olası arıza akımını kaydet. Örnek 3 A sürekli dalda 4–5 A DC sigorta **aday** olabilir, ancak eğri/derating ve tüm iletken sınırları doğrulanmadan sipariş veya kullanım onayı verilmez. PSU foldback arıza akımını sigortayı açamayacak düzeye indirebilir; bu durum da test edilmeli.
+
+Inrush: I=C×dV/dt; 1000 µF kapasiteyi 5 V'a 10 ms'de ideal şarj ortalaması 0.5 A, 1 ms'de 5 A (ESR ve yük hariç). eFuse slew-rate, giriş TVS/OVP, back-to-back FET ile ters besleme engeli, load-switch SOA/termal test. Elektronik sigorta kilitlenen varyant tercih edilir; mekanik sigortanın yerine geçmez. Hot-plug varsayılan desteklenmez. 5 V ray oturmadan buffer kapalı; güç keserken veri low/Hi-Z, giriş clamp üzerinden phantom-power engellenir; USB ve harici PSU birbirine geri akım vermemeli.
+
+## 50. Seviye çevirme, uzun veri kablosu
+
+Eski 0.7VDD eşikli LED 5 V'ta en az 3.5 V ister; ESP32 3.3 V çıkışı garantili değil. SN74AHCT125/74HCT125 (4.5–5.5 V, TTL uyumlu giriş) [S7]; 100 nF yerel bypass, kullanılmayan girişler sabit, OE açılışta pasif, buffer VCC ve ilk LED rayı ilişkisi kontrol edilir. 5 V pull-up'ı GPIO'ya doğrudan bağlamayın; OE için open-drain/transistör, donanım power-good ile gate. LED güç yokken veri sürülmez; seçilen parçanın power-off davranışı ayrıca doğrulanır. Direnç bölücü gerilim yükseltmez; otomatik yön algılayan I²C shifter push-pull uzun hat için varsayılan çözüm değildir. Seri direnç ilk denemede 33/68/100/220 Ω seçenekleri; konum sürücüye yakın, gerçek kablo yükünde ayarlanır. 05'teki 220–470 Ω önerisi ancak osiloskopla teyit edildiği koşulda.
+
+Kısa kabloda data+GND bükümlü çift, güç ayrı. Uzun/EMI'li hatta point-to-point:
+```text
+GPIO -> RS-485 sürücü (DE sabit/denetimli) -> A/B bükümlü çift
+      -> uzak RS-485 alıcı -> gerekiyorsa tersleme / 5 V AHCT -> kısa DIN
+```
+SN65HVD75 (20 Mbit/s, 3.3 V) aday TX/RX [S8]; standart UART/DMX paket dönüşümü değil, ham zamanlamalı dalga şekli. Sürücü/receiver çiftinin propagation delay ve pulse-width distortion bütçesi; kablo Z0'ına uygun sonlandırma (point-to-point tek yönlü bağlantıda uzak alıcı ucu, çok noktalı çift yönlü trunk'ta iki uç), kısa stub, fail-safe durumunun LED tarafında LOW olacak şekilde düzenlenmesi, ortak-mod sınırı ve toprak farkı denetimi [S9]. Fail-safe HIGH olan alıcı doğrudan güvenli idle sağlamaz. Kablo mesafesi garantisi yok. 1/3/5/10 m deney serisi önerisi; EMI, sıcaklık ve 5 V düşümü değişkenleriyle tekrarlanır. Verinin kaybolduğu sıradan WS2812B hattı geri bildirim vermez; ayrı sensör/uzak heartbeat yoksa kesinti kesin algılanamaz.
+
+## 51. Gerçek akım ve gerilim ölçümü
+
+| Yöntem | Artısı | Sınırı |
+|---|---|---|
+| Son RGB byte'larından tahmin | Her kareye uygulanır, ek BOM yok | Gerçek şerit/boşta/arıza/gerilim farkı gözlenmez |
+| INA219 [S10] | I²C, 26 V bus sınıfı, seçilebilir shunt range ±40/80/160/320 mV | Modül 0.1 Ω örneği teorik ±3.2 A; PCB/terminal/ısı daha düşük limit koyabilir |
+| INA226 [S11] | 36 V bus sınıfı, 2.5 µV shunt LSB, ALERT, 16-bit | Shunt aralığı yaklaşık ±81.92 mV sabit; hızlı kısa devre kesici değil |
+| Hall (ACS723 sınıfı) | uygun parçada düşük seri kayıp/izolasyon | offset, gürültü, sıcaklık; tam sipariş koduna göre aralık/izolasyon; DC ölçebilen ürün gerekir |
+
+INA219 modül üzerindeki şöntü değiştirmek modülün PCB/terminalini otomatik olarak yüksek akıma uygun yapmaz. INA226 yüksek taraf Kelvin bağlantı; IN+ ve IN− doğrudan dört uçlu şönt sense pad'lerinden, yük akımı bu izlerden geçmez. VBUS yük tarafında; 3.3 V besleme ve I²C pull-up, adres kontrolü. Bus voltage uzak uç voltage değildir; ayrı uç ölçümü/uzak düğüm gerekir.
+
+| Rshunt | INA226 yaklaşık tam skala | Örnek akım | ΔV | I²R |
+|---:|---:|---:|---:|---:|
+|100 mΩ|0.8192 A|0.8 A|80 mV|0.064 W|
+|10 mΩ|8.192 A|5 A|50 mV|0.25 W|
+|2 mΩ|40.96 A|40 A|80 mV|3.2 W|
+|1 mΩ|81.92 A|40 A|40 mV|1.6 W|
+
+2 mΩ ile 40 A skala sınırına çok yakın; tolerans ve transiyent nedeniyle 1 mΩ daha makul aday; 40 A doğrudan Luma PCB üzerinde taşınması önerilmez. 1 mΩ örneğinde 2.5 µV/1 mΩ = 2.5 mA nominal ADC adımı; bu doğruluk değildir. 1% şönt, 50 ppm/°C TCR ve 50°C artışta 0.25%, IC gain 0.1% ve örnek gain drift 0.25%, offset 10 µV + 5 µV drift = 15 mA; 40 A'da konservatif toplamsal örnek ≈1.64% (kablolama, referans, self-heating, quantization ve kalibrasyon eklenmeli); 0.1 A'da offset tek başına 15%. Bu bir tasarım bütçesidir. Güç sınıfı şönt üreticisinin pad/ambient/derating eğrisiyle; 1.6 W gerçek kayıpta 3–5 W sınıfı sadece başlangıç arama filtresi. 40 A seçimi zorunlu değil. Basic 3 A bölge, Advanced dört 3 A örnek dal; dal başına 10 mΩ alternatif, harici toplam 1 mΩ ölçüm opsiyonu.
+
+INA226 dönüşüm örneği shunt+bus 1.1 ms + 1.1 ms, 4 averaging ≈8.8 ms nominal; I²C/RTOS gecikmesi dahil değil. Ölçümü timestamp ile kare numarasına bağla; PWM alias için farklı pencere/ortalama dene, eşiğe bağımsız donanım kesici. Shunt full-scale/overflow, cihaz kimliği, stale veri, I²C NACK kontrolü; normal sıfır akım ile kopuk sensörü aynı kabul etme.
+
+## 52. Adaptif güç, termal, brownout, hata politikası
+
+Akım modeli **gönderilecek** gamma/kalibrasyon sonrası RGB byte'lardan hesaplanır: Ipred=Iaux+Σ(Iidle+kr·r/255+kg·g/255+kb·b/255). Şerit kanalları için ölçülmüş katsayı ve güven üst sınırı. Ibudget=min(PSU derated, dağıtım, dal, termal ve kullanıcı sınırı) − guard. Aux ve idle ayrı; negatif bütçede yük kapat. Global ve dal ölçeği uygulanır, ton koruması için RGB ortak ölçek; son quantization sonrası tekrar tahmin edilir. Kullanıcı parlaklığı fiziksel kısıtlar içinde uygulanır. Ölçüme göre kalibrasyon yavaş, sınırlı ve sadece kararlı karelerde; şüpheli düşük ölçüm otomatik olarak limiti yükseltmez.
+
+```text
+boot -> OFF, OE disabled, output switch off; config CRC + sensor self-test
+if latched_hardware_fault or critical_temperature or unsafe_voltage:
+    assert hardware shutdown request; OE off; log; LATCHED; return
+if required_sensor_invalid or stale or sensor_saturated:
+    OFF; latch diagnostic; return
+budget = min(validated_limits, thermal_derate, user_limit) - guard
+if budget <= idle_and_aux: disable_load(); return
+s_ff = clamp((budget-idle_and_aux)/max(predicted_dynamic_current, eps),0,1)
+sample = measurement_for_previous_applied_frame()
+if valid_and_time_aligned(sample):
+    if measured > budget: feedback_cap *= clamp(budget/measured,0,1)
+    elif measured < budget-hysteresis and stable_for(recovery_dwell):
+        feedback_cap = min(1,feedback_cap + rise_rate*dt)
+s = min(user_scale,s_ff,feedback_cap,branch_caps)
+s = asymmetric_slew(previous_scale,s)  # reduce immediately; rise slowly
+bytes = quantize(calibrated_frame * s)
+if prediction(bytes)>budget: reduce_again_or_off()
+send_frame(bytes); record_frame_id_and_timestamp()
+```
+Feedback cap 0..1 clamp, integrator yok; PI eklenirse saturation durumunda integration freeze/back-calculation anti-windup. Histerezis, dwell, yükseliş sınırı öneri örneği 5% bütçe, 1 s, 0.1/s; testle tune edilir. Sensör timeout örnek 100 ms (8.8 ms nominal örneğine göre), fiziksel kısa devre tepki sınırı değil. Basic sensörsüz profil açıkça belirtilir, ölçümlü gibi davranmaz. Advanced zorunlu sensör kaybında kapatır. Donanım eFuse/comparator/latch + harici watchdog ve default-off OE/EN; MCU kapalıyken de koruma çalışır. Normal kullanıcı kontrolü fault latch'i bypass edemez. Uzaktan kullanıcı fiziksel arızayı görmeden otomatik tekrar deneme yok; yeniden açmadan önce yük ve sıcaklık kontrolü.
+
+| Arıza | Algılama | Tepki | Yeniden başlatma |
+|---|---|---|---|
+| Kısa devre | bağımsız eFuse / sigorta; akım telemetrisi ek | güç kes, OE off, latch | fiziksel inceleme ve açık reset |
+| Aşırı yük | model + ölçüm; donanım sınırı | anında dim; devam ederse kes | histerezis; trip ise manuel |
+| Shunt/INA/NTC kopması/kısası | I²C timeout, saturation, plausibility, NTC ADC rail | Advanced off; sensör arızası | sensör kontrolü |
+| Açık LED güç dalı | beklenen vs ölçülen akım farkı (kesin konum değil) | etkilenen dalı kapat/uyar | inceleme |
+| Data kopması | çıplak WS2812B'de kesin tespit yok; opsiyonel uzak heartbeat | ilgili uzak düğümde timeout ile güç kes; yerelde şüphe uyarısı | yeniden link testi |
+| Brownout / regülatör hatası | supervisor, ESP brownout detector, reset reason | default-off EN/OE; MCU reset | stabil besleme + geçerli config; tekrar eden reset latch |
+| Aşırı sıcaklık | NTC ve bağımsız termal cutoff | derate; kritik eşikte kes | soğuma + manuel kritik reset |
+| MCU kilitlenmesi | bağımsız watchdog heartbeat + iç WDT | donanım yük ve veri keser | sınırlı retry, tekrarında latch |
+| Ters polarite / backfeed | donanım katı | akım engeli | bağlantı düzeltme |
+
+Brownout algılama esp_restart() çağrısı ile eşdeğer değil. Reset nedeni log; flash yazma fırtınası önlenir. NTC sıcaklık eşiği en düşük komponent/izolasyon/enclosure sınırından termal model ile çıkarılır; LED junction sıcaklığına NTC yüzey ölçümünden garanti verilmez. MOSFET ohmik çalışma RDS(on) gerçek VGS ve Tj'de, SOA inrush/lineer çalışma, gate bias, package/PCB termal direnç ve transient ile hesaplanır. Crowbar ancak koordineli OVP tasarımı; rastgele zener aşırı akım koruması değildir.
+
+## 53. Ticari kontrolcülerin model bazlı analizi
+
+| Model / kaynak | Belgelenen mimari | Luma için çıkarım |
+|---|---|---|
+| QuinLED Dig-Uno DIY v3 [S12] | kompakt tek ana piksel kontrolü, revizyona özgü şema/spec | düşük maliyet, servis, pinout/revizyon sabitleme |
+| QuinLED Dig-Quad preassembled v4 [S13] | 4 level-shifted data, 7 güç terminal çifti, 5 sigorta; 1+2 ve 3+4 paylaşımlı | veri ve güç çıkışı ayrı metadata; sigorta grubu UI; güç enjeksiyonu |
+| Dig-Quad v4 satış parça listesi [S14] | 2×10 A + 3×5 A, SMD 2410 yedek sigorta bilgisi | cam/PTC varsayımı yanlış; kart başına doğru yedek |
+| ESPixelStick V3 [S15] | ESP8266, tek piksel çıkışı; DMX512 RS-485, E1.31/DDP, üretici 680 WS2811 piksel/5–24 V giriş açıklıyor | LED'e yakın kontrolcü, ağ stream; 5–24 V karta izin verilmesi 5 V strip'e 24 V izin vermez |
+| Athom LS8P [S16] | ESP32, PDM mic, level shifter, relay, güç koruması; model sayfası | entegre ses ve fiziksel kapatma, kompakt muhafaza |
+
+Üretici beyanları bağımsız test değildir. Athom LS8P'nin tam şeması/PCB BOM'u bu araştırmada doğrulanmadı; MOSFET tipi, sigorta, koruma kapasitesi gibi iç detaylar çıkarılmadı. ESPixelStick diğer versiyonlara genellenmedi. QuinLED v4 şema ve sürüm farklarının tam bağımsız elektrik incelemesi yerine doğrulanmış üretici özellikleri kullanıldı; iddia edilmeyen iç ayrıntılar açık. Luma hedefi daha çok özellik değil, açıklanabilir güç bütçesi, güvenli pin sahipliği, dal telemetrisi, hatalı config'in önlenmesi, servis kolaylığı.
+
+## 54. MCU, PCB ve iki donanım profili
+
+| MCU | CPU / SRAM sınıfı | Radyo | LED periferi | ADC / DAC / USB | Karar |
+|---|---|---|---|---|---|
+| ESP32 klasik | çift LX6, 240 MHz / 520 KB | Wi-Fi 2.4 + BT/BLE | 8 esnek RMT kanal kaynağı, I²S paralel alternatif | ADC, 2 DAC, native USB yok | mevcut kart uyumluluk; ADC2 Wi-Fi kısıtı |
+| ESP32-S3 | çift LX7, 240 MHz / 512 KB | Wi-Fi 2.4 + BLE | 4 TX + 4 RX RMT; TX DMA yalnız CH3, RX DMA CH7 [S17] | ADC, DAC yok, USB OTG/Serial-JTAG (PD değil) | Advanced birincil aday; PSRAM modül varyantı |
+| ESP32-C3 | tek RISC-V 160 MHz / 400 KB | Wi-Fi 2.4 + BLE | 2 TX + 2 RX RMT [S18] | ADC, DAC yok, USB Serial/JTAG | düşük maliyetli 1 çıkış adayı; Wi-Fi stres testi |
+| RP2040 | çift Cortex-M0+ 133 MHz / 264 KB | çıplak çipte yok, Pico W ayrı radyo | 8 PIO state machine | ADC 4 harici giriş sınıfı, DAC yok, USB | ayrı çıkış coprocessor seçeneği |
+| RP2350 | çift M33 veya Hazard3 RISC-V 150 MHz / 520 KB | çıplak çipte yok, Pico 2 W ayrı radyo | 12 PIO state machine | ADC 4/8 varyanta göre, DAC yok, USB | yüksek I/O için PIO alternatif [S19] |
+| STM32F4/G4, nRF52840 | model bazlı | STM32 model/ek radyo; nRF BLE | timer/SPI DMA veya PWM | model bazlı | özel endüstriyel/yardımcı tasarım gerekçesi olursa |
+
+S3'te I3C ve native USB PD varmış gibi tasarım yapılmaz. ESP-IDF 5.x RMT API ve kullanılan sürüm pinlenmeli [S20]; DMA tek TX kanalı nedeniyle dört RMT DMA hattı varsayılmamalı. Çoklu RMT interrupt underflow riski Wi-Fi yükünde artabilir; S3 LCD paralel sürücü veya harici PIO seçenekleri ölçülsün. Classic I²S ses ve LED periferi tahsisi; S3 I²S audio + LCD/RMT kaynakları, DMA ve dahili heap test edilir. Render buffer PSRAM'de tutulabilir, DMA buffer yerleşimi seçilen driver/SDK kısıtlarına göre dahili DMA-capable RAM ve hizalama gerektirir; tüm PSRAM DMA'ya uygun varsayılmaz. Native USB 2.0 veri desteği güç anlaşması değildir.
+
+### 54.1 Teorik çıkış hızı
+800 kbit/s × 24 bit => 30 µs/piksel. Reset için 350 µs deney varsayımı. T=30µs×ceil(N/L)+350µs, FPS=1/T; tam eşzamanlı dengeli hat ve sıfır render/network overhead, gecikme ve driver kısıtları hariç.
+
+| Toplam N | 1 hat FPS | 2 hat FPS | 4 hat FPS |
+|---:|---:|---:|---:|
+|30|800.0|1250.0|1694.9|
+|60|465.1|800.0|1250.0|
+|150|206.2|384.6|671.1|
+|300|106.95|206.2|384.6|
+|600|54.50|106.95|206.2|
+|1200|27.51|54.50|106.95|
+
+Bu yalnız seri tel sınırı; PWM/optik ve UI gerçek FPS değil. Dengesiz bus'ta en uzun hattı kullan; ardışık iletimde toplam süreler. 1.25 µs dışı revizyon profilleri için yeniden hesap. 60 FPS hedefinde 1 hat yaklaşık 543 piksel teorik; render ve güvenlik payı ile daha az. RGB double buffer 6N byte; 600=3600 B, 1200=7200 B; RMT tüm kareyi genişletse 24×4×N=96N B, 600=57.6 kB, streaming encoder ile farklı; gerçek heap ölçümü gerekir.
+
+### 54.2 Örnek GPIO profilleri (kart revizyonu doğrulanmadan etkinleştirme)
+
+| İşlev | ESP32-DevKitC V4 / WROOM-32E [S21] | ESP32-S3-DevKitC-1 v1.1 / WROOM-1 N16R8 [S22] |
+|---|---|---|
+| Data 1/2/3/4 | 18/19/23/27 | 4/5/6/7 |
+| I²C SDA/SCL | 21/22 | 8/9 |
+| NTC ADC1 | 34 (input-only) | 1 |
+| Button | 32 | 10 |
+| Encoder A/B | 33/25 | 11/12 |
+| I²S mic BCLK/WS/SD | 14/26/35 | 15/16/17 |
+| Fault input | 36 (external pull) | 18 |
+| Load enable request | 13 | 21 |
+| Heartbeat watchdog | 4 | 13 |
+| Buffer enable request | 16 (WROOM-32E only) | 14 |
+
+ESP32 WROOM-32E örneği GPIO6–11 flash, 0/2/5/12/15 strap, 1/3 UART, GPIO34–39 input-only ve internal pull yok; WROVER veya başka modülde 16/17 PSRAM olabilir. S3 GPIO0/3/45/46 strap, 19/20 USB, 26–32 flash/PSRAM, 35–37 octal RAM rezervasyonu, 43/44 UART; onboard RGB (v1.1 GPIO38) ve JTAG 39–42 ayrılmış. GPIO matrix pin atamasına izin verse de gerçek header/schematic, input/output özelliği ve boot glitch kontrolü şart. 5 V input doğrudan GPIO'ya verilmez. Fault input open-drain 3.3 V pull; hardware AND/latch yazılımın load enable isteğinden üstün. S3 ADC1 NTC ile RF altında ölçüm testi; pin listesi örnek olup ürün seçimi değildir.
+
+### 54.3 Basic / Advanced blok diyagram
+```text
+BASIC: 5V PSU -> Fmain -> reverse/OV protection -> fused LED branch -> strip
+                       -> Fc -> 3.3V regulator -> ESP32/S3
+ESP32 -> gated AHCT125 -> series R -> DIN (common reference)
+supervisor -> default-off enable; branch load switch / fault input
+button -> ESP32; optional NTC/INA footprint
+```
+Basic 1×3 A **örnek çalışma hedefi**, nihai sertifika değil; ölçümsüz konfigürasyonda yalnız tahmin + bağımsız sigorta ve donanım kesici. 60 mA örneğinde 50 tam beyaz LED; daha çok LED için limit veya daha fazla dal gerekir. Ürün etiketi limitleri testten sonra.
+```text
+ADVANCED: 5V PSU -> Fmain/reverse/OVP -> DC distribution
+          |-> F1 -> latching eFuse -> Kelvin shunt -> zone1
+          |-> F2 -> latching eFuse -> Kelvin shunt -> zone2
+          |-> F3 -> latching eFuse -> Kelvin shunt -> zone3
+          |-> F4 -> latching eFuse -> Kelvin shunt -> zone4
+          +-> Fc -> 3.3V regulator -> ESP32-S3 N16R8
+S3 -> gated 4xAHCT -> D1..D4 (or optional differential transmitter)
+4x INA226 -> I2C (unique addresses); NTC -> ADC; fault -> hardware latch
+independent watchdog + comparator + power good -> eFuse EN and data OE
+I2S mic / encoder / optional sensor -> S3; USB debug power isolated/ORed
+```
+Advanced örnek 4×3 A=12 A LED, 0.5 A kontrol, PSU plan 15.625 A (78.125 W). Ayrı yüksek akım dağıtım kartı/harici sertifikalı dağıtım; kontrolcü logic PCB'sinde 12 A taşımak zorunlu değil. eFuse sonrası shunt, INA226 VBUS yük tarafı; fault latch logic her MCU resetinde korunur (kritik fault politikası ve ayrı besleme). Donanım latch, comparator eşikleri, reset circuit ve termal cutoff tasarımı sonraki elektrik şeması incelemesi; bu çizimler bağlantı mimarisi, pin-pin üretim şeması değildir.
+
+### 54.4 Adetli ön BOM ve maliyet
+USD, 2026-12-12 **planlama varsayımı**; fiyat teklifi/mağaza verisi değil, 10 adetlik prototip sınıfı, vergiler, nakliye, PSU, LED, kablo, sertifikasyon ve işçilik hariç. Satın alma öncesi üretici P/N, stok ve 1/10/100 fiyatı teyit edilecek. Kalem fiyatı bütçe aralığı; 0 adet opsiyonel.
+
+| Kalem / örnek parça veya seçim kriteri | Basic adet | Advanced adet | Tahmini birim USD |
+|---|---:|---:|---:|
+| ESP32-S3-WROOM-1 modül (Basic daha küçük flash seçebilir) |1|1|4–9|
+| SN74AHCT125 |1|1|0.35–1|
+| TPS25947 ailesi latching varyant adayı, 5.5 A sınıfı [S23] |1|4|1.5–4|
+| DC dal sigorta + tutucu, onaylı eğri |1|4|0.8–2|
+| Giriş/logic sigorta + tutucu |2|2|0.8–2|
+| Giriş ters polarite / OVP katı (seçilecek FET/controller, TVS koordinasyonu) |1|1|2–6|
+| 5→3.3 V buck (1 A sınıfı başlangıç adayı, transient test) |1|1|1.5–4|
+| INA226 |0|4|1.5–4|
+| 4 uçlu 10 mΩ shunt, termal boyutlanmış |0|4|0.5–2|
+| 10 kΩ NTC + bias |1|4|0.2–0.8|
+| bağımsız watchdog/supervisor/latch/driver/comparator seti |1|1|2–6|
+| güç terminal çifti (uygun DC/ısı sertifikası) |2|5|0.8–2.5|
+| data/GND connector |1|4|0.25–1|
+| decoupling/bulk/seri R/pull-up/ESD pasif seti |1|1|1.5–4|
+| USB servis portu + CC/ESD, buton |1|1|1–3|
+| logic PCB / dağıtım PCB maliyet payı |1|1|2–6 Basic, 5–15 Advanced|
+| muhafaza |1|1|2–6 Basic, 5–12 Advanced|
+| I²S/PDM mikrofon opsiyon |0|1|1–4|
+| encoder opsiyon |0|1|0.6–2|
+
+Toplam yaklaşık Basic 20–55 USD, Advanced 47–126 USD (geniş yuvarlatılmış planlama aralığı; üretim maliyeti değil). TPS25947'nin 28 mΩ tipik yol direnci 3 A'da 0.252 W ve 84 mV nominal düşüm; worst case ve sıcaklık ayrıca. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC kullanılacaksa fault/ADC mantığı profilin parçasıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
+
+PCB: 2 katmanlı logic prototip düşük maliyet, 4 katman GND plane ve EMC açısından Advanced aday. 1/2 oz seçimi yalnız termal/akım hesapları sonrası. RF anten keep-out, yüksek akım connector ve fuse erişimi, shunt Kelvin test pad, açıkça etiketlenmiş 5V/GND/DIN ve polarity, tamper-safe muhafaza, strain relief, tork spec, üretim fixture. FR-4 UL94 V-0 tek başına ürün yangın güvenliği kanıtı değildir; IP ve EMC sistem testi gerekir. Servis: ayrılabilir logic/dağıtım, sigorta etiketi ve model, fabrika test logu, firmware board profile ID. Değiştirilebilir yüksek akım sigortaları muhafaza açılmadan güvenli erişim hedefi; enerjisiz değişim.
+
+## 55. Sensörler ve fiziksel kontroller
+
+| Aday | Arayüz / plan | Kullanıcı değeri ve risk |
+|---|---|---|
+| INMP441 / ICS-43434 sınıfı | I²S standard 3.3 V, mic ayrı görev | ses efektleri; DMA/FFT CPU ve privacy, model lifecycle teyidi |
+| PDM mic | S3 I²S PDM RX, clock/data | daha az pin, firmware/driver desteği test |
+| BH1750 / VEML7700 | I²C, uzak sensör gerektiğinde optik izolasyon | ortam ışığı otomatik dim; LED kendi sensörüne vurursa feedback oscillation |
+| NTC / TMP117 sınıfı | ADC1 veya I²C | termal derate; NTC open/short tespiti; bağımsız cutoff |
+| DS18B20 | **1-Wire**, I²C değil [S25] | uzak sıcaklık; kablo, CRC, dönüşüm gecikmesi |
+| PIR / mmWave | uygun 3.3 V GPIO/UART seviyesi | otomasyon; yanlış tetik ve privacy; opsiyon |
+| Button/encoder | GPIO pull, debounce; encoder A/B | ağ yokken kontrol; uzun basışın fabrika reset ayrımı |
+| OLED SSD1306 | I²C | IP/diagnostics; BOM, RAM, standby tüketimi; opsiyon |
+| IR alıcı | GPIO/RMT RX | yerel kontrol; RMT tahsisini kontrol et |
+
+HC-SR04 gibi 5 V echo çıkışı olan modüller doğrudan 3.3 V girişe bağlanmaz. I²C adres çakışması, pull-up toplamı, kablo kapasitansı, timeout ve stuck bus recovery. Sensör erişimi fault güvenliğini bloke etmemeli. UI: estimated/measured ayrımı, örnekleme yaşı, budget, limiter reason, dal başına fuse group, voltage düşümü, thermal ve fault göstergeleri; fiziksel düğme ağı aşsa da donanım güvenliğini aşamaz.
+
+## 56. EMI/EMC, ESD, transiyent ve toprak
+
+- Güç dönüşlerinin sensör ve RF referansından kontrollü ayrımı, geniş kesintisiz ground plane, sinyalin dönüş yolunu bölmeme. Yük akımı ve dijital toprağın birleştirilmesi gerçek akım döngülerine göre; rastgele star-ground her PCB için kural değil. Güç kablosu gidiş/dönüş yakın, data twisted pair, konektörde koruma, şase/PE tasarımı profesyonel değerlendirme.
+- 100 nF IC yanında, bulk örnek 100–1000 µF ancak inrush ve PSU kontrol çevrimiyle koordine; şerit revizyonuna uygun decoupling. Ferrit DC bias/saturation/ısı, LC rezonans ve damping; yüksek akım hattına rastgele küçük ferrit takılmaz.
+- TVS seçimi: VRWM en yüksek normal rail ve tolerans üstünde; gerçek darbe akımında clamp + parasitik Ldi/dt korunacak pin sınırları içinde; uygun pulse waveform, peak current ve sıcaklık derating. 6.5–7 V TVS'nin clamp'i 5 V LED'i mutlaka korur denemez; upstream OVP/series impedance ve sigorta koordinasyonu. Data TVS düşük C, ground dönüşü çok kısa, ESD akımı MCU ground yoluna taşınmamalı.
+- HBM IC üretim hassasiyeti ile IEC 61000-4-2 sistem testi farklıdır. IEC 61000-4-4 EFT, -4-5 surge ve emisyon/immunity standardı hedef pazar/kuruluma göre yetkin test laboratuvarıyla belirlenir. Doğrudan yıldırımdan korunma veya EMC uygunluğu iddiası yok. Çıkışa TVS koymak tek başına compliance sağlamaz.
+- Ground bounce: ilk DIN ölçümü yerel LED GND'sine göre diferansiyel probla; yüksek akım ground offset, overshoot, undershoot, yanlış renk, MCU reset ve kabloya yayılan gürültü birlikte izlenir. Topraklı osiloskop klipsini güç devresinde güvenli referans dışına bağlamayın.
+
+## 57. Optik kalibrasyon, yaşlanma ve doğrulama
+
+RGB emitter bin farkı [S4], farklı kanal akımı ve sıcaklık, optik/difüzör değişimi ile farklı renk oluşturabilir. Üretici paket bazlı uzun vadeli veri yoksa ömür veya renk kayması miktarı uydurulmaz. RGB karışım beyazı aydınlatma CRI/CCT garantisi vermez. 8-bit PWM low-end quantization ve PWM scan frekansı kamera flicker/efekt FPS'den farklı.
+
+Ölçüm düzeni: karanlık kutu/kararlı geometri, aynı mesafe ve diffuser, kalibre tristimulus colorimeter veya spectrometer, referans beyaz, LED başlangıç/son uç voltage, sıcaklık ve akım kaydı. R/G/B 0–255 örnek grid (0,1,2,4,8,16,32,64,128,192,255), beyaz/gri ve ara renkler; her test termal denge sonrası. Işık sensörü tek başına renk kalibrasyonu yapmaz. Linear RGB→kanal gain veya ölçülen 3×3 matrix→gamut mapping→monotonic LUT/electro-optical calibration→dither (opsiyonel)→quantize→power estimate. Gamma/sRGB transfer iki kez uygulanmaz. Optik ışık/gamma eğrisi ve kullanıcı algısal eğri ayrı tutulur. Kısma sonrası chromaticity drift test; gains sınırlı, clipping ve akım modeline dahil. Kalibrasyon sürümü, lot, voltage/temp, timestamp; profili güncellemeden önce rollback. Yaşlanma çalışması aynı numunelerde 0/100/500/1000 saat örnek ölçüm noktaları; gerçek ömür hızlandırma modeli olmadan çıkarılmaz.
+
+## Ortak kabul ve risk matrisi
+
+Aşağıdaki eşikler **Luma tasarım hedefi örnekleridir**, standart veya tamamlanmış test sonucu değildir. Nihai değerler seçilen parça üretici sınırları ve uygulama risk analizinden türetilir. Fiziksel testler açık.
+
+| ID | Koşul ve ekipman | Kabul hedefi / ölçüt |
+|---|---|---|
+| H01 | Osiloskop, ilk/son DIN, 0/1 desen, min/max VDD, sıcaklık | seçilen timing profilinin tüm üretici pencereleri + tasarım marjı; >280 µs profilde reset 350 µs aday |
+| H02 | 30/60/150/300/600 LED veya yük emülatörü; white/R/G/B/off | model ve gerçek akım kaydedilir, profili tanımlı tolerans içinde; hedef kararlı >1 A bölgede ≤5% tahmin hatası |
+| H03 | DMM/Kelvin, 0.1/0.5/1/3 A dal noktaları, temp | kalibre akım ölçümü hedef ±(2% okuma+20 mA), shunt termal sınırı içinde |
+| H04 | tüm yük kombinasyonları, uzak LED ucunda DMM ve scope | nominalde örnek 0.25 V kablo düşüm bütçesi; her LED datasheet VDD sınırı içinde, transient overshoot yok |
+| H05 | termokupl/termal kamera, max sürekli yük, en sıcak hedef ortam/muhafaza | connector/PCB/şönt/eFuse sıcaklıkları üretici derated limitlerinin altında; örnek 15°C tasarım marjı, belgelenecek |
+| H06 | akım sınırlı test düzeneği, inrush, eFuse, fault injection | default-off, açılış kontrolü, ölçülen peak ve zaman üretici SOA/fuse koordinasyonu içinde |
+| H07 | kısa/açık, ters polarite, iki PSU backfeed; korumalı tezgah/yetkin test | arıza enerjisi güvenli tasarım sınırında, hasar/yangın yok, fault latch; ölçülen trip eğrisi, yazılım kapalıyken de çalışır |
+| H08 | USB/PSU farklı power sequencing, brownout ramp, 100 çevrim | bootta istenmeyen ışık/güç yok, rollback ve güvenli reset, USB backfeed yok |
+| H09 | Wi-Fi trafik + audio + multi-output; logic analyzer, heap | 600 toplam, 2/4 dengeli hat 60 FPS hedefi; 1 hat için teorik limit kabulü; 1 saat 0 gözlenen bit/frame corruption, p99 ve drop logu |
+| H10 | I²C NACK/stale/overflow, NTC open/short, MCU watchdog | Advanced örnek ≤100 ms sensör stale'de off; bağımsız donanım tepki süresi ayrı risk testinden; fault latch reset policy |
+| H11 | Akım/termal limit step test, black→white→black | overshoot fiziksel güvenlik sınırını geçmez; settle ve hysteresis ölçülür; 1 s örnek stabil recovery |
+| H12 | 1/3/5/10 m kablo, diferansiyel/single-ended, max yük | seçilmiş mesafede 1 saat 0 gözlenen veri hatası, eşik/timing marjı; uzak alıcı fail-safe LOW |
+| H13 | IEC pre-compliance ve yetkin lab | pazar standardı ve test seviyeleri ürün risk analizinden seçilir, reset/yanlış ışık/hasar kriteri önceden belirlenir |
+| H14 | colorimeter, lot/ısı/brightness ölçümleri | hedef sabit geometride ΔE00 ≤3 erişilebilir ortak gamut renklerinde, beyaz xy ve düşük duty stabilite raporu |
+| H15 | 24–72 saat soak, 1000 aç-kapa, interrupted OTA/flash | latch bypass yok, reset/heap/frame kaydı, güvenli config recovery, test örneği sıfır beklenmeyen reset |
+| H16 | üretim fixture ve servis | GPIO/fuse group/terminal etiketi, serial+board revision, 100% smoke test ve kalibrasyon kaydı |
+
+H07/H13 büyük arıza enerjisi nedeniyle uygun laboratuvar/uzman ortamı dışında yapılmamalı. Üretim kabulü için ölçüm sonuçları, gerçek parça sipariş kodları ve test raporları gereklidir.
+
+### Önceki rapor düzeltme denetimi
+| Önceki sorun | Bu belgedeki düzeltme |
+|---|---|
+| Tüm WS2812B reset >50 µs | eski/V4/V5/W/V6 ayrımı; çelişkili T1L açık risk |
+| 60 mA mutlak üst sınır | 20/36/60 mA senaryoları, gerçek lot ölçümü |
+| INA226 ±320 mV ayarlı | sabit ≈±81.92 mV; INA219 PGA ayrı |
+| 40 A 2 mΩ güvenli kabul | 80 mV/3.2 W, headroom ve 1 mΩ alternatif |
+| S3 tek çekirdek/16 RMT/I3C/PD | çift çekirdek, 4 TX/4 RX, yalnız bir TX DMA, USB veri ≠ PD |
+| C3 yalnız BLE, 400 kHz kısıtı | Wi-Fi/BLE ve iki TX; 800 kbit/s aday |
+| RP2040/RP2350 aynı CPU, ADC yok | ayrı CPU/PIO/ADC özellikleri |
+| GPIO21 çakışması, S3 flash/strap kullanımı | iki ayrı çakışmasız örnek profil |
+| Dig-Quad cam/PTC, üçlü terminal grubu | v4 2410 SMD yedek; 1+2 ve 3+4 paylaşım |
+| Athom/TP-Link karışıklığı | LS8P gerçek model, şemasız iç detay iddiası yok |
+| İki iletkeni ayrı sigortalama önerisi | pozitif dal koruması, dönüş ve backfeed analizi |
+| Rastgele MOV/TVS veya sabit kablo aralığı | koordinasyon, ölçüm ve derating |
+| DS18B20 I²C | 1-Wire |
+| WLED.update/alpha tek satır koruma | Luma feedforward + feedback + fault state machine; bağımsız kesici |
+| Belirsiz fiyatlar / blok diyagram sonra | adetli varsayımsal BOM, iki diyagram, test matrisi |
+
+### Karar ve yol haritası
+P0: kart kimliği ve LED lotu belirle; düşük enerjili Basic prototip, power model, GPIO registry, doğru buffer; H01–H08. P1: Advanced dört dal, gerçek ölçüm ve latch; H09–H12. P2: EMC/ESD, optik kalibrasyon, 24–72 saat soak, servis fixture; H13–H16. Her aşamada test sonucu repo'ya ayrı mühendislik çalışması olarak girilir. Açık kalemler: V5/W/V6 T1L üretici teyidi, V7/başka lotlar için kesin sheet, seçilmiş MCU/modül ve LED, kesin şönt/eFuse/fuse/terminal P/N ve sıcaklık/arıza sınırları, satın alma fiyat teklifi, gerçek şema/ERC/DRC ve PCB termal simülasyon/test, pazar sertifikasyonu. Kullanıcıdan şu an zorunlu bir işlem yok; ürün donanımı kesinleşmeden nihai güç kapasitesi ilan edilmeyecek.
+
+## Kaynak kayıtları
+Erişim/inceleme tarihi 2026-12-12; doğrudan üretici dokümanları veya üretici datasheet'inin dağıtıcı aynası. Değişken URL'ler üretim kararı öncesi yerel revizyon/hash ile arşivlenmeli; bu commit'e ham PDF eklenmedi. PDF metin/görüntü doğrulaması mümkün olan sayfalarda yapıldı; V5/W ve V6 görüntü erişimi başarısız, metin tablosu kullanıldı. Eski raporun kırık satır referansları kullanılmadı.
+
+- S1 Worldsemi eski WS2812B, tarih/revizyon belirtilmeyen 5 sayfa, s.1–3: https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf
+- S2 Worldsemi WS2812B-V4, s.1–4, üretici dokümanı dağıtıcı aynası: https://www.mouser.com/pdfDocs/WS2812BEN1-2.pdf
+- S3 Worldsemi WS2812B-V5/W, dosya V6.1, s.1–3: https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf
+- S4 Worldsemi WS2812B-2020-V6, V1.2, s.3–4: https://www.tme.com/Document/f57342b0dc3e7d573aa1f8b6b5942fcf/WS2812B-2020-V6_V1.2_EN.pdf
+- S5 Worldsemi yükseltme duyurusu (V6/V7, indekslenen üretici metni; tam sayfa erişimi kısıtlı): https://www.world-semi.com/web/index.php?classid=19&id=587&lanstr=en&topclassid=19
+- S6 Littelfuse Fuseology, selection guide (DC rating, ambient, time-current): https://www.littelfuse.com/assetdocs/fuseology-selection-guide?assetguid=fa4aa360-f6c4-4eec-88a6-3d7ec3fe57d5
+- S7 TI SN74AHCT125 ürün/datasheet: https://www.ti.com/product/SN74AHCT125
+- S8 TI SN65HVD75 ürün/datasheet: https://www.ti.com/product/SN65HVD75
+- S9 TI RS-485 Design Guide SLLA272D, Mayıs 2021, §6/7/11: https://www.ti.com/lit/an/slla272d/slla272d.pdf
+- S10 TI INA219: https://www.ti.com/product/INA219 ; modül örneği https://learn.adafruit.com/adafruit-ina219-current-sensor-breakout/overview
+- S11 TI INA226 SBOS547, Rev B Eylül 2024 s.5 görüntüsü; Rev C Ağustos 2026 indekslenen metin, §5.5: https://www.ti.com/lit/ds/symlink/ina226.pdf
+- S12 QuinLED Dig-Uno DIY v3: https://quinled.info/quinled-dig-uno-diy-v3-specifications/
+- S13 QuinLED Dig-Quad v4 specs: https://quinled.info/quinled-dig-quad-pre-assembled-v4-specifications/ ; pinout https://quinled.info/quinled-dig-quad-pinout-guide/
+- S14 QuinLED v4 yedek sigorta listesi: https://quinled.shop/product/dig-quad/
+- S15 Forkineye ESPixelStick V3: https://forkineye.com/product/espixelstick-v3/
+- S16 Athom LS8P: https://de.athom.tech/blank-1/wled-esp32-music-addressable-led-strip-controller
+- S17 Espressif ESP32-S3 TRM v1.8 RMT ch.37 s.1415–1419, datasheet RMT bölümü: https://documentation.espressif.com/esp32-s3_technical_reference_manual_en.pdf ; https://documentation.espressif.com/esp32_s3_datasheet_en.pdf
+- S18 Espressif C3 TRM v1.4 RMT ch.33 s.843: https://documentation.espressif.com/esp32-c3_technical_reference_manual_en.pdf
+- S19 Raspberry Pi MCU karşılaştırması: https://www.raspberrypi.com/documentation/microcontrollers/microcontroller-chips.html
+- S20 Espressif IDF v5.3 RMT: https://docs.espressif.com/projects/esp-idf/en/release-v5.3/esp32s3/api-reference/peripherals/rmt.html ; https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/peripherals/rmt.html
+- S21 ESP32 DevKitC V4 pinout: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html
+- S22 S3 DevKitC-1 v1.1: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html ; schematic checklist https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s3/schematic-checklist.html
+- S23 TI TPS25947 product/Rev C datasheet: https://www.ti.com/product/TPS25947
+- S24 TI USB Type-C guide SLYY228, sink/CC: https://www.ti.com/lit/eb/slyy228/slyy228.pdf
+- S25 Analog Devices DS18B20 ürün dokümanı (1-Wire): https://www.analog.com/en/products/ds18b20.html
+- İlgili WLED arşiv kanıtları: [05](05-wled-hardware.md) ve [06](06-luma-design-directions.md). IPC-2152 ve IEC standartlarının tam metin normatif denetimi yapılmadı; lisanslı standart ve pazar uygunluğu tasarım aşamasında teyit edilir.
+
+**Sonuç:** Araştırma kapsamındaki bütün on başlık, önceki rapor hata denetimi, nicel örnekler, MCU/GPIO, donanım mimarisi, BOM, kontrol algoritması ve doğrulama planı bu belgede birleştirildi. Kaynak erişim sınırlamaları, açık mühendislik kararları ve yapılmamış fiziksel testler kapatılmış gibi gösterilmedi. Belge üretime hazır veya hatasızlık garantisi değildir.
