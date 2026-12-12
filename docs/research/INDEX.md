@@ -10,7 +10,7 @@ Tarih: 2026-12-12. Hedef: ESP32 + WS2812B tabanlı Luma projesinin araştırma v
 | [04 — Efekt ve usermod](04-wled-effects-usermods.md) | Kayıt, metadata, efekt belleği, örnekler, build |
 | [05 — Donanım](05-wled-hardware.md) | MCU, GPIO, sürücü, LED tipleri, güç, bellek ve FPS |
 | [06 — Luma çıkarımları](06-luma-design-directions.md) | Önerilen mimari, öncelikler, karar ve test kapıları |
-| [İlişkili GitHub projeleri — ayrı araştırma](WLED_GitHub_Derin_Arastirma_2026-12-12.md) | Önceden depoya eklenmiş 11 proje raporu; özgün dosya değiştirilmedi |
+| [07 — İlişkili GitHub projeleri](07-wled-related-projects.md) | Resmî WLED deposu dışında incelenen 11 proje; özgün rapor içeriği korunmuştur |
 
 ## Kanıt ve kapsam
 - Birincil referans: [WLED v16.0.1](https://github.com/wled/WLED/tree/v16.0.1); ayrıca ilgili main dosyaları incelendi. Main hareketli bir ref'tir; farklı incelemelerde farklı snapshot'lar alınmış olabilir.
