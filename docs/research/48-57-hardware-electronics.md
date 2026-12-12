@@ -1,6 +1,6 @@
 # Luma — 48–57: Elektronik, donanım ve WS2812B araştırması
 
-**Tarih:** 2026-12-12 | **Durum:** Masa başı tasarım araştırması; üretim onayı değil.  
+**Tarih:** 2026-12-12 | **Son kaynak ve tutarlılık denetimi:** 2026-12-12 | **Durum:** Masa başı tasarım araştırması; üretim onayı değil.  
 **Kapsam:** 5 V adreslenebilir RGB LED, ESP32 ailesi, yerel kontrol; 10 araştırma başlığı. Önceki iki derin araştırma çıktısındaki doğrulanmamış/hatalı iddialar yerine bu bütünleşik metin kullanılmalıdır.  
 **Bağlam:** [05 — WLED donanım](05-wled-hardware.md), [06 — Luma tasarım yönleri](06-luma-design-directions.md), [araştırma arşivi](INDEX.md). Bunlar WLED kaynak incelemesi olup fiziksel yeterlilik belgesi değildir. 05'teki S3 birincil / klasik ESP32 ikincil önerisi korunur. Bu çalışma yeni firmware veya PCB üretmez.
 
@@ -22,11 +22,13 @@
 | Eski WS2812B [S1], s.1,3 | 400±150 | 850±150 | 800±150 | 450±150 | >50 µs | 0.7VDD / 0.3VDD | ≥400 Hz | evrensel 60 mA üst sınırı belgelenmemiş |
 | WS2812B-V4 [S2], s.1,3–4 | 220–380 | 580–1000 | 580–1000 | 220–420 | >280 µs | 0.7VDD / 0.3VDD | 2 kHz (belge özelliği) | 12 mA/kanal optik test koşulu; 0.7 mA boşta |
 | WS2812B-V5/W, dosya V6.1 [S3], s.1,3 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.63VDD / 0.7 V | 2 kHz | 12 mA/kanal test koşulu; 0.6 mA boşta merkez |
-| WS2812B-2020-V6, dosya V1.2 [S4], s.3–4 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.55VDD / 0.7 V | belge/lot bazında teyit | 12 mA/kanal test koşulu; 36 mA beyaz optik koşulu, boşta ≤1 µA olarak basılmış |
+| WS2812B-2020-V6, dosya V1.2 [S4], s.3–4 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.55VDD / 0.7 V | 2 kHz (s.1) | 12 mA/kanal test koşulu; 36 mA beyaz optik koşulu, boşta ≤1 µA olarak basılmış |
+| WS2812B-V6 5050, belge V1.5 [S26], s.1,3–4 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.55VDD / 0.7 V | 2 kHz | 12 mA optik kanal koşulu, ≤1 µA boşta (veri yok, RGB kapalı) |
+| WS2812B-V7 5050, belge V1.3 [S27], s.1,3–5 | 220–380 | 580–1000 | 580–1000 | 580–1000* | >280 µs | 0.55VDD / 0.7 V | 2 kHz | 16 mA optik kanal koşulu; ≤1 µA boşta (veri yok, RGB kapalı) |
 
-*Belge tablosunun yazıldığı şekliyle: V5/W ve 2020-V6 T1L, V4 ile çakışmaz; V6 belgesi toplam bit süresini ≥1.25 µs olarak verir. Bunları sessizce yazım hatası varsayarak değiştirmeyin. V5/W ve V6 için metin tablosu erişilebilir olsa da sayfa görüntüsü alınamadı; üreticiden teyit, gerçek lot üzerinde osiloskop ve sıcaklık/gerilim köşeleri testi gerekir. Üretici V6/V7 yükseltme duyurusu [S5] farklı eşik ve revizyonlar olduğunu bildirir; duyurudaki genel değer ile belirli 2020-V6 tablosunu birbirine eşitlemeyin. V7 ve diğer paketler için tam veri sayfası tedarik edilmeden sayısal profil yayımlanmaz. Eski WS2812B ve V4 veri sayfalarının mutlak sınır ve test koşulları arasında tutarsız görünen besleme değerleri vardır; bunlardan genel güvenli aralık türetilmez.
+*Sayfa görüntüleriyle doğrulandı: V4 T1L 220–420 ns; V5/W (LCSC aynası [S28]), 2020-V6, 5050 V6 ve 5050 V7 T1L 580–1000 ns. İki aralığın matematiksel kesişimi boş; eski WS2812B 300–600 ns aralığı iki gruba ayrı ayrı kesişse de tek ortak profil yok. V6 ve V7 tabloları toplam bit süresini ≥1.25 µs verir. Bu bir metin çıkarma hatası değildir; farklı tabloların gerçek silikonla uyumluluğu üretici yazılı teyidi ve H01 ölçümü gerektirir. 30 Eylül 2025 tarihli üretici duyurusu [S5] protokolün geriye uyumlu kaldığını ve 0.6VDD seviyesini bildirir; bu genel beyan 0.55VDD parça tablosu veya farklı pulse limitlerinin yerine geçmez. V6 ve V7 5050 ürün sayfaları 3.3–5.5 V / 12 mA özetini verirken PDF mutlak besleme sınırı 3.3–5.3 V, V7 optik koşulu 16 mA'dır. 5.5 V çalışma izni çıkarılmaz; 16 mA optik koşulu da tam beyaz üst akım garantisi değildir. 2020-V7 ürün sayfası [S29] mevcut, PDF bağlantısı erişilemedi; o pakete 5050 değerleri otomatik aktarılmaz. Eski WS2812B ve V4 veri sayfalarının mutlak sınır ve test koşulları arasında tutarsız görünen besleme değerleri vardır; bunlardan genel güvenli aralık türetilmez.
 
-**Önerilen zamanlama deneyi:** eski/V4 ortak pencere için 0: 0.35+0.90 µs; 1: 0.90+0.35 µs; reset 350 µs. V5/W ve 2020-V6 ayrı deney profili 0: 0.35+0.90, 1: 0.65+0.60 µs, reset 350 µs. Bunlar ölçülmemiş başlangıç adayları, garanti değil. RMT saat 20 MHz olursa 50 ns tick; çözünürlük, buffer underrun, kablo distorsiyonu, DIN eşikleri dahil doğrulanır. Profil tanımı: part/lot, color_order, bits_per_pixel, T0H/L, T1H/L, reset, VDD sınırları, datasheet URL/hash, güven düzeyi, ölçülmüş idle ve kanal akımları. Bilinmeyen şeritte düşük enerjiyle kurulum testi ve muhafazakâr limit; kimliği yazılımla otomatik tespit edildiği iddia edilmez.
+**Önerilen zamanlama deneyi:** eski/V4 ortak pencere için 0: 0.35+0.90 µs; 1: 0.90+0.35 µs; reset 350 µs. V5/W, 2020-V6, 5050 V6/V7 ayrı deney profili 0: 0.35+0.95, 1: 0.65+0.65 µs, reset 350 µs (1.30 µs nominal bit, toplam ≥1.25 µs şartına 50 ns nominal marj; 0 yüksek darbe için üst sınıra yalnız 30 ns marj). Bu profil için 20 MHz RMT tick sayıları 7/19 ve 13/13; eski/V4 için 7/18 ve 18/7. 1.25 µs nominal profilin yeni V6/V7 minimum toplam süresine sıfır marjı vardır; saat ve kablo köşeleri dahil deney zorunludur. Bunlar ölçülmemiş başlangıç adayları, garanti değil. RMT saat 20 MHz olursa 50 ns tick; çözünürlük, buffer underrun, kablo distorsiyonu, DIN eşikleri dahil doğrulanır. Profil tanımı: part/lot, color_order, bits_per_pixel, T0H/L, T1H/L, reset, VDD sınırları, datasheet URL/hash, güven düzeyi, ölçülmüş idle ve kanal akımları. Bilinmeyen şeritte düşük enerjiyle kurulum testi ve muhafazakâr limit; kimliği yazılımla otomatik tespit edildiği iddia edilmez.
 
 60 mA/piksel eski yaygın planlama varsayımıdır, evrensel maksimum değil. RGB kanal akımları, kontrol IC boşta yükü, PWM, gerilim ve sıcaklığa bağlıdır. R/G/B tam ve farklı duty seviyelerinde ayrı ölçüm yapılır; mümkünse her lot için ≥3 şerit numunesi. 2020 paketi 2×2 mm sınıfıdır, 5050 ile pad uyumluluğu yoktur.
 
@@ -67,6 +69,8 @@ Regüle izole 5 V PSU (+) -> giriş DC sigorta -> uygun ters polarite / OVP kat�
 PSU (-) -> boyutlandırılmış dönüş barası -> A/B/MCU GND
 MCU -> 5V buffer -> DIN A -> ... DOUT -> DIN B (referans GND korunur)
 ```
+**Tam yol bütçesi örneği:** 3 A dalda 28.3 mΩ eFuse + 10 mΩ shunt ≈115 mV, 0.25 V kablo ile ≈365 mV toplam; 5.00 V girişte 4.635 V, 4.75 V girişte 4.385 V (fuse/connector/strip kayıpları hariç). Eski LED elektrik karakterizasyonu 4.5 V'tan başlıyorsa ikinci senaryo bu koşulun dışındadır. Şerit uzak ucu için rail ve DIN HIGH/LOW marjları birlikte hesaplanmalı. PSU ayarını LED'in mutlak sınırını aşacak şekilde yükseltme.
+
 Aynı PSU'nun farklı enjeksiyon dalları pozitif şerit hattı üzerinden birbirini besleyebilir. Sigorta koruması ve geri besleme analizi için bölge pozitif raylarını ayırmak veya uygun tüm olası akım yollarını korumak gerekir. Ayrı PSU'ların +5 V uçlarını doğrudan paralelleme; üretici açıkça paralel paylaşım desteklemiyorsa her pozitif bölgeyi ayır. Ortak referans gerektiğinde PSU izolasyonu ve dönüş akımı yolu kontrol edilir; uzak farklı toprak potansiyellerinde izole diferansiyel bağlantı değerlendir. Kabloyu veri hattından dönüş güç kablosu yerine kullanma. Enjeksiyon aralığı sabit 2–5 m değil; strip bakır direnci, akım dağılımı, terminal ve uzak uç gerilim ölçümlerine göre.
 
 Dal sigortası normal olarak pozitif iletkende, kaynağa yakın; ortak negatif dönüşü tek başına açma. DC gerilim sınıfı, olası kısa devre akımından yüksek DC kesme kapasitesi, ortam ve tutucu derating, zaman-akım/I²t eğrisi, inrush ve kablo/terminal/PCB hasar eğrileri ile koordine edilir [S6]. AC sınıfından DC güvenliği çıkarılmaz; PTC kalıcı izolasyon sağlamaz ve sızıntı/ısıl davranışı vardır. Her dal için en zayıf bileşen ve olası arıza akımını kaydet. Örnek 3 A sürekli dalda 4–5 A DC sigorta **aday** olabilir, ancak eğri/derating ve tüm iletken sınırları doğrulanmadan sipariş veya kullanım onayı verilmez. PSU foldback arıza akımını sigortayı açamayacak düzeye indirebilir; bu durum da test edilmeli.
@@ -75,7 +79,7 @@ Inrush: I=C×dV/dt; 1000 µF kapasiteyi 5 V'a 10 ms'de ideal şarj ortalaması 0
 
 ## 50. Seviye çevirme, uzun veri kablosu
 
-Eski 0.7VDD eşikli LED 5 V'ta en az 3.5 V ister; ESP32 3.3 V çıkışı garantili değil. SN74AHCT125/74HCT125 (4.5–5.5 V, TTL uyumlu giriş) [S7]; 100 nF yerel bypass, kullanılmayan girişler sabit, OE açılışta pasif, buffer VCC ve ilk LED rayı ilişkisi kontrol edilir. 5 V pull-up'ı GPIO'ya doğrudan bağlamayın; OE için open-drain/transistör, donanım power-good ile gate. LED güç yokken veri sürülmez; seçilen parçanın power-off davranışı ayrıca doğrulanır. Direnç bölücü gerilim yükseltmez; otomatik yön algılayan I²C shifter push-pull uzun hat için varsayılan çözüm değildir. Seri direnç ilk denemede 33/68/100/220 Ω seçenekleri; konum sürücüye yakın, gerçek kablo yükünde ayarlanır. 05'teki 220–470 Ω önerisi ancak osiloskopla teyit edildiği koşulda.
+Eski 0.7VDD eşikli LED 5 V'ta en az 3.5 V ister; ESP32 3.3 V çıkışı garantili değil. SN74AHCT125/74HCT125 (4.5–5.5 V, TTL uyumlu giriş) [S7]; 100 nF yerel bypass, kullanılmayan girişler sabit, OE açılışta pasif, buffer VCC ve ilk LED rayı ilişkisi kontrol edilir. 5 V pull-up'ı GPIO'ya doğrudan bağlamayın; OE için open-drain/transistör, donanım power-good ile gate. LED güç yokken veri sürülmez; seçilen parçanın power-off davranışı ayrıca doğrulanır. Advanced ortak AHCT125 VCC ile dört bağımsız /OE kullanılabilir: her /OE dalın PG ve bağımsız fault latch ile ayrı gate edilmeli, ortak enable tek başına yeterli değil. Üreticinin güç açma/kapama için VCC'ye /OE pull-up önerisi [S7] uygulanır; çıkış Hi-Z iken DIN'de düşük seviyeyi sağlayan uygun pull-down ve giriş clamp akımı testi gerekir. Dal kapanırken OE önce kapatılır; ani kısa devrede güç düşüşüyle OE'nin donanımca asenkron pasifleşmesi ve yük boşalma süresi ölçülür. Buffer beslemesi olmayan durumda Ioff garantisi varsayılmaz; doğrulanmış partial-power-down tamponu veya fiziksel izolasyon gerekebilir. Pozitif güç bölgeleri ayrılmış ama veri DOUT→DIN devam ediyorsa açık bölgede beslemesiz piksele veri enjeksiyonu ve sonraki bölgenin veri kaybı riski vardır; bağımsız kesilebilir dal için bağımsız data veya izolasyon sınırı tercih edilir. Direnç bölücü gerilim yükseltmez; otomatik yön algılayan I²C shifter push-pull uzun hat için varsayılan çözüm değildir. Seri direnç ilk denemede 33/68/100/220 Ω seçenekleri; konum sürücüye yakın, gerçek kablo yükünde ayarlanır. 05'teki 220–470 Ω önerisi ancak osiloskopla teyit edildiği koşulda.
 
 Kısa kabloda data+GND bükümlü çift, güç ayrı. Uzun/EMI'li hatta point-to-point:
 ```text
@@ -108,7 +112,7 @@ INA226 dönüşüm örneği shunt+bus 1.1 ms + 1.1 ms, 4 averaging ≈8.8 ms nom
 
 ## 52. Adaptif güç, termal, brownout, hata politikası
 
-Akım modeli **gönderilecek** gamma/kalibrasyon sonrası RGB byte'lardan hesaplanır: Ipred=Iaux+Σ(Iidle+kr·r/255+kg·g/255+kb·b/255). Şerit kanalları için ölçülmüş katsayı ve güven üst sınırı. Ibudget=min(PSU derated, dağıtım, dal, termal ve kullanıcı sınırı) − guard. Aux ve idle ayrı; negatif bütçede yük kapat. Global ve dal ölçeği uygulanır, ton koruması için RGB ortak ölçek; son quantization sonrası tekrar tahmin edilir. Kullanıcı parlaklığı fiziksel kısıtlar içinde uygulanır. Ölçüme göre kalibrasyon yavaş, sınırlı ve sadece kararlı karelerde; şüpheli düşük ölçüm otomatik olarak limiti yükseltmez.
+Akım modeli **gönderilecek** gamma/kalibrasyon sonrası RGB byte'lardan hesaplanır: Ipred=Iaux+Σ(Iidle+kr·r/255+kg·g/255+kb·b/255). Şerit kanalları için ölçülmüş katsayı ve güven üst sınırı. Ibudget=min(PSU derated, dağıtım, dal, termal ve kullanıcı sınırı) − guard. Aux ve idle ayrı; negatif bütçede yük kapat. Global ve dal ölçeği uygulanır, ton koruması için RGB ortak ölçek; son quantization sonrası tekrar tahmin edilir. Her fiziksel güç dalı için ayrı idle, dynamic, budget ve feedback_cap; ayrıca toplam PSU bütçesi. Bir data hattının birden fazla güç bölgesi varsa piksel→güç dalı eşlemesi zorunludur; tanımsız eşlemede Advanced devreye alınmaz. Toplam akım hesabında aux yalnız bir kez eklenir. Ölçüm yalnız LED dalını kapsıyorsa o dalın tahminiyle karşılaştırılır, toplam aux ile değil. User_scale öncesi model kullanılıyorsa min(user_scale,s_ff) geçerlidir; render zaten kullanıcı parlaklığını uyguladıysa user_scale=1 olmalı. Dither sonraki gerçek byte'lar dahil, her dal ve toplam için son bütçe kontrolü ve bounded azaltma gerekir. Kullanıcı parlaklığı fiziksel kısıtlar içinde uygulanır. Ölçüme göre kalibrasyon yavaş, sınırlı ve sadece kararlı karelerde; şüpheli düşük ölçüm otomatik olarak limiti yükseltmez.
 
 ```text
 boot -> OFF, OE disabled, output switch off; config CRC + sensor self-test
@@ -127,7 +131,7 @@ if valid_and_time_aligned(sample):
 s = min(user_scale,s_ff,feedback_cap,branch_caps)
 s = asymmetric_slew(previous_scale,s)  # reduce immediately; rise slowly
 bytes = quantize(calibrated_frame * s)
-if prediction(bytes)>budget: reduce_again_or_off()
+if any_branch_or_total_prediction_exceeds_budget(bytes): bounded_reduce_again_or_off()
 send_frame(bytes); record_frame_id_and_timestamp()
 ```
 Feedback cap 0..1 clamp, integrator yok; PI eklenirse saturation durumunda integration freeze/back-calculation anti-windup. Histerezis, dwell, yükseliş sınırı öneri örneği 5% bütçe, 1 s, 0.1/s; testle tune edilir. Sensör timeout örnek 100 ms (8.8 ms nominal örneğine göre), fiziksel kısa devre tepki sınırı değil. Basic sensörsüz profil açıkça belirtilir, ölçümlü gibi davranmaz. Advanced zorunlu sensör kaybında kapatır. Donanım eFuse/comparator/latch + harici watchdog ve default-off OE/EN; MCU kapalıyken de koruma çalışır. Normal kullanıcı kontrolü fault latch'i bypass edemez. Uzaktan kullanıcı fiziksel arızayı görmeden otomatik tekrar deneme yok; yeniden açmadan önce yük ve sıcaklık kontrolü.
@@ -183,7 +187,7 @@ S3'te I3C ve native USB PD varmış gibi tasarım yapılmaz. ESP-IDF 5.x RMT API
 |600|54.50|106.95|206.2|
 |1200|27.51|54.50|106.95|
 
-Bu yalnız seri tel sınırı; PWM/optik ve UI gerçek FPS değil. Dengesiz bus'ta en uzun hattı kullan; ardışık iletimde toplam süreler. 1.25 µs dışı revizyon profilleri için yeniden hesap. 60 FPS hedefinde 1 hat yaklaşık 543 piksel teorik; render ve güvenlik payı ile daha az. RGB double buffer 6N byte; 600=3600 B, 1200=7200 B; RMT tüm kareyi genişletse 24×4×N=96N B, 600=57.6 kB, streaming encoder ile farklı; gerçek heap ölçümü gerekir.
+Bu yalnız seri tel sınırı; PWM/optik ve UI gerçek FPS değil. Dengesiz bus'ta en uzun hattı kullan; ardışık iletimde toplam süreler. 1.30 µs yeni deney profilinde 31.2 µs/piksel kullanılır: 600 LED 1/2/4 hat ≈52.44/102.99/198.81 FPS; 1200 LED ≈26.46/52.44/102.99 FPS. 60 FPS tek hat teorik üstü 522 piksel (350 µs reset varsayımı). Bunlar da tel sınırları, garantili cihaz FPS'si değil. 60 FPS hedefinde 1 hat yaklaşık 543 piksel teorik; render ve güvenlik payı ile daha az. RGB double buffer 6N byte; 600=3600 B, 1200=7200 B; RMT tüm kareyi genişletse 24×4×N=96N B, 600=57.6 kB, streaming encoder ile farklı; gerçek heap ölçümü gerekir.
 
 ### 54.2 Örnek GPIO profilleri (kart revizyonu doğrulanmadan etkinleştirme)
 
@@ -220,7 +224,8 @@ ADVANCED: 5V PSU -> Fmain/reverse/OVP -> DC distribution
           +-> Fc -> 3.3V regulator -> ESP32-S3 N16R8
 S3 -> gated 4xAHCT -> D1..D4 (or optional differential transmitter)
 4x INA226 + optional 4-channel ADC -> I2C (unique addresses);
-4x NTC -> ADC + independent critical thermal cutoff; fault -> hardware latch
+4x NTC -> ADC + independent critical thermal cutoff;
+4x PG + comparator fault -> hardware latch (PGTH is analog, not FLT)
 independent watchdog + comparator + power good -> eFuse EN and data OE
 I2S mic / encoder / optional sensor -> S3; USB debug power isolated/ORed
 ```
@@ -233,7 +238,7 @@ USD, 2026-12-12 **planlama varsayımı**; fiyat teklifi/mağaza verisi değil, 1
 |---|---:|---:|---:|
 | ESP32-S3-WROOM-1 modül (Basic daha küçük flash seçebilir) |1|1|4–9|
 | SN74AHCT125 |1|1|0.35–1|
-| TPS25947 ailesi latching varyant adayı, 5.5 A sınıfı [S23] |1|4|1.5–4|
+| TPS259474LRPWR (ayarlanabilir OVLO, circuit breaker, latch-off), 5.5 A sınıfı [S23] |1|4|1.5–4|
 | DC dal sigorta + tutucu, onaylı eğri |1|4|0.8–2|
 | Giriş/logic sigorta + tutucu |2|2|0.8–2|
 | Giriş ters polarite / OVP katı (seçilecek FET/controller, TVS koordinasyonu) |1|1|2–6|
@@ -252,7 +257,7 @@ USD, 2026-12-12 **planlama varsayımı**; fiyat teklifi/mağaza verisi değil, 1
 | I²S/PDM mikrofon opsiyon |0|1|1–4|
 | encoder opsiyon |0|1|0.6–2|
 
-Tablo adet×birim aralığı toplamı Basic 22.30–61.80 USD, Advanced 50.55–142.70 USD (opsiyonel mic ve encoder dahil, üretim maliyeti değil). TPS25947'nin 28 mΩ tipik yol direnci 3 A'da 0.252 W ve 84 mV nominal düşüm; worst case ve sıcaklık ayrıca. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC fault/ADC mantığı profilin parçasıdır. Advanced dört NTC için ADS1115 sınıfı dört kanallı ADC tek uçlu girişleri 3.3 V referanslı bias ile kullanılabilir; seçilen örnekleme hızı ve kanal tarama gecikmesi kontrol edilir. Bağımsız termal kesme devresi harici ADC veya I²C'nin çalışmasına bağlı olmamalıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
+Tablo adet×birim aralığı toplamı Basic 22.30–61.80 USD, Advanced 50.55–142.70 USD (opsiyonel mic ve encoder dahil, üretim maliyeti değil). TPS25947'nin 28.3 mΩ tipik yol direnci 3 A'da 0.255 W ve 84.9 mV nominal düşüm; worst case ve sıcaklık ayrıca. [S23] SLVSFC9C Mayıs 2026 s.4 ve §8.2.2 uyarınca TPS259474L, ayarlanabilir OVLO ve circuit-breaker latch-off varyantıdır; 470L aktif akım sınırlayıcı, 472L sabit clamp seçenekli olduğundan eşdeğer değildir. 474L pin 3 PG (open-drain), pin 4 PGTH analog girişidir; FLT pini yoktur. PG kaybı tek başına arıza sınıfını belirtmez; ON isteği, inrush süresi ve bağımsız comparator/thermal latch ile ilişkilendir. MCU'nun EN'i döndürerek iç latch'i silmesi donanım tarafından engellenmeli. Nominal ILIM 3.5 A seçilirse ±10% örneğinde 3.15–3.85 A; blanking sırasında daha yüksek akım mümkün. Kablo/terminal ve PSU sınırları en kötü eşik, gecikme ve I²t üzerinden doğrulanmadan 3.5 A ayarı onaylanmaz. OVP sabit 5.7 V clamp, 5.3 V mutlak sınır veren LED'e yeterli koruma değildir. TI ürün sayfasında stok/fiyat gösterilmedi; BOM maliyetleri planlama tahmini kalır. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC fault/ADC mantığı profilin parçasıdır. Advanced dört NTC için ADS1115 sınıfı dört kanallı ADC tek uçlu girişleri 3.3 V referanslı bias ile kullanılabilir; seçilen örnekleme hızı ve kanal tarama gecikmesi kontrol edilir. Bağımsız termal kesme devresi harici ADC veya I²C'nin çalışmasına bağlı olmamalıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
 
 PCB: 2 katmanlı logic prototip düşük maliyet, 4 katman GND plane ve EMC açısından Advanced aday. 1/2 oz seçimi yalnız termal/akım hesapları sonrası. RF anten keep-out, yüksek akım connector ve fuse erişimi, shunt Kelvin test pad, açıkça etiketlenmiş 5V/GND/DIN ve polarity, tamper-safe muhafaza, strain relief, tork spec, üretim fixture. FR-4 UL94 V-0 tek başına ürün yangın güvenliği kanıtı değildir; IP ve EMC sistem testi gerekir. Servis: ayrılabilir logic/dağıtım, sigorta etiketi ve model, fabrika test logu, firmware board profile ID. Değiştirilebilir yüksek akım sigortaları muhafaza açılmadan güvenli erişim hedefi; enerjisiz değişim.
 
@@ -309,6 +314,8 @@ Aşağıdaki eşikler **Luma tasarım hedefi örnekleridir**, standart veya tama
 | H15 | 24–72 saat soak, 1000 aç-kapa, interrupted OTA/flash | latch bypass yok, reset/heap/frame kaydı, güvenli config recovery, test örneği sıfır beklenmeyen reset |
 | H16 | üretim fixture ve servis | GPIO/fuse group/terminal etiketi, serial+board revision, 100% smoke test ve kalibrasyon kaydı |
 
+Ek H17: tek dalı kapatırken komşu dal açık ve veri aktif; her iki rail, DIN ve GND referansını osiloskopla gözle; kapalı dalda LED besleme yükselmesi, phantom-power veya diğer dalda istenmeyen kare olmamalı. H18: PG geçişi, inrush blanking, MCU reseti ve donanım latch reset izni; gerçek scope/logic-analyzer ölçümleri, firmware EN toggling ile fault bypass edilememesi. H19: dal başına ve toplam bütçe için host unit/property test (0 piksel, full white, kullanıcı parlaklığı, dither, overflow, NaN/invalid ölçüm, stale sample, aux sayımı, 4 dal eşleme); hiçbir geçerli üretilen byte dizisi model limitini aşmamalı. Bu yazılım testleri tasarlanmıştır, çalıştırılmadı.
+
 H07/H13 büyük arıza enerjisi nedeniyle uygun laboratuvar/uzman ortamı dışında yapılmamalı. Üretim kabulü için ölçüm sonuçları, gerçek parça sipariş kodları ve test raporları gereklidir.
 
 ### Önceki rapor düzeltme denetimi
@@ -331,10 +338,10 @@ H07/H13 büyük arıza enerjisi nedeniyle uygun laboratuvar/uzman ortamı dış�
 | Belirsiz fiyatlar / blok diyagram sonra | adetli varsayımsal BOM, iki diyagram, test matrisi |
 
 ### Karar ve yol haritası
-P0: kart kimliği ve LED lotu belirle; düşük enerjili Basic prototip, power model, GPIO registry, doğru buffer; H01–H08. P1: Advanced dört dal, gerçek ölçüm ve latch; H09–H12. P2: EMC/ESD, optik kalibrasyon, 24–72 saat soak, servis fixture; H13–H16. Her aşamada test sonucu repo'ya ayrı mühendislik çalışması olarak girilir. Açık kalemler: V5/W/V6 T1L üretici teyidi, V7/başka lotlar için kesin sheet, seçilmiş MCU/modül ve LED, kesin şönt/eFuse/fuse/terminal P/N ve sıcaklık/arıza sınırları, satın alma fiyat teklifi, gerçek şema/ERC/DRC ve PCB termal simülasyon/test, pazar sertifikasyonu. Kullanıcıdan şu an zorunlu bir işlem yok; ürün donanımı kesinleşmeden nihai güç kapasitesi ilan edilmeyecek.
+P0: kart kimliği ve LED lotu belirle; düşük enerjili Basic prototip, power model, GPIO registry, doğru buffer; H01–H08. P1: Advanced dört dal, gerçek ölçüm ve latch; H09–H12. P2: EMC/ESD, optik kalibrasyon, 24–72 saat soak, servis fixture; H13–H16. Her aşamada test sonucu repo'ya ayrı mühendislik çalışması olarak girilir. Açık kalemler: V4–V7 T1L tabloları görüntüyle doğrulandı; farklı revizyonların gerçek ortak silikon toleransı için üretici yazılı teyidi, 2020-V7/başka lotlar için kesin sheet, seçilmiş MCU/modül ve LED, kesin şönt/eFuse/fuse/terminal P/N ve sıcaklık/arıza sınırları, satın alma fiyat teklifi, gerçek şema/ERC/DRC ve PCB termal simülasyon/test, pazar sertifikasyonu. Kullanıcıdan şu an zorunlu bir işlem yok; ürün donanımı kesinleşmeden nihai güç kapasitesi ilan edilmeyecek.
 
 ## Kaynak kayıtları
-Erişim/inceleme tarihi 2026-12-12; doğrudan üretici dokümanları veya üretici datasheet'inin dağıtıcı aynası. Değişken URL'ler üretim kararı öncesi yerel revizyon/hash ile arşivlenmeli; bu commit'e ham PDF eklenmedi. PDF metin/görüntü doğrulaması mümkün olan sayfalarda yapıldı; V5/W ve V6 görüntü erişimi başarısız, metin tablosu kullanıldı. Eski raporun kırık satır referansları kullanılmadı.
+Erişim/inceleme tarihi 2026-12-12; doğrudan üretici dokümanları veya üretici datasheet'inin dağıtıcı aynası. Değişken URL'ler üretim kararı öncesi yerel revizyon/hash ile arşivlenmeli; bu commit'e ham PDF eklenmedi. Son denetimde eski WS2812B, V4, V5/W (LCSC aynası), 2020-V6 ve 5050 V6/V7 PDF zamanlama tabloları sayfa görüntüsüyle doğrulandı. 2020-V7 PDF erişimi başarısız; ürün sayfası yalnız kimlik kaynağıdır. TI eFuse Rev C varyant tablosu da sayfa görüntüsüyle doğrulandı. Eski raporun kırık satır referansları kullanılmadı.
 
 - S1 Worldsemi eski WS2812B, tarih/revizyon belirtilmeyen 5 sayfa, s.1–3: https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf
 - S2 Worldsemi WS2812B-V4, s.1–4, üretici dokümanı dağıtıcı aynası: https://www.mouser.com/pdfDocs/WS2812BEN1-2.pdf
@@ -361,6 +368,11 @@ Erişim/inceleme tarihi 2026-12-12; doğrudan üretici dokümanları veya üreti
 - S23 TI TPS25947 product/Rev C datasheet: https://www.ti.com/product/TPS25947
 - S24 TI USB Type-C guide SLYY228, sink/CC: https://www.ti.com/lit/eb/slyy228/slyy228.pdf
 - S25 Analog Devices DS18B20 ürün dokümanı (1-Wire): https://www.analog.com/en/products/ds18b20.html
+- S26 Worldsemi WS2812B-V6 5050, PDF iç revizyonu V1.5 (URL'de 1.0), s.1,3–4: https://www.world-semi.com/downloads/datasheets/en/ws2812b-v6-1.0.pdf ; ürün özeti https://www.world-semi.com/products/ws2812b-v6.html
+- S27 Worldsemi WS2812B-V7 5050, PDF iç revizyonu V1.3 (URL'de 1.0), s.1,3–5: https://www.world-semi.com/downloads/datasheets/en/ws2812b-v7-1.0.pdf ; ürün özeti https://www.world-semi.com/products/ws2812b-v7.html
+- S28 Worldsemi WS2812B-V5/W, LCSC PDF aynası, s.3/8 (üretici S3 URL'sine doğrudan erişim başarısız): https://datasheet.lcsc.com/datasheet/pdf/3795cfb9d54f7ec8ecc0b043ede3c05a.pdf?productCode=C2846931
+- S29 Worldsemi 2020-V7 ürün sayfası: https://www.world-semi.com/products/ws2812b-2020-v7.html ; PDF linki erişilemedi: https://www.world-semi.com/downloads/datasheets/en/ws2812b-2020-v7-1.0.pdf
+- S23 ek kesin parça ve PDF: https://www.ti.com/product/TPS25947/part-details/TPS259474LRPWR ; https://www.ti.com/lit/ds/symlink/tps25947.pdf (SLVSFC9C, Mayıs 2026, s.4–6, §8.2.2).
 - İlgili WLED arşiv kanıtları: [05](05-wled-hardware.md) ve [06](06-luma-design-directions.md). IPC-2152 ve IEC standartlarının tam metin normatif denetimi yapılmadı; lisanslı standart ve pazar uygunluğu tasarım aşamasında teyit edilir.
 
 **Sonuç:** Araştırma kapsamındaki bütün on başlık, önceki rapor hata denetimi, nicel örnekler, MCU/GPIO, donanım mimarisi, BOM, kontrol algoritması ve doğrulama planı bu belgede birleştirildi. Kaynak erişim sınırlamaları, açık mühendislik kararları ve yapılmamış fiziksel testler kapatılmış gibi gösterilmedi. Belge üretime hazır veya hatasızlık garantisi değildir.
