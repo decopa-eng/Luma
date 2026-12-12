@@ -354,3 +354,190 @@ A01–A27 remain release test contracts. New product targets: setup ≤5 min and
 - Decisions not explicitly approved individually by owner: product segment focus, candidate cost buckets, 8-rule grammar, proposed thresholds, phase refinements and portfolio; marked recommendations, subject to existing shared gates. Existing F/A files not rewritten. No production source added.
 - Next desk-only improvement: read remaining source ranges and full reports with source trace, validate issue closure/fix context and compare version-specific WLED export fixtures; this is not a promise of background work.
 
+---
+
+# Üçüncü araştırma turu — 127 grup izlenebilirliği, dış kanıt ve karar denetimi (2026-12-12)
+
+Girdi commit: [8586335250df8afb3e65bf5c999dafc841d16caf](https://github.com/decopa-eng/Luma/tree/8586335250df8afb3e65bf5c999dafc841d16caf/docs/research). Başlangıç hedef blob `7ed670921ee641220aae48fa71b73f5dce33709f`. Önceki iki araştırma metni korunmuştur. Bu tur 01–07 dosyalarının tam metinleri ayrı iki grupta okunmuş; INDEX, DEVELOPMENT_ROADMAP, RISK_REGISTER ve 77 blueprint tam metinleri incelenmiştir. Yedi büyük uzman dosyası tekrar getirilmiş, bölüm envanteri ve karar/ölçüm/çelişki sözleşmeleri üzerinden taranmıştır; **tüm satırları model tarafından tek tek ayrıntılı inceleme tamamlanmış değildir.** Bu kayıt otomatik bölüm taraması ile ayrıntılı insan/model okumasını ayırır. Girdi blob SHA'ları ikinci turdan değişmemiştir. 76/F/A önceki hedefli inceleme geçerlidir. Üretim kodu ve ortak dosyalar değişmez.
+
+## T3.1 Kaynak düzeyi çapraz bulgular ve düzeltmeler
+
+| İz | Kanıt ve çıkarım | Ürün kararı / düzeltme |
+|---|---|---|
+| 01–07 tam metin | 02: stateUpdated sonrası ACK fiziksel latch değil; 04: dinamik effect ID ve eski delay signature uyumsuz; 05: WLED compile-time bus budget donanım garantisi değil; 07: archived sözcüğü ile GitHub archive flag aynı değil | A08, A18, A02, A26; rakip license/status iddiası eski metadata ile değil gerçek LICENSE/ref ile |
+| 08–17 §21, L552–581 | native default RMT 0=1200ns, 1=1500ns; bit pattern süreyi değiştirir. 1000 RGB all-zero 29.08ms ve all-one 36.28ms; örnek modern eşit-bit profil 1.30us+350us ayrı. SPI default blocking portMAX_DELAY | deadline admission için worst-case bits, gerçek timing profile, reset ve finite wait; 31.55ms yalnız eşit-bit model; universal 30fps yok |
+| 18–27 §18–27, Ek C/H | RGB16 iç alan, premultiplied alpha, LUT, time-based simulation; LED anlık 8bit; dither ekstra instantaneous resolution yaratmaz | A21, X24/29; no per-frame float OKLab, no unqualified dither |
+| 28–37 AA–AE L1324–1384 | etkin 200 UX aday: 99 P0 koşullu/yatay dahil, 42 P1, 36 P2, 23 X; 15 öncelik yükseltmesi. 80/200/15KiB gzip, signed slot≤85%; preview 128×3+16, shared max2; no offline destructive replay | bu turdaki 127 grup ve 36 X paketleri UX200'e eklenmez; aynı P0 yatay gereksinimleri birleştir. X09/X10. Admin trust çözülmeden release yok |
+| 38–47 §44 L180–187 | 32 rule/8 action/4 nested conditions önerisi vs ikinci tur 8 rule/4 predicates/queue16 | 8 başlangıç profili daha dar tasarım adayı; 32 üst sınıf destek garantisi değil. Timer monotonic ve wall ayrımı; DST overlap once, gap skip; N18 hop≤8, runtime loop guard |
+| 38–47 §45 | grup prepare/commit partition altında atomik fiziksel sonuç garanti etmez | X30 deferred; no coordinator required; partial READY/APPLIED/MISSING |
+| 48–57 §54.4 L293–322 | Basic BOM mic optional, Advanced mic included; tahmini Basic 22.30–61.80, Advanced 50.55–142.70 USD. 78–92 D01/77 ADR03 güncel INMP441 P0 | **Basic+mandatory mic tahmini 23.30–65.80 USD**, eski 0 adet mic yerine 1 adet 1–4 USD. Advanced 50.55–142.70 (mic ve encoder dahil). Fiyatlar gerçek teklif değil; MCU, PCB, PSU/LED, nakliye/vergiler/işçilik/sertifikasyon sınırları 48–57 ile aynı. Kesin board/BOM yok. Mic kapalı varsayılan olsa bile donanım gereksinimi değişmez |
+| 48–57 §52/54 | fault latched, no auto rearm; PG loss tek başına class değil; UVLO/OVLO ve kısa devre davranışı ayrıca; software clamp independent fuse değil | R02/R03/R24/A14. UI'da sadece gerçek capability ile cut-off göster; hiçbir feature safety veto clear etmez |
+| 58–67 §26/34 | post-peak internal ≥40 KiB, separate DMA/stack constraints; generation recovery; no arbitrary production release | A25/A09/A10. Earlier 32KiB not release threshold; do not force eFuse downgrade |
+| 78–92 §22.2 L1326–1336 | low/default/detail 25,608/31,752/44,040 B incremental plan; formula 19456+24N+8; DSP-only FFT cycles not whole DSP; stop generation veto then disable/delete ACK; source silence unknown | X11/12; default=31,752, low=25,608, detail experimental. shared 2 subscriptions, never raw PCM. Audio report historical INCOMPLETE header superseded only by final bounded desk scope |
+| INDEX/RISK/ROADMAP/77 | 92 topic numbers represented, 24 risks all OPEN, G1+ not started in roadmap, release gate separate | no production authorization, no risk closure by doc update; diagnostic firmware in another workstream not inspected |
+
+BOM arithmetic independently recomputed in JavaScript using source 20 table rows split into 22 count/price terms (PCB and enclosure variant split); Basic 22.30/61.80, Advanced 50.55/142.70, Basic+mic 23.30/65.80. This confirms arithmetic only, not current retail cost. Price scope does not include power supply, LEDs, cables, certification, labor, tax and shipping. No new actual hardware specification chosen.
+
+## T3.2 WLED issue status verification
+
+GitHub REST issues endpoints and public docs rechecked on 2026-12-12. All 8 IDs returned actual issues (not PRs). This is a snapshot of issue status; open does not mean reproduced by Luma or unresolved in every build; closed reason completed does not prove every configuration fixed. Previous summary broadened the specific #5840 issue to mobile presets generally; correct scope is time-controlled preset/macros dropdown on some devices, dev build, reporter C3.
+
+| ID (link) | Created UTC | State | Observed scope / regression |
+|---|---|---|---|
+| [3762](https://github.com/wled/WLED/issues/3762) |2024-02-16|open| Delete last preset then save/load fails. A09/A18. |
+| [5832](https://github.com/wled/WLED/issues/5832) |2026-09-04|open| ESP32-WROOM-32+INMP441 excessive sensitivity; reporter contrasts legacy driver; not independently reproduced. A04–06. |
+| [5840](https://github.com/wled/WLED/issues/5840) |2026-09-08|open| time-controlled preset/macros dropdown empty on phone; dev V5/ESP32-C3. A11/A12/A16. |
+| [5945](https://github.com/wled/WLED/issues/5945) |2026-11-01|open| ESP32-C5 2.4/5 GHz reconnect crash; C5 not MVP. A11. |
+| [5562](https://github.com/wled/WLED/issues/5562) |2026-05-04|open| power button preset override survives factory reset (v16.0.0). A09. |
+| [4280](https://github.com/wled/WLED/issues/4280) |2024-11-14|closed completed 2025-01-05| LED settings port type/GPIO/length/mA loss; historical regression only. A01/A09. |
+| [4401](https://github.com/wled/WLED/issues/4401) |2024-12-16|closed completed 2025-01-16| Dissolve effect some LEDs remain on ESP8266; reporter could not reproduce on ESP32. A03. |
+| [4390](https://github.com/wled/WLED/issues/4390) |2024-12-13|closed completed 2024-12-14| internal temperature mod causes preset not found; historical isolation regression. A13. |
+
+Public source verification [preset docs](https://kno.wled.ge/features/presets/), [JSON API](https://kno.wled.ge/interfaces/json-api/), [macros](https://github.com/wled/WLED-Docs/blob/main/docs/features/macros.md) confirms export and command presets, numeric resource IDs, and preset cycling syntax. Therefore raw preset records are not universally scene data. Do not execute range expressions, API commands or imported scripts, and do not assume preset slot equals effect ID. The historical docs indicate single-segment vs full-state save semantics; migration must preserve scope instead of flattening. No actual device exports in this turn; use synthetic fixtures only as model checks and keep real corpus A18 open. Full PR/fix ancestry has not been audited.
+
+## T3.3 127/127 group-level decision ledger
+
+Re-ran the exact previous five-axis filter and obtained 127 unique P,M,T keys and 1,067 survivor tuples. Each group below receives one individually authored representative design and decision, counterargument/alternative and specific acceptance/condition. Stable G001–G127 assigned lexicographic numeric loop order P→M→T. Counts are group membership before manual assessment, not new unique product features. **Group decisions merge into existing X01–X36 portfolios**, whose preceding table defines CPU/RAM/flash/power/dev-maintenance/UI, dependencies and A acceptance IDs. Inherited estimates are ceilings/class hypotheses for the package, not additive RAM/flash allocations per row; e.g. X11 calibration and X12 DSP share one audio pipeline. G-level criteria refine, not replace, A gates. M=MVP prerequisite/part of accepted design; N=next version; E=experimental; D=deferred; R=rejected. This pass focuses surviving keys; rejected full-clone, arbitrary plugin, PCM/cloud and unsafe auto-detect remain in X33–36 even when not represented by the filtered key space. Additional deferred and experimental X candidates remain unchanged. A group marked M/N is a design suggestion, not separate screen/feature commitment. The 36 parent packages are not claimed to be exhaustive all possible products.
+
+| Group | P-M-T key | Tuples | Phase | Parent X | Representative design | Value, counterpoint, alternative / specific gate |
+|---|---|---:|---|---|---|---|
+| G001 | 0-0-0 | 12 | M | X01 | Profil seçme rehberi | Bilinmeyen kartı fiziksel olarak sürmek yerine doğrulanmış liste; yanlış seçim veto; bilinmeyen profil testinde sıfır enable. |
+| G002 | 0-0-3 | 12 | M | X01 | Kurulum hata rehberi | Pin çakışmasında çözüm yönü; otomatik pin seçimi yok; tüm reserved pin fixtures reddedilir. |
+| G003 | 0-1-0 | 12 | M | X02 | İlk renk sanal önizlemesi | Output öncesi renk sırasını açıkla; optik iddia yok; preview fiziksel state değiştirmez. |
+| G004 | 0-1-3 | 12 | M | X02 | Hata halinde yalnız sanal önizleme | Arızada canlı test yerine simülasyon; fault veto altında sıfır fiziksel aktivasyon. |
+| G005 | 0-6-0 | 12 | M | X15 | Kurulum kontrol listesi ve tanı | Kart/driver/heap açıklaması; kullanıcıdan elle bilgi, otomatik algılama iddiası yok; A13 redaction. |
+| G006 | 0-6-3 | 12 | M | X15 | Kurulum fault reason | Kısa actionable reason; sensörsüz belirsizlik UNKNOWN; hata injection'da doğru sınıf. |
+| G007 | 0-8-0 | 12 | M | X01 | Capability manifest görüntüsü | Board ID ve destek sınırı; UI değil cihaz otorite; invalid profile reject. |
+| G008 | 0-8-3 | 12 | M | X01 | Manifest uyuşmazlığı engeli | Manifest hatası fail closed; elle override yerine qualified profile; no enable. |
+| G009 | 1-0-0 | 9 | N | X06 | WLED geçiş rehberi | Export, sürüm ve dry-run; native sahneyi elle kurma alternatif; hiçbir eski secret taşınmaz. |
+| G010 | 1-0-3 | 9 | N | X06 | Geçiş hata rehberi | Unsupported alanlar nedenli; keserek import yok; unknown fixture sınıfı görünür. |
+| G011 | 1-0-5 | 9 | N | X07 | Build bazlı eşleme yardımcısı | Effect kataloğu değişebilir; statik renk alternatifi; tanımsız build exact değil. |
+| G012 | 1-1-0 | 9 | N | X06 | Import değişiklik önizlemesi | İşlem başlamadan diff; optik eşitlik iddiası yok; sıfır mutation. |
+| G013 | 1-1-3 | 9 | N | X06 | Hatalı import önizleme raporu | Bozuk dosya güvenli red; partial staging commit yok; malformed corpus. |
+| G014 | 1-1-5 | 9 | N | X07 | Build uyumluluk farkı | Eski fx/pal listesi yeni build ile kıyas; isim eşitliği yeterli değil; mismatch explicit. |
+| G015 | 1-2-0 | 9 | N | X06 | Onaylı statik import | Revision+digest; maliyetli tam legacy yerine bounded subset; stale plan reject. |
+| G016 | 1-2-3 | 9 | N | X06 | Import sırasında kesinti | Eski uyumlu generation korunur; otomatik retry yok; power-cut test. |
+| G017 | 1-2-5 | 9 | N | X07 | Sürüm migration fixture | Schema downgrade/upgrade için iki yön; güvenlik downgrade yok; compatible old/new. |
+| G018 | 1-7-0 | 9 | N | X08 | Kullanıcının açtığı legacy adapter | Varsayılan kapalı, native API tercih; auth bypass yok. |
+| G019 | 1-7-5 | 9 | N | X08 | Version-specific adapter sözleşmesi | Sınırlı JSON/WS contract; gerçek istemci fixture yoksa parity iddiası yok. |
+| G020 | 1-9-0 | 9 | M | X05 | Native backup ile geri dönme | Eski WLED flash garanti değil; Luma data undo; secret yok. |
+| G021 | 1-9-3 | 9 | N | X06 | Başarısız göçü geri al | F19 uygulanırsa aynı sürümde zorunlu; native transaction reuse; previous config survives. |
+| G022 | 1-9-5 | 9 | N | X07 | Build sonrası göç raporu | Mapping rev kaydı; unsupported değişiklik görünür; release fixture checks. |
+| G023 | 2-0-0 | 9 | M | X03 | Favori ve hızlı kontrol | İki eylem hedefi; WLED de favori/preset sunar; tek ana ekran. |
+| G024 | 2-0-3 | 9 | M | X15 | Günlük hata açıklaması | Stale/owner/fault durumunu göster; jargon yerine neden; applied başarı uydurma. |
+| G025 | 2-1-0 | 9 | M | X10 | Seçili sahne önizleme | Sampled digital vs optical ayrımı; iki abone max; static swatch alternatif. |
+| G026 | 2-1-3 | 9 | M | X10 | Kesilmiş preview durumu | Son kareyi live diye gösterme; stale badge; no renderer stall. |
+| G027 | 2-2-0 | 9 | M | X04 | Sahne kaydetme ve uygulama ayrımı | Applied/durable ayrımı; slider per-frame flash yok; write fail test. |
+| G028 | 2-2-3 | 9 | M | X04 | Save hata geri bildirimi | Başarısız commit durable değil; tekrar explicit; eski sahne korunur. |
+| G029 | 2-3-0 | 9 | M | X03 | Manuel hızlı preset ve OFF | Rule motoruna zorunlu bağlama yok; emergency OFF reserve; veto fixture. |
+| G030 | 2-3-1 | 9 | M | X18 | Basit günlük timer | Valid clock, missed skip; internet yokken monotonic timer; DST test. |
+| G031 | 2-3-3 | 9 | M | X18 | Fault halinde timer veto | Timer fault'u temizleyemez; manual OFF wins; invalid clock skip. |
+| G032 | 3-1-0 | 9 | M | X10 | Palette ve 1D preview | Simülasyon ayrı; statik swatch daha hafif; no physical mutation. |
+| G033 | 3-1-2 | 3 | M | X12 | Audio görsel preview | Shared features, PCM yok; preview/feature toplam iki abone; stale label. |
+| G034 | 3-4-0 | 9 | N | X20 | Manuel kalite profili | Kullanıcı seçimi, ölçülen kapasite; statik profil fallback; reserve invariant. |
+| G035 | 3-4-1 | 9 | N | X20 | Zaman pencereli kalite governor | Monotonic ölçüm, hysteresis; wall saat değil; 3/15 pencereleri test. |
+| G036 | 3-4-2 | 3 | N | X23 | Audio enerjisine sınırlı renk/hız | Tek shared feature ve slew; arbitrary auto brightness yok; cap independent. |
+| G037 | 3-5-0 | 9 | N | X23 | Seed ile yeniden üretilebilir sahne | Aynı build/seed/time logical frame; optik eşitlik değil; fixed vectors. |
+| G038 | 3-5-1 | 9 | N | X23 | Zamanla gelişen palette | Monotonic phase, bounded palette bake; NTP sıçraması yok; fixed reference. |
+| G039 | 3-5-2 | 3 | N | X23 | Audio ile seeded ambience | Determinism depends on input trace; kayıtlı feature fixture, no PCM; fallback ambient. |
+| G040 | 3-8-0 | 9 | N | X25 | Efekt metadata | Stable ID, range/unit/version; unrestricted code yok; manifest fixture. |
+| G041 | 4-0-0 | 3 | M | X11 | Mikrofon kurulum/consent | Quiet calibration, manual gain; gerçek mute durumu; 3 adım hedefi. |
+| G042 | 4-0-3 | 3 | M | X11 | Mic fault yardımcısı | Clip/gap/unknown ayrımı; gerçek sessizlikten kablo kopukluğu çıkarma; fault injection. |
+| G043 | 4-1-0 | 3 | M | X12 | Gain öncesi/sonrası seviye göstergesi | Tek ortak feature; per-effect FFT yok; clipping öncesi sayılır. |
+| G044 | 4-1-2 | 3 | M | X12 | Band/VU canlı gösterge | 10Hz bounded sample, no PCM; subscriber limit; mute publication veto. |
+| G045 | 4-1-3 | 3 | M | X11 | Audio geçersiz preview | Unknown veya stale, donanım sessizlik varsayımı yok; no false OFF. |
+| G046 | 4-4-0 | 3 | M | X11 | Manuel sensitivity ve quiet calibration | 2–5s consent; nonstationary abort; raw kayıt yok. |
+| G047 | 4-4-2 | 3 | E | X27 | Otomatik rhythm/tempo adaptation | Mono metric ambiguity; envelope yeterli; gerçek corpus olmadan experimental. |
+| G048 | 4-4-3 | 3 | M | X12 | Mic gap ve mute fallback | Önce publication veto, history reset, stale decay; no raw samples to UI. |
+| G049 | 4-6-0 | 3 | M | X15 | Audio profile diagnostics | Gerçek clock/clip/heap reason; telemetry no PCM; counters bounded. |
+| G050 | 4-6-2 | 3 | M | X12 | Audio kalite telemetrisi | Derived RMS/clip/band only; stale validity; no semantic inference. |
+| G051 | 4-6-3 | 3 | M | X11 | Audio driver lifecycle hata durumu | Stop/delete ACK yoksa UNKNOWN/FAULT; quarantine; GPIO release only ACK. |
+| G052 | 5-2-0 | 12 | N | X19 | Rule kaydetme transaction | Bounded typed schema; basit timer yeterliyse yeni rule UI yok; atomic commit. |
+| G053 | 5-2-3 | 12 | N | X19 | Rule save fault | Config rollback; stale revision reject; eski kural korunur. |
+| G054 | 5-2-4 | 3 | N | X21 | Network origin automation command | Scoped authenticated idempotency; broker outage core unaffected. |
+| G055 | 5-3-0 | 12 | N | X19 | Manuel rule enable/disable | Opt-in ve explanation; OFF override; hiçbir rule kendini enable etmez. |
+| G056 | 5-3-1 | 12 | M | X18 | Zaman tabanlı timer | Valid wall ve monotonic timer ayrımı; DST skip/once; no catch-up default. |
+| G057 | 5-3-2 | 3 | N | X19 | Audio level rule | Feature threshold debounce; speech/occupancy inference yok; mute cancels. |
+| G058 | 5-3-3 | 12 | N | X19 | Fault durumunda rules skip | Safety veto'yu rule yönetmez; fault clear yalnız yetkili qualified path. |
+| G059 | 5-3-4 | 3 | N | X19 | Network availability fallback | No forced ON, no stale replay; explicit rule; broker bağımsız. |
+| G060 | 5-4-0 | 12 | N | X20 | Kullanıcı quality policy | Statik profile alternatif; user lock safety'yi geçemez; A25 reserve. |
+| G061 | 5-4-1 | 12 | N | X19 | Quiet hours schedule | Kullanıcı cap'ini yalnız azalt; clock invalid skip; OFF cannot be rearmed. |
+| G062 | 5-4-2 | 3 | N | X19 | Audio context adaptation | Bounded mapping ve consent; gain/power cap ayrı; invalid source skip. |
+| G063 | 5-4-3 | 12 | N | X20 | Overload automation adaptation | Preview önce, core safety değil; no oscillation; worst peak reserve. |
+| G064 | 5-6-0 | 12 | N | X19 | Neden otomasyon çalıştı? | Bounded reason history; global timeline yok; no sensitive data. |
+| G065 | 5-6-2 | 3 | N | X19 | Audio rule trigger tanısı | Tetik threshold ve valid reason; raw PCM yok; mute reason. |
+| G066 | 5-6-3 | 12 | N | X19 | Rule fault event | Skip reason, no fault clear by rule; bounded ring; injection. |
+| G067 | 5-6-4 | 3 | N | X21 | Broker/automation tanısı | Availability ve scoped errors; credential redact; reconnect safe. |
+| G068 | 6-3-0 | 12 | M | X14 | Manuel brightness/current cap | Tahmin etiketi; bağımsız fuse; all paths clamp. |
+| G069 | 6-3-1 | 12 | N | X19 | Zamanlı enerji cap'i | Gece cap opt-in; clock invalid no new action; manuel OFF. |
+| G070 | 6-3-3 | 12 | M | X14 | Fault clamp ve OFF | Firmware tek koruma değil; bağımsız hardware veto; fault cannot auto rearm. |
+| G071 | 6-4-0 | 12 | N | X20 | Manuel low-resource profile | LED enerji ve CPU ayrımı; no unmeasured savings claim. |
+| G072 | 6-4-1 | 12 | N | X20 | Idle/adaptive rendering | Solid scene unnecessary render azaltma; son frame LED akımı devam; eş optik ölçüm. |
+| G073 | 6-4-3 | 12 | N | X20 | Kaynak aşımında quality degrade | Safety reserve asla azaltılmaz; measured p99/drop ve hysteresis. |
+| G074 | 6-6-0 | 12 | M | X14 | Akım tahmini açıklaması | Effective vs requested; measured değil; profile-specific estimate. |
+| G075 | 6-6-3 | 12 | N | X26 | Ölçülen fault akım/ısı tanısı | Qualified sensor gerekir; stale unknown; independent protection. |
+| G076 | 6-8-0 | 12 | M | X01 | Güç capability manifest | Board/lot ve limit kaynağı; evrensel 55mA iddiası yok. |
+| G077 | 6-8-3 | 12 | M | X14 | Power profile validation | Bilinmeyen limitte output disabled; no automatic strip inference. |
+| G078 | 7-0-0 | 9 | M | X05 | Kurtarma rehberi | Veri geri dönüş ve firmware rollback ayrımı; native recovery only. |
+| G079 | 7-0-3 | 9 | M | X15 | Boot fault yardımcısı | Reset reason vs electrical cutoff; safe recovery; no autoformat. |
+| G080 | 7-0-5 | 9 | M | X17 | Firmware sürüm recovery yönergesi | Eligibility ve verified image; antirollback bypass yok. |
+| G081 | 7-2-0 | 9 | M | X05 | Manuel config snapshot/restore | Scope diff ve explicit commit; secrets excluded; generation. |
+| G082 | 7-2-3 | 9 | M | X05 | Power-cut transactional recovery | Old/new compatible generation; no silent fallback; fail injection. |
+| G083 | 7-2-5 | 9 | M | X17 | Build migration ve rollback | App data generation uyumu; no eligible slot -> verified recovery. |
+| G084 | 7-6-0 | 9 | M | X15 | Recovery diagnostics export | Local redacted bounded report; raw memory dump yok. |
+| G085 | 7-6-3 | 9 | M | X15 | Bootloop / reset fault counters | Unknown explicit; flash write storm yok; safe retry. |
+| G086 | 7-6-5 | 9 | M | X17 | Build provenance tanısı | SDK/image hash, target and signature metadata; no key material. |
+| G087 | 7-9-0 | 9 | M | X05 | Native data undo | Explicit restore only; credentials yeniden provision; immutable previous. |
+| G088 | 7-9-3 | 9 | M | X05 | Recovery after torn writes | No autoformat; select compatible committed record; corruption tests. |
+| G089 | 7-9-5 | 9 | M | X17 | Verified eligible firmware recovery | No forced downgrade, irreversible eFuse separately authorized. |
+| G090 | 8-2-0 | 4 | N | X21 | Yetkili integration config transaction | Scoped credential validation; rollback and no secret exposure. |
+| G091 | 8-2-4 | 4 | N | X21 | Reconnect/repeat idempotency | QoS repeat and revision; no duplicate mutation; no network core dependency. |
+| G092 | 8-2-5 | 4 | N | X08 | Integration schema build migration | Version-specific fixtures; unsupported clients visible; no full clone. |
+| G093 | 8-6-0 | 4 | N | X21 | Integration local status | Scoped availability and last error; native UI still works; no cloud. |
+| G094 | 8-6-4 | 4 | N | X22 | Stream packet counters | Lease/coverage/drop; no external network trace uploads; timeout restores. |
+| G095 | 8-6-5 | 4 | N | X08 | Client compatibility diagnostic | Known version/endpoint; no broad parity; fixture required. |
+| G096 | 8-7-0 | 4 | N | X08 | Manual legacy adapter enable | Explicit opt-in and admin auth; native simpler; no plaintext admin. |
+| G097 | 8-7-4 | 4 | N | X22 | DDP/HA data-path adapter | Keep protocols separate; no UDP cryptographic claim; bounded lease/reconnect. |
+| G098 | 8-7-5 | 4 | N | X08 | Versioned client adapter | Pin supported contract; maintain test corpus; no dynamic arbitrary code. |
+| G099 | 8-8-0 | 4 | N | X25 | Integration capability list | Discoverable supported endpoints; role-scoped; no secret in manifest. |
+| G100 | 8-8-5 | 4 | N | X25 | Build integration compatibility manifest | Release contract and tests; incompatible version explicit; no unsupported claims. |
+| G101 | 9-0-0 | 16 | M | X15 | Guided diagnostic checklist | Explain power vs network vs audio; no unqualified live test; read-only. |
+| G102 | 9-0-3 | 16 | M | X15 | Fault help from counters | Cause vs correlation separated; unknown when no evidence; bounded ring. |
+| G103 | 9-1-0 | 16 | M | X10 | Read-only diagnostic preview | Digital frame sample vs optics; browser static alternative; no output change. |
+| G104 | 9-1-3 | 16 | M | X10 | Fault-preview state | Stale/no sample visible; avoid false live image; bounded subscriber. |
+| G105 | 9-6-0 | 16 | M | X15 | Local diagnostics export | Redact keys, Wi-Fi/PCM; user explicit action; size bound. |
+| G106 | 9-6-3 | 16 | M | X15 | Structured fault counters | Latched fault reason, reset cause and actual validity; no invented measurement. |
+| G107 | 9-6-4 | 4 | N | X21 | Network-specific diagnostics | Link/broker availability; no packet capture by default; credential redact. |
+| G108 | 9-9-0 | 16 | M | X05 | Guided reset/restore | Explain reset scope and preserve user data where requested; explicit confirmation. |
+| G109 | 9-9-3 | 16 | M | X05 | Safe recovery on fault | No software-only safety claim; old/new valid, no autoformat. |
+| G110 | 10-1-0 | 9 | M | X10 | Basic parameter preview | User edits without output; typed range; expert controls progressive. |
+| G111 | 10-1-2 | 3 | N | X23 | Audio mapping preview | Feature snapshot and test trace; no raw PCM; cap applied if explicitly live. |
+| G112 | 10-1-5 | 9 | N | X25 | Build effect reference preview | Host vectors plus same seed; actual MCU performance not inferred. |
+| G113 | 10-2-0 | 9 | M | X04 | Scene diff and explicit save | One writer, compare revision; no per-frame writes; native scene. |
+| G114 | 10-2-5 | 9 | N | X25 | Schema migration for scene editor | Unknown version non-destructive; compatible data rollback. |
+| G115 | 10-5-0 | 9 | N | X23 | Seeded custom scene | Curated grammar; no unrestricted JS; cost admission. |
+| G116 | 10-5-2 | 3 | N | X23 | Seeded audio-reactive mapping | Replay feature fixture not raw sound; valid/unknown behavior; cap. |
+| G117 | 10-5-5 | 9 | E | X28 | Build-time graph authoring | Typed DAG bounds/cycle checks; curated 1–4 mappings alternative; experimental only. |
+| G118 | 10-8-0 | 9 | N | X25 | Parameter metadata for expert editor | Units, ranges, locale independent IDs; bounded schema. |
+| G119 | 10-8-5 | 9 | N | X25 | Effect manifest build validation | License/resource vectors and version; reject invalid manifest; no runtime native plugin. |
+| G120 | 11-1-0 | 6 | N | X25 | Contribution visual reference | Host reference frames; no hardware equivalence; reviewer tests. |
+| G121 | 11-1-5 | 6 | N | X25 | CI generated reference preview | Same seed/version; deterministic vectors; no browser/HIL pass inference. |
+| G122 | 11-6-0 | 6 | N | X25 | Minimal reproduction template | Structured test fixtures; no secrets; easier maintenance. |
+| G123 | 11-6-5 | 6 | N | X25 | Build diagnostics/SBOM evidence | Resolved dependency hashes and CI; actual build gate not presumed. |
+| G124 | 11-8-0 | 6 | N | X25 | Contribution manifest and license | Explicit owner review; EUPL provenance; no copying unreviewed. |
+| G125 | 11-8-5 | 6 | N | X25 | Build manifest check | Stable key uniqueness and version; reject missing license/cost/test. |
+| G126 | 11-9-0 | 6 | N | X25 | Deprecation and migration guide | Versioned schema; curated registry alternative; owner/support window explicit. |
+| G127 | 11-9-5 | 6 | N | X25 | Release rollback and regression policy | Version compatibility and fixture; signed eligible recovery shared; no downgrade bypass |
+
+**Executed integrity check before write:** generated keys=127, group row count=127, sum=1067, all X references exist in prior 36 rows. Group phase counts: M=58, N=67, E=2. Classification counts differ from X15/11/3/3/4 because this table is a finer-grained mapping; no attempt to force proportional phases. More than one group may map to same parent; decisions are not independent demand signals. The original 23,040 tuples were automatically filtered, not individually manually reviewed. The 127 groups have individually authored, concise desk decisions; full technical feasibility of each remains governed by parent/gates. No group-level score derived mechanically from accepted phase.
+
+## T3.4 Counter-review and prioritization
+
+1. **Market perspective:** safe migration is a clear acquisition wedge hypothesis, but WLED has a strong and growing ecosystem and effective backup/preset tools. If migration support costs dominate or users rarely need it, ship native manual scene workflow first and retain statics-only import. Acquisition performance unmeasured.
+2. **Embedded perspective:** P0 resource/driver/audio/TLS demands can conflict; default 31,752 B audio plan includes stack, no counting twice. Reduce optional preview/feature density, not security reserve or mic privacy. Safe hardware qualification before output. No mandatory 60fps for every LED count.
+3. **User perspective:** most G rows are small interactions/edge cases, not distinct menus. Collapse into Control/Effects/Scenes/More, status reason adjacent to actual state; only advanced diagnostics reveal detail. A12 no drag-only, keyboard and no color-only status. No feature creep by counting 127 groups as 127 features.
+4. **Security/reliability perspective:** no imported dynamic commands, no automatic rearm, no stale replay, no misleading OFF/optical state, no arbitrary native plugin. User consent and roles separate. TLS browser bootstrap remains open critical R07. Incomplete auth is not solved by convenience.
+5. **Maintenance perspective:** reuse one typed state engine, one fixture registry, one persistence generation protocol, one resource admission. HA MQTT, DDP, WLED migration/adapter all P1 after native core. Avoid multiple parallel UI/network implementations. No support window promise before owner capacity.
+
+Remaining genuine work: detailed line-level reading of the 7 large reports and full external citation/PR chain audit, plus actual version-specific preset corpus if publicly obtainable (no private user data requested). P0/P1 release tests and real comparison measurements remain NOT RUN/outside previously stated desk-only scope. No complete independent human audit. No arbitrary demand for new hardware or toolchain just to close research. This update narrows the prior open group-evaluation task to zero unclassified group keys, but does not assert full report-by-report exhaustive review or universal correctness.
+
