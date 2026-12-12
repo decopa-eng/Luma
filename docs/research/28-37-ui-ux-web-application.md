@@ -727,3 +727,74 @@ Tek analistin self-review'ı bağımsız inceleme değildir. Aşağıdaki açık
 
 ## J. Kapanış kapıları ve kullanıcıdan gerekecek girdiler
 Masa başı kapsam önemli ölçüde genişletildi; "hatasız ve eksiksiz" onayı yok. Önceki 200 aday tablosu korundu, yeni tekil değerlendirme satır sayısı 200, issue register 71, ekran kataloğu 32, edge-case 50, bileşen 20, kontrast 12. Öncelik sırası: (1) kalan upstream/rakip kaynakları ve community örneklemi; (2) registry erişimiyle eşdeğer POC ve browser test; (3) board/strip revizyonu + PSU + partition + firmware build ile HIL, (4) gerçek novice/advanced/pro katılımcılarla görev/AT testi; (5) bağımsız inceleme, güvenlik/firmware/hardware research ile cross-review. Bu maddelerden 2 ortam erişimi, 3 fiziksel donanım/firmware, 4 katılımcılar, 5 ayrı inceleyici gerektirir. Kullanıcıdan zorunlu olmayan tasarım tercihi istenmedi. Şu anda ürün koduna geçilmedi. Yalnız bu dosya değiştirilmeli.
+
+
+---
+
+# Üçüncü tur — Kalan kaynaklar ve kapanış denetimi
+
+## K. Ek upstream ve rakip doğrulaması
+Önceki kaynak haritasında eksik olan [settings_um.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_um.htm) (387 satır, blob 023fff3f058df557a54e6fb4c0fd7c878115d4bd) doğrulandı: dinamik usermod formu, pin owner kontrolü, capability, dropdown ve typed field oluşturma. Luma: plugin settings schema; arbitrary HTML/JS değil, bounded typed metadata. [update.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/update.htm) (173 satır, blob 3465d6b74cae05ce5ce8691d79440d1b6535222d): autoUpdate, local upload, download/upload status ve aria-label'lı yardım; Luma bunları koruyup imza/board/rollback kontrolü, WAN bağımsız yerel yükleme ve durum teyidi eklemeli. [dmxmap.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/dmxmap.htm) (24 satır, blob 2b821c1e7756ca3133ed8b42fe17408719d193d4) ayrı DMX mapping sayfası; P0 dışı. settings_pins.htm tahmini 404; Pin Info dinamik route olabilir, tam implementasyon doğrulanmadı. WLED bütün dinamik DOM/AT ve native app denetimi açık.
+
+Kalan dört rakibin resmi destek/dokümanları üçüncü turda kontrol edildi (hepsi fiziksel test değil):
+- [Govee US app](https://us.govee.com/pages/govee-home-app), [UK app](https://uk.govee.com/pages/govee-home-app): DIY'da renk, hız, parlaklık, kaydetme destekleniyor; gerçek navigasyon sayısı N/A. [Govee community chase örneği](https://community.govee.com/posts/setting-lights-in-a-chase-pattern/284366) arama özeti DIY → + → efekt → kaydet/ad sinyali veriyor; sayfa açıldığında tam metin erişilemedi, sayısal kıyas yapılmaz.
+- [Nanoleaf Scenes](https://support.nanoleaf.me/hc/en-us/articles/36067889374356-In-the-App-Feature-Create-Edit-Delete-or-Upload-Scenes?sort_by=votes), güncelleme 2026-02-23: cihaz → Scene → + → Paint/Dynamic/AI/Playlist türü → renk; en az 5 eylem, kaydetme dokümanda açık değil. Edit: üç nokta → kalem (giriş 2), Delete: üç nokta → çöp kutusu (giriş 2). 2026-10-17 tarihli yorumda sahne kaydetme ve UI tutarsızlığı bildiriliyor; tek kullanıcı bildirimi, reproduksiyon değil. Luma: kaydetme durumu ve offline farkı, edit ve apply ayrımı.
+- [OpenRGB settings](https://gitlab.com/OpenRGBDevelopers/OpenRGB-Wiki/-/blob/stable/User-Documentation/OpenRGB-Settings.md): zone ölçüsü, custom matrix map, segment, adlandırma, profil ve ayarların yerel saklanması dokümante. Adım sayısı N/A; donanım map'i ile görünüm profili ayrımı örnek alınır.
+- [QLC+ v5 Virtual Console](https://docs.qlcplus.org/v5/virtual-console), [Cue List](https://docs.qlcplus.org/v5/virtual-console/cue-list), [Web Interface](https://docs.qlcplus.org/v5/advanced/web-interface), [Web API](https://docs.qlcplus.org/v5/advanced/web-interface/web-api): tasarlama/çalıştırma bağlamı, cue next, klavye ve WS durum eşitlemesi, rol sınırı. Luma stüdyo için edit/operate, GO/stop, keyboard alternative; QLC+ PC sınıfı özellikler ve kaynak gereksinimleri ESP32'ye doğrudan taşınmaz.
+- [Twinkly mapping](https://help.twinkly.com/hc/en-gb/articles/18277831859741-how-do-i-map-my-twinkly-device), 2026-11-24, Gen I/II ve app 3.19: 2D Easy Mapping için internet gerekmiyor; Fast Cone yerel olabilir, bazı 3D yöntemleri internet istiyor. Bu ayrım bütün Twinkly işlemlerinin bulut zorunlu olduğu iddiasını engeller. Luma manuel map ve duraklatılabilir ilerleme tasarımı alabilir; kamera/AI zorunlu değil.
+Böylece sekiz ürün için temel özellik dokümanı erişilebilir; Govee/OpenRGB tam görev adımları ve tüm ürünlerin gerçek UI iş akışları hâlâ N/A.
+
+## L. Ek issue taraması ve topluluk sinyalleri
+A bölümünün 71 benzersiz kayıt kümesi dışında altı ek sorgu: "mobile", "websocket", "ui" "effect", "backup", "onboarding", "browser"; her biri top10, aynı tarih filtresi. 52 sonuç, önceki kayıt ve kendi iç tekrarları çıkarılınca 29 yeni kayıt. A ve L birlikte en az 100 benzersiz kayıt (ilk rapordaki başka ID'ler ayrıca sayılmadı); iki turda search ranking zamanla değişebilir. Sınıflandırma başlık/gövde sinyallerinden, tek analistin regression önerisi; kapsamlı istatistik değil.
+| Issue | Tarih | Durum | Başlık | Luma yönlendirme |
+|---|---|---|---|---|
+| [#6009](https://github.com/wled/WLED/issues/6009) | 2026-11-30 | open | Support for SM18124P Chips (Asahome Glow) | Scope dışı chipset |
+| [#5799](https://github.com/wled/WLED/issues/5799) | 2026-08-14 | open | Has PDM microphone been attempted with an esp32-c3? | Scope dışı microphone |
+| [#4068](https://github.com/wled/WLED/issues/4068) | 2024-07-22 | open | TM512AC or DMX512 Led control | Scope dışı DMX |
+| [#5711](https://github.com/wled/WLED/issues/5711) | 2026-06-30 | open | Improved Nodes/Instances page | Device list identity + link |
+| [#4448](https://github.com/wled/WLED/issues/4448) | 2025-01-02 | open | IPv6 Support is not planned (yet) | IP address family capability |
+| [#4063](https://github.com/wled/WLED/issues/4063) | 2024-07-19 | open | Implement ESP-NOW broadcast on selected channel | ESP-NOW capability |
+| [#4118](https://github.com/wled/WLED/issues/4118) | 2024-08-27 | open | Remote WebSocket Connection | Remote gateway opt-in, auth |
+| [#5141](https://github.com/wled/WLED/issues/5141) | 2025-12-01 | open | Send Websocket message when device name changes | Tüm visible state revision |
+| [#4008](https://github.com/wled/WLED/issues/4008) | 2024-05-29 | open | add param for read current color temperature (Kelvin) JSON API / WebSocket | RGB için Kelvin tahmini etiketi |
+| [#6065](https://github.com/wled/WLED/issues/6065) | 2026-12-11 | open | distorted downsampled 2D Peek preview, and incorrect frame size calculation | Frame shape, stride, count golden tests |
+| [#5510](https://github.com/wled/WLED/issues/5510) | 2026-04-17 | open | Some effect options not being synchronized/syncing does not always work | Effect metadata state parity |
+| [#5674](https://github.com/wled/WLED/issues/5674) | 2026-06-08 | open | Errors in Home assistant integration on ESP8266 (possibly caused by /json response buffer overflow) | Bounded JSON + integration validation |
+| [#5727](https://github.com/wled/WLED/issues/5727) | 2026-07-09 | open | Permission to publish a TypeScript port of the effects (FX.cpp) for browser previews, under EUPL-1.2 | Clean-room preview, upstream license review |
+| [#5797](https://github.com/wled/WLED/issues/5797) | 2026-08-11 | open | BSSID entered with ':' or '-' separators is silently parsed wrong (pinning never matches) | BSSID format validation |
+| [#4978](https://github.com/wled/WLED/issues/4978) | 2025-10-03 | open | Consolidate Redundant Effects (and Enhance Other Effects) with "Color Count" | Effect catalog dedup, migration |
+| [#4197](https://github.com/wled/WLED/issues/4197) | 2024-10-17 | open | Incorrect localTime when enabling countdown | Clock/time correctness |
+| [#4941](https://github.com/wled/WLED/issues/4941) | 2025-09-18 | open | Add internal user backup | Versioned internal backup |
+| [#5581](https://github.com/wled/WLED/issues/5581) | 2026-05-08 | open | [dev] fix broken "the favicon changes" testcase | Asset cache/favicon regression |
+| [#4582](https://github.com/wled/WLED/issues/4582) | 2025-03-02 | open | Show custom palettes in json/pal | Custom palettes stable ID |
+| [#5006](https://github.com/wled/WLED/issues/5006) | 2025-10-16 | open | Notify users on config restore about possible default passwords | Restore sonrası credential policy |
+| [#5518](https://github.com/wled/WLED/issues/5518) | 2026-04-19 | open | (AI analysis) Audit & reduce JSON_BUFFER_SIZE: global buffer usage analysis with chunk-processing candidates | Bounded JSON; AI iddiası reproduksiyon bekler |
+| [#3762](https://github.com/wled/WLED/issues/3762) | 2024-02-16 | open | Presets fail to save/fail to load messages | Save error persistent |
+| [#5463](https://github.com/wled/WLED/issues/5463) | 2026-03-30 | open | Release bin strategy | Release/build compatibility |
+| [#4833](https://github.com/wled/WLED/issues/4833) | 2025-08-12 | closed | [Feature request] Native Matter-over-Wi-Fi support in WLED (post Matter 1.4.2) | Matter P2 ve capability |
+| [#4952](https://github.com/wled/WLED/issues/4952) | 2025-09-22 | closed | Captive portal not completed properly | Captive portal manual fallback |
+| [#4085](https://github.com/wled/WLED/issues/4085) | 2024-08-03 | open | Playlist Stops Changing When Timer Set and Browser Closed | Automation bağımsız browser |
+| [#5029](https://github.com/wled/WLED/issues/5029) | 2025-11-01 | open | possible CSS mistake - #pql and  #rgbwrap div not hidden by default | Initial CSS state regression |
+| [#5740](https://github.com/wled/WLED/issues/5740) | 2026-07-17 | open | Can't add negative value in Longitude | Signed coordinate bounds |
+| [#4277](https://github.com/wled/WLED/issues/4277) | 2024-11-13 | open | Disabling brightness limiter requires additional changes before saving | Power cap UI and backend invariant |
+
+Topluluk için iki arama: site:reddit.com/r/WLED preset segments save UI confusing wifi connection WLED app; site:reddit.com/r/WLED web ui slow mobile WLED interface issue. Arama sonuçlarından 12 ayrı başlık, eski sürümler dahil; snippet-temelli, tamamı yorumlarıyla okunmadı. Farklı kullanıcıların frekansını ya da kök nedenini kanıtlamaz.
+| Kaynak | Gözlenen sorun/sinyal | Test/karar |
+|---|---|---|
+| [1q6w8lr](https://www.reddit.com/r/WLED/comments/1q6w8lr/newbie_question_saving_settings/) | tüm durumu kaydetme anlaşılmıyor | scene scope, UX03 |
+| [1ifpkod](https://www.reddit.com/r/WLED/comments/1ifpkod) | preset sıralama sonrası donma/offline | no data loss, UX16/17 |
+| [wzbmdz](https://www.reddit.com/r/WLED/comments/wzbmdz) | reboot'ta segment kaybı | boot scene, UX17 |
+| [1gsnmeb](https://www.reddit.com/r/WLED/comments/1gsnmeb) | preset segment kaydetmiyor | merge/replace, UX03 |
+| [1giwgb1](https://www.reddit.com/r/WLED/comments/1giwgb1) | LED uzunluğu değişince eski preset yeniden düzenleme | geometry migration |
+| [1hbfuuw](https://www.reddit.com/r/WLED/comments/1hbfuuw/cause_of_random_flash_between_some_presets_during/) | playlist arası beklenmedik flash | transition safety |
+| [zlhpvp](https://www.reddit.com/r/WLED/comments/zlhpvp) | preset yükleme sorunu, kopma şüphesi | checked save/rollback |
+| [15k9gb0](https://www.reddit.com/r/WLED/comments/15k9gb0) | router yokken preset kullanımı sorusu/olumlu örnek | WAN bağımsız execution |
+| [1o7g9dk](https://www.reddit.com/r/WLED/comments/1o7g9dk) | scroll sorunu | mobile layout/scroll regression |
+| [1lg6vc2](https://www.reddit.com/r/WLED/comments/1lg6vc2/bug_web_interface_no_longer_work/) | eksik asset/blank UI bildirimi | recovery shell/transfer test |
+| [z6h8i4](https://www.reddit.com/r/WLED/comments/z6h8i4) | tüm LED varsayılan kapsamı anlaşılmıyor | scope always visible |
+| [tvru83](https://www.reddit.com/r/WLED/comments/tvru83) | segment reset ve boot preset gizli ayar | named startup scene |
+Pozitif sinyal: AP/offline preset çalışma modeli değerli; yalnız negatif kayıt seçilmemeli. 100 topluluk kaydı ve iki kodlayıcılı analiz yapılmadı; bu 12 snippet aynı GitHub issue setiyle toplanıp tek oran olarak raporlanmaz.
+
+## M. Kapanışta izlenebilirlik ve test ayrımı
+S01–S32 ekran şartnamesi; E01–E50 hata matrisi; I001–I200 aday kaydı; UX01–UX20 ölçülebilir kabul hedefleri. 2. tur kontrast 12 token çifti aritmetik hesap, 11 normal metin AA oranı üstünde ve bir olumsuz örnek reddedildi. P0 ekranları için release öncesi her interaktif bileşenin default/hover/pressed/focus/pending/error/disabled/offline karşılığı tasarım dosyası ve AT testinde doğrulanır.
+Önceki Kapanış/J'deki "kalan dört rakibin kaynaklarını kontrol et" ve üç upstream sayfa eksikleri K'da giderildi; Pin Info dinamik kaynak, native app, gerçek DOM ve rakip cihaz testleri açık. npm erişim hatası çözülemedi; framework seçimi açık. Kullanıcıdan şu anda tercih/karar talep edilmiyor. Ancak üretim ölçümü için registry erişimi veya bağımlılıkları önceden yüklenmiş çalışma ortamı; HIL için kesin ESP32 kart modeli/flash/PSRAM, WS2812B revizyonu, güç altyapısı ve çalışan firmware; gerçek UX testi için katılımcı/cihaz gerekir. Bağımsız analist incelemesi yapılmadı. Bu rapor araştırma ve tasarım şartnamesi seviyesindedir; tüm araştırmanın hatasız/eksiksiz veya release-ready olduğunu iddia etmez.
