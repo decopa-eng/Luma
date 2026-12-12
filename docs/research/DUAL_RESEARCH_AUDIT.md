@@ -109,3 +109,6 @@ Count: {"Geçerli":5,"Revizyon gerekli":52,"Kısmen geçerli":21,"Yeniden araşt
 - Original 01–76,78–92 are historical source evidence, not current requirements. The V4 numbered 77 is replaced by V5 pointer; original preserved at input commit. 
 - 127 idea groups/50 scores prior work preserved, no fake new exhaustive idea evaluation. Every numbered area gets actionable dual-target decision; not every underlying external claim re-performed. 
 - Specific open gaps: raw C3 USB/eFuse output, actual board/photos and backups, true LED/mic/power, full C3 compatibility advisory access, actual SDK/component lock and build, trust bootstrap, empirical WLED matched tests, true HIL and independent human review. Advanced tempo/sync and optional protocols gated, not silently removed.
+
+## LMA cross-audit overlay (2026-12-13)
+41/38/43/44/47: HA MQTT Discovery light+preset P0 on both targets; optional activation and independent local core; scoped verified TLS/ACL, authoritative state, finite queues, stable identity and HA01–34 (HA24 P2). 08–17/58–67/75–77: LMA contracts and dependency policy now active; A20 P0 and A27 final owner quality both required. Existing 92 classifications and pinned evidence unchanged. [Decision authority](../architecture/DECISION_AUTHORITY.md) · [Audit](../architecture/DECISION_AUDIT_2026-12-13.md).

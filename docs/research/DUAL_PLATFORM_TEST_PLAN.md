@@ -43,3 +43,5 @@ Method: each exact physical board, same strip/LED count/lot, supply, safe bright
 [Efekt vizyonu E01–E11](LUMA_EFFECT_ENGINE_VISION.md#9-kalite-ve-teslim-kapıları) ayrıca her iki hedef için bağlayıcı tasarım kabul listesine dahildir. Golden frames, deterministic seed/time, phase/physics, blend/mask/alpha/power, p99 render, waveform/audio mixed stress, resource bounds, graph fuzz, preview and matched WLED comparison. Henüz hiçbiri target üzerinde çalıştırılmadı. 10–15 temsilci ile ölçüm; 100 aday sayısı kabul şartı değildir.
 
 [HA01–25](../architecture/TEST_STRATEGY.md) apply both targets, A20 P0, native HA migration P2. No product tests run.
+
+Cross-audit: HW-02/HW-06 must include active MQTT/TLS steady state, reconnect/handshake and outbox/discovery peaks alongside web/render/audio; maintain safe flash serialization. HA01–34 applicable baseline both, HA24 native P2. Test cut between OTA validity mark and data selector commit separately, and OFF fence against queued/prepared stale ON. [Operational contracts](../architecture/OPERATIONAL_CONTRACTS.md).
