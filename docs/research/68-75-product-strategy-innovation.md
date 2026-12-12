@@ -980,3 +980,80 @@ Further product contract: publish capability and actual runtime profile separate
 
 Full-document reading now complete for 01–07, 08–17, 18–27, 38–47, 48–57, 76, 77 and the shared index/roadmap/risk/feature/acceptance records per previous and current logs. Remaining large reports not yet fully read: 28–37 UI/UX, 58–67 security/reliability, 78–92 additional INMP441 DSP. They were previously reviewed at section level; no claim of full reading. No required file missing. 127 group decisions, 50 F traces and original 36 packages unchanged. New tested scope is 259 abstract reachable states, 1119 transitions, 1000 rational interpolation cases and two arithmetic counterexamples; distinct counts, not a combined quality percentage. Prior reports' claims of executed experiments are source observations, not automatically re-executed this turn. Actual target build, electrical and optical tests, user studies, complete independent source/license audit and production approval remain unverified. No extra inputs requested for remaining documentary reading. New guard and snapshot policies are design proposals constrained by shared A gates; no production code, hardware activation or other document modified.
 
+---
+
+# Sekizinci araştırma turu — güvenilirlik raporunun tam metin incelemesi, işlem bütünlüğü ve yetki yaşam döngüsü (2026-12-12)
+
+Girdi [0645b59061d328b21d5990de2a662e94c2aa5c29](https://github.com/decopa-eng/Luma/tree/0645b59061d328b21d5990de2a662e94c2aa5c29/docs/research), hedef blob `24c624e63b56bf2cc56c82cff074563c19be870e`. Önceki yedi tur korunur. 58–67 uzman raporu blob 88762fa518ae644ee03e831c508c8d23556efd99, L1–134, 135–250, 251–345, 346–485, 486–659 aralıkları tam metin olarak alınıp incelendi (659 satır). F/A/R ortak kayıtları da tam metin yeniden okundu; SHA'ları önceki turlarla aynı. R58–67'nin nihai §33–36 kapsam kararı geçerli: sahibin sağlayamayacağını belirttiği donanım/derleme/araç/advisory kaynakları masa başı teslimin önkoşulu değildir; üretim kapıları yine açık. Tüm dış kaynakların baştan denetlendiği iddiası yok.
+
+## T8.1 Bölüm bazında ürün sentezi
+
+| 58–67 bölümü | Ürün gereksinimi / sınır | Ortak iz |
+|---|---|---|
+| §0–1 | Kaynak/advisory/model/gerçek cihaz ayrımı; WLED stable kodunda global PIN, config metadata, write-return adayları; tüm build'lerde aynı durum veya exploit iddiası yok | F07/09/14/49; A07/09/13/26/27 |
+| §2 | Tek yetkili state owner, bounded admission, bağımsız fiziksel arıza veto; LOW/OE/LED OFF aynı şey değil | F01/08/15; A01/08/14/25 |
+| §3 | Signed A/B, local health, compatible generation, eligible old slot; irreversible epoch ayrı izin ve recovery kapısı | F10/48; A09/10; R12/R23 |
+| §4 | NVS/LittleFS application transaction değildir, checked-write ve durable ACK ayrımı, otomatik format yok | F09/48; A09/R11 |
+| §5 | Bootloop, watchdog progress, reset cause vs root cause; brownout sonrası write storm yok | F01/09/14; A01/09/13/14 |
+| §6 | LAN trust yok, roles/scopes/session, expiry/revoke, TLS, legacy ayrımı; R07 unresolved | F07/11/18/20/21; A07/17/19/20 |
+| §7 | SoC/revision ve manufacturing security ayrı, key lifecycle, 40 KiB heap ve 24 KiB largest general | F01/07/10/49; A01/07/10/25/26 |
+| §8–10 | Host/fuzz/target/HIL ayrımı, RAM ring, support bundle redaction; G01–16 gerçek sonuç değil | F14/49; A06/13/25/26/27 |
+| §11–14 | Supply chain lifecycle, 20 STRIDE ve 22 FMEA; S5 veto; puan tek başına release değil | A26 ve tüm ilgili A; R01–24 OPEN |
+| §15–17 | Duyurular ve fixed source; WLED 29 env manifest, binary imza durumu tüm profillerde bilinmiyor | A26/27; no blanket competitor security claim |
+| §18–19 | Allocator bookkeeping minimal C++ model; show null guard karşıt kanıtı; gerçek olaylardan offline/recovery dersleri | F08/09/11/14; A08/09/11/13/25 |
+| §20–21 | Ortak endpoint limitleri ve reserve; G17–20 ek testler, sertifika/array/SBOM/provisioning | A07/09/10/25/26 |
+| §22–24 | Stable/main farklı, 67 lock package, 3 advisory version match; optional usermod değil core Luma | F37/46/49; A26; no runtime exploit claim |
+| §25–27 | 2-case isolated C++ arithmetic, 18,000 B example for two RGB16 + two RGB8 buffers (1000px); actual build unavailable | A25/26; old blockers updated below |
+| §28–29 | 60/60 usermod manifests (22 nonempty +38 none/empty), hardware cross-review completed in later snapshot | F37/46/49, F15/24; A14/26 |
+| §30–32 | antirollback mark-valid coupling; 71 isolated policy controls, remaining artifacts not produced | A09/10/14/26; no automatic eFuse change |
+| §33–36 | Final desk-scope closure, capability manifest, eligible recovery, 179 model cases, 20 release gates not passed | F01/07/09/10/14/15/48/49; A01/06/07/09/10/13/14/25/26 |
+
+Local specialist FMEA F01–22, G01–20, T01–20 IDs are **not** common FEATURE_DECISIONS F01–50 or product group G001–127. Do not cross-link by identical prefix alone. Older report §27 says 52 manifests unread; §28 supersedes. Older HW report absent; §29 and T6 supersede. Prior explicit scope exclusions retained, no renewed request to owner. Full manifest inventory is not transitive SBOM or vulnerability scan. Historical upstream CVE and issue claims kept in specialist source with evidence level; no new affected-range/severity claims. No original GHSA recovered in this turn.
+
+## T8.2 Transactional authorization and durable state
+
+Primary documentation rechecked through public search results on 2026-12-12:
+- [ESP-IDF release-v5.5 S3 OTA](https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32s3/api-reference/system/ota.html) and [stable S3 OTA](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html): rollback config must be enabled; previous partition needs valid status, bootability and eligible security version; check rollback availability. [Stable ESP32 OTA](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html) explicitly associates mark-valid and security version update when antirollback active. Actual selected SDK configuration and eFuse behavior not tested.
+- [ESP-IDF v5.5 NVS](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/api-reference/storage/nvs_flash.html) and [stable NVS](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/nvs_flash.html): power loss may affect key being written; page exhaustion possible. This is not cross-key atomicity. Do not automatically erase NVS on NO_FREE_PAGES.
+- [OWASP WebSocket Security](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html) and [Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html): per-action authorization, session expiration/logout, lifecycle logging without secrets. These are guidance, not certification.
+
+**Queued authorization counterexample:** valid admin submits a config write, request waits in queue, admin session revoked before StateOwner applies it. Checking only HTTP/WS ingress permits mutation after revoke. Proposed ordering: validate/authorize admission; carry immutable principal, session/auth generation, operation scope, command ID, expected state revision and bounded lifetime; at serialized state-owner apply boundary revalidate current authorization and revision. If revocation is ordered before apply, reject without mutation. If already applied before revoke, do not falsify history or pretend rollback occurred. Close revoked WS and discard stale queued requests; no raw credentials stored in command log. Persistent worker stages only authorized state generations and must not publish an uncommitted canceled transaction. For long-lived OTA/import operations define cancellation before irrevocable commit and explicit state after commit, no silent abort that corrupts inactive slot. Atomic ordering and race tests needed, simple ingress boolean not enough. Bounded idempotency cache keyed by principal/auth epoch/request ID plus request digest; mismatched digest conflict. Duplicate replay returns only authorized redacted outcome; never restores authority. Safety OFF is independently reserved physical/safety control, not a general unauthenticated network bypass.
+
+**Durability counterexample:** schema1 slot rollback cannot read schema2 committed generation just because it is newest. Choose highest *compatible* committed valid record, independently verify header metadata, bounds, payload integrity, commit state and profile. Equal generation and different payload identities = recovery-required ambiguity, not arbitrary slot preference. Identical validated records may be deduplicated by a defined canonical identity; raw hash alone not authorization. No wrap-around ordering unless specified and tested; use bounded non-reused generation epoch and checked integer exhaustion policy. Torn selector pointer must not invalidate the previous compatible record. CRC for accidental corruption; authenticated data integrity where threat requires it. Preserve previous compatible generation during pending firmware trial; record actual lifecycle for RAM applied/durable state and avoid false ACK. Network reset and scene reset scopes separate.
+
+**OTA stages must not be collapsed.** Unauthorized/wrong signature/target/size/epoch request is denied at admission or staging with no boot selection mutation; it cannot cause a healthy running device to enter recovery just by submitting a bad request. The separate boot recovery decision arises only after actual boot/health failure. Validate inactive-slot written bytes and image signature, selected app/asset/schema compatibility, boot health and eligible recovery before confirmation. No automatic security downgrade; signed but lower security epoch may be ineligible. Verified recovery refers to an actually supported eligible path, not assumed factory partition. Health check independent of WAN/broker. Exact SDK configuration and irreversible provisioning remain unapproved. No credential or raw PCM backup/export; crash dumps may contain mic samples and secrets, so redacted metadata-only support is default and any sensitive dump path must be disabled or explicitly qualified to satisfy A06, not excused by encryption alone.
+
+## T8.3 Executed independent finite reference models
+
+Python 3 stdlib itertools.product and Counter executed this turn. Counts below are abstract finite decisions, not firmware tests. Reproduction definitions and exact counts:
+
+1. Record selection: each slot has four booleans (compatible, committed, integrity, header/metadata valid), two generations (1,2) independently and shared/different content identity flag. Enumerate 16×16×2×2×2=2048. A slot is eligible iff all four flags true. Select maximum eligible generation unless both equal generation and different identity; otherwise RECOVERY. Identical equal generation may select equivalent value. Assert every selected record eligible and maximal; RECOVERY only if no valid record or conflict.
+2. OTA request: five booleans authorization/signature/target/size/epoch, 32 combinations. STAGE only all true, else REJECT_NO_MUTATION (model abstracts full preflight; actual signature may require staging data before acceptance). Separate boot decision: four booleans verified new candidate, local health, old eligible, recovery verified, 16 combinations. NEW iff first two true; else OLD iff eligible; else VERIFIED_RECOVERY iff verified; else RECOVERY_REQUIRED. Assert no selected path without its required conditions.
+3. State-owner policy: five roles (anonymous {}, viewer {read}, controller {read,control}, admin {read,control,config,ota,reboot}, integration {control}) × five operations × four boolean flags (alive session, epoch matches, expected revision matches, explicit scope matches) =400. Allow iff role includes operation, alive, epoch and scope; mutations require revision, read does not. Assert no invalid session/epoch/scope or role mismatch allows, no stale mutation allows.
+
+| Model | Enumerated | Observed outcomes |
+|---|---:|---|
+| Two-slot record selection |2048|SELECT 246; RECOVERY 1802|
+| OTA request preflight |32|STAGE 1; REJECT_NO_MUTATION 31|
+| OTA boot/recovery |16|NEW 4; OLD 6; VERIFIED_RECOVERY 3; RECOVERY_REQUIRED 3|
+| Apply-boundary role policy |400|ALLOW 12; DENY 388|
+
+All defined assertions satisfied. The large RECOVERY count derives from exhaustive Boolean combinations, **not probability of device failure**. These models are policy-by-construction checks, do not independently validate real storage atomics, CRC correctness, cryptography, driver, session concurrency, physical permission, bootloader or authorization implementation. OTA model excludes reflash retries, boot status transitions, cancellation races and eFuse write failures. Record model excludes flash torn-sector behavior, generation wrap, maliciously constructed header and actual digest. Auth model excludes timeouts, real CSRF/Origin/TLS and operation-specific schema. All production A07/A08/A09/A10/A13/A26 gates unpassed. No live targets attacked.
+
+## T8.4 Evidence precision and lifecycle
+
+Exact one-sided 95% binomial upper bound for zero observed failures, independently calculated in Python: p=1−0.05^(1/n).
+| Independent trials n | Upper failure probability |
+|---:|---:|
+|100|2.95130496%|
+|500|0.59735515%|
+|100000|0.00299569%|
+
+Rule of three is an approximation; independence and identical probability are assumptions not guaranteed by consecutive LED frames or randomized power cuts. Do not turn modeled enumeration or zero-failure bench samples into universal reliability claims. Shared A25 24h soak is a baseline; specialist G06 72h/168h pre-release extended qualification and >=3 boards are separate stricter gate proposals. A02 1h integrity target and firmware 100k frames different scenarios, both definitions documented, no silent replacement. Support lifecycle targets (critical triage 24h, mitigations 72h, patch 7d, high 30d, suggested 5 years post-sale) are planning hypotheses, not promised service; final owner/cost/maintenance capacity required. C3/S3/classic profiles and SDK update support must be checked at release; no mandatory feature imports merely to match WLED usermods.
+
+Flash wear nuance: debounce/max-dirty values 2s/30s do not by themselves enforce daily write budget. User sliding should remain ephemeral; explicit scene/save transaction and coalescing of allowed durable changes with bounded honest dirty status. If estimated write budget exhausted or storage unavailable, return durable failure/read-only recovery, never claim auto-save succeeded. User experience distinguishes requested/applied/durable and pending, old-generation preservation. Wear budget depends on actual erase distribution, media endurance and write amplification, not an assumed device lifespan.
+
+## T8.5 Current status
+
+Complete document-level reading now includes 01–07, 08–17, 18–27, 38–47, 48–57, 58–67, 76, 77 and shared index/roadmap/risk/F/A records. Two large specialist reports remain only section-level reviewed: 28–37 UI/UX and 78–92 INMP441/DSP. No report missing. The 127 group decisions, 50 common feature traces and 36 design packages remain unchanged; all 24 common risks still OPEN. New 2048+32+16+400 abstract decisions have distinct model boundaries; no aggregation with past production results. No hardware, actual SDK build, full external citation/fix-chain audit, independent expert/user study or new primary GHSA text obtained. Prior owner scope exclusions accepted; no new input required to complete document review. This turn adds design proposals for transaction/revocation/boot boundary, not implemented features or release approval. Only this research file updated.
+
