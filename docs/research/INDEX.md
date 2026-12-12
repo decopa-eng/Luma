@@ -45,3 +45,6 @@ Kullanıcı kapsamı: gerçek HW-394 ESP32-D0WD-V3 rev3.1, 4MiB flash, PSRAM ba�
 - Bu belgeler erişilebilir sohbet raporlarının teknik içeriğinin yeniden düzenlenmiş Markdown arşividir; sohbetlerin kelimesi kelimesine dökümü veya bütün ham araç çıktıları değildir. İnteraktif arayüzler formül, tablo ve açıklama olarak aktarılmıştır.
 - Kaynak düzeyinde inceleme yapılmıştır; derleme, cihaz testi, dinamik fuzzing, elektrik ölçümü, exploit doğrulaması veya bağımlılıkların eksiksiz denetimi yapılmamıştır.
 - Öneriler Luma'da uygulanmış özellikler değildir. Başka sohbetlerin tam metinlerine erişim yoktur; mevcut ayrı ekosistem raporu korunmuştur. Sayısal sınırlar sürüme/derlemeye özgüdür; lisanslar ve CVE iddiaları bağımsız olarak teyit edilmelidir.
+
+## Güncel efekt ürün vizyonu — 2026-12-13
+- [Luma Effect Engine, Composer, Signature ve Effect Studio](LUMA_EFFECT_ENGINE_VISION.md): 18–27 sentezi; ESP32 ve ESP32-C3 eşit hedef, ortak katalog ve kabul kapıları. Tarihsel araştırma korunur. Bu kayıt efekt kapsamındaki tek MCU varsayımını geçersiz kılar; genel 01–92 çift hedef uyarlaması ayrı iş akışıdır.

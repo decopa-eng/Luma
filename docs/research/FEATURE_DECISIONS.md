@@ -58,3 +58,7 @@ F01–F50 new, deduplicated decisions; no claim 50 is total possible features. P
 | F50 | Automatic physical LED lot detection | X | REJECT | 2/1/3/4 | -3 | No reliable one-wire feedback | A02 |
 
 P0 local audio is mandatory by user, while capture remains explicit opt-in. P0 conditional features not automatically safe/enabled; if trust, board, physical or memory gates fail, remain disabled and no product release. Matrix/2D/3D explicitly excluded; no S3/PSRAM dependency. P1 migration/compatibility and DDP intentionally after minimal native core. Rejected ideas require material new evidence and explicit owner approval to reopen. Prior reports contain additional subfeatures (UI 200 candidates, audio effect list); this portfolio clusters rather than overwrites them. Feature admission test and quantitative budgets in blueprint; user value validation unavailable.
+
+## Efekt vizyonu ek kararı — 2026-12-13
+
+Kullanıcı onaylı [Luma Effect Engine vizyonu](LUMA_EFFECT_ENGINE_VISION.md) efekt kapsamı için iki eşit hedefi (ESP32 / ESP32-C3) ve tek katalog ilkesini belirler. F03/F05/F12/F16/F22/F26/F27/F29/F32/F34/F35/F39/F46 ile eşleştirilmiştir; P0/P1/P2 kapıları korunur. Composer P1 koşullu, Effect Studio F27 P2; 100 aday sayısı sürüm koşulu değildir. A02/A21/A22/A25 ve E01–E11 her iki hedefte doğrulanmadan ortak destek iddiası yok. Klasik ESP32 donanım sınırları C3'e kopyalanmaz. Mevcut F-ID'ler ve skorlar tarihsel kayıt olarak değişmeden kalır.

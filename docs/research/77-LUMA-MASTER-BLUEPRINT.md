@@ -7,3 +7,7 @@
 - [Features](FEATURE_DECISIONS.md), [risks](RISK_REGISTER.md), [acceptance](ACCEPTANCE_CRITERIA.md), [roadmap](DEVELOPMENT_ROADMAP.md)
 
 Design only, actual build and device qualification NOT RUN; no flashing/eFuse/production approval. All historical safety/security/privacy gates remain binding. Actual GPIO wiring, LED/mic lot, electrical protection, heap, signed build size and trust bootstrap open.
+
+## Efekt tasarımına ek — 2026-12-13
+
+[Luma Effect Engine vizyonu](LUMA_EFFECT_ENGINE_VISION.md) efekt alt sisteminde iki eşit referans hedefini ESP32 ve ESP32-C3 olarak belirler. Buradaki HW-394 teknik baseline klasik kart için korunur; tek MCU şartı efekt kapsamı için artık geçerli değildir. C3 kaynak/pin/partition ve 01–92 genel revizyonu ayrı iş akışı. Yeni belge mevcut güvenlik ve test kapılarını kaldırmaz.
