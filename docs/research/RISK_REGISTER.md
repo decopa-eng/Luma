@@ -1,5 +1,7 @@
 # Luma — risk ve doğrulama kaydı
 
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
+
 > **Active V5 scope:** [Dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [parity](PLATFORM_PARITY.md). DEV-01 esp32 and DEV-02 esp32c3 equally required; same product, 4MiB, no PSRAM requirement, 1D WS2812B, INMP441. Every actual product/target test NOT RUN. No hardware tier.
 
 Tarih: 2026-12-12. Araştırma girdisi: Luma main `e3919c19410512bd36c46628a38f047f77ffa17a`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
@@ -41,3 +43,13 @@ Owner: R01–04/R16/R24 hardware+firmware, R05–06/R15/R21 audio/security/rende
 Dual-platform delta: R12/R23 also cover 4MiB signed image size and absence of factory slot, wired eligible recovery. R04/R10 also cover cache-off flash maintenance barrier, no PSRAM dependence. R01/R15/R20 include explicit rejection of matrix/2D/3D and no extra hardware assumption. No risk closed by this design update.
 
 R25–R28 responsible disciplines: firmware/DSP/CI/release, product parity, and hardware/diagnostics. All 28 risks OPEN; mitigation design is not closure. No target-specific SKU. Source uncertainty on C3 AZ order code remains R01/R26; actual unknown pins block energization, not desk design.
+
+## LMA risk delta — all OPEN
+| ID | Risk | Mitigation / gate |
+|---|---|---|
+| R29 | HA/TLS peak exhaustion C3 | Bounded outbox, actual peak budget A20/A25/HA21 |
+| R30 | Retained/duplicate commands energize output | Clean sessions, idempotence, safety veto HA13–16 |
+| R31 | Ghost/duplicate entities and identity | Stable UUID, cleanup/migration HA02/18/19/22/24 |
+| R32 | Architecture drift | Guard/source+CI negative fixtures A26 |
+| R33 | False fault isolation or early DMA free | Quiescence/ownership/fault injection A02/A25 |
+No risk closed. Owner disciplines network/security, architecture/firmware.

@@ -1,5 +1,7 @@
 # Product parity — equal reference devices
 
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
+
 All rows are owner-required shared product capabilities, not currently implemented. P0/P1/P2 indicate common delivery sequencing, never hardware SKU. Both DEV-01 and DEV-02 required for completion. Shared ID/schema/catalog/bundle and tests; physical capacity may vary only when measured. 25 rows reconcile the owner list. A missing core feature on either target blocks that feature and release; no C3 Lite.
 
 | Yetkinlik | Faz | DEV-01 | DEV-02 | Ortak sözleşme / farkın sınırı | İz |
@@ -20,7 +22,7 @@ All rows are owner-required shared product capabilities, not currently implement
 |Mobil UX|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same responsive TR/EN, accessibility|F13,A12|
 |Gerçek zamanlı kontrol|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same versioned commands, owner and deadline semantics|F08,A08|
 |Ağ iletişimi|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|Wi-Fi REST/WS trusted local; bounded admission|F07,F11,A07|
-|Otomasyon/entegrasyon|P0/P1|REQUIRED / NOT RUN|REQUIRED / NOT RUN|timer core; HA/DDP/MQTT after core same gates|F17,F18,F21,F44,A16,A17,A20|
+|Otomasyon/entegrasyon|P0/P1|REQUIRED / NOT RUN|REQUIRED / NOT RUN|timer and HA MQTT P0 opt-in; DDP P1 same gates|F17,F18,F21,F44,A16,A17,A20|
 |Yapılandırma|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|transactional generations; same schema and cross-target safe import|F09,A09|
 |OTA|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same signed A/B policy; different binary target/rev|F10,A10|
 |Hata yönetimi|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same typed error states, safe OFF/invalid|F14,A13|
@@ -31,3 +33,5 @@ All rows are owner-required shared product capabilities, not currently implement
 |Uzun süreli kararlılık|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|both 24h smoke,72h/168h later, zero unexpected reset under test|A25,A27|
 
 Not parity obligations: identical core count, FPU, pin numbers, Classic Bluetooth, RMT channels, actual max pixels, binary bytes. Report capabilities with physical evidence. Same initial qualified workload target and UX; optimize backend or block acceptance rather than device tier. Additional channels, sensors, remote sync, etc. only if qualified; no matrix/2D. Common test fixtures and visible resource limits. User explicitly requires both to work as well as WLED; matched tests, not assumed superiority.
+ 
+HA light/preset P0 both REQUIRED / NOT RUN; advanced entities P1, native HA P2. Shared registry/identity semantics.

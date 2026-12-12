@@ -1,4 +1,6 @@
 # Mimari karar kayıtları — V5 (dual target)
+
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
 Kaynak temeli: [V5](DUAL_PLATFORM_BASELINE.md), [92 konu](DUAL_RESEARCH_AUDIT.md), [bütçe](DUAL_RESOURCE_BUDGET.md), [test](DUAL_PLATFORM_TEST_PLAN.md). Kullanıcı kapsam kararları bağlayıcı; teknik seçenekler hedefte doğrulanacak. Tarihsel S3/PSRAM/tek kart kararları superseded. 
 
 | ID | Decision / rejected alternative | Basis and gate |
@@ -25,3 +27,5 @@ Kaynak temeli: [V5](DUAL_PLATFORM_BASELINE.md), [92 konu](DUAL_RESEARCH_AUDIT.md
 - [ESP32-C3 datasheet](https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf) variant table: FH4AZ listed v0.4, FH4X v1.1. Text retrieval v2.5 and page render v2.4; same relevant table. AZ string alone does not identify the commercial part. Keep electronic revision reported, require raw device evidence. [C3 errata](https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32c3/index.html). AR2024-009 index describes ROM changes/old binary issue; full advisory access failed, do not claim complete review. Pinned Kconfig/ROM evidence separate. 
 - [WLED pinned source](https://github.com/wled/WLED/tree/29b389df1c1aaec6ff53aea742d17063b985906c) supports specific driver/task/FFT/heap observations in test plan. No copied implementation or measured advantage.
 - Remaining exact strip/mic lot, electrical ratings, C3 raw esptool and header, both actual heap/size/timing, TLS trust, security provisioning, SDK/third-party license/advisory/actual builds and tests open. No C3 physical pin assumption. No target result implied by source or model. See [risk register](RISK_REGISTER.md).
+
+[ADR 0001 LMA 2.0/HA P0](../adr/0001-lma2-modular-architecture-ha-p0.md) extends V5. 15 groups, 32-edge graph, state/ownership/resource contracts, P0 MQTT opt-in.

@@ -1,9 +1,11 @@
 # Luma — özellik karar kaydı
 
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
+
 > **Active V5 scope:** [Dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [parity](PLATFORM_PARITY.md). DEV-01 esp32 and DEV-02 esp32c3 equally required; same product, 4MiB, no PSRAM requirement, 1D WS2812B, INMP441. Every actual product/target test NOT RUN. No hardware tier.
 
 Tarih: 2026-12-12. Araştırma girdisi: Luma main `e3919c19410512bd36c46628a38f047f77ffa17a`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
-F01–F51 shared decisions; F01–F50 original IDs and scores preserved as expert hypotheses (not newly empirical); F51 explicit owner playlist scope. Priority distribution (dual-target V5): P0=20, P1=13, P2=7, X=10, P3=1. Phases are common sequencing, not hardware SKU. V/F/C/R = value, feasibility, cost, risk (1–5; expert hypothesis); score=3V+2F−C−2R. Mandatory requirements and hard safety/privacy/security veto override score; scores are not empirical user rankings. ACCEPT design scope only, ACCEPT WITH CONDITIONS implementation gate, DEFER not MVP, REJECT excluded. Every A-ID is in [acceptance](ACCEPTANCE_CRITERIA.md).
+F01–F51 shared decisions; F01–F50 original IDs and scores preserved as expert hypotheses (not newly empirical); F51 explicit owner playlist scope. Priority distribution (dual-target V5): P0=21, P1=12, P2=7, X=10, P3=1. Phases are common sequencing, not hardware SKU. V/F/C/R = value, feasibility, cost, risk (1–5; expert hypothesis); score=3V+2F−C−2R. Mandatory requirements and hard safety/privacy/security veto override score; scores are not empirical user rankings. ACCEPT design scope only, ACCEPT WITH CONDITIONS implementation gate, DEFER not MVP, REJECT excluded. Every A-ID is in [acceptance](ACCEPTANCE_CRITERIA.md).
 | ID | Feature | Phase | Decision | V/F/C/R | Score | Reason/condition | Gate |
 |---|---|---|---|---|---:|---|---|
 | F01 | Güvenli board profile ve admission | P0 | ACCEPT | 5/5/3/2 | 18 | Yanlış pin/kapasite önlenir; donanım veto | A01 |
@@ -26,7 +28,7 @@ F01–F51 shared decisions; F01–F50 original IDs and scores preserved as exper
 | F18 | DDP giriş | P1 | ACCEPT WITH CONDITIONS | 3/4/3/3 | 8 | 38–47 P0 önerisi daraltıldı; local core sonrası opt-in | A17 |
 | F19 | WLED preset import (statik altküme) | P1 | ACCEPT WITH CONDITIONS | 4/4/2/3 | 12 | Dry run, explicit mapping, no auto execution | A18 |
 | F20 | WLED JSON compatibility | P1 | ACCEPT WITH CONDITIONS | 4/3/3/4 | 7 | Scoped adapter; no plaintext admin | A19 |
-| F21 | HA MQTT discovery | P1 | ACCEPT WITH CONDITIONS | 4/4/2/3 | 12 | Broker opsiyonel; separate scoped credentials | A20 |
+| F21 | HA MQTT discovery, light + preset | P0 | ACCEPT WITH CONDITIONS | 4/4/2/3 | 12 | User mandate overrides score; broker opt-in, scoped TLS/ACL, both targets | A20, applicable HA01–25 |
 | F22 | Crossfade, curated palettes | P1 | ACCEPT WITH CONDITIONS | 4/4/3/2 | 13 | State pool ve budget | A21 |
 | F23 | Auto sensitivity calibration | P0 | ACCEPT WITH CONDITIONS | 4/4/2/2 | 14 | Quiet calibration consent; manual fallback | A05 |
 | F24 | INA226 measured current/NTC | P1 | ACCEPT WITH CONDITIONS | 4/3/3/4 | 7 | Advanced hardware; no sole protection | A14 |
@@ -62,3 +64,5 @@ Every accepted shared feature is required on BOTH targets at its phase; failed g
 
 ## Efekt vizyonu (korunan eşzamanlı karar)
 [Luma Effect Engine vizyonu](LUMA_EFFECT_ENGINE_VISION.md) F03/F05/F12/F16/F22/F26/F27/F29/F32/F34/F35/F39/F46 ile eşleşir. Composer P1 koşullu, Studio F27 P2; 100 aday sayısı sürüm koşulu değildir. A02/A21/A22/A25/A28 ve E01–E11 her iki hedefte doğrulanır. F51 bounded playlist ayrıca ortaktır.
+
+LMA: F21 P0 light/preset; P1 advanced entities; P2 optional native HA. F20 optional limited adapter. Historical score unchanged.

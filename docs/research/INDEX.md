@@ -1,5 +1,7 @@
 # Luma — WLED araştırma arşivi
 
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
+
 Tarih: 2026-12-12. Hedef: ESP32 + WS2812B tabanlı Luma projesinin araştırma ve tasarım referansı.
 
 | Belge | Kapsam |
@@ -59,3 +61,6 @@ DEV-01 ve DEV-02 eşit birinci sınıf; tek ürün/kod/UI, ayrı işlemci hedefl
 
 ## Güncel efekt ürün vizyonu
 - [Luma Effect Engine, Composer, Signature, Effect Studio](LUMA_EFFECT_ENGINE_VISION.md): kullanıcı onaylı 18–27 sentezi; 100 aday, ortak katalog, E01–E11; V5 genel donanım ve güvenlik kapıları ile birlikte uygulanır.
+
+## LMA 2.0
+[16 architecture documents, index and machine policy](../architecture/README.md) · [ADR 0001](../adr/0001-lma2-modular-architecture-ha-p0.md). F21/A20 P0, all 01–92 source evidence retained.

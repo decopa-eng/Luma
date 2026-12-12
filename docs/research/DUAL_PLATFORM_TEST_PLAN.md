@@ -1,4 +1,6 @@
 # Çift platform doğrulama ve HWDiag planı — V5
+
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
 Durum: tasarım/test sözleşmesi; fiziksel sonuç yok. Her ortak kabul kriteri DEV-01 ve DEV-02 için ayrı çalıştırılır. İki hedef geçmeden ortak özellik PASS sayılmaz. Aynı ürün, aynı kaynak, aynı kullanıcı deneyimi; ölçülmüş kapasite sınırları cihaz bazında ilan edilir. [Ana tasarım](DUAL_PLATFORM_BASELINE.md) · [Donanım](REFERENCE_HARDWARE.json) · [Kabul](ACCEPTANCE_CRITERIA.md) · [Riskler](RISK_REGISTER.md).
 
 ## 1. HWDiag: güvenli kimlik, yedek ve keşif
@@ -39,3 +41,5 @@ Method: each exact physical board, same strip/LED count/lot, supply, safe bright
 
 ## 4. Efekt alt sistemi doğrulaması
 [Efekt vizyonu E01–E11](LUMA_EFFECT_ENGINE_VISION.md#9-kalite-ve-teslim-kapıları) ayrıca her iki hedef için bağlayıcı tasarım kabul listesine dahildir. Golden frames, deterministic seed/time, phase/physics, blend/mask/alpha/power, p99 render, waveform/audio mixed stress, resource bounds, graph fuzz, preview and matched WLED comparison. Henüz hiçbiri target üzerinde çalıştırılmadı. 10–15 temsilci ile ölçüm; 100 aday sayısı kabul şartı değildir.
+
+[HA01–25](../architecture/TEST_STRATEGY.md) apply both targets, A20 P0, native HA migration P2. No product tests run.

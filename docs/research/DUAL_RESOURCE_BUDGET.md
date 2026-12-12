@@ -1,4 +1,6 @@
 # Equal dual-target resource budgets and optimization decisions
+
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
 All quantities H arithmetic or T design estimates except pinned source facts K. No target build/measurements. Common product features, no tier; plan conservative common envelope, optimize each backend and require both. See [baseline](DUAL_PLATFORM_BASELINE.md).
 ## Flash: 4MiB each
 Shared [CSV](DUAL_PARTITIONS_CANDIDATE.csv), partition table 0xE000, bootloader offsets classic 0x1000, C3 0x0 by pinned [bootloader Kconfig L7–14](https://github.com/espressif/esp-idf/blob/880a203ae603d08a94d06aa01e0d6761958e5e9e/components/bootloader/Kconfig.projbuild#L7-L14). Table consumes 4KiB. Signed bootloader padding/size and silicon-specific limits must fit BEFORE table (classic secure boot V2 max constraints apply, cannot assume all 52KiB usable; C3 independent build). No extra app slot.
@@ -69,3 +71,5 @@ WLED direct source integer FFT on C3 [L130–152,449–474](https://github.com/w
 |Adaptive quality|same effect identity and explicit telemetry; optional preview/detail first, actual quality comparison|
 |Power/clock|monotonic scheduler, no light sleep disrupting I2S/RMT without tested lock; measure thermal/energy, not assume FPS saves LED power|
 Evidence: [C3 GDMA and I2S caps](https://github.com/espressif/esp-idf/blob/880a203ae603d08a94d06aa01e0d6761958e5e9e/components/soc/esp32c3/include/soc/soc_caps.h#L155-L225), [I2S read/disable code](https://github.com/espressif/esp-idf/blob/880a203ae603d08a94d06aa01e0d6761958e5e9e/components/esp_driver_i2s/i2s_common.c#L1372-L1404), L1514–1559 per wait timeout. Real signed artifact, memory, CPU, latency, electrical and endurance tests all open.
+
+HA P0 delta: explicitly account permanent MQTT socket, discovery generation, finite outbox, TLS handshake/reconnect overlap with UI/audio/render, storage and OTA. Prior numeric targets are candidates, not proof of fit. [LMA resource policy](../architecture/RESOURCE_MANAGEMENT.md).

@@ -1,5 +1,7 @@
 # Luma — ölçülebilir kabul kriterleri
 
+> **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
+
 > **Active V5 scope:** [Dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [parity](PLATFORM_PARITY.md). DEV-01 esp32 and DEV-02 esp32c3 equally required; same product, 4MiB, no PSRAM requirement, 1D WS2812B, INMP441. Every actual product/target test NOT RUN. No hardware tier.
 
 Tarih: 2026-12-12. Araştırma girdisi: Luma main `e3919c19410512bd36c46628a38f047f77ffa17a`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
@@ -38,3 +40,5 @@ A01–A30 synthesis; thresholds are planning targets not measurements. Detailed 
 | A30 | Silicon revision and image guard | esp32 artifact cannot install on esp32c3 and vice versa; C3 rev1.1 compatibility/ROM config, actual header/min/max checks, target-specific boot offsets; mismatched board profile denied | build map/image_info + negative target/revision/manifest fixtures and safe device validation | IDF pinned Kconfig/ROM |
 
 Release report template: ID, exact firmware commit + SDK + board + LED/mic lot, scenario/seed, environment, measured value, acceptance range, raw artifact hash, PASS/FAIL/NOT RUN/NOT APPLICABLE with justification. Critical gates A01/A02/A04/A06/A07/A09/A10/A14/A25/A26/A28/A29/A30 cannot be waived by score. Optional P1/P2 gate failed => not admitted on either as completed common feature, or explicit measured physical capacity difference under parity policy; no chip edition. No actual target test run, no pass mark. A27 required for owner-defined WLED comparison/qualification on both; superiority additionally needs measured positive evidence. Missing A27 does not block desk design but blocks comparative product claims and final owner quality acceptance.
+
+A20 mandatory P0 both targets; [HA01–25](../architecture/TEST_STRATEGY.md) applicable P0 subset, scoped verified TLS/ACL, discovery/identity, duplicate/retained/restart, cross-control, stress/privacy; HA24 P2. A28 and all existing safety gates retained. No HA tests run.
