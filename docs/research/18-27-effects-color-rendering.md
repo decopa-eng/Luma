@@ -374,9 +374,9 @@ Curated effect set candidate names: Calm Gradient, Warm Ember, Aurora Veil, Ocea
 
 Bright rapidly alternating patterns can be uncomfortable and dangerous for photosensitive viewers. Default no strobe; avoid rapid high-contrast flashes, especially full-strip red/white. Explicit separate warning and enable for any flash effect, hard caps derived from safety review; low-rate example ≤3 flashes/sec is a conservative UI design target, not a guarantee of safety for physical installations. [WCAG 2.2 three flashes criterion](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) applies to web content; physical LED intensity/field of view/distance/PWM differ. No marketing claim of medical safety. Reduced-motion preference for UI and optional scene presets, accessible disable, turn-off immediate even under load. Full current estimate, fuse/thermal/power architecture from hardware research separate; software never substitutes hardware protection.
 
-## 28. ESP32 / WS2812B resource model (cross-cutting)
+## Ek A. ESP32 / WS2812B resource model (cross-cutting)
 
-### 28.1 Physical serialization
+### A.1 Physical serialization
 
 Nominal RGB WS2812B 800 kbit/s, 24 bits =30 μs/pixel. Reset low duration varies by revision: V5/W source index reports >280 μs; older parts often >50 μs. Adopt 300 μs illustrative design margin, exact pulse widths/tolerances and reset verify actual lot; this document is not hardware sign-off. [Worldsemi V5/W datasheet link](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) indexed text available; direct PDF retrieval failed, full sheet/page visual verification remains open. Independent [WS2812Tester findings](https://github.com/cpldcpu/WS2812Tester/blob/master/docs/findings.md) supports revision-specific test approach. No exact lot PWM rate guaranteed. Assume simultaneous balanced lanes, no overhead except reset: T_wire_ms=0.03*ceil(N/lanes)+0.3. f_wire=1000/T_wire. Serial unpipelined adds render+map+driver overhead; ideal overlapped double buffering period≥max(T_render,T_wire), plus overhead/fences. Don't sum theoretical FPS across lanes unless actual parallel controller capability confirmed.
 
@@ -390,7 +390,7 @@ Nominal RGB WS2812B 800 kbit/s, 24 bits =30 μs/pixel. Reset low duration varies
 
 * wire-only balanced math; no guarantee hardware can provide lanes or that render meets deadline. 60fps wire max 545 pixels/lane, 30fps 1101/lane with above assumptions; reserve render/driver/jitter margin. 1000 on 2 lanes at 60fps leaves 1.37ms unpipelined; 2048 on 4 lanes leaves 1.01ms. Pipelining desirable, verify parallel starts and skew with logic analyzer. Long chain propagation delay not included; check far-end. Driver transport errors visible as corrupted colors or wrong latch; count detection where possible, monitor HIL camera/logic analyzer. WS2812B no readback/ACK.
 
-### 28.2 MCU targets and driver decisions
+### A.2 MCU targets and driver decisions
 
 | Target | CPU / memory class | Driver consideration |
 |---|---|---|
@@ -404,7 +404,7 @@ Nominal SRAM != free heap, IRAM/data/RTOS/Wi-Fi and fragmentation reduce availab
 
 Render task sole owner of mutable effect state, network validates requests and posts bounded queue, audio publishes features, TX driver asynchronous retains buffer until fence. Render core affinity where dual available; prioritize measured timing rather than rigid core number. ISR minimal, no heap/log/block; memory barriers via RTOS synchronization. Queue at most latest pending frame; drop superseded visual frames, never control commands silently. Preview lower priority, max 10–20fps and bounded clients; no copy of mutable TX while busy. A stalled LED bus cannot block network/OTA indefinitely; controlled fault, release resources only after driver stop. Clock/governor timing profiling includes Wi-Fi bursts, HTTP, scene editing, flash/NVS/OTA; do not write flash every frame. No FPS guarantees without measurements.
 
-### 28.3 Explicit memory budget
+### A.3 Explicit memory budget
 
 Example base: composite linear RGB16 6N B; scratch one layer RGBA16 8N B (if needed); frozen transition snapshot 6N B; TX double RGB8 6N B; dither residual uint8 3N B. Total 29N B, excluding maps, calibration, state, driver DMA, audio, task stacks, Wi-Fi and other system. Minimal streaming single shader 12N B (composite+TX double), optional features admitted individually. 4 independent full RGBA layers add 32N B instead of one 8N; avoid when possible.
 
@@ -418,13 +418,13 @@ Example base: composite linear RGB16 6N B; scratch one layer RGBA16 8N B (if nee
 
 Additional palette LUTs e.g. 4×1536=6144B; calibration table 1536B; 100 particle basic 2400B; 32² reaction grid 16384B; FFT explicit ~11KiB plus tables/DMA; map 2–8N B; queues/stacks measured. Worst concurrent transition two state instances, old and new snapshots and audio enabled. Memory admission: budget by capability (internal, DMA, PSRAM), checked multiplication, align, compare largest contiguous free block, leave minimum reserve (initial internal free low watermark 32 KiB and DMA largest block board-specific; tune test), allocate at scene prepare; fallback deny rather than reboot. Heap fragmentation and per-effect allocation lifetime must be measured. RGB16 actual sizeof static_assert, no packing assumption across structs.
 
-### 28.4 CPU and latency analytical model
+### A.4 CPU and latency analytical model
 
 At 240MHz and 60fps one core has 4.0M cycles/frame nominal; 160MHz 2.667M. Reserving 40% for non-render/interrupt headroom illustrative render 2.4M /1.6M cycles. At 1000 samples, 2400 or 1600 cycles/sample for all effects, composition, map etc.; 2048 ~1172 or 781. Not benchmarks; dual-core does not double usable render cycles unless parallelized and measured. L layers over V_i, estimated T_render=sum_i(V_i*c_shader_i+c_state_i)+c_comp*ΣV_i+c_map*N+c_quant*N+c_overhead all divided by clock, plus preemption. fBm K multipliers and noise dim; FFT independent task deadline H/fs, priority stress. Float vs Q16 LUT evaluate compiled optimized release, bit-exactness/tolerance; avoid premature assembly. Timing p50/p95/p99/max, min effective FPS, jitter distribution, CPU idle, no starvation. Device timestamp monotonic -> stats rings.
 
 Analytic power example at assumed 60mA/pixel full RGB white (not universal current; actual revision may lower) 60 LEDs *0.06A=3.6A, 5V*3.6A=18W; 300 LEDs=18A/90W, 600=36A/180W, 1000=60A/300W, 2048=122.88A/614.4W under assumption. These are model examples, not PSU recommendations. Actual idle+channel currents measured per lot. I_est=I_controller+N*I_idle+Σ_{i,c} k_c*duty_ic; if full-white model already includes idle, avoid double count. Solve scale≤(I_limit-I_fixed)/I_dynamic, clamp [0,1], reserve error/quantization margin, apply to duty calibrated space; no division by zero. At low budget below unavoidable idle: disable output/power via safe hardware if supported, alert. Per-port limits and total PSU, avoid clipping one segment only unless policy says. Supply, injection, connector, cable, fuse sizing independent hardware study.
 
-## 29. Rakip ve kaynak kod karşılaştırması
+## Ek B. Rakip ve kaynak kod karşılaştırması
 
 Public code/source observations on 2026-12-12. Stable WLED v16.0.1 and FastLED 3.9.15 used for reproducibility; these are chosen references, not claimed latest versions. Other moving default refs identified by observed blob SHA where read. License summary is not legal advice; dependency-level notices and file headers review before adopting. Luma independent architecture proposed, not copied code.
 
@@ -434,15 +434,15 @@ Public code/source observations on 2026-12-12. Stable WLED v16.0.1 and FastLED 3
 | FastLED 3.9.15 | [noise.cpp](https://github.com/FastLED/FastLED/blob/3.9.15/src/noise.cpp) blob 3d1d5e2afff74d6675dd4293565a6b67b2d452fd, gradient/permutation table code inspected; [LICENSE](https://github.com/FastLED/FastLED/blob/3.9.15/LICENSE) MIT, blob ebe476330b11a015fbbbf7f81f9feb013558d940 | integer noise/palettes, low-level math, temporal dither optional | assume latest branch same license; copy code without notice; unbounded stack scratch |
 | Pixelblaze | [language reference](https://electromage.com/docs/language-reference/) version v3.30/v2.24 as described; beforeRender(delta), render/render2D/render3D documented. Firmware source/license not verified | per-frame preparation and coordinate shade, user params | proprietary runtime implementation, assume open-source rights |
 | LedFx | [audio.py](https://github.com/LedFx/LedFx/blob/main/ledfx/effects/audio.py) blob 8b48cdc3d7a2aab3c3d1702acee8dbf78e9f7adf first 70 lines, audio input, numpy/aubio, filter, melbanks, callbacks; [LICENSE](https://github.com/LedFx/LedFx/blob/main/LICENSE.txt) GPL-3.0 text | separate feature extraction, log bands, attack-release, external renderer | desktop Python dependencies and GPL source without compatibility analysis |
-| xLights | [repo](https://github.com/xLightsSequencer/xLights), [render docs](https://github.com/xLightsSequencer/manual/blob/main/chapters/chapter-four-sequencer/rendering.md), [License.txt](https://github.com/xLightsSequencer/xLights/blob/master/License.txt) GPL-3.0 text blob 4aacc02aa540c75e9631ff37da667ef17f1c7ab4. Docs describe grid buffer render | model/submodel, timeline, layered show, offline compile | desktop full sequencer on MCU; source-level effect implementation not audited this session |
+| xLights | [repo](https://github.com/xLightsSequencer/xLights), [render docs](https://github.com/xLightsSequencer/manual/blob/main/chapters/chapter-four-sequencer/rendering.md), [License.txt](https://github.com/xLightsSequencer/xLights/blob/master/License.txt) GPL-3.0 text blob 4aacc02aa540c75e9631ff37da667ef17f1c7ab4. Docs describe grid buffer render | model/submodel, timeline, layered show, offline compile | desktop full sequencer on MCU; see Ek F for targeted source inspection |
 | Hyperion.ng | [LinearColorSmoothing.cpp](https://github.com/hyperion-project/hyperion.ng/blob/master/libsrc/hyperion/LinearColorSmoothing.cpp) blob 5627f249c949216022fdcd308966fcfee8730888 first 75 lines, settling/update/dither settings; [README license](https://github.com/hyperion-project/hyperion.ng/blob/master/README.md) MIT | image-to-zone mapping, smoothing, input priorities | desktop capture dependencies, raw frame buffering |
-| OpenRGB | [SDK](https://github.com/CalcProgrammer1/OpenRGB/blob/master/Documentation/OpenRGBSDK.md) zones and device capability; [LICENSE](https://github.com/CalcProgrammer1/OpenRGB/blob/master/LICENSE) GPLv2 text blob 1b6155ac872217759f2fc697e0e23da8bbc3548e, project mirror of GitLab | capability schema, logical zones, external control | hardware-specific drivers and GPL code; per-file version terms need review; effect plugin source not audited |
+| OpenRGB | [SDK](https://github.com/CalcProgrammer1/OpenRGB/blob/master/Documentation/OpenRGBSDK.md) zones and device capability; [LICENSE](https://github.com/CalcProgrammer1/OpenRGB/blob/master/LICENSE) GPLv2 text blob 1b6155ac872217759f2fc697e0e23da8bbc3548e, project mirror of GitLab | capability schema, logical zones, external control | hardware-specific drivers and GPL code; per-file version terms need review; see Ek F for controller source; separate effect plugin source not audited |
 | Shader practice | [GPU Gems improved Perlin](https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise), [Three.js SimplexNoise](https://threejs.org/docs/pages/SimplexNoise.html) | pure coordinate/time shaders, SDF, compositing, reuse constants | GPU throughput assumptions, shader gallery code licensing (per author) |
 | Professional graphics concepts | W3C blend spec, xLights timeline docs, CSS color; Blender/TouchDesigner-inspired graph/timeline as conceptual comparison only | typed graph, non-destructive editing, preview, color management | their runtime/asset formats or source without specific research/license |
 
-WLED observations checked directly: show() clears/composites active segments, optional gamma32, map index and BusManager show, some buses asynchronous. Fire2012 allocates per virtual strip heat bytes and static fallback. FastLED noise source read includes table and stack allocation macros (not a performance conclusion). LedFx imports filter/Melbanks and callback-driven audio; exact DSP behavior beyond excerpt not inferred. Hyperion snippet exposes settling/update/decay/dithering keys; do not assume Luma has identical curve. Broader source audit of xLights effects, OpenRGB plugin and commercial tools remains follow-up if selected, not claimed completed. No license inference from star count or popularity. For any dependency pin version SHA, record SPDX and copyright notices, transitive licenses, CVE audit, distribution model; legal review of EUPL/GPL if deriving. Public algorithm descriptions and independent implementation safer than copying reference code; patent/third-party rights not exhaustively cleared.
+WLED observations checked directly: show() clears/composites active segments, optional gamma32, map index and BusManager show, some buses asynchronous. Fire2012 allocates per virtual strip heat bytes and static fallback. FastLED noise source read includes table and stack allocation macros (not a performance conclusion). LedFx imports filter/Melbanks and callback-driven audio; exact DSP behavior beyond excerpt not inferred. Hyperion snippet exposes settling/update/decay/dithering keys; do not assume Luma has identical curve. Targeted xLights and OpenRGB source follow-up is recorded in Ek F; exhaustive audits of all effects/plugins and commercial tools remain out of scope. No license inference from star count or popularity. For any dependency pin version SHA, record SPDX and copyright notices, transitive licenses, CVE audit, distribution model; legal review of EUPL/GPL if deriving. Public algorithm descriptions and independent implementation safer than copying reference code; patent/third-party rights not exhaustively cleared.
 
-## 30. Uygulama sözleşmeleri, test ve kabul matrisi
+## Ek C. Uygulama sözleşmeleri, test ve kabul matrisi
 
 Recommended module boundaries (research pseudocode, not committed firmware):
 - SceneSnapshot: id, revision, graph/layers, mapping/profile refs, seed, parameters, transition policy.
@@ -496,7 +496,7 @@ Benchmark matrix: MCU classic/S3/C3 (actual module/flash/PSRAM and clock documen
 
 User study proposed: compare 6 curated scene families vs equivalent WLED presets on same strip/diffuser, matched average lux and speed, order random, anonymous 15–30 participants exploratory (not representative), ask smoothness/color comfort/preference/task success, record qualitative, publish raw anonymized scores and uncertainty. No participant data collected. Do not advertise superiority until evidence.
 
-## 31. Decision log and open gates
+## Ek D. Decision log and open gates
 
 1. Independent render architecture over code copying proposed, consistent with 06; actual repo license/framework decision not finalized.
 2. Linear RGB16 internal, OKLab palette bake, separate LED calibration and UI sRGB; verify hardware response.
@@ -507,9 +507,9 @@ User study proposed: compare 6 curated scene families vs equivalent WLED presets
 7. Performance headroom and power safety absolute; graceful quality degrade and diagnostics.
 8. Full physics/PC GPU/advanced timeline offloaded or deferred, physical LED constraints respected.
 
-Open work not resolvable from documentary sources alone: actual LED revision datasheet complete visual check, board/driver capability and DMA buffer measurements, calibrated spectra/current/LUT, prototype firmware host tests and HIL, comparative user study, exact SDK/dependency and per-file license clearance. Competitor deep file audit for xLights/OpenRGB and proprietary source unavailable or not inspected in full; sufficient for architecture comparison, not exhaustive source audit. These are explicit acceptance gates, not hidden completion claims. No user intervention needed for research delivery; hardware access needed for eventual experimental validation.
+Open work not resolvable from documentary sources alone: actual LED revision datasheet complete visual check, board/driver capability and DMA buffer measurements, calibrated spectra/current/LUT, prototype firmware host tests and HIL, comparative user study, exact SDK/dependency and per-file license clearance. See Ek F for additional xLights/OpenRGB source inspection. Entire competitor source trees and proprietary firmware are not audited; architecture comparison does not imply exhaustive source audit. These are explicit acceptance gates, not hidden completion claims. No user intervention needed for research delivery; hardware access needed for eventual experimental validation.
 
-## 32. Source index
+## Ek E. Source index
 
 - [Luma baseline docs](https://github.com/decopa-eng/Luma/tree/012d1fa74e22d38de38618c184570c614c98a76c/docs/research): 01–07, INDEX, 28–37.
 - [WLED v16.0.1](https://github.com/wled/WLED/tree/v16.0.1), [FX.h](https://github.com/wled/WLED/blob/v16.0.1/wled00/FX.h), [FX_fcn.cpp](https://github.com/wled/WLED/blob/v16.0.1/wled00/FX_fcn.cpp), [FX.cpp](https://github.com/wled/WLED/blob/v16.0.1/wled00/FX.cpp), [license](https://github.com/wled/WLED/blob/v16.0.1/LICENSE).
@@ -524,3 +524,42 @@ Open work not resolvable from documentary sources alone: actual LED revision dat
 - Further bibliographic reading, not fully accessed this session: Stam 1999 Stable Fluids; Pearson 1993 Gray-Scott patterns; GPU Gems chapter 38. Use source-specific license terms before reusing any code.
 
 **Sonuç:** 18–27 kapsamı için uygulanabilir bir araştırma ve tasarım temeli; tüm on alan, adaylar, algoritma modeli, karmaşıklık, tercih/alternatif, risk, kaynak ve test kriterleri kaydedildi. Fiziksel doğrulama ve açık kaynak denetim derinliği kapıları yukarıda ayrılmıştır. Bu belge bir firmware uygulaması veya ölçülmüş üstünlük iddiası değildir.
+
+## Ek F. İkinci doğrulama: eşzamanlı araştırmalar, ek kaynak kod ve hesap kontrolü
+
+### F.1 Sonraki depo referansıyla uyum
+
+İlk commit'in parent'ı bef468b584e2fe347b123ad9557bbc910fd66c80 üzerinde diğer araştırma oturumları yeni belgeler eklemiş veya güncellemiştir. Bu parent'ın docs/research listesi ve aşağıdaki dört dosyanın ilgili içerikleri ayrıca okundu. İlk çalışma başlangıç ref'i üstte korunur; diğer oturumların dosyalarına müdahale edilmedi.
+
+| Belge | Uyum / çözülmesi gereken fark |
+|---|---|
+| [08–17 firmware](https://github.com/decopa-eng/Luma/blob/bef468b584e2fe347b123ad9557bbc910fd66c80/docs/research/08-17-firmware-architecture-performance.md) | ESP-IDF bağımsız firmware, S3 referans, P0 tek RMT output ve tek render/output owner ile uyum. Grafik P0 çift TX buffer bir seçenek; fiziksel driver tek buffer + synchronous completion gerektiriyorsa ilk sürümde tek owner, sonra ölçümle çiftleme. P2 ses/graph araştırma içi sıra, ürün yol haritasında firmware kapasite kapısı sonrasına (P3 olabilir) alınır. 32 KiB internal low-water ve DMA largest block +25% reserve firmware referans hedefi. |
+| [28–37 UI/UX](https://github.com/decopa-eng/Luma/blob/bef468b584e2fe347b123ad9557bbc910fd66c80/docs/research/28-37-ui-ux-web-application.md) | Typed metadata, bounded timeline, simülasyon/dijital frame/fiziksel deneme ayrı. Ortak ilk preview varsayılanı 128 RGB örnek 10Hz, 2 abonelik, queue=1; overload 32/5Hz. Grafik belgesindeki 10–20fps aralığından 20Hz yalnız ölçümle seçilen opt-in profil, varsayılan değil. UI p99 render overhead ≤%5 hedefi ayrıca ölçülür. |
+| [38–47 network](https://github.com/decopa-eng/Luma/blob/bef468b584e2fe347b123ad9557bbc910fd66c80/docs/research/38-47-network-automation-integrations.md) | StateOwner/revision, monotonic clock, group applyAt, seed, engineVersion, stream lease. Harici RGB8 payload için açık colorSpace/profile semantics (legacy protokol varsayımları adaptörde; normalize et), power/thermal/off her kaynak için son savunma. Mapping ve stream source owner açık; ACK accepted/applied/TX complete farklı, TX complete fiziksel doğrulama değil. |
+| [58–67 reliability](https://github.com/decopa-eng/Luma/blob/bef468b584e2fe347b123ad9557bbc910fd66c80/docs/research/58-67-security-reliability-quality.md) | Graph parser/preview/stream auth, bounded fault telemetry, safe state, no per-frame flash, update rollback, boot safety ve physical off. Açılış/kalıcı hata davranışı güvenlik profilinin otoritesinde, görsel fallback bu kuralları geçersiz kılamaz. |
+
+Araştırma içi P0/P1/P2/P3 ayrımı uygulama taahhüdü değildir; proje düzeyi ADR ve firmware gate önce gelir. Graph schema ve color profile version ortak API tasarımında sabitlenecek, şimdilik wire standardı ilan edilmez.
+
+### F.2 Rakip kaynak denetimini derinleştirme
+
+- **xLights PlasmaEffect.cpp**, [L1–180](https://github.com/xLightsSequencer/xLights/blob/master/src-core/effects/PlasmaEffect.cpp#L1-L180), blob d8efe7bbf35f3095f798ba5a00b73ac09efa6b5a: metadata defaults ve speed aralığı, timeline value curve, frame period tabanlı time, frame-uniform sin/cos hesapları, sekiz renk sınırı, gerçek buffer allocation'a clamp, 4096 örnek blokları ve parallel ISPC kernel görülür. Luma sonucu: frame uniform'ları önceden hesapla, gerçek allocation sınırından render et, metadata paramlarını validate et. Desktop period/SIMD yaklaşımını MCU zaman/CPU kapasitesine doğrudan aktarma.
+- **xLights RenderableEffect.h**, [L1–150](https://github.com/xLightsSequencer/xLights/blob/master/src-core/effects/RenderableEffect.h#L1-L150), blob e86fb1b6ff2bc9c8c9582e43c2a12b778a2a8543: immutable draw-state, pure/stateful/snapshottable frame parallelism ve default conservative stateful. Luma EffectDescriptor'a execution class ekle: Pure (timestamp/seed/coord), Stateful (ordered step), SnapshotDraw (advance state then immutable draw); feedback/layer dependencies conservative. Pure graph tile execution ve seek mümkün; Stateful scene seek için restart/seed/fast-forward bounded veya snapshot gerekir. Source header GPL license URL'yi belirtir; bağımsız sözleşme, kod aktarımı değil.
+- **OpenRGB RGBController.h**, [L1–200](https://github.com/CalcProgrammer1/OpenRGB/blob/master/RGBController/RGBController.h#L1-L200), blob 5fc7377694b289fca3bdb4aa65314a8043941092: controller/zone/segment, matrix map dimensions/data, mode brightness/speed limits, flags. Luma capability query schema aynı kavramları bağımsız olarak kullanabilir; pointer tabanlı mutable erişim yerine validated immutable snapshot.
+- **OpenRGB RGBController_Virtual.cpp**, [L1–140](https://github.com/CalcProgrammer1/OpenRGB/blob/master/RGBController/RGBController_Virtual.cpp#L1-L140), blob ccf99127de1965425a0c817610f889c3c613a38c: setup LED/zone/mode tables, function-pointer plugin hooks, metadata replace under lock, change notification outside lock. Luma virtual output/mapping adapter için versioned descriptor ve post-commit notification; native plugin pointer callback modelini MCU sandbox olarak kullanma. Her iki dosyanın header SPDX GPL-2.0-or-later; repo license text alone version suffix'ı belirlemiyordu. Bu iki kaynak için or-later doğrulandı, ayrı effect plugin kodu henüz incelenmedi.
+- **Hyperion.ng** [LICENSE](https://github.com/hyperion-project/hyperion.ng/blob/master/LICENSE) ayrıca doğrudan okundu: MIT, Hyperion Project 2014–2026. README'deki MIT beyanı ile uyumlu.
+
+Bu inceleme temsilî kaynaklar içindir. Tüm rakip fonksiyonlarını tek tek audit etme veya ticari firmware kaynağına erişim iddiası yoktur.
+
+### F.3 Analitik hesaplar için çalıştırılan bağımsız sayısal kontrol
+
+Bu oturumda JavaScript ile aşağıdaki aritmetik kontroller gerçekten çalıştırıldı. Bunlar firmware testi, cihaz benchmark'ı, renk ölçümü veya HIL değildir.
+
+- Wire tablosu: 0.03*ceil(N/lanes)+0.3 formülü, N=60,300,600,1000,2048 ve lanes=1,2,4 için tekrar hesaplandı. Sonuçlar: 60: 2.10 ms/476.2 fps, 1.20 ms/833.3 fps, 0.75 ms/1333.3 fps; 300: 9.30 ms/107.5 fps, 4.80 ms/208.3 fps, 2.55 ms/392.2 fps; 600: 18.30 ms/54.6 fps, 9.30 ms/107.5 fps, 4.80 ms/208.3 fps; 1000: 30.30 ms/33.0 fps, 15.30 ms/65.4 fps, 7.80 ms/128.2 fps; 2048: 61.74 ms/16.2 fps, 31.02 ms/32.2 fps, 15.66 ms/63.9 fps.
+- Minimal/örnek buffer hesabı: 60: 720/1740 B; 300: 3600/8700 B; 600: 7200/17400 B; 1000: 12000/29000 B; 2048: 24576/59392 B.
+- sRGB 256 kod float64 decode/encode round-trip: 0 kod >1e-9 hata; maksimum mutlak code farkı 2.842e-14 (floating point). Bu sadece matematiksel referans fonksiyonları için; fixed-point MCU LUT henüz test edilmedi.
+- Error accumulator d=10.25 başlangıç residual=0, sekiz adım: 10, 10, 10, 11, 10, 10, 10, 11; ortalama 10.25; final residual 0. Gerçek cihaz flicker ve güç davranışı çıkarılmaz.
+- 100×24 B =2400 B; 60×0.06 A×5 V=18 W varsayımsal güç. Mevcut rapordaki sayılarla uyumlu.
+
+### F.4 Delivery record
+
+İlk ekleme commit'i [952f3963745272d54e72d8f05b7181a8c70843ba](https://github.com/decopa-eng/Luma/commit/952f3963745272d54e72d8f05b7181a8c70843ba): GitHub commit metadata ve immutable ref üzerinden yeniden okuma ile kontrol edildi; yalnız bu dosya, 526 eklenen satır, 0 silme. Bu ek doğrulama aynı dosyanın revizyonudur, diğer araştırma belgeleri ve INDEX değiştirilmemiştir. Güncel commit ayrıca dışarıdan doğrulanır; kendi SHA'sı belgeye yazılmaz (self-referential hash problemi).
