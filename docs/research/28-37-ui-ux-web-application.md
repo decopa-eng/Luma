@@ -1235,3 +1235,77 @@ G'nin otomatik ordinal skorları bağımsız nicel veri değildir. R'deki düzel
 | 37 Idea/QA | 200 candidate-specific rationales, 50 edge cases, 20 UX gates | independent review, empirical priority refinement |
 
 **İlk gerekli dış girdi:** npm registry/locked dependency erişimi ve yerel HTTP/HTTPS test sunucularına izin veren geliştirici ortamı; kurum kısıtlarını atlatmadan. Bu erişim olmadan framework ölçümünün yapıldığı iddia edilemez. Sonraki fiziksel doğrulama için kesin ESP32 modül/board rev, flash/PSRAM, WS2812B lot/uzunluk, güvenli PSU/koruma ve çalışan firmware veya laboratuvar erişimi; gerçek görev/AT için katılımcı ve rakip cihaz/uygulama sürümleri; bağımsız uzman review. Kullanıcının yalnız araştırmayı arşivletmesi için başka işlem gerekmez. Tam deneysel doğrulama isteniyorsa bu girdiler gerekir. Kaynak araştırması açıkça sınırlanmış ve teslim edilebilir; fiziksel ve release gate'ler açık, hatasızlık garantisi verilmez. Bu dosya dışında araştırma/INDEX/nihai frontend değiştirilmedi.
+
+
+---
+
+# Altıncı tur — Son sürüm uyum denetimi ve doğrulama devri (2026-12-12)
+
+Bu bölüm önceki Y kapanış sınıflandırmasını günceller; diğer araştırmalar değiştirilmez. Masa başı kapsam tasarım girdisi olarak tamamlanmıştır; üretim/deney doğrulaması dış ortam bağımlıdır. Yeni kanıt bulunmadan tekrar eden literatür taramasını yeni ölçüm gibi sunma.
+
+## Z. Güncellenen disiplinler arası kararlar
+
+Bu oturumda 08–17, 38–47, 48–57, 58–67 dosyaları tekrar getirildi ve güncellenen kapanış, test, güvenlik ve sürücü bölümleri incelendi. Okunan blob kimlikleri:
+
+| Dosya | Blob | UI için yeni kabul koşulu |
+|---|---|---|
+| [08–17 firmware](08-17-firmware-architecture-performance.md) | 01ba850f451488235575b11586567ef8e969b0a3 | §19: LED lotuna özel timing profili, 1.30 µs nominal aday; kapasite hesabı backend authoritative, sabit 800 kbit/s UI varsayımı yok |
+| [38–47 network](38-47-network-automation-integrations.md) | a7c1e42a159c5df303eb3574ac39f406e965f089 | §47.7–47.8: N23–N26, tek in-flight slider mutation, session revoke deny, OFF ayrı yüksek öncelik, WLED legacy WS sınırlamaları native v1'e taşınmaz |
+| [48–57 hardware](48-57-hardware-electronics.md) | 55c9711ea9c9b9ed0998673907ecadcfefcc2ce2 | H17–H19: dal izolasyonu/backfeed, power-good/enable/fault latch, global+dal power admission |
+| [58–67 security](58-67-security-reliability-quality.md) | 3f9a280d0e2f9c701f034000bf75c91a0dcbb95a | §29–32: OFF/PRECHECK/RUN/DERATED/FAULT_LATCHED; bağımsız donanım veto; OTA epoch ve mark-valid seçilen SDK davranışı; fiziksel doğrulama açık |
+| [18–27 effects](18-27-effects-color-rendering.md) | 02b3c51da39a4926680510105df2ab41c2744d79 | önceki T snapshot'ından değişmediği dizin kaydıyla doğrulandı; renk/preview ayrımı korunur |
+
+### Z.1. UI state / safety / timing önceliği
+
+1. Normal OFF isteği, hardware fault shutdown, OE disable, rail disconnect ve optik olarak doğrulanmış karanlık **aynı olay değildir**. Ekran istenen state, applied state, hardware interlock ve doğrulanmış feedback'i ayrı göstermeli. Critical fault ile UI boot/restore/factory reset otomatik re-enable yapamaz; fiziksel arıza giderme ve yetkili reset gerekir. UI veya ağ işlemi gecikse bile donanım güvenliği veto eder. Fiziksel OFF isteğinin kuyruğu normal slider/stream trafiğiyle aç bırakılmaz (N26); tarayıcı kapatılmışsa fiziksel düğme bağımsız çalışmalıdır.
+2. Sensor source, sample age, power-good, latch, heartbeat, branch fault, requested/effective brightness ayrı field. Basic sensorless profil ölçüm sunmaz. Advanced required sensor invalid ise inhibited. Safety fault sonrası eski lease/revision/queued frame ile yeniden ışık yakılmaz; rearm yeni generation ve açık yetkili işlem gerektirir. Sensor timeout örneği fiziksel trip SLA değildir.
+3. Per-zone dal kapama, komşu dalın durumu ve feedback bilinmiyor ise açıkça gösterilir; UI "elektrik kesildi" sonucunu varsaymaz. H17–H18 gerçek ölçüm gerektirir; H19 software model gate'i H07 bağımsız korumanın yerine geçmez.
+4. Pixel wire timing: dengeli eşzamanlı hatlar için teorik T_wire = 24 × bitPeriodUs × ceil(N/lanes) + resetUs. Asimetrik hatlarda max lane length, sequential çıkışta toplam süre kullanılır. Timing ve reset seçilen LED revizyon/lot datasheet ve driver tarafından onaylanır; 1.30 µs örneği bütün WS2812B'lere uygulanmaz. 350 µs reset varsayımıyla 1.25 µs ve 1.30 µs profillerinde tek hat 60 FPS teorik üst piksel sayısı sırasıyla 543 ve 522; 1000 piksel tek hat yaklaşık 32.95 ve 31.70 FPS; 4096 piksel sekiz dengeli eşzamanlı hat yaklaşık 63.65 ve 61.26 FPS. Render, DMA, interrupt, reset margin, driver channel availability ve zincir gecikmesi hariçtir. Sekiz eşzamanlı hat her SKU'da bulunmaz. UI bu sayıları "teorik tel sınırı" olarak etiketler, gerçek delivered FPS'yi ayrı ölçer. Ürün FPS garantisi yok.
+5. Native slider: en fazla bir mutation in-flight; yerel draft ve authoritative revision ayrı. ACK accepted pending, applied commit; durable save ve TX completion ayrı. Yeni slider hedefi coalesce; final target yalnız geçerli epoch/revision ve yetkiyle gönderilir. Conflict/uncertain ack önce snapshot, kullanıcı etkileşimi bittiğinde eski offline hedef otomatik replay edilmez. Session revoke hem açık WS hem dedup cache path'te geçerlidir (N23–24).
+6. OTA UI irreversible security epoch/anti-rollback değişimini sıradan firmware update ile aynı onay metninde saklamaz; eski slot eligible değilse rollback vaadi yok. SDK-specific mark-valid davranışı, signed image, boot health ve recovery önce doğrulanır.
+7. WLED current documentation'da tek WS frame, heartbeat, coalescing, preview subscriber ve WSS sınırlamaları legacy uyumluluk problemidir. Native Luma TLS, bounded decoder ve multiple message/frame policy ile kendi contract'ını korur; uyumluluk modu üretim management güvenliğini zayıflatmaz.
+
+### Z.2. Bu tur yeniden kontrol edilen web standartları
+
+- [W3C WCAG 2.2](https://www.w3.org/TR/wcag/) ve [Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements): klavye erişimi tek başına 2.5.7'nin single-pointer non-drag alternatifini sağlamaz. Zone, palette, timeline için numeric/text alanı ve tap-to-select/tap-to-place alternatifi; AT test planına ayrı satır.
+- [Focus Not Obscured (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum): sticky header/bottom navigation, toast ve modal focus'u tamamen gizlememeli; focused control scroll into view ve farklı viewport/zoom.
+- [Accessible Authentication (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html): password manager ve paste destekle, bilişsel test dayatma, QR dışında erişilebilir eşleme alternatifi. Bu tasarım proof-of-possession ve trusted transport'u kaldırmaz.
+- [MDN Writing WebSocket client applications](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API/Writing_WebSocket_client_applications), [Monitoring bfcache blocking reasons](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Monitoring_bfcache_blocking_reasons): pagehide sırasında connection/preview sonlandırma, pageshow ve persisted restore sonrası reconnect/snapshot; browser varyasyonu nedeniyle close event tek sinyal değil. visibilitychange ile preview yükü durdur; lifecycle event'lerine güvenerek kalıcı mutation veya fiziksel OFF teslim garantisi verme.
+- [MDN Secure Contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts), [Using Service Workers](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers), [HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching) ve [Cache API](https://developer.mozilla.org/en-US/docs/Web/API/Cache): localhost istisnası ESP32 private IP'ye otomatik uygulanmaz; worker cache güncellemesi explicit, auth/config/secret cache edilmez. Static immutable asset ve UI epoch/version politikası ayrı; PWA yoksa core local web çalışır.
+
+### Z.3. Bu tur gerçekten çalıştırılan hesap ve soyut policy kontrolleri
+
+Node v22.16.0. `node:assert/strict` kullanıldı. 8 boolean (power-good, fault, latched, requested, heartbeat, sensor-required, sensor-valid, old-lease) için 256 kombinasyon. Aşağıdaki örnek, truth-table expression ve ters unsafe predicate'i karşılaştırdı; cihaz kodu, concurrency, timing veya bağımsız safety circuit testi değildir. 256/256 beklenen sonucu verdi. Wire modelinde iki bitPeriod × dört lane count × altı pixel count = 48 örnek; finite positive FPS ve ceil lane alt sınırı kontrol edildi, ayrıca iki profilin 60FPS sınırındaki floor hesabı için dört eşik assertion geçti. Bunlar **308 model kontrol durumu**, 308 bağımsız ürün testi değildir. Q ve W'deki önceki 31 assertion ile birleştirip test coverage sayısı veya güvenilirlik oranı ilan edilmez.
+
+Tekrarlanabilir minimal referans (üretim kodu değil; bu oturumda aynı ifadelerle çalıştırıldı):
+
+```js
+const assert = require("node:assert/strict");
+for (let bits=0; bits<256; bits++) {
+  const [pg,fault,latched,request,heartbeat,required,sensor,leaseOld] =
+    Array.from({length:8},(_,i)=>!!(bits&(1<<i)));
+  const permit=pg&&!fault&&!latched&&request&&heartbeat&&(!required||sensor)&&!leaseOld;
+  const unsafe=!pg||fault||latched||!request||!heartbeat||(required&&!sensor)||leaseOld;
+  assert.equal(permit,!unsafe);
+}
+for (const bitUs of [1.25,1.30]) {
+  for (const lanes of [1,2,4,8]) {
+    for (const n of [100,300,600,1000,2000,4096]) {
+      const t=24*bitUs*Math.ceil(n/lanes)+350;
+      assert.ok(Number.isFinite(1e6/t)&&1e6/t>0);
+      assert.ok(t>=350+n/lanes*24*bitUs-1e-8);
+    }
+  }
+  const cap=Math.floor((1e6/60-350)/(24*bitUs));
+  assert.ok(24*bitUs*cap+350<=1e6/60);
+  assert.ok(24*bitUs*(cap+1)+350>1e6/60);
+}
+```
+
+### Z.4. Ortam denetimi ve somut teslim kapısı
+
+Bu oturumda tekrar shell kontrolü: Node v22.16.0, npm 10.9.2, chromium PATH'te. npm cache listesi boş çıktı; `npm view preact version --fetch-retries=0 --fetch-timeout=5000` DNS EAI_AGAIN verdi. `idf.py`, `pio` PATH'te yok; /dev/ttyUSB* ve /dev/ttyACM* eşleşmesi yok. Önceki localhost erişim engeli bu tur tekrar denenmedi. Bu sınırlar gerçek framework build ve fiziksel benchmark sonucunun üretilemeyeceğini gösterir; GitHub belge erişimi test donanımı erişimi değildir.
+
+**Somut dış girdi ve teslim koşulu:** kullanıcının yetkilendirdiği izole internet erişimli frontend build/test ortamı (npm paketleri veya doğrulanabilir pinned dependency cache, Node ve izinli local browser); sonraki aşamada kesin modül/board revizyonu, LED üretici part/lot ve maksimum lane/pixel hedefi, güvenli PSU/koruma ve çalışan prototip/HIL düzeneği. Gerçek karşılaştırmalı kullanıcı çalışması için test cihazları, uygulama sürümleri ve katılımcılar; bağımsız uzman denetimi için ayrı inceleyici. Bu girdiler olmadan gerçek build, DOM/AT, güç/latency/thermal, rakip görev süreleri veya sıfır hata iddiası yapılamaz.
+
+Araştırma kapsamı: başlık 28–37'nin her biri tasarım önerisi, kaynak, risk ve test yöntemi içerir. 100 issue register, 24 community örneği ve 200 aday-özel gerekçe vardır. Tüm tarihsel kayıtlar, kapalı ticari uygulama internalleri, 100 Reddit örneklemi/ikinci kodlayıcı, ilk Deep Research tam metni ve tam bağımsız denetim yoktur; bunların eksikliği gizlenmez. Arşivleme aşaması tamamlanabilir, ancak deneysel çalışma ve release sign-off açıkça tamamlanmamıştır. Araştırma dosyasından başka dosya veya nihai frontend kodu değiştirilmemelidir. Kullanıcıdan yeni tasarım tercihi istemek yerine, tam deneysel kapanış talebinin ilk girdisi yetkili build/test ortamı erişimidir. Bu erişim yoksa çalışma durumu BLOCKED-ENV; sonraki somut adım yeni kanıtla ölçüm, tekrar belgeyi uzatmak değil.
