@@ -66,3 +66,5 @@ No risk is closed by this design audit. Severity qualitative, not a measured pro
 
 ## ADR 0003 risk refinement (existing IDs; all remain OPEN)
 SDK6 migration and experimental dialect risk mapped to R37/A26/A30; keep C++20, one SDK and pinned source/toolchain, no promotion without both targets. Picolibc ABI/allocator and new TLS/PSA plus managed MQTT peaks map to R25/R29/R34/A05/A20/A25/A26 as applicable; validate compatibility, dependencies and memory, no assumed savings. Cache-off/driver and C3 ROM changes map to A02/A30 and existing hardware/ownership risks. No new top-level risk IDs, no risk closed. See [qualification](../architecture/TOOLCHAIN_QUALIFICATION.md).
+
+[Planning blocker register](../planning/BLOCKERS.md) complements this risk register, not a substitute. [Traceability](../planning/TRACEABILITY_MATRIX.md) assigns each R01–38 a lead WP discipline; all risks remain OPEN until corresponding evidence. No risk closed by planning.

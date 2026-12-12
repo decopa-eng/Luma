@@ -27,3 +27,6 @@ Owner-approved **Modern C++20 + Native ESP-IDF**, C driver interfaces/adapters, 
 
 ## SDK qualification direction
 [ADR 0003](docs/adr/0003-sdk6-toolchain-qualification.md) · [Toolchain qualification](docs/architecture/TOOLCHAIN_QUALIFICATION.md). Prefer ESP-IDF 6.1.1 + Picolibc + ESP-DSP 1.8.2 candidate, keep C++20 and CMake v1. 5.5.6/Newlib are comparison/fallback only. Actual locks, builds, performance and promotion pending.
+
+## Ana iş planı ve ilerleme
+[Master Work Plan](docs/planning/MASTER_WORK_PLAN.md) · [16 work packages](docs/planning/WORK_PACKAGES.md) · [Progress](docs/planning/PROGRESS.md) · [Traceability](docs/planning/TRACEABILITY_MATRIX.md) · [Blockers](docs/planning/BLOCKERS.md) · [Evidence index](docs/validation/EVIDENCE_INDEX.md). Owner-authorized planning, not production/build/flash/release approval. Next WP01 readiness; actual gates remain NOT RUN.

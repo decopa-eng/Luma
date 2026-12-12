@@ -33,3 +33,6 @@ Separate design, implementation, release qualification. Applicable checklist (NA
 | 10 | catalog/maintenance/regression/security |
 
 Security day one, HA contracts early, phases may overlap; 100 candidate effects not release condition. Dependency locking, reproducible builds, SBOM, ADR, crash diagnostics, fault/fuzz, deprecation, capability discovery, data portability, backups, monotonic/wall time, localization TR/EN/accessibility, flash wear, technical debt, performance history, feature flag expiry and license audits. No time or percentage promises.
+
+## Work package readiness and evidence
+[Master plan](../planning/MASTER_WORK_PLAN.md) defines DoR and WP01–16; [progress](../planning/PROGRESS.md) separates work state and qualification. A task is READY only when its purpose, scope, applicable current decisions, minimum dependency deliverables, owner/contract, resource/safety impact, evidence and measurable acceptance are defined and required authorization exists. An implementation may be delivered with explicit physical gates NOT RUN; cannot be marked qualified DONE. [Evidence index](../validation/EVIDENCE_INDEX.md) records per-target evidence. Existing DoD unchanged.

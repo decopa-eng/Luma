@@ -67,3 +67,6 @@ DEV-01 ve DEV-02 eşit birinci sınıf; tek ürün/kod/UI, ayrı işlemci hedefl
 
 ## 2026-12-13 karar çapraz denetimi
 [Current decision authority](../architecture/DECISION_AUTHORITY.md) and [audit](../architecture/DECISION_AUDIT_2026-12-13.md). The numbered source evidence remains historical. F21/A20 P0, A27 required for final owner quality acceptance. V5/LMA architecture and budgets not rewritten by historical proposals.
+
+## Uygulama iş planı
+[Master Work Plan](../planning/MASTER_WORK_PLAN.md) · [Traceability](../planning/TRACEABILITY_MATRIX.md) · [Evidence index](../validation/EVIDENCE_INDEX.md). 01–92 araştırma dosyaları değişmedi; planlama ve ürün yeterliliği ayrı.

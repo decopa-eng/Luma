@@ -28,7 +28,7 @@ F01–F51 shared decisions; F01–F50 original IDs and scores preserved as exper
 | F18 | DDP giriş | P1 | ACCEPT WITH CONDITIONS | 3/4/3/3 | 8 | 38–47 P0 önerisi daraltıldı; local core sonrası opt-in | A17 |
 | F19 | WLED preset import (statik altküme) | P1 | ACCEPT WITH CONDITIONS | 4/4/2/3 | 12 | Dry run, explicit mapping, no auto execution | A18 |
 | F20 | WLED JSON compatibility | P1 | ACCEPT WITH CONDITIONS | 4/3/3/4 | 7 | Scoped adapter; no plaintext admin | A19 |
-| F21 | HA MQTT discovery, light + preset | P0 | ACCEPT WITH CONDITIONS | 4/4/2/3 | 12 | User mandate overrides score; broker opt-in, scoped TLS/ACL, both targets | A20, applicable HA01–25 |
+| F21 | HA MQTT discovery, light + preset | P0 | ACCEPT WITH CONDITIONS | 4/4/2/3 | 12 | User mandate overrides score; broker opt-in, scoped TLS/ACL, both targets | A20, applicable HA01–34 (HA24 P2) |
 | F22 | Crossfade, curated palettes | P1 | ACCEPT WITH CONDITIONS | 4/4/3/2 | 13 | State pool ve budget | A21 |
 | F23 | Auto sensitivity calibration | P0 | ACCEPT WITH CONDITIONS | 4/4/2/2 | 14 | Quiet calibration consent; manual fallback | A05 |
 | F24 | INA226 measured current/NTC | P1 | ACCEPT WITH CONDITIONS | 4/3/3/4 | 7 | Advanced hardware; no sole protection | A14 |
@@ -68,3 +68,5 @@ Every accepted shared feature is required on BOTH targets at its phase; failed g
 LMA: F21 P0 light/preset; P1 advanced entities; P2 optional native HA. F20 optional limited adapter. Historical score unchanged.
 
 F21 covers MQTT baseline. Advanced HA entities (P1), native brokerless HA (P2) are sub-scope of F21, not extra mandatory P0. Composer P1 maps F22/F26/F35, Studio P2 F27/F33. P0 bounded basic noise under F03/A21; F26 advanced particle/noise only P1. F51 playlist P1. Feature decision phase counts refer to primary F-IDs, not every subfeature.
+
+[Work package traceability](../planning/TRACEABILITY_MATRIX.md): all 51 F IDs retain priority and owner; 21 P0 mapped, X rejection only.

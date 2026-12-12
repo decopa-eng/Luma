@@ -49,3 +49,5 @@ All applicable P0 gates are mandatory on both targets, not only the critical sub
 ADR 0002 acceptance refinement: A26 requires actual effective C++20 target and host builds, no-exception/no-RTTI flags/config, C ABI and ownership/negative fixtures, pinned ESP-DSP/SDK provenance; A05 requires actual fixed-point ESP-DSP backend scaling/accuracy/timing or documented qualified substitute under approved contract; A25 retains all measured memory/timing gates. No new F/A/E/HA IDs. [Technology policy](../architecture/TECHNOLOGY_STACK.md).
 
 ADR 0003 adds T01–T08 subordinate checks for SDK/libc/managed dependency compatibility, C++20 and optimization, C3 ECO7 actual artifacts, mixed-load budget, TLS and DSP behavior. No numerical gate or top-level acceptance ID changed; all target checks NOT RUN. [Protocol](../architecture/TOOLCHAIN_QUALIFICATION.md).
+
+[Work package traceability](../planning/TRACEABILITY_MATRIX.md) assigns a main package to each A gate and cross-test families; all applicable P0, A20/A27/A28 retained. [Evidence ledger](../validation/EVIDENCE_INDEX.md). HA01–34 applicable, HA24 P2. No top-level gate added/removed or thresholds changed.
