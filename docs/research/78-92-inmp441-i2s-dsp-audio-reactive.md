@@ -1035,3 +1035,259 @@ Individual timely packets per20000:0% loss16423/19597/19756;5%15727/18640/18801;
 
 ### 20.6 Repository and remaining gates
 Start HEAD 3a46543b1f52ad7aabbf5614f79454604b7ae151, blob 32bf2268330f8a041977774718d3abcb0c3736ee, 120038 chars. Directory unchanged; 68–77 absent. No new full re-read of all 13 reports; §19.6 latest targeted cross-check. New network model follows leader epoch/seq/expiry principle but not approved; safety veto always outranks audio. A6: reject both new detectors, no real music or MCU; A9: reference and simulation executed, 3 critical counterexamples; A3/A5: pin and timeout semantics reviewed, full diff open; A4: CQ proxy only, actual build memory/runtime open; A11: dataset/RFC sources checked, exhaustive link audit open; A10: directory checked, full cross-audit open. A1/A2/A7/A8 physical/supply unchanged. **INCOMPLETE** due actionable source/protocol/detector gaps. Next prioritize sync counterexamples and detector acceptance; explicitly defer unnecessary advanced features instead of endless tuning. Independent external reviewer/hardware required separately. No production firmware/flash. Prior content preserved; only assigned file changed.
+
+
+## 21. Yedinci revizyon — V2 ses sync regresyonları, DSP kabul sınırı, I2S yaşam döngüsü ve kapsam matrisi
+2026-12-12. **INCOMPLETE**. Başlangıç HEAD 54f5cf13278e898d07199ef89f59f6f698e12a0e, blob abbb9a4e69518ff6c365c7ca1fc3c78db49cc3e1. Önceki 140005 karakter korunur. İlk 15 alanlı kullanıcı talimatı (Pasted text.txt) yeniden okundu. Bu turda gerçek Python host testleri (NumPy2.3.5/SciPy1.17.0) yürütüldü. Üretim firmware, fiziksel test, gerçek FastLED binary ölçümü veya gerçek müzik korpusu yok. Aşağıdaki kodlar yalnız araştırma referansıdır.
+
+### 21.1 Audio Sync V2: güvenlik modelinin düzeltilmesi
+§20.4 V1 reddedildi. V2 yine 96B, aynı big endian alanlar; version=2, offset72–79 unsigned64 event timestamp (sender monotonic µs); HMAC16 aynı konum. Event ID0 iff timestamp0; event timestamp ≤ sample timestamp. İlk snapshot, mute sonrası ve timeout sonrası ilk snapshot yalnız watermark tohumlar; eski olay yakılmaz. Monotonic seq ve event ID; aynı ID farklı timestamp geçersiz. Mute/invalid feature payload zero, tempo/confidence sıfır (MVP). 
+V2 referansında fixed presentation40ms+declared uncertainty; sample age250ms, event age150ms, late grace10ms, future tolerance10ms, clock uncertainty≤5ms, queue cap2 varsayılan/4 sim; bunlar test edilen tasarım değerleri, release guarantee değil. Local fault latch hemen kuyruğu siler; ağdan rearm yok. Hardware output enable bağımsız, bu Python modelinin dışındadır. Reset ve reconnect için güvenilen control plane fresh unique session key/epoch sağlamalı; veri paketi kendi oturumunu seçemez. Öneri: authenticated unicast pairing/control over pinned TLS veya reviewed DTLS, receiver fresh CSPRNG challenge≥128 bits, sender+receiver identities/epochs transcript'e bağlanır, standard HKDF-SHA256 ile direction/session-specific key, replay/renewal state authoritative; bu handshake **uygulanmadı**, security proof yok. HMAC şifreleme değil; shared group secret member impersonation engellemez. Grup başına değil peer key; grup fanout ölçülmeli. 
+İlk V2 modelinde timeout sonrası active bayrağı eski kaldığı için recovery snapshot event queue'ya girebiliyordu. Freshness test was_active koşuluna eklendi. Eski regression stale-event senaryosu bundan sonra farklı branch'e düştü, test fixture t300000/event130000 olarak düzeltilip yeniden çalıştırıldı. Bu bir gerçek test başarısızlığı ve düzeltmesidir; model tüm durumları kapsamaz.
+**Son çalışma: 29 assertion, bunların 28'i olumlu invariant, 1'i bilerek güvensiz aynı-key reset negatif kontrolü; 768 single bit mutations rejected.** Yeni key/epoch altında eski paket reddedildi; aynı key/epoch ile restart hâlâ kabul ediyor (constructor control plane'e güveniyor). Önceki üç hata receiver modelinde koşullu olarak giderildi, fakat session renewal güvenliği gerçek handshake olmadan kapalı sayılamaz. İlk join/resume watermark, future event schedule, stale event reject/drop, duplicate/reorder, malformed, wrong key, mute, fault, bounded queue, expiry, clock uncertainty rejection test edildi. No hardware fault lifecycle proof; external veto must survive receiver reset. 
+Simülasyon 1000 sample×20ms, 100 event (every10 samples), 5% independent random loss + 5-packet burst per101, Gaussian(12ms,8ms)+70ms 2% outlier, reordered arrivals, scheduler1ms, seed7100. Declared uncertainty5ms, fixed offset estimate plus asymmetry, true local linear drift. Identical event IDs once at most. True ideal presentation event+40ms.
+| drift ppm | offset bias ms | fired/100 | explicit drops | true error min..max ms |
+|---:|---:|---:|---:|---|
+|0|0|96|3|5..11|
+|40|0|96|3|5..11|
+|40|6|95|4|11..11|
+|100|15|89|10|19..22|
+First event intentionally seeded, not fired. Drops count queue/late/expiry in model, not all transport losses. 6/15ms bias exceeds declared uncertainty: counterexample to clock confidence, not real Wi-Fi result. No honest skew promise; bound needs actual authenticated four-timestamp exchanges, RTT filtering, asymmetry bounds, drift estimate, fresh uncertainty expiry; if bound unknown disable synchronized accent, retain local visuals. Network simulation uses one receiver, not measured inter-device skew. No retransmission of stale accent; if missing event cannot be recovered before deadline drop. Local frame rate/power safety remain separate.
+Executed code (Python stdlib, fixtures only):
+```python
+import struct,hmac,random,heapq
+F=struct.Struct('!4sBBHQQQQQ16sHHHHQ'); assert F.size==80
+K=bytes(range(32)); K2=bytes(range(1,33)); D=42
+def pkt(seq,t,event=0,et=0,flags=1,key=K,epoch=7,device=D):
+ b=F.pack(b'LUMA',2,flags,96,device,epoch,seq,t,event,bytes(range(16)) if flags==1 else bytes(16),1000 if flags==1 else 0,2000 if flags==1 else 0,0,0,et)
+ return b+hmac.digest(key,b,'sha256')[:16]
+class RX:
+ def __init__(self,key,epoch,offset=0,uncertainty=0,cap=2):
+  self.key=key;self.epoch=epoch;self.offset=offset;self.u=uncertainty;self.cap=cap
+  self.seq=-1;self.sample=-1;self.event=0;self.et=0;self.last=None;self.active=False;self.fault=False;self.q=[];self.fired=[];self.drop=0;self.now=-1
+ def veto(self,now):
+  self.tick(now,allow=False);self.fault=True;self.q.clear();self.active=False
+ def tick(self,now,allow=True):
+  assert now>=self.now;self.now=now
+  if not allow or self.fault or not self.active or self.u>5000 or self.last is None or now-self.last+self.u>250000:
+   self.q.clear();return
+  while self.q and self.q[0][0]<=now:
+   due,e,et=heapq.heappop(self.q)
+   if now<=due+10000 and now-et+self.u<=150000:self.fired.append((e,now,due))
+   else:self.drop+=1
+ def accept(self,p,now):
+  assert now>=self.now
+  if len(p)!=96 or not hmac.compare_digest(hmac.digest(self.key,p[:80],'sha256')[:16],p[80:]):return False
+  magic,v,flags,l,d,ep,s,t,e,b,r,pk,bpm,c,et=F.unpack(p[:80]);mt=t+self.offset;me=et+self.offset
+  if (magic,v,l,d,ep)!=(b'LUMA',2,96,D,self.epoch) or flags not in (0,1,2):return False
+  if flags!=1 and (any(b) or r or pk or bpm or c):return False
+  if bpm!=0 or c!=0:return False
+  if s<=self.seq or t<self.sample or e<self.event or (e==0)!=(et==0) or et>t:return False
+  if e==self.event and et!=self.et or e>self.event and et<self.et:return False
+  if self.u>5000 or not -10000+self.u<=now-mt<=250000-self.u:return False
+  first=self.seq<0;was_active=self.active and self.last is not None and now-self.last+self.u<=250000
+  self.seq=s;self.sample=t;self.last=mt;new=e>self.event;self.event=e;self.et=et;self.active=flags==1 and not self.fault
+  if not self.active or not was_active:self.q.clear()
+  elif new and not first:
+   due=me+40000+self.u
+   if now>due+10000 or now-me+self.u>150000 or len(self.q)>=self.cap:self.drop+=1
+   else:heapq.heappush(self.q,(due,e,me))
+  self.tick(now);return True
+checks=[]
+def ck(n,x):assert x,n;checks.append(n)
+r=RX(K,7);ck('join seed',r.accept(pkt(1,100000,55,1000),110000) and not r.fired)
+ck('future scheduled',r.accept(pkt(2,120000,56,120000),115000) and not r.fired)
+r.tick(159999);ck('not early',not r.fired);r.tick(160000);ck('due',r.fired==[(56,160000,160000)])
+ck('duplicate',not r.accept(pkt(2,120000,56,120000),160001));ck('reorder',not r.accept(pkt(1,100000,55,1000),160001))
+ck('event timestamp conflict',not r.accept(pkt(3,165000,56,150000),165000))
+ck('stale event in fresh sample',r.accept(pkt(3,300000,57,130000),300000) and len(r.fired)==1 and r.drop==1)
+ck('new queued',r.accept(pkt(4,420000,58,420000),420000) and len(r.q)==1)
+ck('mute cancels',r.accept(pkt(5,430000,58,420000,flags=2),430000) and not r.q);r.tick(460000);ck('mute no output',len(r.fired)==1)
+ck('resume seed',r.accept(pkt(6,470000,59,470000),470000) and not r.q)
+ck('fault queued',r.accept(pkt(7,480000,60,480000),480000) and r.q);r.veto(490000);ck('fault clear',not r.q)
+ck('fault latched',r.accept(pkt(8,500000,61,500000),500000) and not r.active and not r.q)
+rr=RX(K2,8);ck('old session restart',not rr.accept(pkt(8,500000,61,500000),500000));ck('wrong key',not rr.accept(pkt(1,510000,key=K,epoch=8),510000));ck('fresh session',rr.accept(pkt(1,510000,key=K2,epoch=8),510000))
+p=pkt(2,520000,key=K2,epoch=8);n=0
+for i in range(768):
+ q=bytearray(p);q[i//8]^=1<<(i%8);n+=not rr.accept(q,520000)
+ck('bit flips',n==768 and rr.seq==1);ck('short',not rr.accept(p[:-1],520000));ck('valid after invalid',rr.accept(p,520000))
+r=RX(K,7);r.accept(pkt(1,100000),100000)
+for i in range(2,5):r.accept(pkt(i,100000+i*1000,i,100000+i*1000),100000+i*1000)
+ck('overflow bound',len(r.q)==2 and r.drop==1);r.tick(400000);ck('expiry clears',not r.q and not r.fired)
+r=RX(K,7,uncertainty=6000);ck('bad clock',not r.accept(pkt(1,100000),100000));r=RX(K,7);ck('far future',not r.accept(pkt(1,120000),100000));ck('stale sample',not r.accept(pkt(1,100000),400001))
+r=RX(K,7);r.accept(pkt(1,100000),100000);r.tick(400000);ck('recovery seeds after expiry',r.accept(pkt(2,420000,1,420000),420000) and not r.q);ck('recovery next event queues',r.accept(pkt(3,440000,2,440000),440000) and len(r.q)==1)
+ck('same-key restart remains unsafe',RX(K,7).accept(pkt(1,100000),110000))
+print('assertions',len(checks),'bit flips',n)
+for drift,asym in [(0,0),(40,0),(40,6),(100,15)]:
+ rng=random.Random(7100);packets=[];event=et=0
+ for i in range(1000):
+  t=100000+i*20000
+  if i%10==0:event+=1;et=t
+  if i%101 in range(40,45) or rng.random()<.05:continue
+  delay=max(0,rng.gauss(12000,8000)+(70000 if rng.random()<.02 else 0))
+  packets.append((int(t+delay),pkt(i,t,event,et)))
+ r=RX(K,7,offset=asym*1000,uncertainty=5000,cap=4);packets.sort();j=0
+ for now in range(100000,20400000,1000):
+  local=int(now*(1+drift/1e6))
+  while j<len(packets) and packets[j][0]<=now:r.accept(packets[j][1],local);j+=1
+  r.tick(local)
+ true_errors=[(fire/(1+drift/1e6)-(100000+(e-1)*200000+40000))/1000 for e,fire,due in r.fired]
+ assert len({e for e,_,_ in r.fired})==len(r.fired)
+ print('network',drift,asym,'fired',len(r.fired),'drop',r.drop,'minmax_ms',round(min(true_errors),2),round(max(true_errors),2))
+```
+Additional limitations: model accepts trusted timestamp mapping parameters, uses heapq/list allocations, not bounded embedded implementation; invalid packets don't advance time unless separate tick runs; scheduler mandatory regardless of packet arrival. No real parser fuzz sanitizer, handshake, session key storage, rate-limit or wall-clock reset implementation. Queue overflow drops newest event and advances watermark; explicit loss semantics, no guarantee every event. Nonzero event timestamp with zero event disallowed; do not use timestamp zero for real event if boot epoch0. Network code must not re-enable hardware veto. V2 remains optional P2 research proposal, not MVP dependency.
+
+### 21.2 DSP independent reproduction and limited alternatives
+Executed entire §20.1 code again, 120 fixtures ×3 =360 detector evaluations; all printed TP/FP/FN,F1,p95 rows match §20.1 exactly at recorded precision. Thus B1/B2 rejection stands.
+New candidate B3: shape-normalized spectrum q[k]=(P[k]+eps)/(sum(P)+K*eps), bins2..213; shape novelty sum positive q difference, amplitude novelty positive log(RMS+1e-5) difference; score=shape+2*amplitude. Noise-only calibration independent seeds7000–7009 ×white/AR(1) ×amplitude .003/.03; 40 twelve-second clips, 41200 post-warmup frame scores; empirical 0.9999 quantile=1.138772076018598. Not a guaranteed tail probability because overlapping frames dependent and environments differ. Gate r>max(.008,1.5×prior P20). B4 adds simple .35s transition hold after accepted onset if preceding4 median RMS exceeds 2×max(.003,floor); not true musical classification.
+Independent new synthetic test seeds7200–7209, same generator as §20.1, 120 clips ×3=360 evaluations. Table TP/FP/FN; p95 signed matched timestamp error ms in parentheses.
+| Scenario | B0 | B3 | B4 |
+|---|---|---|---|
+|silence|0/0/0|0/0/0|0/0/0|
+|noise|0/0/0|0/0/0|0/0/0|
+|white step|0/60/0|0/10/0|0/10/0|
+|colored step|0/60/0|0/10/0|0/10/0|
+|ramp|0/36/0|0/0/0|0/0/0|
+|motor proxy|0/9/0|0/0/0|0/0/0|
+|gain step|0/60/0|0/10/0|0/10/0|
+|bass|160/0/0 (13.33)|160/0/0 (10.67)|160/0/0 (10.67)|
+|bed|160/0/0 (12)|160/0/0 (10.67)|160/0/0 (10.67)|
+|cymbal proxy|140/50/20 (18.67)|160/0/0 (10.67)|160/0/0 (10.67)|
+|clip|160/0/0 (10.67)|160/0/0 (10.67)|160/0/0 (10.67)|
+|music start|160/0/0 (12)|160/0/0 (10.67)|160/0/0 (10.67)|
+Aggregate pulse truth800: B0 TP780 FP50 FN20 -> P94.0%, R97.5%, F1=1560/1630≈.9571; B3/B4 800/0/0 -> P/R/F1=1 on these strong fixtures ONLY. Nonmusic FP B0=225, B3/B4=30; step one per clip, not zero. 
+**Independent negative cases** seeds7400–7404 (15 additional clips,45 evaluations): weak .025 pulse amplitude in noise sigma.03, .5s period, 80 truth; quiet .015 pulse in .003 noise,80 truth; faster .3 pulse in .003 noise,.2s period,200 truth. B0/B3/B4 all 0/0/80 on weak and quiet, all 200/0/0 on fast. Therefore no evidence of sensitivity to low-amplitude sources and no benefit observed from B4 compared to B3. Reject B4 additional complexity; B3 experimental candidate, not production validated. B0 reference only. For MVP reliable continuous RMS/bands and controllable visual response are higher value; optional transient accents gated by sensitivity/calibration validation; no autonomous BPM, music recognition, adaptive suppression or source separation release claims. Avoid further blind synthetic threshold tuning: need real annotation evidence and actual microphone acoustic distribution. 
+Reproducible code below: reuse exact §20.1 generator and match by executing that block with seed range7200–7209 and replacing detect definition with the code below (calibration executed before loop). It has same arithmetic as executed r7 script. The earlier generator's match returns four values tp/fp/fn/delays; printed output includes F1 if using unchanged §20.1 print. 
+```python
+def features(x):
+ a=np.lib.stride_tricks.sliding_window_view(x,n)[::h];p=abs(np.fft.rfft(a*w))**2
+ rms=np.sqrt(np.mean(a*a,1));f=np.r_[0,np.maximum(np.diff(np.log1p(p),axis=0),0).sum(1)]
+ q=p[:,2:214];q=(q+1e-12)/(q.sum(1,keepdims=True)+q.shape[1]*1e-12)
+ shape=np.r_[0,np.maximum(np.diff(q,axis=0),0).sum(1)]
+ amp=np.r_[0,np.maximum(np.diff(np.log(rms+1e-5)),0)]
+ return f,rms,shape,amp
+T=np.arange(fs*12)/fs;cal=[]
+for seed in range(7000,7010):
+ rng=np.random.default_rng(seed);z=rng.normal(size=len(T));c=lfilter([1],[1,-.85],z);c/=c.std()
+ for x in [z*.003,z*.03,c*.003,c*.03]:
+  _,_,s,a=features(x);cal.extend((s+2*a)[94:])
+th=float(np.quantile(cal,.9999));print('calibration',len(cal),th)
+def detect(x):
+ f,r,s,a=features(x);hist=np.lib.stride_tricks.sliding_window_view(f,94)[:-1];med=np.median(hist,1);mad=np.median(abs(hist-med[:,None]),1)
+ floor=np.quantile(np.lib.stride_tricks.sliding_window_view(r,94)[:-1],.2,axis=1)
+ b=(f[94:]>np.maximum(1,med+6*1.4826*mad))&(r[94:]>np.maximum(.008,1.8*floor))
+ out=[]
+ for mode in range(3):
+  hits=[];last=-1000;transition=-1
+  for i in range(94,len(f)):
+   fire=b[i-94] if mode==0 else ((s[i]+2*a[i]>th) and r[i]>max(.008,1.5*floor[i-94]))
+   if mode==2:
+    if fire and i>=transition and i-last>=round(.1*fr):
+     if np.median(r[i-3:i+1])>2*max(.003,floor[i-94]):transition=i+round(.35*fr)
+    elif i<transition:fire=False
+   if fire and i-last>=round(.1*fr):hits.append(i);last=i
+  out.append((np.asarray(hits)*h+n)/fs)
+ return out
+# independent extra cases, §20.1 match returns tp,fp,fn,delays
+for name,rate,amp,noise in [('weak',.5,.025,.03),('fast',.2,.3,.003),('quiet',.5,.015,.003)]:
+ out_extra=np.zeros((3,3),int)
+ for seed in range(7400,7405):
+  rng=np.random.default_rng(seed);x=noise*rng.normal(size=len(T));ref=np.arange(2,10,rate)
+  for t in ref:
+   i=round(t*fs);u=np.arange(1200)/fs;x[i:i+1200]+=amp*np.sin(2*np.pi*100*u)*np.exp(-u/.012)
+  for j,v in enumerate(detect(x)):out_extra[j]+=np.array(match(v,ref)[:3])
+ print(name,out_extra.tolist())
+```
+
+### 21.3 Visual governor separate from detection
+Executed timestamp-only event selection, Dynamic minimum spacing .10s, Calm .35s. Drop not defer; same input tuple unchanged, output subset. 
+| Input | Raw | Dynamic | Calm | Algorithm added queue delay |
+|---|---:|---:|---:|---:|
+|20 accents 100ms apart|20|20|5|0ms|
+|20 regular 120 BPM|20|20|20|0ms|
+|20 regular 180 BPM|20|20|10|0ms|
+|quiet|0|0|0|0ms|
+Calm reduces dense accent counts75%, but halves regular180 BPM accents. This is aesthetic rate control, not improvement in onset detector precision or proof of photosensitive safety. No queue-induced delay, actual render/output latency separate. For actual implementation per-zone/global safety caps, brightness and contrast, reduced motion, hardware fault veto remain independent and mandatory. Dynamic .10s could permit10 accents/s, not safe flash rate guarantee; neither policy can bypass final anti-flash design. Prefer smooth envelope and limited contrast, avoid full-strip flashing. 
+```python
+def governor(events,spacing):
+ selected=[]
+ for e in events:
+  if not selected or e-selected[-1]>=spacing-1e-9:selected.append(e)
+ return tuple(selected)
+for name,ev in [('burst',tuple(np.arange(20)*.1)),('regular120',tuple(np.arange(20)*.5)),('regular180',tuple(np.arange(20)/3)),('quiet',())]:
+ before=tuple(ev);dynamic=governor(ev,.1);calm=governor(ev,.35)
+ assert ev==before and set(calm)<=set(ev) and set(dynamic)<=set(ev)
+ print('governor',name,len(ev),len(dynamic),len(calm),'added_delay_ms',0)
+```
+
+### 21.4 I2S ownership and shutdown — source evidence and state machine
+ESP-IDF v5.5.1 [i2s_common.c](https://github.com/espressif/esp-idf/blob/v5.5.1/components/esp_driver_i2s/i2s_common.c) blob 05637081d08e09cf0f0be306c4d4e8a61c6c5fb2. L394–410 callback IRAM/context internal when configured, registration takes mutex portMAX_DELAY and requires state<RUNNING; L417–442 per-target sample size/active slots/alignment; L605–609 &690–695 overflow callback and queued DMA pointer, GDMA vs legacy; L1050+ delete only if state<RUNNING, clocks/APLL/PM lock/GPIO ownership freed; L1182–1205 enable takes mutex, start then state RUNNING, reset RX queue; L1212–1243 disable takes mutex portMAX_DELAY, changes state READY then waits binary portMAX_DELAY before resetting DMA pointer and stopping hardware. §20 L1349–1387 read timeout per wait. **New important finding**: disable API can wait indefinitely for read ownership; not a synchronous UI mute deadline guarantee. Stop/mute request invalidates publication immediately via epoch+veto, single capture owner exits bounded read, disables, confirms hardware stopped, then delete, then release app pin lease. Do not delete channel concurrently with reader or report hardware OFF after merely setting software boolean. On driver stop/delete failure retain resources/quarantine, mark status DEGRADED/FAULT and hardware actual state UNKNOWN unless verified; supervisor recovery bounded, independent power switch for strong privacy. DMA callback notification/counter only, no lock/heap/PCM queue; gap invalidates analysis history. On successful enable discard startup data per datasheet state/clock, not just software queue.
+Abstract host model six acquisition failure positions, all reverse release; four disable/delete status combinations, generation stale publication blocked, 512+512 bytes produces one aligned1024 block, 7B unaligned and timeout rejected, re-enable new generation, no old sample use. Model assumes short read contiguous while status OK; overflow/gap event must reset and timestamp sequence. No real ESP-IDF concurrency. Illustrative per-wait 19+19+19=57ms despite timeout20ms, not measured runtime. 
+```python
+RES=('ws','sd','sck','channel','config','enabled')
+def acquire(fail):
+ owned=[];released=[]
+ for r in RES:
+  if r==fail:
+   while owned:released.append(owned.pop())
+   return owned,released
+  owned.append(r)
+ return owned,released
+for i,r in enumerate(RES):
+ a,b=acquire(r);assert not a and b==list(reversed(RES[:i]))
+assert acquire(None)[0]==list(RES)
+class Capture:
+ def __init__(self):self.gen=0;self.active=False;self.owned=[];self.buf=b'';self.pub=[];self.visible=False;self.fault=False
+ def start(self):
+  assert not self.owned and not self.fault;self.gen+=1;self.owned=list(RES);self.active=True;self.visible=True;return self.gen
+ def read(self,gen,p,status='ok'):
+  if gen!=self.gen or not self.active:return False
+  if status!='ok' or len(p)%8 or len(p)>1024 or len(self.buf)+len(p)>1024:self.buf=b'';return False
+  self.buf+=p
+  if len(self.buf)==1024:self.pub.append((gen,self.buf));self.buf=b''
+  return True
+ def stop(self,disable_ok=True,delete_ok=True):
+  self.active=False;self.gen+=1;self.pub.clear();self.buf=b''
+  if not disable_ok:self.fault=True;return False
+  self.visible=False;self.owned.remove('enabled')
+  if not delete_ok:self.fault=True;return False
+  self.owned.clear();return True
+for d in [True,False]:
+ for e in [True,False]:
+  c=Capture();g=c.start();assert c.read(g,bytes(512));assert not c.pub;assert c.read(g,bytes(512));assert len(c.pub)==1;assert not c.read(g,bytes(7));assert not c.read(g,bytes(8),'timeout');assert not c.buf
+  result=c.stop(d,e);assert result==(d and e);assert not c.pub and not c.read(g,bytes(1024));assert bool(c.owned)==(not result);assert c.visible==(not d)
+  if result:
+   g2=c.start();assert g2!=g and not c.read(g,bytes(1024)) and c.read(g2,bytes(1024));assert c.stop()
+print('resource failure cases',len(RES),'stop combinations',4,'passed')
+waits=[19,19,19];assert sum(waits)>20;print('illustrative total wait',sum(waits),'ms, not measured')
+```
+Model limitations: lists retain memory, no zeroization proof, visible flag models capture-running acknowledgment only, not actual current/clock measurement; actual UI ternary OFF/ON/UNKNOWN plus pending/error status. Abstract acquisition failure cleanup assumes successful undo; physical cleanup failure requires quarantine, not falsely released. Need test stop vs ISR race, DMA descriptor overwrite/cache, allocation failure at each actual SDK step, task ownership and supervisor watchdog HIL. No production code.
+
+### 21.5 Access blockers and cross-project audit
+Repeated actual host attempts: curl -IL --max-time 6 https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip -> DNS error curl(6), git ls-remote https://github.com/FastLED/FastLED.git HEAD -> DNS failure. FastLED repo read via connector available but source build/dependency tree not locally obtained; no actual host heap/compiled measurement. No real audio obtained; annotated real music and calibration remain blocked in runtime. Prior numeric CQ proxies not reclassified as measurements. 
+All 13 other reports and INDEX retrieved again pinned at starting HEAD; sha unchanged. Targeted extracts: 04 L121 no FFT per effect and audio fallback; 05 L51/70 old GPIO example caution, 48–57 §54.2 and audio §19 supersede; 06 L33/18–27 L17 audio P2 conflicts with original audio core (MVP capture+RMS+band contract, not advanced); 08–17 L41 immutable owner; 18–27 L246 audio optional opt-in; 28–37 L156 no stale offline command replay; 38–47 L71/L78 bounded queues, leaderEpoch; 58–67 L66/122/127 safety reset and 40KiB/24KiB reserve. §19.6 decisions stand. No new 68–77 file in directory. Full independent verification of every external citation not performed, no change to other files. 07 old license metadata for athom fork unverified; do not import code based on that report alone. Full WLED stable/main diff and actual SDK integration tests still open.
+
+### 21.6 First request coverage matrix and decisive gates
+Coverage means a section exists, not full validation. Physical/external prerequisites distinguished from desk-research gaps.
+| Original area | Report sections | Desk research result | Remaining verification |
+|---|---|---|---|
+|1 INMP441 hardware|1,17.3|datasheet and lifecycle risk covered|supplier written PCN/PDN, lots, electrical/acoustic V01/05/18|
+|2 ESP32 integration|2,16.2,20.5,21.4|modern/legacy sizing, timeout/stop ownership, host model|pin/SDK matrix and actual driver HIL; full SDK audit|
+|3 electronics/PCB|3,19.6|candidate wiring reconciled; power/EMI/acoustic risks|chosen module/schematic, scope/acoustic, HIL|
+|4 WLED/competitors|4,16.1,17–20|stable/main and comparator source review|full diff, exact dependencies/license, actual benchmark|
+|5 DSP|5,17–21|methods, reproducible tests, rejects B1/B2/B4; B3 candidate|real noise/audio, filter/backend precision, gain/calibration|
+|6 FFT|6,16.3,19.3/5,20.3|42 calculations, window oracle, CQ proxy|actual target cycles/memory, license/versions; host FastLED blocked|
+|7 advanced music|7,17–21|onset/periodicity alternatives, failure evidence|real annotated corpus blocked; tempo/ML/HPSS deferred|
+|8 effects|8,21.3|15 concrete concepts, visual governor host|render/perceptual A/B, photosensitive safety review|
+|9 architecture|9,19.6,21.4|single owner, snapshots, conditional priorities/budgets|stack/DMA/heap/WCET and resource interactions HIL|
+|10 calibration|10,18–21|quiet floor, wizard, fault states and weak-event failures|actual acoustic distribution, gain/clip/quiet tests|
+|11 UI/UX|11,19.6|basic/advanced/expert, bounded telemetry|schema/UX/accessibility performance and actual status test|
+|12 multi-device sync|12,20–21|V2 candidate, replay/scheduler regression, clock counterexample|authenticated renewal, clock uncertainty, real network, WLED wire fixtures|
+|13 privacy/security|13,21.1/4|local-only PCM, mute/fault/epoch contract|actual capture stop/power switch, network/dump test, independent review|
+|14 performance/test|14,16–21|V01–V18 and executed host tests|actual target benchmarks and real recordings|
+|15 decisions|15,19–21|20 outputs mapped, conditional choices|cross-owner agreement and unresolved research below|
+20 requested outputs mapping: 1 mic §1;2 wiring §3/19.6;3 I2S §2/21.4;4 Fs §6;5 FFT/hop §6;6 DSP §5;7 bands §7;8 beat/BPM §7/17–19/21;9 RTOS §9;10 budgets §6/9;11 effects §8/21.3;12 calibration §10;13 UI §11;14 sync §12/20–21;15 privacy §13;16 fault tolerance §10/21.4;17 accept/reject §15/17–21;18 MVP/future §15/21.7;19 test plan §14/21;20 measurable acceptance §14/21.7. All have report counterparts; no claim each subtopic fully validated.
+### 21.7 Final decision consolidation and stop rule
+MVP P0: INMP441 board profile, opt-in capture and actual state, bounded driver owner, robust RMS/bands from single ESP-DSP STFT 24k/512/H256 Hann, calibrated sensitivity and quiet behavior, VU/spectrum/bass envelope/ambient/mapping, safe render clamp, diagnostic drop/clip/heap/timing, immutable snapshot, no raw recording/network. Onset accents optional experimental until low-level and real-noise gates met. P1: actual target performance, calibrated onset and UX. P2: native sync after audited authenticated session lifecycle, clock bound, wire fixtures and HIL; WLED compatibility isolated opt-in; automatic BPM only after real annotated data; no ML, CQT, HPSS, source separation or stereo claim unless strong evidence justifies. Calm/Dynamic proposed aesthetics independent of safety.
+Desk-work priority remaining: (1) source-link audit and full critical stable/main and driver lifecycle diff, pin SDK/dependency commit/license matrix; (2) independent review of V2 control-plane session renewal and clock confidence failure model, or formally defer native sync implementation with exact acceptance gates; (3) verify original all subtopic traceability and consolidate contradictory sections rather than endless new algorithms. No need to endlessly tune B3 on synthetic fixtures; blocked real audio and hardware explicitly listed. Physical gate V01/V02 pins/clock/mute; V05/V10 acoustic/EMI; V11/V12/V13 CPU/RAM/latency/FPS; V14 secure actual network, replay and skew; V15 no PCM after stop; V16 calibration; V17 perceived visual safety and A/B; V18 supplier/lots. Target criteria from §14 and §19.6 remain provisional, include p95≤100ms initial/50ms stretch at300 LED, p99 DSP≤3ms/2ms stretch, 40KiB internal min, largest capability-specific block. Actual device tests not performed.
+Open records A1 hardware/SDK matrix, A2 supplier, A3 full source diff, A4 actual comparative build/license, A5 SDK lifecycle/corner cases, A6 target backend/real data, A7 physical EMI/mute, A8 real music/UX, A9 control plane/clock/interop/network, A10 full cross-audit and absent68–77, A11 all link/literature review and external specialist. All not closed; research-phase blocker is access for actual FastLED and audio; other solvable source/architecture verification remains. **INCOMPLETE** overall, not COMPLETE WITH VALIDATION REQUIREMENTS. No production firmware/flash; this appendix added only to assigned Markdown. Readback/diff/HEAD checked by caller. 
