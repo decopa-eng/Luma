@@ -456,7 +456,7 @@ Recommended module boundaries (research pseudocode, not committed firmware):
 - Preview: bounded sample of actually accepted frames, map/profile revision, mode and approximate colors; separate clients.
 - Scene editor: stable JSON schema, graph compilation, revision ACK, undo/redo, atomic save; no credentials in graph/preset.
 
-Test levels: host reference float and fixed point, sanitizers and fuzz, target release compile, bench on board, HIL logic analyzer and photodiode, user evaluation. None executed here. Do not mark research hypotheses as accepted product behavior. Acceptance thresholds provisional and subject to target board/hardware.
+Test levels: host reference float and fixed point, sanitizers and fuzz, target release compile, bench on board, HIL logic analyzer and photodiode, user evaluation. Production firmware tests, fixed-point target tests and HIL not executed; independent mathematical reference checks executed in Ek F/G. Do not mark research hypotheses as accepted product behavior. Acceptance thresholds provisional and subject to target board/hardware.
 
 | ID | Test and measurable criterion | Gate |
 |---|---|---|
@@ -607,7 +607,7 @@ JavaScript float64 reference calculations were actually executed for the followi
 | semi-implicit Euler constant acceleration | PASS | x=1.008333333, v=2.000000000, analytic discrete x=1+1/120 |
 | exponential smoothing time consistency | PASS | 60 steps vs closed form, y=0.864664717 |
 
-Reproduction notes: OKLab uses Ottosson updated published M1/M2 and inverse matrices, 17 uniformly spaced linear values/axis. Dither enumerates all integer codes 0–255 and six fractional numerators 0,1,64,127,128,255 /256, skips impossible code255 fractions; 256 steps each. DFT is direct complex sum, F512, fs24k, sinusoid 1500Hz, symmetric Hann; peak amplitude normalized by sum(window), one-sided PSD by fs*sum(w²), integrate Δf. Power check uses synthetic 12 equal-weight codes, floor after uniform scale; no measurement of amps. Graph check Kahn topological ordering and bounds. Euler constant a=2, h=1/120 for 120 steps. Tests only representative reference functions; no source code was placed outside this Markdown.
+Reproduction notes: OKLab uses Ottosson updated published M1/M2 and inverse matrices, 17 uniformly spaced linear values/axis. Dither enumerates all integer codes 0–255 and six fractional numerators 0,1,64,127,128,255 /256, skips impossible code255 fractions; 256 steps each. DFT is direct complex sum, F512, fs24k, sinusoid 1500Hz, periodic Hann (denominator F); peak amplitude normalized by sum(window), one-sided PSD by fs*sum(w²), integrate Δf. Power check uses synthetic 12 equal-weight codes, floor after uniform scale; no measurement of amps. Graph check Kahn topological ordering and bounds. Euler constant a=2, h=1/120 for 120 steps. Tests only representative reference functions; no source code was placed outside this Markdown.
 
 ### G.4 Kapanış ve gerçek doğrulama sınırı
 
