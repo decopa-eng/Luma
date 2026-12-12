@@ -491,3 +491,134 @@ for bpm in [60,90,120,150,180]:
 - A11: dört bilimsel yayın tanımlandı ve abstract/metadata incelendi, tam metin ve bütün URL'ler denetlenmedi.
 - İlave kabul koşulu: audio feature protocol v1 ile native presentation jitter buffer ve WLED adapter ayrı clock domain; confidence invalid halinde UI 'BPM belirsiz' ve efekt yalnız onset/RMS üzerinden devam; tempo confidence skoru gerçek olasılık diye sunulmaz.
 - Kayıt: önceki HEAD 7ae41cc33ea38b640af4224e7d9e3d82c441ef63, blob 7d5f88d6efa453ef90a868444a5fa04080186df7 yeniden okundu; önceki içerik aynen korunarak bu bölüm eklenir. Yalnız atanmış dosya değiştirilecek. Tamamlanma statüsü INCOMPLETE; daha ileri araştırma, fiziksel test ve bağımsız uzman denetimi gerekir.
+
+
+## 18. Dördüncü revizyon — bağımsız yeniden üretim, tempo karşı örnekleri, FastLED maliyetleri, rakip UX ve literatür
+Tarih 2026-12-12. Durum INCOMPLETE. Önceki araştırma ve başarısız deneyler korunur; aşağıdaki sonuçlar bu turda gerçekten yürütülen Python hesapları ve doğrudan okunan kaynaklardır. A4/A6/A11 ilerledi. Üretim kodu veya fiziksel test yok.
+
+### 18.1 Önceki deneyin yeniden üretimi ve daha basit tempo adayı
+§17.5 kodu NumPy ile yeniden yürütüldü: 15/15 satırdaki event sayıları, F1, autocorrelation BPM ve medyan gecikme, yazılı yuvarlama hassasiyetinde aynen eşleşti. Seed441, aynı FFT, Hann, known-noise oracle. Bu, önceki sentetik deneyin yeniden üretilebilirliğini doğrular; gerçek ses ve adaptif gate doğrulaması değildir.
+
+Yeni aday: inter-onset interval (IOI) medyanı. Son 12s içindeki onset timestamp farkları, en az 6 fark, medyan d, consistency q=mean(abs(dt-d)/d <= .08), q>=.85 ise BPM=60/d. Deneyde sınır [59,182] (hop quantization tolerance); ürün hedefi [60,180] ile aynı değil. q bir düzenlilik göstergesidir, müzik/tempo doğruluğu olasılığı değildir. 
+| BPM | Gürültü sigma | Eski autocorrelation | IOI adayı | q |
+|---:|---:|---:|---:|---:|
+|60|0|59.84|59.84|1|
+|60|.003|59.84|59.84|1|
+|60|.02|59.84|59.84|1|
+|90|0|89.29|90.00|1|
+|90|.003|89.29|90.00|1|
+|90|.02|89.29|90.00|1|
+|120|0|119.68|119.68|1|
+|120|.003|119.68|119.68|1|
+|120|.02|119.68|119.68|1|
+|150|0|75.00|150.00|1|
+|150|.003|75.00|150.00|1|
+|150|.02|75.00|148.03|1|
+|180|0|181.45|181.45|1|
+|180|.003|181.45|181.45|1|
+|180|.02|181.45|181.45|1|
+
+15/15 within ±2 BPM versus 12/15 prior, maximum error1.97 BPM, no rejection. **Same dataset on which candidate was designed; not held-out validation.** Strict [60,180] range still violated at both edges; UI range, confidence and quantization handling must be resolved. This is a simpler event-based baseline, not a general beat tracker or production solution.
+
+### 18.2 Deliberate counterexamples (independent event-level test)
+NumPy seed912, timestamps only (no FFT/no audio waveform). Base regular120 = arange(1,16,.5). Actual executed results:
+| Scenario | Estimated BPM | q | Interpretation |
+|---|---:|---:|---|
+| regular120 |120|1|pass|
+| 10ms Gaussian timestamp jitter |119.63|1|pass|
+| every fourth onset missing |invalid|.667|abstention|
+| every second onset missing |60|1|wrong octave, falsely high regularity|
+| extra eighth notes |invalid|1|240 BPM outside trial range|
+| swing subdivisions |invalid|0|abstention|
+| alternating .4/.6s intervals |invalid|0|abstention|
+| ramp 90→150 BPM |invalid|.417|cannot track changing tempo|
+| random intervals .2–.9s |invalid|.043|abstention|
+| silence |invalid|0|abstention|
+| periodic nonmusic events 1Hz |60|1|false musical interpretation|
+
+The alternating-missing and nonmusic cases disprove the sufficiency of q. A mono sensor cannot distinguish identical event patterns from different sources from timestamps alone. Do not merely tune threshold to hide these failures. Tempo mode requires explicit user opt-in, sustained fresh input, multiple candidate periods including 2×/3× ambiguity, distinct musical confidence vs periodicity, and expiry based on sample time even if caller stops. UI can display periodic pulse estimate separately from verified music BPM. **MVP remains onset/RMS/spectrum; tempo phase lock is a gated later feature**. FastLED alternative also evaluated below. 
+Reproduce after §17.5:
+```python
+def ioi(ts):
+    ts=np.asarray(ts)
+    if len(ts)<7: return None,0
+    dt=np.diff(ts[ts>=ts[-1]-12])
+    if len(dt)<6: return None,0
+    d=np.median(dt)
+    q=np.mean(abs(dt-d)/d<=.08)
+    bpm=60/d
+    return (round(float(bpm),2) if q>=.85 and 59<=bpm<=182 else None),round(float(q),3)
+base=np.arange(1,16,.5)
+rng2=np.random.default_rng(912)
+cases={"regular120":base,"jitter10ms":base+rng2.normal(0,.01,len(base)),
+"missing_every4":base[np.arange(len(base))%4!=0],
+"alternating_missing":base[::2],"extra_eighth_notes":np.arange(1,16,.25),
+"swing":np.sort(np.r_[base,base+.333]),"alternating_intervals":np.cumsum(np.tile([.4,.6],15)),
+"ramp90to150":np.cumsum(60/np.linspace(90,150,30)),
+"random":np.cumsum(rng2.uniform(.2,.9,30)),"silence":[],"regular_nonmusic_1Hz":np.arange(1,16,1)}
+for key,ts in cases.items(): print(key,ioi(ts))
+```
+
+### 18.3 Adaptive noise gate counterexample (waveform, no known sigma)
+Replace oracle noise level in §17.5 by P20 of preceding94 frame RMS; retain log1p FFT flux, median+6×1.4826 MAD, absolute flux floor1, RMS threshold max(.008,1.8×P20), refractory rounded 100ms. Actual executed Python, seed919, 16s each, same FFT/Hann/fs. No MCU runtime measurement.
+| Case | Number of events | Times (s) / interpretation |
+|---|---:|---|
+| Digital silence |0|pass|
+| Stationary white noise sigma .02 |0|pass for this fixture|
+| Hum .03*sin(100Hz) + sigma .003 |0|pass|
+| White-noise level step sigma .003→.03 at8s |6|8.0107,8.1067,8.2027,8.2987,8.3947,8.4907: false onset burst|
+| 440Hz tone amplitude .01→.1 at8s |1|8.0107, real amplitude transient but not music beat|
+| Steady 440Hz amplitude .1 |0|pass|
+
+Noise estimator lag means sudden environmental noise increase may trigger a burst. Proposed mitigation: nonstationarity detector (fast vs slow noise estimates, multi-band spectral flatness), suppress repeated events in suspected broadband floor jump while continuing RMS/VU and ramping gain; explicit threshold adaptation bounds. Counterargument: musical crash cymbal or music start also broadband transient, suppression could lose valid event; measure both false positives and recall. Do not adopt untested suppression. Acceptance: stationary silence/noise false events ≤1/min measured over sufficient duration and multiple seeds; step transient ≤1 visual accent then recover to quiet within1s, genuine music start recall target ≥95% in defined dataset, p95 latency constraint. 16s single fixtures cannot prove rates or generalize.
+Reproduction code:
+```python
+def detect(x):
+    frames=np.lib.stride_tricks.sliding_window_view(x,n)[::h]
+    p=abs(np.fft.rfft(frames*w))**2
+    flux=np.r_[0,np.maximum(np.diff(np.log1p(p),axis=0),0).sum(1)]
+    rms=np.sqrt(np.mean(frames**2,1)); hits=[]; last=-1000
+    for i in range(94,len(flux)):
+        hist=flux[i-94:i]; m=np.median(hist); mad=np.median(abs(hist-m))
+        floor=np.quantile(rms[i-94:i],.2)
+        if flux[i]>max(1,m+6*1.4826*mad) and rms[i]>max(.008,1.8*floor) and i-last>=round(.1*fr):
+            hits.append(i); last=i
+    return (np.asarray(hits)*h+n)/fs
+rng3=np.random.default_rng(919); tt=np.arange(fs*16)/fs
+cases={"silence":np.zeros(len(tt)),"white noise":rng3.normal(0,.02,len(tt)),
+"stationary hum":.03*np.sin(2*np.pi*100*tt)+rng3.normal(0,.003,len(tt)),
+"noise level step":rng3.normal(0,1,len(tt))*np.where(tt<8,.003,.03),
+"amplitude step tone":np.where(tt<8,.01,.1)*np.sin(2*np.pi*440*tt),
+"steady 440Hz":.1*np.sin(2*np.pi*440*tt)}
+for key,x in cases.items(): print(key,detect(x))
+```
+RMS/flux thresholds still dependent on scaling; fixed floor1 in unnormalized FFT power is not portable across profiles; for production design use normalized energy/relative thresholds. No target allocation or runtime claim.
+
+### 18.4 FastLED deeper source review
+Immutable ref aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33. Read complete Beat implementation and header, plus Context cache code and AudioFrame.
+- [Beat L28–65](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/detector/beat.cpp.hpp#L28-L65): requests 16-band CQ_NAIVE with min30Hz, calculates flux, compares to prior threshold before updating, then tempo/phase. Actual upper frequency depends defaultMaxFrequency; comments mention differing values (14080 and 4698), not evidence of real band edges. INMP441 30Hz sensing not guaranteed by analysis bins.
+- [L80–135](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/detector/beat.cpp.hpp#L80-L135): positive magnitude flux averaged across lower half, running average threshold ×threshold×sensitivity, hard floor50, cooldown. Confidence is threshold exceedance, not tempo confidence. Sensitivity multiplies threshold, higher numeric value may reduce detection; UI semantics should be explicit.
+- [L138–186](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/detector/beat.cpp.hpp#L138-L186): interval smoothing alpha .2, phase wraps independent of new beats, callback sends onset confidence with tempo event. No expiry in this specific Beat class path; external processor may handle silence; do not claim whole library failure. On this path 500ms prior, integer u32 smoothing truncation, 250–2000ms allowed interval. 43-sample moving average history ([beat.h L50–65](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/detector/beat.h#L50-L65)) at Luma93.75Hz would represent .459s, not 1s. Adopt elapsed-time parameterization. Logical float payload alone: previous16×4=64B, moving history43×4=172B (236B minimum), excludes object metadata, FFT bins/kernel tables, dynamic vector/shared_ptr, frame history. CQ cost unknown; no CPU superiority claim.
+- [Context header L32–54,76–94](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/audio_context.h) blob 1e0e2b64ab740eba410921a43ff63cd2fc16a03d and [Context implementation L35–89](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/audio_context.cpp.hpp#L35-L89) blob 9961da054f4a9e51b258adb0d196774f90034d7a: lazy FFT keyed by arguments, actual equality check, recycling pool and make_shared fallback, max4 cache entries, eviction and run on cache miss. Thus same parameters can share computation but different detector requests can incur additional transforms and allocations. A max4 cache is not a proof of total bounded heap with externally retained references. Test 1/2/4/8 detector mix, same/mismatched arguments, cache eviction and retained references, map/heap high-water, startup allocations vs frame allocations. Luma baseline single fixed STFT + precomputed bands, no hidden callback allocation. [AudioFrame](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/audio_frame.h) blob 87b5ed1917520789ac59e37b8fecf4599437589b timestamped snapshot principle matches Luma. 
+- Candidate matrix: simple IOI O(K) storage + median/select, ACF 12s×93.75Hz≈1125 samples, 63 lag candidates ≈68k multiply-add operations per 1s estimate (not target runtime), FastLED CQ_NAIVE cost depends kernel lengths and cache; actual build benchmark required. No code reused. MIT repo license metadata not complete dependency audit. 
+Decision: use shared DSP feature extraction and timestamped snapshot principle, retain FastLED as comparative candidate, reject immediate substitution of full detector suite. Separate onset/periodicity/music/tempo confidence and valid/stale flags. Test same synthetic fixtures and real annotated audio, same CPU clocks/board with RMT and Wi-Fi.
+
+### 18.5 Remaining competitor UX: direct official documentation
+- [SignalRGB Audio Visualizer](https://docs.signalrgb.com/developer/lightscripts/audio-visualizer/) official API: level (-100..0), density (0..1), freq array200. Pattern writers can remap and downsample spectrum. No algorithm internals disclosed. Luma proposal normalized features with typed ranges, explicit invalid state, shared computation. Optional spectral flatness = geometric mean(P+eps)/arithmetic mean(P+eps) as a candidate roughness proxy (not identical to proprietary density). Flatness unstable with silence and dependent on window/frequency range; no raw PCM expose. 
+- [Twinkly Music Generation II](https://help.twinkly.com/hc/en-gb/articles/18277791544093-how-do-i-use-twinkly-music-with-generation-II-devices) official article updated 15 May 2025, title/body generation inconsistency explicitly noted; describes same-Wi-Fi dongle and lights, moods/drivers (Dance, Classic, Ambient, Fluo, Chillout, Pop), limited driver customization, separate on/off. [App music sync](https://help.twinkly.com/hc/en-gb/articles/18277784181917-how-do-i-sync-music-to-my-lights-using-the-app) built-in mic dongle alternative to app streaming. Luma opportunity mood presets layered over user-editable mapping; do not claim genre recognition or proprietary algorithm. 
+- [xLights VU Meter manual](https://manual.xlights.org/xlights/effects/off/vu-meter) search index describes audio level effect, timing track, logarithmic axis; direct open inaccessible in this session. [Timing Tracks manual](https://manual.xlights.org/xlights/chapters/chapter-four-sequencer/timing-tracks) indexed descriptions of timeline events. Source-level xLights VUMeter still open. Differentiation: pre-authored cue/timing tracks vs unpredictable live microphone; optional explicit imported local timing cues later, not microphone beat ground truth. 
+These comparisons close missing product names only, not comprehensive product testing or proprietary source audit.
+
+### 18.6 Full-text literature access progressed
+[Ellis 2007 author PDF](https://www.ee.columbia.edu/~dpwe/pubs/Ellis07-beattrack.pdf), text sections 2–4 and screenshot page2 inspected. Objective combines onset and log period consistency; DP predecessor search in bounded interval and final backtrace (offline global optimum, not causal guarantee). Section3.1 uses 8kHz resampling, 32ms window, 4ms hop, 40 Mel bands and positive log-spectral differences. Section3.2 explicitly addresses multiple metrical levels and temporal autocorrelation ambiguity, adding human tempo prior and alternate 2/3 ratios; Section4 reports limited exact-tempo accuracy even on real corpora. This supports our octave ambiguity counterexample and staged deployment; not a justification to copy coefficients without evaluation. 
+[Bello et al. 2005 author-paper mirror](https://cs-web.bu.edu/fac/snyder/cs583/Literature%20and%20Resources/bello_onset_tutorial.pdf), parsed sections III-C and V: temporal amplitude methods fail with overlapping sources/modulation; magnitude spectral differences miss certain tonal onsets, phase methods sensitive to noise/distortion; adaptive moving median threshold used for evaluation. Screenshot request page8 returned inaccessible, visual review not completed. Robust phase/complex-domain alternative deserves A/B if real tonal music misses onset; no full-paper audit claimed. 
+Remaining: Fitzgerald and Harris full text; annotated corpora, license and evaluation metric implementation; do not generalize synthetic test F1. 
+   
+### 18.7 Quality gates and final status for this revision
+- Reproduction confirmed all §17.5 results; independently found IOI high-q wrong octave and nonmusic false positive, boundary errors still open; adaptive noise floor step causes 6 false events. These are actual tests, not estimates.
+- Updated design: MVP no guaranteed tempo sync; feature onset independent of beat prediction; future confidence invalid→fallback, expire without fresh data. Adaptive gate not yet approved for production, step recovery test required.
+- FastLED detailed class/cache review done; exact CQ kernels, allocation behavior across detectors and target benchmarks still open.
+- A4 official UX comparison for remaining products added; xLights source inaccessible in this pass, deeper implementation comparison open. 
+- A10 68–77 not present in repository directory at beginning of this pass; no other reports modified. Full cross-document audit remains open.
+- A11 literature sections progressed, screenshot failure for Bello recorded; all citations not individually verified. Physical validation, supplier written PCN/PDN, independent specialist review remain external dependencies. 
+- Record prior HEAD 384ac125b47961b89b8f6a09cbf7c93d0c6f722e, blob 82da20c24ead256760d5864f49c47bc73ed01699, 76363 characters. Preserve entire prior report verbatim; append this section only. No production firmware code, no flash, no changes to INDEX.md or other researchers. State INCOMPLETE, not COMPLETE or COMPLETE WITH VALIDATION REQUIREMENTS: solvable source and algorithm gaps remain.
