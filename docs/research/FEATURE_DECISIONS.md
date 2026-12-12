@@ -33,7 +33,7 @@ F01–F51 shared decisions; F01–F50 original IDs and scores preserved as exper
 | F23 | Auto sensitivity calibration | P0 | ACCEPT WITH CONDITIONS | 4/4/2/2 | 14 | Quiet calibration consent; manual fallback | A05 |
 | F24 | INA226 measured current/NTC | P1 | ACCEPT WITH CONDITIONS | 4/3/3/4 | 7 | Advanced hardware; no sole protection | A14 |
 | F25 | Ek 1D çıkışlar (yalnız talep ve ölçüm) | P1 | ACCEPT WITH CONDITIONS | 4/3/4/4 | 6 | Both non-DMA block admission, 8 shared vs 2TX; measured physical limits only | A02 |
-| F26 | Temel parçacık ve noise | P1 | ACCEPT WITH CONDITIONS | 4/4/3/2 | 13 | Bounded deterministic effects | A21 |
+| F26 | Gelişmiş parçacık ve noise (temel bounded noise P0 F03) | P1 | ACCEPT WITH CONDITIONS | 4/4/3/2 | 13 | Bounded deterministic effects | A21 |
 | F27 | 1D typed parametric graph | P2 | DEFER | 4/3/4/4 | 6 | 1D curated mappings first; bounded resource DAG, no XY | A22 |
 | F28 | 2D/3D/matrix/HUB75 | X | REJECT | 3/3/4/3 | 5 | Explicit owner 1D-only veto overrides score | A22 |
 | F29 | Tempo/BPM/beat | P2 | DEFER | 4/2/4/4 | 4 | Mono ambiguity and negative tests | A23 |
@@ -66,3 +66,5 @@ Every accepted shared feature is required on BOTH targets at its phase; failed g
 [Luma Effect Engine vizyonu](LUMA_EFFECT_ENGINE_VISION.md) F03/F05/F12/F16/F22/F26/F27/F29/F32/F34/F35/F39/F46 ile eşleşir. Composer P1 koşullu, Studio F27 P2; 100 aday sayısı sürüm koşulu değildir. A02/A21/A22/A25/A28 ve E01–E11 her iki hedefte doğrulanır. F51 bounded playlist ayrıca ortaktır.
 
 LMA: F21 P0 light/preset; P1 advanced entities; P2 optional native HA. F20 optional limited adapter. Historical score unchanged.
+
+F21 covers MQTT baseline. Advanced HA entities (P1), native brokerless HA (P2) are sub-scope of F21, not extra mandatory P0. Composer P1 maps F22/F26/F35, Studio P2 F27/F33. P0 bounded basic noise under F03/A21; F26 advanced particle/noise only P1. F51 playlist P1. Feature decision phase counts refer to primary F-IDs, not every subfeature.

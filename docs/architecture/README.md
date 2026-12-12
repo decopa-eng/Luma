@@ -23,3 +23,6 @@ User-approved architectural direction and HA P0; implementation and target/produ
 | [dependency-policy.json](dependency-policy.json) | Machine-readable graph |
 
 DFS design check 15 nodes/32 edges DAG PASS, 3/3 cycle fixtures rejected. HA official Light/Discovery docs rechecked; other links existing research. No source guard, workflow, actual build/HA connection/device test performed. Existing 01–92 research and V5 model results preserved. [Feature decisions](../research/FEATURE_DECISIONS.md), [acceptance](../research/ACCEPTANCE_CRITERIA.md), [roadmap](../research/DEVELOPMENT_ROADMAP.md), [risk](../research/RISK_REGISTER.md).
+
+## Cross-audit hardening
+[Decision authority](DECISION_AUTHORITY.md) · [Operational contracts](OPERATIONAL_CONTRACTS.md) · [Audit report](DECISION_AUDIT_2026-12-13.md). These refine V5 and LMA without changing owner scope; A20 and A27 mandatory for final qualification.

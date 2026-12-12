@@ -45,11 +45,21 @@ Dual-platform delta: R12/R23 also cover 4MiB signed image size and absence of fa
 R25–R28 responsible disciplines: firmware/DSP/CI/release, product parity, and hardware/diagnostics. All 28 risks OPEN; mitigation design is not closure. No target-specific SKU. Source uncertainty on C3 AZ order code remains R01/R26; actual unknown pins block energization, not desk design.
 
 ## LMA risk delta — all OPEN
-| ID | Risk | Mitigation / gate |
-|---|---|---|
-| R29 | HA/TLS peak exhaustion C3 | Bounded outbox, actual peak budget A20/A25/HA21 |
-| R30 | Retained/duplicate commands energize output | Clean sessions, idempotence, safety veto HA13–16 |
-| R31 | Ghost/duplicate entities and identity | Stable UUID, cleanup/migration HA02/18/19/22/24 |
-| R32 | Architecture drift | Guard/source+CI negative fixtures A26 |
-| R33 | False fault isolation or early DMA free | Quiescence/ownership/fault injection A02/A25 |
+| ID | Risk | Impact | Mitigation / gate |
+|---|---|---|---|
+| R29 | HA/TLS peak exhaustion C3 | High | Bounded outbox, actual peak budget A20/A25/HA21 |
+| R30 | Retained/duplicate commands energize output | Critical | Clean sessions, idempotence, safety veto HA13–16 |
+| R31 | Ghost/duplicate entities and identity | High | Stable UUID, cleanup/migration HA02/18/19/22/24 |
+| R32 | Architecture drift | High | Guard/source+CI negative fixtures A26 |
+| R33 | False fault isolation or early DMA free | Critical | Quiescence/ownership/fault injection A02/A25 |
 No risk closed. Owner disciplines network/security, architecture/firmware.
+
+## Cross-audit risk additions (all OPEN)
+| ID | Risk | Impact | Mitigation / gate |
+|---|---|---|---|
+| R34 | Independent implementation license/provenance unresolved | High | Document rights/SPDX and source attribution, resolved SBOM; no distribution before A26 |
+| R35 | HA availability or replay ambiguity after reconnect/broker restart | High | Session fence, no stale ON, scoped ACL, conservative recovery, HA28/31/34 |
+| R36 | Firmware validity committed but data selector not yet committed | Critical | Slot/schema-aware dual-generation recovery, idempotent migration and fault cuts A09/A10 |
+| R37 | Divergent duplicate sources of truth / agent changes stale branch | High | Active authority map, machine checks, pinned input and non-force compare-and-swap commit A26 |
+| R38 | Physical test environment unavailable | Critical | Keep qualification NOT RUN, no energization/release claim; A01/A02/A04/A14/A25/A27/A29 |
+No risk is closed by this design audit. Severity qualitative, not a measured probability. R34–R38 owners: release/security, network/security, storage/OTA, architecture, hardware/quality.

@@ -64,3 +64,6 @@ DEV-01 ve DEV-02 eşit birinci sınıf; tek ürün/kod/UI, ayrı işlemci hedefl
 
 ## LMA 2.0
 [16 architecture documents, index and machine policy](../architecture/README.md) · [ADR 0001](../adr/0001-lma2-modular-architecture-ha-p0.md). F21/A20 P0, all 01–92 source evidence retained.
+
+## 2026-12-13 karar çapraz denetimi
+[Current decision authority](../architecture/DECISION_AUTHORITY.md) and [audit](../architecture/DECISION_AUDIT_2026-12-13.md). The numbered source evidence remains historical. F21/A20 P0, A27 required for final owner quality acceptance. V5/LMA architecture and budgets not rewritten by historical proposals.

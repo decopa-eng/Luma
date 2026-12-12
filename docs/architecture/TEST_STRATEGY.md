@@ -32,4 +32,19 @@ Host unit/contract/architecture→integration/regression→HA system→real HIL/
 | HA24 | MQTT/native HA migration (P2) | P2 |
 | HA25 | 24h HA soak | P0 applicable baseline |
 
-Optional P1 entity-specific tests when shipped. Pin min/current HA and broker versions before qualification. Test both DEV-01 and DEV-02, A20 mandatory and A28 parity, A01–30 applicable, E01–11 retained. WLED matched comparison A27/E11 before superiority marketing. Report commit, SDK, board/LED/mic lot, scenario/seed/environment, predeclared threshold, actual measured value, artifact hash, PASS/FAIL/NOT RUN/NA reason. 24h soak zero observed unexplained reset/leak/corrupt output goal, no absolute guarantee. Physical/actual HA not available in this task.
+Optional P1 entity-specific tests when shipped. Pin min/current HA and broker versions before qualification. Test both DEV-01 and DEV-02, A20 mandatory and A28 parity, A01–30 applicable, E01–11 retained. WLED matched comparison A27/E11 is mandatory for final owner quality qualification on both; superiority marketing additionally requires positive comparative evidence. Report commit, SDK, board/LED/mic lot, scenario/seed/environment, predeclared threshold, actual measured value, artifact hash, PASS/FAIL/NOT RUN/NA reason. 24h soak zero observed unexplained reset/leak/corrupt output goal, no absolute guarantee. Physical/actual HA not available in this task.
+
+## Additional HA regression cases (NOT RUN)
+| ID | Case | Phase |
+|---|---|---|
+| HA26 | Light transition disabled discovery and unsupported flash/modes rejection | P0 |
+| HA27 | Preset select sentinel/manual, rename/delete/empty catalog and no hidden ON | P0 |
+| HA28 | Duplicate interleaved after a newer command, old epoch/ACL and residual replay risk | P0 |
+| HA29 | MQTT fragmented/oversized message, retained state freshness, QoS1 outbox peak | P0 |
+| HA30 | Broker CA/hostname/time failure, renewal, no silent fallback | P0 |
+| HA31 | Broker reset retains online while device dead; stale availability vs safe state | P0 |
+| HA32 | Current limits clamp brightness, no feedback loop or per-frame publishes | P0 |
+| HA33 | HA discovery list changes, stable canonical wire IDs, localization | P0 |
+| HA34 | User disables integration, broker offline cleanup/revoke, local core unaffected | P0 |
+
+Design checks vs actual checks: host reference fixtures cannot prove target timing, HA behavior, flash durability or physical safety. Define real test prerequisites and applicable phase; use explicit NOT RUN when unavailable. E11/A27 owner quality gate; G3 no release without applicable P0. Additional HA cases expand original HA01–25; HA24 remains P2.

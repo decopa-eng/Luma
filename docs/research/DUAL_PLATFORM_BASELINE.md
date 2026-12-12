@@ -71,3 +71,6 @@ Historical scope decisions: eliminate S3/16MiB/PSRAM and primary/secondary, 2D/3
 [Luma Effect Engine / Composer / Signature / Effect Studio](LUMA_EFFECT_ENGINE_VISION.md) eşzamanlı kullanıcı onaylı alt sistem ürün yönüdür. 10–15 temsilci prototip, 100 aday katalog hedefi (zorunlu sayı değil), Composer P1, Studio P2, E01–E11 çift hedef kapıları korunur. Bu belge V5 kaynak ve fiziksel kabul sınırlarını gevşetmez.
 
 LMA [runtime](../architecture/RUNTIME_MODEL.md), [resource](../architecture/RESOURCE_MANAGEMENT.md) and [security](../architecture/SECURITY_MODEL.md) extend V5. HA/TLS peak re-budget required; no security waiver.
+
+## Decision authority and operational contracts
+[Decision authority](../architecture/DECISION_AUTHORITY.md) controls conflicting historical statements. [Operational state/HA/OTA contract](../architecture/OPERATIONAL_CONTRACTS.md) resolves command precedence, state/effect/preset semantics and recovery interlock. A20 P0; A27 mandatory owner quality qualification, not merely marketing. Reference 300/60 nominal, <0.1% miss; ≥55 degraded only, never nominal pass.

@@ -18,3 +18,6 @@ Historical research preserved; current owner scope overrides old proposals. No f
 ## LMA 2.0 — modüler mimari ve Home Assistant
 
 [Architecture index](docs/architecture/README.md) · [Constitution](docs/architecture/ARCHITECTURE_CONSTITUTION.md) · [HA integration](docs/architecture/HOME_ASSISTANT_INTEGRATION.md) · [ADR](docs/adr/0001-lma2-modular-architecture-ha-p0.md). HA P0 support, opt-in; local core independent of HA/broker. Design only; source/CI/target tests not run.
+
+## Karar ve geliştirme yönetişimi
+[Current decision authority](docs/architecture/DECISION_AUTHORITY.md) · [Operational contracts](docs/architecture/OPERATIONAL_CONTRACTS.md) · [Audit report](docs/architecture/DECISION_AUDIT_2026-12-13.md) · [Repository agent instructions](AGENTS.md). Design checks are not product qualification.

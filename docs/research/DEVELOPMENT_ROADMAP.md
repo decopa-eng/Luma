@@ -12,8 +12,8 @@ No duration promises; gates depend on evidence. User authorized research, not fl
 | G1 | design decision/implementation planning | owner dual-device scope, pinned esp32 and esp32c3 rev1.1 SDK/revision selection and actual build authorization, risk review, architecture acceptance, test constraints recorded | not started |
 | G2a | host core models / contracts | state/parse/storage/color/admission reference tests, Q15 oracle and separate actual backend tests, dependency locks and provenance | reference model only executed, implementation not started |
 | G2b | diagnostic firmware / board validation | DEV-01 raw identity and DEV-02 owner summary; re-read C3 revision/flash/board/header, both actual flash mode/heap, device-bound dual backup and separate consent, unknown GPIO no output | not started |
-| G2c | one-lane non-DMA RMT + local INMP441 + 1D UI | A01–A06, A08, A11, A12, A15, A25 on BOTH reference devices, A28/A29/A30 | not started |
-| G2d | secure lifecycle | A07, A09, A10, A13, A14, A26, A30 both, separate production provisioning | not started |
+| G2c | one-lane non-DMA RMT + local INMP441 + 1D UI | A01–A06, A08, A11, A12, A15, A20, A25 on BOTH reference devices, A28/A29/A30 | not started |
+| G2d | secure lifecycle | A07, A09, A10, A13, A14, A20, A26, A30 both, separate production provisioning | not started |
 | G3 | P0 integrated qualification | required A gates on both, 24h soak, matched WLED quality and power-loss tests, A28 parity; no public release without critical evidence | not started |
 | G4 | P1 opt-in integrations and advanced features | F18–20,F22,F24–26,F34–35,F44,F46,F51 gates both, no regression | deferred |
 | G5 | P2/P3 1D-only experiments | measured demand, resource/security/privacy/UX evidence; no compulsory additions | deferred |
@@ -24,3 +24,5 @@ F23 calibration P0 on both; F51 bounded playlist P1 common. No primary/secondary
 [Luma Effect Engine vizyonu](LUMA_EFFECT_ENGINE_VISION.md#10-uygulama-sırası-ve-açık-kararlar): G1/G2a ortak ABI ve iki target; G2b/G2c güvenli HAL, temel renk ve DSP; G3 10–15 temsilî efekt prototipi; G4 Signature/Composer/metadata; G5 bounded Effect Studio. 100 aday hedefi koşullu; E01–E11 her iki hedefte; G3 ve güvenlik kapıları değişmez. Gerçek implementasyon/build/test NOT RUN.
 
 LMA [roadmap](../architecture/DEFINITION_OF_DONE.md): G1/G2a contracts/guard/virtual; G2c-d MQTT discovery + light/preset; G3 A20/HA P0 both, G4 advanced entities, G5 native optional. All actual tests NOT RUN.
+
+G3 exit: applicable P0 A/E/HA gates including A20, A27 and A28, predeclared thresholds. G1 selects exact SDK/revision, trust provisioning design, release license/provenance and budget; G2a executable host contracts and guard. Documentation audit alone does not authorize production build, flash, eFuse, release or physical energization.
