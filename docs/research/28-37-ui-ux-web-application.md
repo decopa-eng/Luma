@@ -840,7 +840,7 @@ Güncel main dizini GitHub contents API ile listelendi. Önceki 01–07 ve INDEX
 Bu tablo ölçülmüş sonuç değil, mevcut araştırmaların tasarım farklarını uzlaştıran öneri. G0 firmware/network/security ADR imzalanmadan final ürün kapasitesi ilan edilmez. Diğer araştırmalar daha sonra değişirse bu tablonun yeniden karşılaştırılması gerekir.
 
 ## O. WLED stable web kaynak envanteri — eksik sayfaları kapatma
-GitHub contents API ile v16.0.1 wled00/data listelendi: 31 dosya, 5 alt dizin (cpal, icons-ui, pixart, pixelforge, pxmagic). Tahmin edilen settings_pins.htm adı yerine settings_pininfo.htm bulundu. Aşağıdaki dosyalar doğrudan getirildi. Bu kaynak denetimi çalışır tarayıcıda tüm dinamik ekranların çalıştığına dair test değildir.
+GitHub contents API ile v16.0.1 wled00/data listelendi: 29 dosya, 5 alt dizin (cpal, icons-ui, pixart, pixelforge, pxmagic). Tahmin edilen settings_pins.htm adı yerine settings_pininfo.htm bulundu. Aşağıdaki dosyalar doğrudan getirildi. Bu kaynak denetimi çalışır tarayıcıda tüm dinamik ekranların çalıştığına dair test değildir.
 | Dosya | Blob SHA | Kaynak gözlemi / Luma kararı |
 |---|---|---|
 | [settings_pininfo.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_pininfo.htm#L24-L25) | a8389057f55eaa5abfb7f24add5ffd468a02e750 | /json/pins; donanım inspector'ında pin sahibi, reservation, neden ve geçerli alternative göster |
