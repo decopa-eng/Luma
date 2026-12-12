@@ -372,3 +372,122 @@ Git archive first revision 5f1333ab80fa033ed20394594692850823d977fa read back by
  
 ### 16.5 Remaining work after extra round
 Main path issue resolved, but A3 full source diff and build matrix open. A4 deep competitor/licensed code and real issue histories, A5 remaining driver IRQ/DMA/cache/clock driver audit, A6 target benchmarks and host implementation comparison, A10 whole-report external verification, A11 exhaustive links/literature and independent specialist review open. Physical tests all remain pending. These are limitations not percentages, and no success declaration is made.
+
+ 
+## 17. Üçüncü arşiv revizyonu: rakip kodu, hata vakaları ve deneysel tempo denetimi
+Tarih 2026-12-12. Önceki iki commit korunuyor. Durum **INCOMPLETE**. A4 rakip kaynakları ve A6 host onset/tempo prototipi somut biçimde ilerledi; üretim kodu, fiziksel ölçüm veya bağımsız uzman onayı yok. A3/A5/A10/A11 tam kapsamlı denetim henüz tamamlanmadı.
+ 
+### 17.1 Kaynak kodu rakip matrisi (immutable ref)
+Aşağıdaki tarih ve lisanslar GitHub repository metadata ve HEAD commit yanıtından; dosya içi lisans/üçüncü taraf bağımlılık denetimi yerine geçmez. Satırlar bu oturumda dosya içeriği okunarak saptandı. WLED ve fork'lar ortak kod soyu nedeniyle bağımsız teknik doğrulama sayılmaz.
+ 
+| Proje | İncelenen SHA, commit tarihi | Repo license metadata | Yöntem ve sınır |
+|---|---|---|---|
+| MoonModules/WLED-MM | 25a6073a61098deee4ed731c726f8e5a53db84bf, 2026-10-21 | EUPL-1.2 | Ayrı AudioReactive dependency; build aynı commit'e sabit değil |
+| MoonModules/WLED-AudioReactive-Usermod | a4338f2ae26e303653c8fffbbb9af975401cefc5, 2026-10-25 | EUPL-1.2 | Mikrofon/GEQ/peak/gain profilleri ve FFT; WLED-MM derlemesinde kullanılan kesin dependency SHA ayrı doğrulanmalı |
+| atuline/WLED | ce6b9d80273575419fecf2a752162f08e28361e0, 2024-08-08 | GPL-3.0 | 10.24kHz /512, legacy I2S, ses gate/AGC; tarihsel yaklaşım |
+| LedFx/LedFx | 28ad9d514501fc5b52178565e2c84f748543ff08, 2026-11-14 | GPL-3.0 | Host audio, phase vocoder, Mel/Bark, aubio tempo/onset/pitch |
+| FastLED/FastLED | aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33, 2026-12-11 | MIT | Gömülü audio processor, beat/tempo/detector API, INMP441 örneği |
+| kosme/arduinoFFT | 44d0c4a737590703d47dbfcff579c9d8005ea765, 2026-12-11 | GPL-3.0 | HEAD tespit edildi; WLED 2.0.1 ile aynı sürüm değildir |
+ 
+**MoonModules ayrımı:** [WLED-MM platformio.ini L1216–1222](https://github.com/MoonModules/WLED-MM/blob/25a6073a61098deee4ed731c726f8e5a53db84bf/platformio.ini#L1216-L1222) blob 858fe486a9a5dce23b69435cea8d49a4b0ae34fe, aktif development bağımlılığı hareketli Git URL'si; eski SHA satırı yorum. [patch_audioreactive.py](https://github.com/MoonModules/WLED-MM/blob/25a6073a61098deee4ed731c726f8e5a53db84bf/pio-scripts/patch_audioreactive.py) blob 0f8df0deb79a4a7bff213bccdd5ad75856238d10, library.json compile exclusion patch. Risk: aynı WLED-MM commit'i farklı tarihte farklı ses kodu üretebilir. Luma SDK/dependency lock, manifest, compiler flags ve build provenance zorunlu. Ayrı usermod repo SHA bu çalışmada bağımsız snapshot, WLED-MM binary'si için kesin eşleşme değil.
+ 
+[MoonModules AudioReactive header](https://github.com/MoonModules/WLED-AudioReactive-Usermod/blob/a4338f2ae26e303653c8fffbbb9af975401cefc5/audio_reactive.h), blob c31a14e641b4f642caf0cd0fe3885d2135148ea2; .cpp yalnız 7 satır, önemli uygulama header içinde. L422–427 INMP441 ve ICS-43434 için hoparlör/voice koşuluna göre EQ çarpanları; bunlar kalibre mic transfer function değildir ve güçlü boost noise yükseltebilir. L479–502 hedefe göre 22050/18000 Hz dalları. L932 Blackman-Harris, L943–978 major peak stabilizasyonu/smoothing; L1253–1260 seçili frekans eşiği peak'in gerçek onset olmadığını geliştirici notu açıkça ayırıyor. L1713–1717 sampleMax decay ve hacim peak yaklaşımı beat değildir. L2132–2140 effect API'de ortak değişken adresleri, efekt tarafından threshold/bin atanması. Luma'da kullanıcı parametreleri typed, effect-scoped olmalı; tek global eşik tüm efektleri etkileyebilir. Kalibrasyon profilleri işe yarar hipotez, transfer response ölçümü olmadan sabit inverse EQ kabul edilmez.
+ 
+[atuline audio_reactive.h](https://github.com/atuline/WLED/blob/ce6b9d80273575419fecf2a752162f08e28361e0/wled00/audio_reactive.h) blob 489d9d8fa994bc76dd329138c1be6f711b0390f1: L23–24 volatile flag, opsiyonel input bandpass; L53–59 10240 Hz, block128, min FFT cycle45ms; L139–150 512 FFT, dört 512 float dizisi (8192 B sadece bu diziler); L230–246 gate closing delay. 50ms pencere ve 20Hz bin aralığı, Luma24k/512 için 21.33ms/46.875Hz. Daha iyi bas ayırımı ↔ daha uzun zaman geçmişi ve düşük Nyquist; klasik eski profilin yavaşlığı tek başına kötü görsel kalite kanıtı değil. Volatile C++ thread synchronization değildir. Bu snapshot tarihsel referans; aktif geliştirme iddiası yok.
+ 
+[LedFx audio.py](https://github.com/LedFx/LedFx/blob/28ad9d514501fc5b52178565e2c84f748543ff08/ledfx/effects/audio.py) blob 8b48cdc3d7a2aab3c3d1702acee8dbf78e9f7adf; L10–25 aubio/sounddevice, L183–221 cihaz kaybında geçici fallback tercihini koruma, L572 pipeline config anahtarları, L732–761 pre-emphasis/phase vocoder, L1170–1172 aubio tempo/onset/pitch, L1250/1329/1399 onset/beat güç/oscillator API, L1567–1605 melbank tüketimi. [melbank.py](https://github.com/LedFx/LedFx/blob/28ad9d514501fc5b52178565e2c84f748543ff08/ledfx/effects/melbank.py) blob 6ea2b05bccca60e8370b64afd4a95258283af973; L31–33 FFT4096, MIC_RATE30000 (analiz referansı, fiziksel cihaz capture hızıyla özdeş değil); L93–124 Mel/Bark/Slaney filtreleri, L325–338 farklı exponential filters ve filterbank. Δf=7.324Hz, nominal pencere136.53ms; phase vocoder hop ayarı ayrıdır. Masaüstü CPU/host ses doğrudan yakalama, Luma mono mikrofona birebir port edilemez. Özgün Luma yaklaşımı: 16 triangular/log bant, hızlı bağımsız onset, per-band attack/release, fallback state ve kullanıcı seçtiği mic config'i geçici hata yüzünden silmeme. Desktop kalitesini aynı işlemciye atfetme.
+ 
+**FastLED hakkında önceki rapor önemli ölçüde eksikti.** [audio_processor.h](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/audio_processor.h) blob 22883f6e10a4246ad6544f615d1fe9e206d3a8bc L27–54 beat, frequency bands, tempo, transient, silence, pitch, chord/key/mood, buildup/drop, percussion/vocal detector sınıfları; L72–79 onset/tempo/confidence event API. [beat.h](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/detector/beat.h) blob f429ccb9c793e33f2a7713a467b792b08a004904 L38,60–70 threshold, adaptive threshold, tempo. [beat.cpp.hpp](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/detector/beat.cpp.hpp) blob 1742826957135889d64b02b0b31ed14d9b65a8bb L51–54 threshold/tempo update; L104,130–138 spectral flux, confidence ve tempo implementation. [ESP32AudioInput example](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/examples/AudioInput/ESP32AudioInput.h#L26-L39) blob 057397dbd2494ed31520af186bdf217dc4e857f4 explicit CreateInmp441, right channel. API'nin varlığı doğru müzik sınıflandırması, benchmark üstünlüğü veya Luma pin uygunluğu kanıtı değil. MIT metadata nedeniyle karşılaştırılabilir aday; full transitive lisans ve heap/CPU/code size ölçümünden sonra seç. Luma baseline ESP-DSP + küçük özgün feature detector; alternatif FastLED audio-only build üzerinde aynı oracle/fixture/target benchmark, bağımlılık boyutu ve API uyumunu ölç. Ortak FFT/cache reuse, callback execution ownership ve latency test edilmeden detector zincirini üretime alma.
+ 
+### 17.2 Gerçek hata bildirimleri — kaynak ve sınırları
+GitHub issue API body/state tekrar okundu. Bunlar kullanıcı bildirimidir; deneyler bu oturumda yeniden üretilemedi. Açık issue, bütün cihazları etkileyen kanıtlanmış kök neden değildir.
+| Issue / tarih / durum | Bildirim | Luma kabul testi |
+|---|---|---|
+| [#5832](https://github.com/wled/WLED/issues/5832), 2026-09-04 open, 3 yorum | ESP32-WROOM-32 + INMP441, v16.0.1: legacy I2S sessizlikte yüksek örnek, aynı donanım modern Arduino ESP_I2S ile normal; kullanıcı karşılaştırması | V01/V06: aynı mic/clock/slot ile legacy ve modern raw signed fixtures, quiet/full-scale histogram, sample packing; modern sürücü tercihini destekler, nedeni ispatlamaz |
+| [#5904](https://github.com/wled/WLED/issues/5904), 2026-10-14 open, 4 yorum | 54 SK6812 RGBW + WROOM + INMP441, sync Send açıkken ping ve web UI gecikmesi; v16.0.1, v0.15.4 ve 17 dev, raporlanan >1s ping; tam dağılım yok | V11/V14: idle/off/send kıyas, router multicast/airtime, rate limit, bounded queue; UI p95 ve sample gap birlikte |
+| [#6001](https://github.com/wled/WLED/issues/6001), 2026-11-29 open, 2 yorum | S3 16MB OPI v16.0.1, devre dışı usermod GPIO15 sahipliğini bırakmıyor; kullanıcı kaynak teşhisi partial allocation | V09/V15: disabled mic zero pin claims, inject failure at each allocation, reverse rollback, enable/disable 1000 cycles, next LED claim success; root cause ayrı caller audit |
+| [#5391](https://github.com/wled/WLED/issues/5391), 2026-02-21 open / 2026-02-27 closed, 20 yorum | Ethernet + PDM mikrofonda ağ donması; klasik ESP32 self-build 439d4a0e98c947b1778a826c2a5cc3742a976eca | board resource registry includes APLL/clock; PDM issue INMP441 Philips I2S genellemesi değil, closed state her varyantın düzeldiği anlamına gelmez |
+ 
+### 17.3 Ürün/UX kaynakları ve tedarik çapraz kontrolü
+Pixelblaze [sensor board](https://electromage.com/docs/sensor-expansion-board/) ve [language reference](https://electromage.com/docs/language-reference/) frequencyData/energyAverage/maxFrequencyMagnitude pattern API'lerini doğrular. [Ayrı sensor board firmware](https://github.com/simap/pixelblaze_sensor_board) ve [parser library](https://github.com/simap/PixelblazeSensorBoardLibrary) ilave kaynak denetimi adayı; özel mikrodenetleyiciye ses analizi offload seçeneği gerçek örnek. Luma tek MCU önceliği; dış DSP ancak CPU bütçesi ölçümle aşılırsa. Govee [Desktop user guide](https://desktop.govee.com/user-manual/user-guide) bilgisayar sesini spectrum/rhythm/energy moduna bağlar; [device capabilities](https://developer.govee.com/reference/get-you-devices) musicMode arayüz örneği. Nanoleaf [Orchestrator](https://support.nanoleaf.me/hc/en-us/articles/36106561315604-In-the-App-Feature-Orchestrator) desktop doğrudan ses yakalama/premium, [Rhythm API](https://nanoleaf.atlassian.net/wiki/spaces/nlapid/pages/2789310530/Nanoleaf%2BLight%2BPanels%2BOpen%2BAPI%2BDocumentation) music sync. Bunlar görünür ürün işlevleri, kapalı DSP algoritması kanıtı değil. Luma local ücretsiz microphone workflow, açık sensitivity/calibration, explicit mic state ve mode presets ürün farkı hipotezi, kullanıcı A/B ile test. Twinkly, SignalRGB ve xLights özel kaynak/ürün denetimi açık.
+ 
+TDK [İngilizce ürün sayfası](https://product.tdk.com/en/search/sw_piezo/mic/mems-mic/info?part_no=INMP441) yeniden NRND olarak bulundu; [DigiKey exact ordering code INMP441ACEZ-R7](https://www.digikey.jp/en/products/detail/tdk-invensense/INMP441ACEZ-R7/2606606) obsolete/no longer manufactured. Aynı üretici sayfası farklı dilde bağımsız kanıt değildir; distributor kayıtları tedarik riskini artırır ama üretici PCN/PDN değildir. Seri üretim satın alma onayı öncesi yazılı üretici/distributor lot trace, alternatif footprint ve akustik doğrulama. Mevcut INMP441 zorunluluğu korunur.
+ 
+### 17.4 Bilimsel yayınlar: destek ve karşıt argüman
+- J.P. Bello et al., 2005, A tutorial on onset detection in music signals, [IEEE publication abstract](https://ieeexplore.ieee.org/document/1495485/). Amplitude envelope, spectral magnitudes/phases, time-frequency ve probabilistic change point yöntemlerinin karşılaştırılmasını destekler. Bu oturumda abstract okundu; makalenin tamamı/tabloları incelenmiş değildir. Basit flux MVP hipotezi; bütün müzik türleri için üstünlük ispatı yok.
+- D.P.W. Ellis, 2007, Beat Tracking by Dynamic Programming, [journal abstract](https://www.tandfonline.com/doi/abs/10.1080/09298210701653344). Global tempo estimation + beat placement tradeoff. Offline global-tempo/whole-piece yöntem causal MCU garantisi vermez; Luma onset, tempo, phase ayrı feature ve confidence; causal lag-window update. 
+- D. FitzGerald, 2010, Harmonic/Percussive Separation using Median Filtering, [DAFx archive](https://www.dafx.de/paper-archive/details/DsmIVcydPX66AuaqEmKyTQ), [institutional abstract](https://arrow.tudublin.ie/argart/9/). Time-axis median percussive events suppress, frequency-axis median harmonic ridges suppress; mono HPSS mümkündür fakat enstrüman/stem separation garantisi değildir. Centered median 17-frame at H256/24k future lookahead8×10.667=85.33ms, plus FFT and render. 257bins×17×4=17476B history only, scratch and mask extra. Causal variant no lookahead but biased onset and reduced quality, measure. MVP ret.
+- F.J. Harris, 1978, On the use of windows for harmonic analysis with the discrete Fourier transform, [IEEE publication](https://ieeexplore.ieee.org/document/1455106/). Window choice leakage/mainlobe tradeoff. Full paper review remains open. §6 formulas independently computed as discrete window definitions, not a verbatim table.
+No full-paper peer-review claim. Literature does not directly validate ESP32 target performance.
+ 
+### 17.5 Yeni yürütülen host deneyi — onset ve tempo
+**Ölçülen host referans prototipi**, üretim firmware değil. Python NumPy/SciPy ortamında deterministik RNG441, fs24000, N512, H256 (93.75Hz analysis), 16s signals, decaying 100Hz sinus pulse amplitude .4, duration50ms, decay12ms, BPM60/90/120/150/180, Gaussian noise sigma0/.003/.02. Causal log1p power positive spectral flux, preceding94 frames median+6×1.4826 MAD with floor1, RMS gate max(.008,1.8×known noise), refractory100ms rounded to hop. Note: gate here uses **known synthetic noise sigma**; real adaptive estimator not tested. No speaker/mic/room. Match one-to-one ±50ms. Time assigned frame end (not center or photodiode).
+ 
+| BPM | sigma | events / detected / matched | F1 | naive autocorrelation BPM | median delay ms |
+|---:|---:|---|---:|---:|---:|
+|60|0|15/14/14|.966|59.84|6.67|
+|60|.003|15/14/14|.966|59.84|6.67|
+|60|.02|15/14/14|.966|59.84|8.00|
+|90|0|23/22/22|.978|89.29|5.33|
+|90|.003|23/22/22|.978|89.29|5.33|
+|90|.02|23/22/22|.978|89.29|10.67|
+|120|0|30/29/29|.983|119.68|6.67|
+|120|.003|30/29/29|.983|119.68|6.67|
+|120|.02|30/29/29|.983|119.68|9.33|
+|150|0|37/36/36|.986|75.00|5.33|
+|150|.003|37/36/36|.986|75.00|5.33|
+|150|.02|37/36/36|.986|75.00|10.67|
+|180|0|45/44/44|.989|181.45|6.67|
+|180|.003|45/44/44|.989|181.45|6.67|
+|180|.02|45/44/44|.989|181.45|9.33|
+ 
+Result: all 15 runs missed first beat due 94-frame warmup; all remaining synthetic pulses matched, zero extra detected; F1 .966–.989. **Tempo failed at 150 BPM: selected 75 BPM for every noise level**. Lag rounded bounds allow 181.45 BPM despite advertised 60–180; output must enforce range (ceil lower lag/floor upper lag; boundary still needs interpolation or range tolerance). Do not hide octave errors by clamping or scoring ±2 BPM on only favorable inputs. 12/15 within ±2 BPM (including 181.45 vs 180), 3/15 failure. No confidence implementation tested, so cannot count invalid confidence fallback as passed. 
+Countermeasure design: top-k lag peaks, normalized correlation with overlap count (current unnormalized), parabolic interpolation for fractional lag, candidates at T/2,T,2T, multi-band accent evidence, explicit octave ambiguity, no beat phase output when competing peaks close. Test 3/4, syncopation, swing, alternating accents, tempo ramp, speech, ambient noise, silence, gain steps; use held-out licensed annotated recordings and F1/AMLt/CMLt (define tolerance), BPM error and confidence calibration. May reject tempo for MVP even if onset passes. RMS gating should use estimated floor and frame energy; log power should be normalized across profiles before fixed threshold. Algorithm median+MAD naive sort O(W logW) per hop, W94; on MCU bounded rolling histogram/selection or lower-rate statistics only after comparison, not assumed O(1).
+ 
+Reproduction (research-only Python):
+```python
+import numpy as np
+fs=24000; n=512; h=256; fr=fs/h
+rng=np.random.default_rng(441)
+w=np.hanning(n+1)[:-1]
+for bpm in [60,90,120,150,180]:
+ for noise in [0,.003,.02]:
+  duration=16
+  x=rng.normal(0,noise,fs*duration)
+  truth=np.arange(1,duration-.2,60/bpm)
+  for tt in truth:
+   i=round(tt*fs); t=np.arange(1200)/fs
+   x[i:i+len(t)]+=.4*np.sin(2*np.pi*100*t)*np.exp(-t/.012)
+  frames=np.lib.stride_tricks.sliding_window_view(x,n)[::h]
+  p=abs(np.fft.rfft(frames*w))**2
+  db=np.log1p(p)
+  flux=np.r_[0,np.maximum(np.diff(db,axis=0),0).sum(1)]
+  rms=np.sqrt(np.mean(frames**2,1))
+  hits=[]; last=-1000
+  for i in range(94,len(flux)):
+   hist=flux[i-94:i]; med=np.median(hist)
+   mad=np.median(abs(hist-med))
+   threshold=max(1,med+6*1.4826*mad)
+   if flux[i]>threshold and rms[i]>max(.008,noise*1.8) and i-last>=round(.1*fr):
+    hits.append(i); last=i
+  ts=(np.array(hits)*h+n)/fs; used=set(); errors=[]
+  for t in truth:
+   opts=[(abs(u-t),j,u-t) for j,u in enumerate(ts) if j not in used and abs(u-t)<=.05]
+   if opts:
+    _,j,e=min(opts); used.add(j); errors.append(e)
+  tp=len(used); f1=2*tp/(len(truth)+len(ts))
+  env=flux[-round(12*fr):]; env=env-env.mean()
+  ac=np.correlate(env,env,'full')[len(env)-1:]
+  lo=round(fr*60/180); hi=round(fr*60/60)
+  lag=lo+np.argmax(ac[lo:hi+1]); est=60*fr/lag
+  print(bpm,noise,len(truth),len(ts),tp,round(f1,3),round(est,2),round(1000*np.median(errors),2) if errors else None)
+```
+ 
+### 17.6 Son kararlar ve açık kayıtlar
+- A4: beş rakip repo kaynak incelemesi ilerledi; FastLED audio detector gerçek alternatif olarak eklenmiştir. Diğer kapalı ürünler ve tam source/dependency/benchmark kıyası açık.
+- A6: onset prototip host testi yapıldı; tempo failure doğrulandı, algoritma geliştirilmeden beat phase üretim kabulü yok. V08 iki ayrı gate: onset synthetic reference, gerçek müzik tempo confidence ve octave error.
+- A2: NRND/obsolete risk distributor exact order code ile güçlendi; PCN/PDN yok, tedarik onayı açık.
+- A10: Luma 28–37 raporundaki iki issue artık bağımsız olarak GitHub issue API ile teyit edildi; 68–77 halen dizinde görünmüyor. 
+- A11: dört bilimsel yayın tanımlandı ve abstract/metadata incelendi, tam metin ve bütün URL'ler denetlenmedi.
+- İlave kabul koşulu: audio feature protocol v1 ile native presentation jitter buffer ve WLED adapter ayrı clock domain; confidence invalid halinde UI 'BPM belirsiz' ve efekt yalnız onset/RMS üzerinden devam; tempo confidence skoru gerçek olasılık diye sunulmaz.
+- Kayıt: önceki HEAD 7ae41cc33ea38b640af4224e7d9e3d82c441ef63, blob 7d5f88d6efa453ef90a868444a5fa04080186df7 yeniden okundu; önceki içerik aynen korunarak bu bölüm eklenir. Yalnız atanmış dosya değiştirilecek. Tamamlanma statüsü INCOMPLETE; daha ileri araştırma, fiziksel test ve bağımsız uzman denetimi gerekir.
