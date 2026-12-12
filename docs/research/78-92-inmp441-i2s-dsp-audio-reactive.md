@@ -622,3 +622,209 @@ Remaining: Fitzgerald and Harris full text; annotated corpora, license and evalu
 - A10 68–77 not present in repository directory at beginning of this pass; no other reports modified. Full cross-document audit remains open.
 - A11 literature sections progressed, screenshot failure for Bello recorded; all citations not individually verified. Physical validation, supplier written PCN/PDN, independent specialist review remain external dependencies. 
 - Record prior HEAD 384ac125b47961b89b8f6a09cbf7c93d0c6f722e, blob 82da20c24ead256760d5864f49c47bc73ed01699, 76363 characters. Preserve entire prior report verbatim; append this section only. No production firmware code, no flash, no changes to INDEX.md or other researchers. State INCOMPLETE, not COMPLETE or COMPLETE WITH VALIDATION REQUIREMENTS: solvable source and algorithm gaps remain.
+
+
+## 19. Beşinci revizyon — gürültü karşı deneyleri, tempo belirsizliği, CQ maliyet modeli, xLights ve sistem çelişkileri
+Tarih: 2026-12-12. Durum **INCOMPLETE**. Önceki belge korunur; bu bölüm çelişen eski öneriler üzerinde önceliklidir. Kaynak kodu ve sayısal deneyler bu turda gerçekten incelendi/çalıştırıldı; hiçbir MCU benchmark, gerçek müzik korpusu veya fiziksel test yapılmadı. Python NumPy ve SciPy kullanıldı. Hipotezler üretim algoritması değildir.
+
+### 19.1 Tempo: yarım/çift/üçlü metrik seviyelerin ayırt edilemezliği
+Önceki §18.2 yüksek q ile yanlış 60 BPM ve mekanik ritim karşı örneği çözümü için düzenli olay aralığının kestirimini müzik tempo iddiasından ayır. Yeni aday:
+- Son 12s event timestamp, en az 7 onset, en az6 aralık; last onset age >1.25s veya yetersiz data ise invalid. Gerçek implementasyonda now ve timestamp aynı monotonic domain; gap/reset/disable epoch invalidates. 1.25s 60 BPM'de bir kaçırılan vuruşta bile expire edebilir: gecikme/güvenlik tradeoff.
+- q = medyan IOI d'ye ±%8 içinde aralık oranı; q≥.85. Kümülatif olay indeksi k = sum(max(1,round(IOI/d))). Least-squares t(k) eğimi ile period; raw BPM=60/slope. 59.5–180.5 trial tolerance içinde 60–180'e clamp; **ham değer ayrıca kaydedilmeli**, clamp doğru metrik seviye kanıtı değil.
+- Alternatif adaylar raw × {1/3,1/2,1,2,3}; aralık toleransı aynı; çıktı sadece periodic pulse estimate + plausible metrical candidates. No auto select musical BPM without independent rhythmic/accent evidence. q ≠ probability; cannot distinguish mechanical signal from music. User tap or explicit manual tempo override legitimate phase source; label manual vs estimated. 
+- İlk adayda alternatifleri strict 60–180 ile filtreleme hatası bulundu: jitter nedeniyle 90/120 BPM'nin alternatifleri bazen listeden düşüyordu. Seed556, 50 repeat per BPM, quantization+jitter, 90 BPM 20/50 ve 120 BPM 21/50 ambiguous raporlanmıştı; tolerance + ratios1/3,3 ile tüm 50/50 ambiguous. Başarıyı yalnız görünür tahmin doğruluğu olarak sayma.
+
+Gerçekten çalıştırılan event-level deney: np.random.default_rng(556), 12s, jitter sigma4ms, timestamp nearest hop1/93.75s, 50 tekrar ×7 hız =350 fixture; final aday.
+| Truth BPM | Valid | Max abs error (BPM) | Ambiguous candidates |
+|---:|---:|---:|---:|
+|60|50/50|.05|50/50|
+|67|50/50|.06|50/50|
+|90|50/50|.06|50/50|
+|120|50/50|.08|50/50|
+|150|50/50|.08|50/50|
+|179|50/50|.11|50/50|
+|180|50/50|.09|50/50|
+These are direct event timestamps (not audio detector accuracy), no hold-out real music. Boundary 60/180 error measured after disclosed clamp. Regular120 produces [60,120]; alternating missing120 produces 60,[60,120,180], same as periodic 1Hz mechanical; stale returns invalid; raw 240 BPM outside allowed range returns invalid. **Every tested in-range pulse has ambiguity by this design**, so no autonomous musical beat lock on these data. This is intentional abstention, not solved BPM classification. Rejection policy must distinguish periodicity, musicality, metrical level and phase. 
+Research reproduction:
+```python
+import numpy as np
+fr=24000/256
+def pulse2(ts,now):
+    ts=np.asarray(ts,float)
+    if len(ts)<7 or now-ts[-1]>1.25: return None,[],0
+    ts=ts[ts>=now-12]; dt=np.diff(ts)
+    if len(dt)<6: return None,[],0
+    d=np.median(dt); q=np.mean(abs(dt-d)<=.08*d)
+    if q<.85: return None,[],q
+    k=np.r_[0,np.cumsum(np.maximum(1,np.rint(dt/d)))]
+    raw=60/np.polyfit(k,ts,1)[0]
+    if not 59.5<=raw<=180.5: return None,[],q
+    c=sorted(set(round(float(np.clip(raw*m,60,180)),2)
+                 for m in [1/3,.5,1,2,3] if 59.5<=raw*m<=180.5))
+    return round(float(np.clip(raw,60,180)),2),c,q
+rng=np.random.default_rng(556)
+for bpm in [60,67,90,120,150,179,180]:
+    errors=[]; amb=0
+    for i in range(50):
+        ts=np.arange(0,12,60/bpm)
+        ts=np.round((ts+rng.normal(0,.004,len(ts)))*fr)/fr
+        p,c,q=pulse2(ts,ts[-1])
+        errors.append(np.nan if p is None else abs(p-bpm)); amb+=len(c)>1
+    print(bpm,np.isfinite(errors).sum(),np.nanmax(errors),amb)
+```
+Host helper lacks malicious/nonfinite timestamp and duplicate checking; internal fixed event buffer, increasing finite sequence, safe integer time required before embedded use. Regression O(K) sums after medians, no polynomial solver needed on MCU; actual cycles not measured. Real data must use annotated beat references and evaluate strict metrical accuracy vs alternate levels, confidence precision/coverage, onset F1, latency, expiry and phase slip. Do not tune on held-out split or treat user tap as detected beat.
+
+### 19.2 Noise gate: two competing guards, 320 waveform fixtures
+24k, FFT512, H256, Hann periodic, log1p magnitude squared flux, preceding94 frames median/MAD, RMS P20 as in §18.3. 12s each. Seeds1000–1019 (140 fixtures, 7 scenarios), seeds2000–2019 (180 fixtures, 9 scenarios including sustained music bed and long cymbal proxy). Baseline and one candidate compared on each: 640 detector evaluations; same base waveform within pair. Separate candidate design/second seed set but synthetic same generator, not independent music corpus. Reference pulses t=2..9.5s step .5s (16 per clip), one-to-one ±50ms. White step and colored step not musical onsets (all detections counted false, desired ≤1 optional visual accent); tone amplitude step actual sound onset but not musical beat. Colored noise = AR(1) filter [1]/[1,-.85], normalized std, **not pink noise**. No known noise sigma fed to estimator.
+Candidate G1: on accepted onset if flatness >.25 over bins2..213 and recent five-frame median RMS >max(.006,1.5*floor), hold .65s. 
+| 20 clips/category | Baseline detections / matched (pulse cases) | G1 detections / matched | Finding |
+|---|---:|---:|---|
+|White noise step|120 / 0|40 / 0|still 2/clip|
+|Colored noise step|120 / 0|113 / 0|fails, max6|
+|Stationary noise|0|0|both|
+|Hum amplitude step|20|20|1/clip|
+|Bass pulses|320 /320|320 /320|both|
+|Broadband pulses|320 /320|320 /320|both|
+|Mixed pulses|320 /320|320 /320|both|
+G1 rejected: spectral flatness alone misses colored noise; no fixture among either step type passed ≤1 onset criterion.
+
+Candidate G2: after accepted onset hold until 3 consecutive frames RMS < max(.008,1.5*floor_at_first_onset) or max1.1s since first event; no flatness. New seeds, added continuous tone and cymbal tails. 
+| 20 clips/category | Baseline TP / FP | G2 TP / FP | Decision evidence |
+|---|---:|---:|---|
+|White step|0/120|0/20|20/20 ≤1|
+|Colored step|0/120|0/20|20/20 ≤1|
+|Stationary noise|0/0|0/0|no event in 240s|
+|Hum step|0/20|0/20|one amplitude accent each|
+|Bass pulses|320/0|320/0|recall 100% on fixtures|
+|Broadband short pulses|320/0|320/0|recall 100%|
+|Mixed short pulses|320/0|320/0|recall 100%|
+|Music bed (440Hz continuous with pulses)|320/0|280/0|recall 87.5%; 40 valid lost|
+|Long cymbal proxy|283/100|247/0|baseline recall88.44%, precision73.89%, F1≈80.51%; G2 recall77.19%, precision100%, F1≈87.13%; 36 further true lost|
+G2 reduces false events, but violates ≥95% intended recall in difficult scenes and deliberately inhibits valid consecutive musical transients. First valid event on long cymbal may have a sound tail overlapping next beat; absolute RMS cannot distinguish. **Reject G2 as universal detector**; optional Calm aesthetic accent governor (only render event rate, retain raw analysis and onset events), user can choose Dynamic; do not suppress source events used for tempo. This separates analysis accuracy from perceived visual smoothness. Next candidate: per-band novelty vs sustained normalized RMS, transient spectral change rather than global hold; multi-band independent refractory and bounded render governor; test real acoustic/fan/motor vs music start, step vs ramp, gain changes, clipped samples; retain measured failures. No claim of statistically guaranteed stationary false rate from 240s; zero observed can still be nonzero population rate.
+
+Reproduction (research only; actual code used vectorized preceding-window statistics; functions below identical logic):
+```python
+import numpy as np
+from scipy.signal import lfilter
+fs=24000;n=512;h=256;fr=fs/h;w=np.hanning(n+1)[:-1]
+def detect(x,mode):
+    a=np.lib.stride_tricks.sliding_window_view(x,n)[::h]
+    p=abs(np.fft.rfft(a*w))**2
+    flux=np.r_[0,np.maximum(np.diff(np.log1p(p),axis=0),0).sum(1)]
+    rms=np.sqrt(np.mean(a*a,axis=1))
+    b=p[:,2:214]+1e-12
+    flat=np.exp(np.mean(np.log(b),axis=1))/np.mean(b,axis=1)
+    hist=np.lib.stride_tricks.sliding_window_view(flux,94)[:-1]
+    m=np.median(hist,axis=1)
+    mad=np.median(abs(hist-m[:,None]),axis=1)
+    floor=np.quantile(np.lib.stride_tricks.sliding_window_view(rms,94)[:-1],.2,axis=1)
+    candidates=(flux[94:]>np.maximum(1,m+6*1.4826*mad)) & (rms[94:]>np.maximum(.008,1.8*floor))
+    hits=[]; last=-1000; until=-1; held=False; ref=0; low=0
+    for i in range(94,len(flux)):
+        if mode==2 and held:
+            low=low+1 if rms[i]<max(.008,1.5*ref) else 0
+            if low>=3 or i-last>=round(1.1*fr): held=False
+        if not candidates[i-94] or i-last<round(.1*fr) or i<until or held: continue
+        hits.append(i);last=i
+        if mode==1 and flat[i]>.25 and np.median(rms[i-4:i+1])>max(.006,1.5*floor[i-94]):
+            until=i+round(.65*fr)
+        if mode==2: held=True; ref=floor[i-94]; low=0
+    return (np.asarray(hits)*h+n)/fs
+def match(ts,truth):
+    used=set()
+    for a in truth:
+        opts=[(abs(b-a),j) for j,b in enumerate(ts) if j not in used and abs(a-b)<=.05]
+        if opts: used.add(min(opts)[1])
+    return len(used),len(ts)-len(used),len(ts)
+t=np.arange(fs*12)/fs;truth=np.arange(2,10,.5)
+for mode,seed0 in [(1,1000),(2,2000)]:
+    results={}
+    for seed in range(seed0,seed0+20):
+        rng=np.random.default_rng(seed);white=rng.normal(size=len(t))
+        colored=lfilter([1],[1,-.85],white);colored/=colored.std()
+        cases={'white_step':(.003+.027*(t>=6))*white,
+               'colored_step':(.003+.027*(t>=6))*colored,
+               'steady_noise':.03*white,
+               'hum_step':.003*white+(.005+.05*(t>=6))*np.sin(2*np.pi*100*t),
+               'bass_pulses':.003*white.copy(),'broadband_pulses':.003*white.copy(),
+               'mixed_music':.003*white.copy()}
+        if mode==2:
+            cases['music_bed']=.003*white+.025*np.sin(2*np.pi*440*t)*(t>=2)
+            cases['long_cymbal']=.003*white.copy()
+        for tm in truth:
+            i=round(tm*fs);u=np.arange(1200)/fs
+            a=.3*np.sin(2*np.pi*100*u)*np.exp(-u/.012)
+            b=.15*rng.normal(size=len(u))*np.exp(-u/.02)
+            for key,y in [('bass_pulses',a),('broadband_pulses',b),('mixed_music',a+b)]:
+                cases[key][i:i+len(u)]+=y
+            if mode==2:
+                cases['music_bed'][i:i+len(u)]+=a+b
+                u=np.arange(12000)/fs
+                cases['long_cymbal'][i:i+len(u)]+=.15*rng.normal(size=len(u))*np.exp(-u/.18)
+        for key,x in cases.items():
+            ref=truth if key in ['bass_pulses','broadband_pulses','mixed_music','music_bed','long_cymbal'] else []
+            for v in [0,mode]:
+                results.setdefault((key,v),[]).append(match(detect(x,v),ref))
+    for key in cases:
+        a,b=[np.array(results[key,v]) for v in [0,mode]]
+        print(key,a.sum(0),b.sum(0),sum(a[:,2]<=1),sum(b[:,2]<=1))
+```
+Existing absolute flux floor1 is still profile-dependent. Future normalized feature thresholds and fixed-capacity quantile histogram must be tested for profile changes, not claimed calibrated by this result.
+
+### 19.3 FastLED CQ actual source and costs
+Immutable aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33. Prior §18 cache model extended:
+- [fft.h L31–40,124–148](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/fft/fft.h#L124-L148) blob 5befa6a7c2df5b42f45679705a10f70288d8a138: default Fmax=14080, Fs=44100, N512. Luma Fs24k Nyquist12000 and mic digital passband10152. Beat class requests default max14080 with fmin30, CQ_NAIVE explicitly; inspected args and context constructor pass fmax directly; no clamping at those call sites. **Risk**: above Nyquist kernels unless caller/profile constrains. Need full path/target test, not universal FastLED defect claim. For 16 log centers 30–14080, N_window=floor(512*30/f): actual Python result [512,339,225,149,99,65,43,29,19,12,8,5,3,2,1,1]. Two highest kernels single-sample, physically poor frequency selectivity. Mic30Hz limited by physical response. No 16 independently resolved musical bands from this config.
+- [fft.cpp.hpp L203–258](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/fft/fft.cpp.hpp#L203-L258) blob 4fbdfe5f89a3f91b04e6e6f6dee9e6b830808bb4: **second cache layer** global LRU default10 Impl, mutex around lookup/construction, run outside lock. Separate per-AudioContext max4 results. Cache miss builds kernels under mutex, potential config latency spike; shared_ptr extends lifetime; maximum entries not total bytes/lifetime guarantee. Comment ~850ms 128 CQ init lacks verified benchmark setup, not Luma result. L269–298 AUTO <=32 LOG_REBIN else conditioning chooses CQ_NAIVE/CQ_OCTAVE; Beat explicit override. 
+- [fft_impl.cpp.hpp L62–95,288–337](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/fft/fft_impl.cpp.hpp#L288-L337) blob e6870ddbd6961c11f56916be0bb5d8e81b983907: real FFT setup, zeroed cq config -> HAMMING enum0, N-sized complex output scratch, N/2+1 re/im/magnitude arrays, stack band CQ accumulator, sparse apply. FL_FFT_MIN_VAL5000 comment Q15 scaling at L45–46; float mode scaling/precision flags must be audited; do not assume 5000 valid float threshold.
+- [cq_kernel.h L1–59](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/third_party/cq_kernel/cq_kernel.h#L1-L59) blob 71fdeb827004ace4bd55c9d0dab6be956397d7a9: **Apache-2.0 third-party header** despite FastLED repository MIT metadata. [cq_kernel.cpp.hpp L31–54,67–140,155–168](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/third_party/cq_kernel/cq_kernel.cpp.hpp#L67-L140) blob a50e463a09747240863ba81986fd9e0bf2201092: center exponential spacing, Hamming centered temporal window scaled inverse f; allocate per-band sparse complex coefficients thresholded magnitude, generate FFT per band, malloc/calloc temp arrays, frees. apply complex multiply-accumulate per nonzero. Analyze allocation failure behavior and precision overflow separately; no reported vulnerability asserted.
+- Cost model for 32-bit pointer/int and Q15 scalar2 bytes: sparse_arr header 8B/band and elem int index4 + complex 4 =8B (confirm sizeof alignment), S=sum retained nnz; kernel heap 8B*bands+8S, excludes allocator and context. Each real FFT supplies at most N/2+1 nonzero bins if unused temp tail remains zero; conservative source scan loops N so explicit structural bound S≤BN; for B16,N512 => S≤8192, kernel bound65664B; tighter conditional bound S≤4112 =>33024B if only first257 populated. Real S depends threshold/frequencies/precision. Float32 or Q31 complex8 and elem12B, same scan bound98432B. Runtime O(NlogN+S+B); startup O(B*NlogN+B*N); no measured cycles. Q15 CQ_NAIVE basic scratch payload: N×4 complex output=2048, 2×257×2 re/im=1028, mag257×2=514, band accumulator16×4=64, subtotal3654 B excluding linear LUT, input, bins, context, FFT plan, stack alignment and cache. Peak generation temp complex2048 + time buffer1024 + frequency64=3136 B plus FFT plan and already allocated kernels. Not additive to current Luma35KiB budget without deduplication. Global10 cached profiles potentially large; admission check actual allocation and cap byte budget not only count. 
+- [fft_impl.cpp.hpp L582–669,692–765](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/fft/fft_impl.cpp.hpp#L692-L765) CQ_OCTAVE groups bins, decimates current work buffer and zero-pads to N, FFT per occupied octave plus full-rate baseline and additional floor path after excerpt. Does not automatically create longer physical observation; zeros do not improve real resolution. For fmin30/fmax10000 floor log2 ratio=8, up to8 octave transforms before extra floor; actual occupied octave count and code path measured separately. 
+- [L1149–1166](https://github.com/FastLED/FastLED/blob/aa58b0e62b7b8a6ae484c2b72ac3c8f4c3b1eb33/src/fl/audio/fft/fft_impl.cpp.hpp#L1149-L1166) halfband coefficients [-1,0,9,16,9,0,-1]/32. Python scipy.freqz actual normalized-frequency response: f/Fs .1 -0.225dB, .2 -2.801, .25 -6.021, .3 -11.194, .35 -19.178, .4 -31.830, .45 -55.054, .5 ideal zero. Comment '-45dB per stage/ -135dB 3 stages' cannot be uniform alias rejection guarantee; alias folding frequencies differ between stages, stopband definition matters. Need swept folded tones, short-frame boundary conditions, Q15 scaling, in-place decimation saturation, cache concurrency; no target test. Source note: run outside global cache mutex while context contains reusable buffers: ensure sole owner or analyze thread-local/member scratch and concurrent same args before multi-task use. 
+Decision: central ESP-DSP STFT + low-band IIR remains baseline. FastLED separate benchmark target, no code reuse now. Exact NNZ distribution, target sizeof/cycles and 10-profile admission still pending. To avoid misleading estimates, report theoretical bound not actual expected typical allocation.
+
+### 19.4 xLights source audit — successful new directory discovery
+[xLights commit 7ea480b4351f5a3ebaea3f7efbcba62bf2be0c49](https://github.com/xLightsSequencer/xLights/tree/7ea480b4351f5a3ebaea3f7efbcba62bf2be0c49) tree complete (not truncated); new paths src-core/effects and src-core/media. 
+- [VUMeterEffect.cpp](https://github.com/xLightsSequencer/xLights/blob/7ea480b4351f5a3ebaea3f7efbcba62bf2be0c49/src-core/effects/VUMeterEffect.cpp) blob 6ddc503cecb6968e0e875f10455f9c7ce6331868, 3655 lines. L44–85 timing modes spike/sweep/pulse/color/bar/chase; L208–218 validates required named timing track; L331–370 level and note-level pulse/jump/bar plus spectrogram modes. Distinguish timing track authored/imported events from autonomous live microphone onset. Luma P2 typed cue importer with bounded timeline, local/remote mode explicit. No external note analysis mandated for MVP.
+- [AudioManager.cpp L315–356](https://github.com/xLightsSequencer/xLights/blob/7ea480b4351f5a3ebaea3f7efbcba62bf2be0c49/src-core/media/AudioManager.cpp#L315-L356) blob b571fe5008e5d1af2dd79c6de624eca3a4945d1d, total2126 lines. Kiss real FFT plan allocated/free per call, n/2+1 output allocated, 127 MIDI-note buckets from f(j)=440*2^((j-69)/12), max magnitude within inclusive start/end bin, log10 max floor0. Nearby note bins overlap and multiple notes can map to same FFT bin; not a proof of polyphonic recognition. Possible allocation-failure path: out buffer allocated but cfg allocation fails, subsequent magnitude loop still operates on out. Needs caller/injection audit, not confirmed crash/exploit. Luma never process invalid result, preallocate plan, finite checks. 
+- [L697–736](https://github.com/xLightsSequencer/xLights/blob/7ea480b4351f5a3ebaea3f7efbcba62bf2be0c49/src-core/media/AudioManager.cpp#L697-L736): frame data shared mutex, PrepareFrameData, 5ms sleeps until prepared, optional polyphonic transcription, time→frame index. Host sequencing preprocesses entire media; wait/precompute viable offline, unsuitable for live deadline and bounded MCU RAM. API idea (time-indexed feature cache, typed cue validation) useful; do not transplant blocking frame loader or per-call allocation.
+This closes initial xLights source accessibility gap, not entire 3655-line effect audit, codec/license/real device comparison. xLights actual audio source provenance and build-specific dependencies remain outside MVP.
+
+### 19.5 Primary literature and independent window calculation
+[Harris 1978 full PDF](https://www.site2241.net/sdr/Use-of-Windows-for-Harmonic-Analysis-Harris-1978.pdf) Table I page55 screenshot visually reviewed, ENBW, overlap and scalloping sections read. [DOI](https://doi.org/10.1109/PROC.1978.10837). Distinguish frequency bin step vs window main lobe, coherent tone amplitude loss and noise power bandwidth. Independent executed scipy.signal.windows.get_window(fftbins=True), N512. 
+| Window | Coherent gain | ENBW bins | Half-bin scallop dB (signed) | 50% shift normalized inner product |
+|---|---:|---:|---:|---:|
+|Rectangle|1|1|-3.922|.5|
+|Hann|.5|1.5|-1.424|.16667|
+|Hamming|.54|1.36283|-1.751|.23377|
+|Blackman|.42|1.72676|-1.099|.08963|
+|Blackman-Harris (4-term SciPy)|.35875|2.00435|-.826|.03760|
+|Flat-top (SciPy)|.21558|3.77025|-.010|-.01526|
+Harris Table I rounded values close, e.g. Hann -1.42dB, ENBW1.50; Hamming table -1.78 vs computed -1.751, do not silently treat distinct coefficients/conventions as identical. 24k/512 Hann ENBW70.3125Hz; 4-term BH≈93.95Hz; flat-top≈176.73Hz. Bin spacing46.875Hz unchanged. For narrowband amplitude calibration flat-top helpful; for musical spectrum resolution and CPU baseline Hann. Overlap correlation of window weights not independence guarantee for nonstationary music. Code:
+```python
+import numpy as np
+from scipy.signal import windows
+for name in ['boxcar','hann','hamming','blackman','blackmanharris','flattop']:
+    a=windows.get_window(name,512,fftbins=True)
+    print(name,a.mean(),512*np.sum(a*a)/a.sum()**2,
+          20*np.log10(abs(np.sum(a*np.exp(1j*np.pi*np.arange(512)/512)))/a.sum()),
+          np.dot(a[:256],a[256:])/np.dot(a,a))
+```
+[FitzGerald 2010 full PDF](https://www.audiolabs-erlangen.de/resources/aps-w23/papers/2010_FitzGerald_HarmonicPercussiveSep_DAFx.pdf) sections2–4 parsed directly; screenshot pages2/3 tool returned inaccessible, no visual figure verification claimed. Author's examples use Fs44.1k,N4096,H1024, median17, soft mask p2; centered time median lookahead 8×1024/44100≈185.76ms; frequency/time medians generate relative masks, not instrument identity. Their comparison/informal listening tests are not ESP32 real-time results; guitar/piano attacks and changing pitches can enter percussion component. Our §17's85.33ms applies solely 24k/H256 hypothetical17 centered; 17 frames across different hops not equivalent temporal support. MVP HPSS remains deferred; feature-only causal approximation can avoid iFFT but must be assessed against simple spectral flux and short IIR. Remaining full visual verification and annotated music dataset metrics still open. No quoted paper passages required.
+
+### 19.6 Luma cross-document concrete contradictions (pinned repo snapshot)
+Re-read six relevant project reports at f4ad09b283af3e31fb978a3bd723195dbf454125, targeted matching sections; full line-by-line external audit of all docs not performed. Existing INDEX and other files read-only. 
+| Conflict | Evidence in reports | Resolution proposal in THIS file only |
+|---|---|---|
+| **GPIO profiles conflict** | 48–57 L252–266: classic LED18/19/23/27, button32, encoder33/25, mic14/26/35. S3 LED4/5/6/7, mic15/16/17. §3 earlier classic SCK26 WS25 SD32 collides encoder/button; S3 SCK4 WS5 SD6 collides LED outputs. | **Supersede §3 example pin table for integration**: use hardware-report board candidate classic BCLK14 WS26 SD35 (input-only no internal pull; external SD pull-down required if module absent); S3 BCLK15 WS16 SD17. Not final pinout; actual board revision/strap/USB/flash/PSRAM/enable constraints test. Pin registry validates entire config and acquires transactionally, no partial ownership on failure. Audio-disabled release; no new claims without consent. |
+| Audio priority P2 vs core requirement | 18–27 L15–17 puts I2S audio P2; 06 prior P2; original user audio core. | P0 architectural capture/feature/privacy/fault contract, basic spectrum/RMS/onset MVP. Advanced tempo/sync/DAG effects later; not change others' roadmap without explicit project decision. |
+| Internal heap threshold | 08–17 L224/238 ≥32KiB, 28–37 L129 same; 28–37 L822 already reconciles with 58–67 L122 G08 ≥40KiB and largest≥24KiB. | 32KiB early warning, **40KiB production worst-case reserve**, largest max(24KiB, next DMA allocation×1.25) by correct capability; thresholds still design estimates. Audio incremental ~35KiB needs shared SDK/task/DMA dedup and runtime admission, no fallback dropping safety reserve. |
+| Latency/performance goals | 18–27 L276 DSP p99≤3ms, 300px median≤60/p95≤100ms; audio §9 stricter p99≤2ms and p95≤50ms. | Shared initial acceptance ceiling p95≤100ms (existing effects report), stretch p95≤50ms, DSP ceiling3ms/stretch2ms; release profile owner agrees after HIL. Neither proven measured or WCET. |
+| Network jitter buffer | 38–47 L75–78 50ms group scene default 20–100 adaptive vs audio proposal20–40ms. | Distinct protocol clock domains; unify monotonic leaderEpoch/seq/expiry/uncertainty. Latency mode local immediate vs group synchronized, no universal buffer; use measured jitter+render lead, explicit audio timestamp and presentation delay, drop old event. |
+| Safety/visual governor | 58–67 L543 hardware safety veto; effects §27 default no strobe, power limit. | Audio onset rate governor after features; clamp final output, hardware fault/mute veto outrank audio sync/scene/timeline; expired old audio never re-enables output. |
+| UI preview bandwidth | 28–37 L138 preview max2, 128 RGB samples/10Hz; audio §11 proposed 4 clients as cost example. | Separate audio feature subscriber cap initial2, shared per-device telemetry budget, combined preview+audio load tested; 4 clients stress only, not guaranteed support. |
+This is a set of audio integration proposals, not unilateral modifications to shared documents. Hardware pin conflict is highest priority because concrete incompatible mapping. Register validation V01/V09 and hardware owner signoff before firmware. 68–77 report not present in beginning snapshot; other docs preserved. Complete system verification still open.
+
+### 19.7 Completion gate and audit log
+New defects found: G1 misses colored noise, G2 loses sustained music transients, IOI metrical ambiguity and boundary candidate filtering, FastLED default fmax exceeds candidate Nyquist and high CQ bands degenerate, potential per-context/global cache memory duplication and shared-state race to verify, xLights host allocation-failure path hypothesis, GPIO pin collisions, latency/heap target inconsistencies. Corrected proposals or marked pending with exact tests; no claim of confirmed upstream vulnerabilities. 
+A4: xLights source now accessed, FastLED CQ model and third-party Apache2 license established; exact target build/NNZ and third-party dependency review remain. A6: new Python host experiments performed; do not promote tempo or universal noise gate to production; need normalized feature detector, independently licensed annotated music corpus, real-time MCU benchmark. A10: concrete conflicting GPIO/targets identified, proposed reconciliation; all report lines/external citations not exhaustively audited. A11: Harris Table I and Fitzgerald text examined, latter screenshot access failed; link-by-link validation remains. A1/A2 physical pin/clock and supplier signoff; A3/A5 whole source diff and SDK corner cases; A7/A8/A9 physical tests, safety, native sync protocol and threat model. 
+Prior HEAD f4ad09b283af3e31fb978a3bd723195dbf454125, blob f5e4a2a2f96c4e8a3bc489900945fd5087bfed52. Prior 92493 characters preserved verbatim, append-only. GitHub readback, diff and HEAD verification outside this document; no other file modification. **INCOMPLETE**, remaining actionable research gaps, not just physical validation. 
