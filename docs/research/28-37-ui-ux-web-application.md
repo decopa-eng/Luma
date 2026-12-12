@@ -798,3 +798,136 @@ Pozitif sinyal: AP/offline preset çalışma modeli değerli; yalnız negatif ka
 ## M. Kapanışta izlenebilirlik ve test ayrımı
 S01–S32 ekran şartnamesi; E01–E50 hata matrisi; I001–I200 aday kaydı; UX01–UX20 ölçülebilir kabul hedefleri. 2. tur kontrast 12 token çifti aritmetik hesap, 11 normal metin AA oranı üstünde ve bir olumsuz örnek reddedildi. P0 ekranları için release öncesi her interaktif bileşenin default/hover/pressed/focus/pending/error/disabled/offline karşılığı tasarım dosyası ve AT testinde doğrulanır.
 Önceki Kapanış/J'deki "kalan dört rakibin kaynaklarını kontrol et" ve üç upstream sayfa eksikleri K'da giderildi; Pin Info dinamik kaynak, native app, gerçek DOM ve rakip cihaz testleri açık. npm erişim hatası çözülemedi; framework seçimi açık. Kullanıcıdan şu anda tercih/karar talep edilmiyor. Ancak üretim ölçümü için registry erişimi veya bağımlılıkları önceden yüklenmiş çalışma ortamı; HIL için kesin ESP32 kart modeli/flash/PSRAM, WS2812B revizyonu, güç altyapısı ve çalışan firmware; gerçek UX testi için katılımcı/cihaz gerekir. Bağımsız analist incelemesi yapılmadı. Bu rapor araştırma ve tasarım şartnamesi seviyesindedir; tüm araştırmanın hatasız/eksiksiz veya release-ready olduğunu iddia etmez.
+
+
+---
+
+# Dördüncü tur — Araştırmalar arası uyum, kaynak kapsamı ve çalıştırılmış kontroller
+Tarih: 2026-12-12. Bu bölüm önceki önerilerdeki uyuşmazlıklara açıklık getirir. Çelişki durumunda aşağıdaki daha güvenli ortak başlangıç gereksinimi esas alınır; diğer araştırma dosyaları değiştirilmez. Nihai ürün ADR'leri henüz onaylı değildir.
+
+## N. Diğer Luma araştırmalarıyla çapraz inceleme
+Güncel main dizini GitHub contents API ile listelendi. Önceki 01–07 ve INDEX yanında dört yeni araştırma bulundu; tamamı getirildi, ilgili bölümleri ve kabul tabloları yeniden okundu. 48–57 hardware araştırması bu liste anında mevcut değildi; 05 hardware ve 58–67 reliability referans alınmıştır. Aşağıdaki blob SHA'lar okunan içerikleri tanımlar, commit değildir.
+
+| Belge | Blob SHA | İlgili bölümler | Uyum veya düzeltme |
+|---|---|---|---|
+| [08–17 firmware](08-17-firmware-architecture-performance.md) | f9ebbe41ea578f4ebb858146cf77865a7722a91e | 151–159, 168–176, 228–256 | Tek state owner, ayrı accepted/applied/TX anlamı, 85% OTA slot, 72h firmware release soak |
+| [18–27 effects](18-27-effects-color-rendering.md) | d0ee3e1b363623b82eec4f758950238269f62829 | 53–83, 186–241, 279–298, 445–458, 530–542 | sRGB browser giriş/çıktı, linear render, profile LUT, typed metadata, bounded preview |
+| [38–47 network](38-47-network-automation-integrations.md) | 2d1e818f8c44500ad5d5ecf017d476613d958282 | 45–72, 109–110, 141–158, 211–236 | epoch+revision, configRevision, stream lease, 4 WS/2 preview, auth ve reconnect |
+| [58–67 security](58-67-security-reliability-quality.md) | d894ca08a733e9cf6cfd0d99661bbbc0d7a578c8 | 38–83, 95, 105–138, 142–165 | production trusted TLS, signed OTA, physical provisioning, stronger quality gates |
+
+### N.1 Farkların çözümü ve öncelik
+| ID | Önceki UI önerisi / diğer belge | Ortak gereksinim (öneri) | Test |
+|---|---|---|---|
+| C01 | UX12 ACK p95 200 ms; network N02/security G07 100 ms | UX12: normal tanımlı LAN'da browser input visual feedback p95 ≤100ms, roundtrip applied ACK p95 ≤100ms ve p99 ≤250ms; 300 RGB/60fps clean N02 ingress→applied p95≤30ms/p99≤75ms; fiziksel latch ayrı | correlation requestId, clock domain |
+| C02 | min heap 32 KiB UI/firmware vs security G08 40 KiB | Üretim profilinde worst-case TLS+render+storage min internal ≥40 KiB, largest ≥24 KiB ve en büyük gelecek DMA allocation+25% margin hangisi daha sıkıysa; development 32 KiB erken alarm, geçiş değil | heap_caps, internal DMA ayrı |
+| C03 | UI 24 KiB ek heap TLS hariç | delta yalnız UI asset/control path, aynı bağlantı/render referansı; TLS handshake, preview socket, config OTA ayrı ölç; toplam G08 geçmeden release yok | paired profiling |
+| C04 | UI reconnect ≤3s, firmware ≤10s, network ≤30s, security ≤15s | UI WS reconnect p95≤3s sadece LAN/IP/socket hazır olduktan sonra; AP restored → IP + control usable p95≤10s clean hedefi; G12 15s release üst gate; N06 degraded fault profile ≤30s ve ölçüm raporu. Aynı denominator değil | timestamp AP ready, DHCP, WS snapshot |
+| C05 | UI 24h soak, firmware 72h, security 168h RC | 24h smoke; 72h nightly/engineering; release candidate 168h ≥3 kart/profil G06. Unresolved reset/leak yok, post-warmup drift ≤2% | soak CI/HIL |
+| C06 | UI 100 persistence fault/power-cut, security G04 500 | 100 UI smoke; en az 500 gerçek random persistence kesintisi/profil release; OTA 100/profil G03 ayrı | persistence old/new generation |
+| C07 | 15% OTA slot headroom | firmware signed image ≤85% slot, assets dahil; recovery statik embedded. Ayrı asset partition yalnız versioned transactional rollback ispatlanınca | size map + actual partition |
+| C08 | P1 HTTPS / LAN plain HTTP P0 | Güvenli ürün profilinde yönetim plaintext yasak, TLS güveni kurulmadan Wi-Fi/admin parolası aktarılmaz. P0 güvenli provisioning kapısı; legacy development/izole LAN ayrı açık risk profili, default üretim değil. PWA ayrı opsiyon | threat model G01/N15 |
+| C09 | 60s network trial, 5–10min provisioning | 60s ilk test hedefi, confirmation/rollback ≤120s; pairing fiziksel 5dk öneri, AP session ≤10dk açık süre ve activity policy. Farklı timer'lar isimli; en kısa güvenli policy | wrong credentials/failure |
+| C10 | 2 control client / 4 üst sınır | 4 WS toplam başlangıç hipotezi, 2 preview subscribers bu limit içinde, TLS sınırlı SKU 1–2; capability'de gerçek kapasite | N09/G08 |
+| C11 | master brightness ve preview renk gösterimi | RGB8 wire colorSpace açık; UI hex sRGB, internal linear, LED kodu measured optical inverse LUT. Browser gerçek dijital RGB frame fiziksel algı eşdeğeri değil; capture stage/profile revision etiketli | golden frame, calibrated hardware |
+| C12 | grafik 10–20 Hz preview | 128 RGB @10Hz default; 32 @5Hz degrade; 20Hz yalnız ölçümle opt-in. 1 latest frame/client, kontrol önceliği | UX15/N09 |
+| C13 | UI P1 timer/boot scene; network P0 local presets/timers | named startup scene ve basit yerel timer temel P0 işlevi (time validity gate); ileri DST/kural editörü P1. Sahne silme ve schedule ref güvenli. Ürün geliştirme sırası ADR'de kesinleşir | N18/UX07 |
+| C14 | timeline event count/süre/byte limit | 128 keyframe/8 track/16 KiB/30 dk yalnız POC üst sınırı; command body başlangıç 4096 B olduğundan timeline ayrı bounded import/compile transaction veya daha küçük belge; genel command limit aşılmaz | 413/capability |
+| C15 | OFF/Stop ve stream | OFF her kaynakta öncelikli; eski stream generation geçersiz, TTL önerisi 2s (max10s), OFF sonrası delayed frame relight etmez. Fiziksel elektrik kesme ayrı donanım interlock | N10/G13 |
+| C16 | state revision sayı örnekleri | v1 decimal string uint64 temsil, JS Number'a dönüşüm yok, canonical parse + BigInt veya eşdeğer comparison; epoch rotate, configRevision ayrı, stream frames revision artırmaz | P01–P06 aşağıda |
+| C17 | UI retry/no replay | idempotency key principal+epoch+requestId, aynı ID farklı payload 409; bounded cache 64/60s başlangıç; ambiguous ACK snapshot ile uzlaştır; eski destructive command replay yok | N08 |
+| C18 | UX17 save success | accepted ≠ applied ≠ durable commit ≠ TX complete ≠ optik doğrulama; UI her işlemi kendi aşamasına göre gösterir | crash/ACK fault |
+
+Bu tablo ölçülmüş sonuç değil, mevcut araştırmaların tasarım farklarını uzlaştıran öneri. G0 firmware/network/security ADR imzalanmadan final ürün kapasitesi ilan edilmez. Diğer araştırmalar daha sonra değişirse bu tablonun yeniden karşılaştırılması gerekir.
+
+## O. WLED stable web kaynak envanteri — eksik sayfaları kapatma
+GitHub contents API ile v16.0.1 wled00/data listelendi: 31 dosya, 5 alt dizin (cpal, icons-ui, pixart, pixelforge, pxmagic). Tahmin edilen settings_pins.htm adı yerine settings_pininfo.htm bulundu. Aşağıdaki dosyalar doğrudan getirildi. Bu kaynak denetimi çalışır tarayıcıda tüm dinamik ekranların çalıştığına dair test değildir.
+| Dosya | Blob SHA | Kaynak gözlemi / Luma kararı |
+|---|---|---|
+| [settings_pininfo.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/settings_pininfo.htm#L24-L25) | a8389057f55eaa5abfb7f24add5ffd468a02e750 | /json/pins; donanım inspector'ında pin sahibi, reservation, neden ve geçerli alternative göster |
+| [welcome.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/welcome.htm#L54-L61) | 3c9f0a74e0f26583233bcf409db7cb2a0376db02 | WiFi settings veya controls; Luma guided wizard + direct offline control, güvenlik gate'i |
+| [edit.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/edit.htm#L266-L304) | 31a51e231a01a6ac6047118848a27f4be9b20002 | tree/download/delete; P0 genel file editor yok, scoped backup/import admin |
+| [liveviewws2D.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/liveviewws2D.htm#L28-L32) | 2b66b47724cd454a2f2d2f15128436788f6e4fe6 | canvas setup; dimensions+stride+sample count, 2D parity |
+| [404.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/404.htm#L43-L45) | caf6856def62bfc7a4be105f3bf68e601320bc76 | back to controls; Luma no broken nav, build/route mismatch |
+| [msg.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/msg.htm) | 4bd58919a565506a0c0d90931a65db799f6bc88b | message/back/settings; structured error action |
+| [usermod.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/usermod.htm) | 53aca464cbe74f2704778cc0c33f6283af6df0ac | 6 satırlık placeholder; plugin-specific UI yalnız supported capabilities |
+| [index.css](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/index.css#L1528-L1598) | f1cab8f6154e900c5892c7f6240d5adb6796143a | çoklu breakpoint ve hover medya sorguları var; responsive yok iddiası doğru değil. Focus kuralları da mevcut. Luma tek düzen sistemi + test |
+| [cpal/cpal.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/cpal/cpal.htm#L26-L58) | 841c95be3286e48dc1e279d5a05dc1da09ae9963 | generate/distribute/copy/paste/delete/download; local palette editor, numeric stop, undo; external download explicit |
+| [pixart/pixart.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/pixart/pixart.htm#L179-L203) | 8c0e9773d86089bb6c4e101f0c3fd14986507d7b | convert/copy/send JSON canvas; P2 bounded image import |
+| [pixart/pixart.js](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/pixart/pixart.js#L129-L129) | 7c347f19a77636541da7bcb0da027db43fc2a040 | target HTTP URL; Luma same-origin default, approved target, no arbitrary network writes |
+| [pixelforge/pixelforge.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/pixelforge/pixelforge.htm#L249-L272) | e8fb27b674411f3ed89ad91548137d5643b236b5 | image/text tools, target segment, upload, crop/adjust; P2 browser-side processing, size/decode limit, explicit apply |
+| [pxmagic/pxmagic.htm](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/pxmagic/pxmagic.htm#L794-L830) | f8de51198a00a6d16e8ad4d39c7c991f4164af43 | generate/copy/save/download/simulate; Luma simulation vs physical apply clearly separate |
+
+[index.js](https://github.com/wled/WLED/blob/v16.0.1/wled00/data/index.js) dynamic DOM: line 367 toast innerHTML; 425 overwrite warning; 600 quick presets; 631 preset container; 647 name; 740 info; 896 segment; 920 map; 972 effects; 991 palettes; 1146 nodes; 1261 length; 1411 live source; 1630 parameter update. Use safe text rendering, stable component identity/focus across patch, no untrusted HTML. Presence of innerHTML alone does NOT prove exploitable XSS: escaping, input provenance, CSP, auth and actual execution need separate security audit. Static CSS rules alone don't prove accessibility pass/fail. Main 17.dev features and native mobile app not exhaustively reviewed; images/third-party helper libraries not counted as UX screens. No upstream code copied.
+
+### O.1 Ek ekran ve akış kararları
+- Pin inspector: read-only board profile → available/reserved/allocated → reason → copy diagnostics; admin change via S04 only. No hidden unsafe force option.
+- Palette editor (P1): gradient stops + add/delete/reorder numeric fields + distribution, undo, preview, save-as. Minimum two stops if effect requires; supported types and endpoint semantics explicit. Zero duplicate stop ambiguity unless step mode defined. Keyboard alternative to dragging.
+- Image/PixelForge equivalent (P2): choose file → dimension/decoded memory validation → crop/aspect → map preview → estimate device bytes → explicit apply/save. File MIME and extension are not validation; parse actual format, cap decompression and output count. GIF/animated assets independent decoder/flash budget, no autoplay on import. No arbitrary fetch. External palette gallery optional, offline base remains functional.
+- File/backup: restricted names, size limits, version and schema, checked write, restore diff; no raw root filesystem editor in default UI.
+- Initial screen: offline states and pairing trust visible; skip Wi-Fi means protected AP-only mode, not open AP. Clear distinction device admin vs browser preferences.
+- 404/recovery: recovery shell independent of main assets, build/API version, retry and correct authenticated route, no credential in diagnostic URL.
+
+## P. Ek kaynaklar ve karşılaştırma
+Resmi WLED [Web UI](https://kno.wled.ge/basics/web-ui/) kontrol, Peek, palette ve file tools davranışını destekler; önceki WLED audit'in avantajları korunur. [Pixelblaze UI](https://electromage.com/docs/user-interface), [code](https://electromage.com/docs/code/getting-started), [WebSocket](https://electromage.com/docs/websockets-api/): cihaz içi web app, pattern edit, live feedback ve pattern-defined controls. Dokümanda Edit sekmesine bir eylemle ulaşım mümkün; kaydetme/ilk pattern oluşturma adımı sayısı bilinmiyor. Cloud discovery opsiyonel olarak tarif edilmiş, Luma yerel IP/QR varsayılanını korur. Özgün bounded declarative editor önerisi, arbitrary JavaScript upload değil. [xLights sequencer](https://manual.xlights.org/xlights/chapters/chapter-four-sequencer/adding-an-effect), [views](https://manual.xlights.org/xlights/chapters/chapter-four-sequencer/views), [keyboard shortcuts](https://manual.xlights.org/xlights/appendicies/keyboard-shortcuts): model/timing row, effect drag, keyboard alternatives. Desktop show tool; Luma timeline için davranış referansı, ESP32 runtime kıyaslaması değil. Rakip kapsamı artık 10 ürün/araç (WLED dahil; 8 önceki + 2 ek), bütün görevlerin cihazla sayımı açık.
+
+Teknik kaynakların yeni kontrolü:
+- [MDN secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts), [Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API), [Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access). LNA izin ve mixed content istisnaları tarayıcı/sürüm/secure context ile değişir; bunlar düz ESP32 HTTP origin'ini otomatik güvenli yapmaz. Browser vendor support test gate.
+- [MDN WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket) backpressure yok; latest-wins queue, kontrol olayları güvenilir ve gap resync.
+- [MDN HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching), [Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control): no-cache revalidate, no-store storage restriction, immutable hashed assets. Public cache yalnız gerçekten herkese açık statik asset; authenticated responses private/no-store. SW Cache API ayrı ve explicit rules.
+- [Preact guide v11](https://preactjs.com/guide/v11/getting-started/), [Lit v3](https://lit.dev/docs/v3/) (vendor beyanı ~5KB minified+compressed), [Svelte FAQ](https://svelte.dev/docs/svelte/faq) (shared runtime + compiled component). Svelte sıfır runtime iddiası yapılmaz; vendor core size production bundle eşdeğeri değildir.
+
+Ek community taraması (web sonuçları snippet düzeyinde; karma örnekler, sürüm ve kök neden doğrulanmamış):
+| Kaynak | Sinyal | Karar |
+|---|---|---|
+| [1b0um57](https://www.reddit.com/r/WLED/comments/1b0um57) | palette editor ve mobil slider güçlüğü; aynı kullanıcı genel WLED kullanımını olumlu değerlendiriyor | numeric alternative; slider tap vs drag |
+| [1wtkygt](https://www.reddit.com/r/WLED/comments/1wtkygt/pghwebled_preview_wled_presets_in_your_browser/) | preview üçüncü parti araçta control box kayması ve parity çalışması | layout stability, golden frames |
+| [1wru5ad](https://www.reddit.com/r/WLED/comments/1wru5ad/transition_per_segment/) | per-segment transition için playlist workaround | typed per-zone transition, ownership |
+| [1oqyt0j](https://www.reddit.com/r/WLED/comments/1oqyt0j) | fiziksel playback/remote çalışırken GUI bağlantısı yok | render/network bağımsız state |
+| [1nusmni](https://www.reddit.com/r/WLED/comments/1nusmni) | mobil app çalışır, desktop browser erişmez; cache/extension ihtimali | browser diagnostic, no unsupported root cause |
+| [17o5ovc](https://www.reddit.com/r/WLED/comments/17o5ovc) | eski iOS/sürüm GUI loading | platform smoke, fallback |
+| [1ftqjb3](https://www.reddit.com/r/WLED/comments/1ftqjb3) | AP mode çalışır, STA erişilemez | network trial and identity |
+| [18m3p96](https://www.reddit.com/r/WLED/comments/18m3p96) | ağ sorunu sonrası erişim | diagnostic connectivity class |
+| [1ujw6vt](https://www.reddit.com/r/WLED/comments/1ujw6vt/wled_palette_online_editor_upload_images_drag_and/) | alternatif palette editing tool | palette UX gerekçesi, no compulsory external tool |
+| [1r4lgt6](https://www.reddit.com/r/WLED/comments/1r4lgt6/control_wled_with_my_pc_connected_via_lan/) | PC multiple-interface erişim sorunu | gateway/IP help; web interface olumlu öneri |
+| [1f4wuau](https://www.reddit.com/r/WLED/comments/1f4wuau) | loading web UI, HA intermittent | distinguish unavailable from stale |
+| [146ofhu](https://www.reddit.com/r/WLED/comments/146ofhu) | eski iOS app sorunu; Safari olumlu fallback | no app dependency |
+Bu 12 ek URL L tablosunda listelenen 12 URL ile farklıdır; toplam 24 amaçlı community örneği. İlk rapordaki başka örnekler ayrı; sayı prevalans veya kullanıcı sayısı değildir. 100 GitHub issue register zaten A+L'de doğrulanmıştır. Tek analist, örnekleme ve seçilim yanlılığı devam eder. 100 Reddit örneği hedefi gerçekleşmedi; keyfi sayı doldurmak yerine doğrulanmış sinyaller saklanır.
+
+## Q. Çalıştırılmış izole referans model testleri ve gerçek engeller
+Node v22.16.0, npm 10.9.2, Chromium 144.0.7559.96, Playwright Python mevcut. Bu turda npm cache listesi boş, npm view preact version --fetch-retries=0 --fetch-timeout=5000 tekrar EAI_AGAIN registry.npmjs.org. Chromium/Playwright ile yerel HTTP server üzerinde secure context/serviceWorker/cache API probe başlatıldı; ilk localhost navigation net::ERR_BLOCKED_BY_ADMINISTRATOR döndürdü. Güvenlik politikası atlatılmadı, diğer originlere yönelik sonuç alınmadı. Önceki raporun Lit/Svelte denemelerini bağımsız doğruladığını iddia etmez; yeni doğrulanan Preact DNS engeli.
+Node assert/strict ile çalıştırılan izole referans model kontrolleri (production UI/firmware testi değil):
+| ID | Girdi / yöntem | Beklenen ve gözlenen |
+|---|---|---|
+| P01 | current epoch e1 revision "9007199254740992"; next revision "9007199254740993" prev=current | apply |
+| P02 | duplicate rev=current | ignore |
+| P03 | older rev<current | ignore |
+| P04 | gap prev!=current, next newer | resync |
+| P05 | new epoch e2 | resync |
+| P06 | Number("9007199254740992") === Number("9007199254740993") | true; precision failure proof, decimal string gerekir |
+| P07 | 10,000 sequential queue=latest overwrite | final seq 9999 |
+| P08 | (128×3+16)×10 | 4000 B/s payload |
+| P09 | (1000×3×30)/4000 | 22.5 |
+| P10 | floor(1.5 MiB slot×0.85 -215 KiB assets) | 1090 KiB kalan signed app overhead dahil |
+| P11 | floor(3 MiB slot×0.85 -215 KiB assets) | 2396 KiB kalan |
+11/11 assert geçti. Queue modeli ağ backpressure test etmez, bir elemanlık overwrite invariant'ını gösterir. P01–05 fonksiyon örneği: epoch farkı => resync; BigInt(event.rev)<=BigInt(current.rev) => ignore; event.prevRevision!=current.rev => resync; else apply. Canonical unsigned decimal uint64 validation ve schema guard production'da zorunlu; bu model malformed parse'ı test etmedi. P10/P11 firmware belge örnek slotları (1.5 ve 3 MiB), P0 200 KiB+recovery15 KiB muhafazakar üst toplam varsayımı; embedded assets iki slotta tekrar, gerçek alignment/signature/bootloader ile map gerekir. Bunlar gerçek build boyutu değil. Bu çalışma sırasında nihai frontend kodu yazılmadı ve cihaz programlanmadı.
+
+## R. Fikir ve kabul kriteri ikinci eleştirisi
+I001–I200 satırları mevcut; ikinci turdaki ordinal skorların öncelik sınıfından türetildiği ve bağımsız kanıt olmadığı doğru şekilde belirtilmişti. Bu turda özellikle hatalı regex etkisi gözlendi: I068 snapping sözcüğü "pin" eşleşmesi nedeniyle safety işaretlenmiş; güvenlik fonksiyonu değildir. G tablosu tarihsel ön değerlendirme, aşağıdaki düzeltme geçerli.
+| ID | Eski | Yeni karar / gerekçe |
+|---|---|---|
+| I068 snapping | V5/F2/E2/C4, 13, safety | V3/F2/E1/C3, 8, P2; hassas timeline editör kolaylığı, güvenlik değil |
+| I109 trusted HTTPS | P1 | üretim management için P0 release veto; secure pairing/transport ADR, geliştirme izole legacy ayrı |
+| I129 screen-reader preview summary | P1 | preview P0/P1 hangi sürümdeyse aynı sürümde zorunlu nonvisual equivalent; canlı renklerin her frame okunması gerekmez |
+| I146 backup / I147 restore diff | P1 | ilk kullanıcı verisi kalıcı hale geldiğinde release için recovery/export P0; kapsamlı history P2 |
+| I173 mDNS host | P1 | network P0 mDNS+manual IP fallback; browser general network discovery değil |
+| I061 basit playlist / I181 boot scene / timer | P1 | startup scene P0, basit local timer P0 time-validity gate ile; playlist/studio ileri işlevleri ölçüm sonrası |
+| I048 layer ordering / I049 blend inspector | P2 | effect research P1 curated layers mümkün; UI sadece supported capability; core P0 zorunluluğu yok |
+| I072 preview stop | P0 | yalnız görsel önizlemeyi durdur; fiziksel STOP ayrı düğme ve semantik |
+| I089 QR erişim | P1 | pairing için per-device unique secret/QR veya güvenli alternatif P0; QR convenience ayrı |
+Bu değişiklikler orijinal 84/57/36/23 sınıf sayılarını tarihsel yapar. Yeni birleşik backlog sayısı çıkarmak için kararlar issue/ADR'ye dönüştürülmeli; overlapping horizontal requirement'lar ayrı feature sayılmaz. 200 fikrin hepsine kullanıcı faydası kanıtlanmış gibi skor vermek yerine P0 task/safety veto, P1/2 evidence gate. Yüksek değerli adayların kabul testi yukarıdaki C01–C18 ile güncellendi. Nicel kullanıcı verisi olmadan 200 aday için bağımsız istatistiksel sıralama yapılamaz.
+
+## S. Kapanış denetimi (bu tur)
+- Orijinal 28–37 konu kapsamı belge düzeyinde mevcut; WLED stable önemli ekranları, 10 karşılaştırma referansı, 100 GitHub issue ve 24 amaçlı community örneği, 32 temel ekran şartnamesi + O.1 ek akışlar, 50 hata senaryosu, 20 bileşen, 200 aday, 20 UX kabul hedefi, 18 çapraz uyum kararı ve 11 çalıştırılmış izole kontrol kayıtlı.
+- Kapsam eksikliği: native WLED app ve her dinamik DOM etkileşimi, rakip tüm görevlerin fiziksel ölçümü, 100 Reddit örneği hedefi, kullanıcı/AT, eşdeğer framework bundle ve gerçek ESP32 HIL testleri, bağımsız review. Önceki Deep Research tam metni yok.
+- İlerleme kapıları: A) bağımlılıklara erişen, yerel HTTP browser testine izin veren ortam (veya önceden güvenli paketler); B) gerçek board/strip/PSU ve firmware build; C) cihazları ve katılımcıları olan UX test lab; D) bağımsız review ve G0 ortak ADR. Bu ihtiyaçlar olmadan doğrulanmış başarı veya hatasızlık garantisi yok. Kaynaklar hareketlidir ve source snapshot değişirse audit tekrarlanır.
+- Bu belge araştırma ve karar girdisidir. G0–G4 release gate açık, nihai frontend yazılmadı. Kullanıcı tercih sorusu gerekmiyor; ölçüm erişimi gerekiyor. 48–57 dosyası eklendiğinde donanım çapraz denetimi yapılmalı.
