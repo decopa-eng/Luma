@@ -110,33 +110,76 @@ INA219 modül üzerindeki şöntü değiştirmek modülün PCB/terminalini otoma
 
 2 mΩ ile 40 A skala sınırına çok yakın; tolerans ve transiyent nedeniyle 1 mΩ daha makul aday; 40 A doğrudan Luma PCB üzerinde taşınması önerilmez. 1 mΩ örneğinde 2.5 µV/1 mΩ = 2.5 mA nominal ADC adımı; bu doğruluk değildir. 1% şönt, 50 ppm/°C TCR ve 50°C artışta 0.25%, IC gain 0.1% ve örnek gain drift 0.25%, offset 10 µV + 5 µV drift = 15 mA; 40 A'da konservatif toplamsal örnek ≈1.64% (kablolama, referans, self-heating, quantization ve kalibrasyon eklenmeli); 0.1 A'da offset tek başına 15%. Bu bir tasarım bütçesidir. Güç sınıfı şönt üreticisinin pad/ambient/derating eğrisiyle; 1.6 W gerçek kayıpta 3–5 W sınıfı sadece başlangıç arama filtresi. 40 A seçimi zorunlu değil. Basic 3 A bölge, Advanced dört 3 A örnek dal; dal başına 10 mΩ alternatif, harici toplam 1 mΩ ölçüm opsiyonu.
 
-INA226 dönüşüm örneği shunt+bus 1.1 ms + 1.1 ms, 4 averaging ≈8.8 ms nominal; I²C/RTOS gecikmesi dahil değil. Ölçümü timestamp ile kare numarasına bağla; PWM alias için farklı pencere/ortalama dene, eşiğe bağımsız donanım kesici. Shunt full-scale/overflow, cihaz kimliği, stale veri, I²C NACK kontrolü; normal sıfır akım ile kopuk sensörü aynı kabul etme.
+INA226 dönüşüm örneği shunt+bus 1.1 ms + 1.1 ms, 4 averaging ≈8.8 ms nominal, Rev C s.5'te 1.21 ms üst değerinden ≈9.68 ms ADC bütçesi; I²C/RTOS gecikmesi dahil değil. Ölçüm bir zaman aralığının ortalamasıdır, mutlaka tek kareye ait değildir. PWM alias için farklı pencere/ortalama dene, eşiğe bağımsız donanım kesici. Shunt full-scale/overflow, cihaz kimliği, stale veri, I²C NACK kontrolü; normal sıfır akım ile kopuk sensörü aynı kabul etme.
+
+### 51.1 Yazmaç düzeyinde uygulanabilir ölçüm sözleşmesi
+TI SBOS547C (Ağustos 2026), §5.5, §6.3, §6.5 ve §7 [S11]. 01h işaretli 16 bit shunt kodu, 02h bus kodu, 04h işaretli akım ve 03h güç; 05h kalibrasyon yazılmadan akım/güç sıfır kalır. Kalibrasyonun sıfırlanması sahte düşük akım olarak değerlendirilmemeli. CAL=floor(0.00512/(Current_LSB×Rshunt)); Power_LSB=25×Current_LSB. Örnek nominal hesaplar:
+
+| Şönt | Current_LSB | CAL | Power_LSB | +32767 kodunda akım |
+|---|---:|---:|---:|---:|
+| 10 mΩ | 0.25 mA | 2048 (0800h) | 6.25 mW | 8.19175 A |
+| 1 mΩ | 2.5 mA | 2048 (0800h) | 62.5 mW | 81.9175 A |
+
+Bunlar sayısal aralıklardır; kart veya şöntün termal akım kapasitesi değildir. §5.5 tablosunun -81.9175/+81.92 mV işaretli uçları, §7.1.2 ikiye tümleyen kodlamasının matematiksel -81.92/+81.9175 mV uçlarıyla yer değiştirmiş görünür; sürücü 0x8000=-32768, 0x7FFF=32767 kodlarını işaretli olarak çözmeli, her iki uçta saturation fault üretmeli. 02h 1.25 mV adımı ile yazmaç üst kodu yaklaşık 40.96 V olsa da elektriksel bus çalışma sınırı 36 V'tur. Kalibre edilmiş Rshunt gerçek değeri ile CAL yuvarlama etkisi hesaplanmalı veya I=raw_shunt×2.5 µV/Rshunt bağımsız çapraz kontrol olarak tutulmalı. 10 mΩ, 3 A, 30 mV -> raw 12000; kalibre akım 12000×0.25 mA=3 A. 5 V bus örnek kodu 4000; yaklaşık 15 W, 2400 power kodu.
+
+Dört INA226 için A1/A0 GND/GND, GND/VS, VS/GND, VS/VS -> 7-bit adresler 0x40, 0x41, 0x44, 0x45 (§6.5.5.1); mevcut çevresel I²C cihazları ile çakışma registry kontrolü şart. Sensörler ana kontrolcü rayından beslenir, dal kapatıldığında erişilebilir olmalı. ID/config/CAL read-back boot ve periyodik denetimde; CAL=0, yanlış mode, OVF, raw saturation ve beklenmedik ID fault. 06h CVRF bit 3 tamamlanmış dönüşümü gösterir ve 06h okununca temizlenir; 04h okunması tek başına taze örnek kanıtı değildir. AFF bit 4, OVF bit 2 aynı 06h snapshot'tan korunur; ALERT tek limit fonksiyonu ile conversion-ready'yi birlikte gösterebilir, bağımsız kısa devre koruması değildir. Alarmın okuma ile temizlenmesi ayrı donanım latch'ini temizlememeli. Tek-shot ölçümde tetikleme, bekleme ve okuma zamanları kaydedilir; continuous modda birden çok register okuması arasında dönüşüm yenilenebileceği için tutarlı örnek grubu doğrulanır. Dört sensör için aynı anda tetiklenmiş ölçüm kesin eşzamanlı değildir; ölçüm pencere çakışması ve zaman sapması kaydedilir. I²C transaction hata/timeout sınırı her sensör için ayrı; sonsuz retry yok. Revizyon notu: Rev C s.5 ve s.15 görüntüsü doğrulandı; aynı değişken URL'nin bazı sayfa görüntüleri Rev B (Eylül 2024) döndürdü. Register tanımları Rev C metniyle karşılaştırıldı, üretim tasarımında tek revizyonlu yerel PDF arşivi şart.
 
 ## 52. Adaptif güç, termal, brownout, hata politikası
 
 Akım modeli **gönderilecek** gamma/kalibrasyon sonrası RGB byte'lardan hesaplanır: Ipred=Iaux+Σ(Iidle+kr·r/255+kg·g/255+kb·b/255). Şerit kanalları için ölçülmüş katsayı ve güven üst sınırı. Ibudget=min(PSU derated, dağıtım, dal, termal ve kullanıcı sınırı) − guard. Aux ve idle ayrı; negatif bütçede yük kapat. Global ve dal ölçeği uygulanır, ton koruması için RGB ortak ölçek; son quantization sonrası tekrar tahmin edilir. Her fiziksel güç dalı için ayrı idle, dynamic, budget ve feedback_cap; ayrıca toplam PSU bütçesi. Bir data hattının birden fazla güç bölgesi varsa piksel→güç dalı eşlemesi zorunludur; tanımsız eşlemede Advanced devreye alınmaz. Toplam akım hesabında aux yalnız bir kez eklenir. Ölçüm yalnız LED dalını kapsıyorsa o dalın tahminiyle karşılaştırılır, toplam aux ile değil. User_scale öncesi model kullanılıyorsa min(user_scale,s_ff) geçerlidir; render zaten kullanıcı parlaklığını uyguladıysa user_scale=1 olmalı. Dither sonraki gerçek byte'lar dahil, her dal ve toplam için son bütçe kontrolü ve bounded azaltma gerekir. Kullanıcı parlaklığı fiziksel kısıtlar içinde uygulanır. Ölçüme göre kalibrasyon yavaş, sınırlı ve sadece kararlı karelerde; şüpheli düşük ölçüm otomatik olarak limiti yükseltmez.
 
 ```text
-boot -> OFF, OE disabled, output switch off; config CRC + sensor self-test
-if latched_hardware_fault or critical_temperature or unsafe_voltage:
-    assert hardware shutdown request; OE off; log; LATCHED; return
-if required_sensor_invalid or stale or sensor_saturated:
-    OFF; latch diagnostic; return
-budget = min(validated_limits, thermal_derate, user_limit) - guard
-if budget <= idle_and_aux: disable_load(); return
-s_ff = clamp((budget-idle_and_aux)/max(predicted_dynamic_current, eps),0,1)
-sample = measurement_for_previous_applied_frame()
-if valid_and_time_aligned(sample):
-    if measured > budget: feedback_cap *= clamp(budget/measured,0,1)
-    elif measured < budget-hysteresis and stable_for(recovery_dwell):
-        feedback_cap = min(1,feedback_cap + rise_rate*dt)
-s = min(user_scale,s_ff,feedback_cap,branch_caps)
-s = asymmetric_slew(previous_scale,s)  # reduce immediately; rise slowly
-bytes = quantize(calibrated_frame * s)
-if any_branch_or_total_prediction_exceeds_budget(bytes): bounded_reduce_again_or_off()
-send_frame(bytes); record_frame_id_and_timestamp()
+# Öneri: durum makinesi; sürücü ve register erişimi henüz uygulanmadı.
+BOOT/OFF:
+    hardware_EN_request=0; all_OE=disabled; clear_pending_frames()
+    verify_config_and_profile(); verify_logic_supply()
+    verify_required_sensor_ID_config_CAL_and_fresh_conversion()
+    # Kapalı dalın VBUS=0 olması normaldir; ON gerilim eşiği OFF'ta aranmaz.
+    if fault_or_invalid_config: LATCHED; return
+    if explicit_on_request and physical_reset_policy_allows: STARTING
+STARTING:
+    prepare_black_frame(); assert_EN_request_under_hardware_interlock()
+    wait_for_PG_and_rail_with_bounded_deadline()  # zaman aşımında OFF/LATCHED
+    if fault_or_startup_timeout: safe_off_and_latch(); return
+    enable_only_healthy_data_lane(); send_black_frame_and_wait_latch()
+    if required_sensor_profile:
+        wait_for_fresh_valid_post_power_measurements_with_deadline()
+        if fault_or_invalid_sample: safe_off_and_latch(); return
+    initialize_feedback_caps_to_conservative_value()
+    RUN
+RUN:
+    if hardware_fault or critical_temp or unsafe_powered_rail:
+        safe_off_and_latch(); return
+    if required_sensor_invalid_or_stale_or_saturated:
+        safe_off_and_latch(); return
+    compute_branch_and_total_limits_minus_guard()
+    if any_budget_below_idle_or_total_aux: safe_off(); return
+    # Bütçeler ve tahminler aynı fiziksel ölçüm sınırında, aux sadece toplamda.
+    for each powered_branch_and_total:
+        s_ff = clamp((budget-base_current)/max(dynamic_current,eps),0,1)
+        sample = fresh_measurement_with_time_window()
+        if valid_and_comparable(sample):
+            if measured > budget:
+                feedback_cap *= clamp(budget/measured,0,1)
+            elif measured < budget-hysteresis and stable_for(recovery_dwell):
+                feedback_cap = min(1,feedback_cap+rise_rate*dt)
+        elif required_sensor_profile:
+            inhibit_increase(); if alignment_deadline_exceeded: safe_off_and_latch(); return
+    s = min(user_scale, all_relevant_s_ff, all_relevant_feedback_caps)
+    s = asymmetric_slew(previous_scale,s) # immediate reduce; bounded rise
+    bytes = quantize(calibrated_frame*s)
+    bytes = bounded_reduce_to_fit_all_budgets(bytes)
+    if bytes_invalid_or_budget_exceeded: safe_off(); return
+    if hardware_fault or output_generation_changed: safe_off(); return
+    send_frame_or_report_driver_fault(bytes); record_actual_latch_time()
+    if transmit_failed: safe_off_and_latch(); return
+STOP/LATCHED:
+    disable_OE_and_cancel_queued_transmissions(); deassert_EN_request()
+    verify_power_decay_if_sensor_available(); record_fault_without_flash_storm()
+    # LATCHED -> OFF only with independent fault cleared + deliberate reset.
+    # Never auto-resume a hazardous fault; failed reset attempts remain OFF.
 ```
-Feedback cap 0..1 clamp, integrator yok; PI eklenirse saturation durumunda integration freeze/back-calculation anti-windup. Histerezis, dwell, yükseliş sınırı öneri örneği 5% bütçe, 1 s, 0.1/s; testle tune edilir. Sensör timeout örnek 100 ms (8.8 ms nominal örneğine göre), fiziksel kısa devre tepki sınırı değil. Basic sensörsüz profil açıkça belirtilir, ölçümlü gibi davranmaz. Advanced zorunlu sensör kaybında kapatır. Donanım eFuse/comparator/latch + harici watchdog ve default-off OE/EN; MCU kapalıyken de koruma çalışır. Normal kullanıcı kontrolü fault latch'i bypass edemez. Uzaktan kullanıcı fiziksel arızayı görmeden otomatik tekrar deneme yok; yeniden açmadan önce yük ve sıcaklık kontrolü.
+Feedback cap 0..1 clamp, integrator yok; PI eklenirse saturation durumunda integration freeze/back-calculation anti-windup. Histerezis, dwell, yükseliş sınırı öneri örneği 5% bütçe, 1 s, 0.1/s; testle tune edilir. STARTING aşamasında PG için ayrı sınırlı açılış süresi ve taze örnek deadline gerekir; OFF'ta sıfır VBUS fault değildir. Çalışma anında eski örnekleri yeni kareye zorla eşleme; ölçüm penceresi birkaç kare içeriyorsa zaman ağırlıklı tahmin kullan veya yükselişi dondur. Limiter dönüşümlü arızalarla sürekli yeniden enerji vermemeli. Donanımın asenkron fault kesmesi firmware sıra ve callback'lerinden bağımsızdır. Sensör timeout örnek 100 ms (8.8 ms nominal örneğine göre), fiziksel kısa devre tepki sınırı değil. Basic sensörsüz profil açıkça belirtilir, ölçümlü gibi davranmaz. Advanced zorunlu sensör kaybında kapatır. Donanım eFuse/comparator/latch + harici watchdog ve default-off OE/EN; MCU kapalıyken de koruma çalışır. Normal kullanıcı kontrolü fault latch'i bypass edemez. Uzaktan kullanıcı fiziksel arızayı görmeden otomatik tekrar deneme yok; yeniden açmadan önce yük ve sıcaklık kontrolü.
 
 | Arıza | Algılama | Tepki | Yeniden başlatma |
 |---|---|---|---|
@@ -259,7 +302,7 @@ USD, 2026-12-12 **planlama varsayımı**; fiyat teklifi/mağaza verisi değil, 1
 | I²S/PDM mikrofon opsiyon |0|1|1–4|
 | encoder opsiyon |0|1|0.6–2|
 
-Tablo adet×birim aralığı toplamı Basic 22.30–61.80 USD, Advanced 50.55–142.70 USD (opsiyonel mic ve encoder dahil, üretim maliyeti değil). TPS25947'nin 28.3 mΩ tipik yol direnci 3 A'da 0.255 W ve 84.9 mV nominal düşüm; worst case ve sıcaklık ayrıca. [S23] SLVSFC9C Mayıs 2026 s.4 ve §8.2.2 uyarınca TPS259474L, ayarlanabilir OVLO ve circuit-breaker latch-off varyantıdır; 470L aktif akım sınırlayıcı, 472L sabit clamp seçenekli olduğundan eşdeğer değildir. 474L pin 3 PG (open-drain), pin 4 PGTH analog girişidir; FLT pini yoktur. PG kaybı tek başına arıza sınıfını belirtmez; ON isteği, inrush süresi ve bağımsız comparator/thermal latch ile ilişkilendir. MCU'nun EN'i döndürerek iç latch'i silmesi donanım tarafından engellenmeli. Nominal ILIM 3.5 A seçilirse ±10% örneğinde 3.15–3.85 A; blanking sırasında daha yüksek akım mümkün. Kablo/terminal ve PSU sınırları en kötü eşik, gecikme ve I²t üzerinden doğrulanmadan 3.5 A ayarı onaylanmaz. OVP sabit 5.7 V clamp, 5.3 V mutlak sınır veren LED'e yeterli koruma değildir. TI ürün sayfasında stok/fiyat gösterilmedi; BOM maliyetleri planlama tahmini kalır. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC fault/ADC mantığı profilin parçasıdır. Advanced dört NTC için ADS1115 sınıfı dört kanallı ADC tek uçlu girişleri 3.3 V referanslı bias ile kullanılabilir; seçilen örnekleme hızı ve kanal tarama gecikmesi kontrol edilir. Bağımsız termal kesme devresi harici ADC veya I²C'nin çalışmasına bağlı olmamalıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
+Tablo adet×birim aralığı toplamı Basic 22.30–61.80 USD, Advanced 50.55–142.70 USD (opsiyonel mic ve encoder dahil, üretim maliyeti değil). TPS25947'nin 28.3 mΩ tipik yol direnci 3 A'da 0.255 W ve 84.9 mV nominal düşüm; worst case ve sıcaklık ayrıca. [S23] SLVSFC9C Mayıs 2026 s.4 ve §8.2.2 uyarınca TPS259474L, ayarlanabilir OVLO ve circuit-breaker latch-off varyantıdır; 470L aktif akım sınırlayıcı, 472L sabit clamp seçenekli olduğundan eşdeğer değildir. 474L pin 3 PG (open-drain), pin 4 PGTH analog girişidir; FLT pini yoktur. PG kaybı tek başına arıza sınıfını belirtmez; ON isteği, inrush süresi ve bağımsız comparator/thermal latch ile ilişkilendir. MCU'nun EN'i döndürerek iç latch'i silmesi donanım tarafından engellenmeli. Özellikle Rev C §7.3.9 Tablo 7-3 (s.38): kalıcı aşırı yük circuit-breaker fault'u iç latch'li, fakat çıkışın GND'ye kısa devresindeki hızlı kesme ardından akım sınırlama davranışı iç latch garantisi vermez; UVLO, ters polarite ve OVLO da otomatik toparlanabilen durumlardır. Bu nedenle bağımsız harici latch ve uygun akım/gerilim fault algılama tasarım gereksinimi, 474L soneki tek başına yeterli değildir. İç latch EN/UVLO'nun VSD altına çekilmesi veya besleme çevrimiyle temizlenebilir. PG beklenmedik kaybı RUN'da latch sebebi; STARTING ve OFF'ta aynı mantık kullanılmaz. Rev C s.11 tipik hızlı trip 500 ns ölçüm koşulu 3×ILIM, nominal ölçekli comparator eşiği 2×ILIM; tipik tepki süresinden garanti edilen maksimum arıza enerjisi çıkarılmaz. Nominal ILIM 3.5 A seçilirse ±10% örneğinde 3.15–3.85 A; blanking sırasında daha yüksek akım mümkün. Kablo/terminal ve PSU sınırları en kötü eşik, gecikme ve I²t üzerinden doğrulanmadan 3.5 A ayarı onaylanmaz. OVP sabit 5.7 V clamp, 5.3 V mutlak sınır veren LED'e yeterli koruma değildir. TI ürün sayfasında stok/fiyat gösterilmedi; BOM maliyetleri planlama tahmini kalır. 40 A ana giriş için tek bu parça kullanılamaz. Basic NTC fault/ADC mantığı profilin parçasıdır. Advanced dört NTC için ADS1115 sınıfı dört kanallı ADC tek uçlu girişleri 3.3 V referanslı bias ile kullanılabilir; seçilen örnekleme hızı ve kanal tarama gecikmesi kontrol edilir. Bağımsız termal kesme devresi harici ADC veya I²C'nin çalışmasına bağlı olmamalıdır. MP1584 MPS buck ürünüdür, USB PD controller değil. 3.3 V buck veya LDO seçimini verim ve transient üzerinden: 5→3.3 V 0.5 A LDO ideal kayıp 0.85 W, termal test zorunlu. USB-C 5 V sink tasarımında CC1 ve CC2 ayrı Rd (tipik 5.1 kΩ) ve kaynak tarafından ilan edilen akımın izlenmesi; daha yüksek PD gerilimleri için PD sink kontrolü ve uygun dönüştürme [S24]. USB üzerinden LED gücü varsayılan olarak yasak; USB/harici kaynağı backfeed'den koru.
 
 PCB: 2 katmanlı logic prototip düşük maliyet, 4 katman GND plane ve EMC açısından Advanced aday. 1/2 oz seçimi yalnız termal/akım hesapları sonrası. RF anten keep-out, yüksek akım connector ve fuse erişimi, shunt Kelvin test pad, açıkça etiketlenmiş 5V/GND/DIN ve polarity, tamper-safe muhafaza, strain relief, tork spec, üretim fixture. FR-4 UL94 V-0 tek başına ürün yangın güvenliği kanıtı değildir; IP ve EMC sistem testi gerekir. Servis: ayrılabilir logic/dağıtım, sigorta etiketi ve model, fabrika test logu, firmware board profile ID. Değiştirilebilir yüksek akım sigortaları muhafaza açılmadan güvenli erişim hedefi; enerjisiz değişim.
 
@@ -316,7 +359,7 @@ Aşağıdaki eşikler **Luma tasarım hedefi örnekleridir**, standart veya tama
 | H15 | 24–72 saat soak, 1000 aç-kapa, interrupted OTA/flash | latch bypass yok, reset/heap/frame kaydı, güvenli config recovery, test örneği sıfır beklenmeyen reset |
 | H16 | üretim fixture ve servis | GPIO/fuse group/terminal etiketi, serial+board revision, 100% smoke test ve kalibrasyon kaydı |
 
-Ek H17: tek dalı kapatırken komşu dal açık ve veri aktif; her iki rail, DIN ve GND referansını osiloskopla gözle; kapalı dalda LED besleme yükselmesi, phantom-power veya diğer dalda istenmeyen kare olmamalı. H18: PG geçişi, inrush blanking, MCU reseti ve donanım latch reset izni; gerçek scope/logic-analyzer ölçümleri, firmware EN toggling ile fault bypass edilememesi. H19: dal başına ve toplam bütçe için host unit/property test (0 piksel, full white, kullanıcı parlaklığı, dither, overflow, NaN/invalid ölçüm, stale sample, aux sayımı, 4 dal eşleme); hiçbir geçerli üretilen byte dizisi model limitini aşmamalı. Bu yazılım testleri tasarlanmıştır, çalıştırılmadı.
+Ek H17: tek dalı kapatırken komşu dal açık ve veri aktif; her iki rail, DIN ve GND referansını osiloskopla gözle; kapalı dalda LED besleme yükselmesi, phantom-power veya diğer dalda istenmeyen kare olmamalı. H18: PG geçişi, inrush blanking, MCU reseti ve donanım latch reset izni; gerçek scope/logic-analyzer ölçümleri, firmware EN toggling ile fault bypass edilememesi. H19: dal başına ve toplam bütçe için host unit/property test (0 piksel, full white, kullanıcı parlaklığı, dither, overflow, NaN/invalid ölçüm, stale sample, aux sayımı, 4 dal eşleme); hiçbir geçerli üretilen byte dizisi model limitini aşmamalı. H20: OFF->STARTING->RUN geçişleri, PG timeout, kapalı dal VBUS=0, CAL reset, CVRF stale ve OVF fault, başlangıçta siyah kare, gönderim iptali ve dondurulmuş ölçüm penceresi senaryoları. H21: eFuse GND kısa devre (kontrollü test düzeneği), UVLO/OVLO geri dönüşü ve EN VSD altına toggling; MCU talebinden bağımsız fault latch'in kullanıcı resetine kadar güç yeniden açılmasını önlemesi. Bu firmware/elektrik testleri tasarlanmıştır, gerçek cihazda veya uygulama kodunda çalıştırılmadı.
 
 H07/H13 büyük arıza enerjisi nedeniyle uygun laboratuvar/uzman ortamı dışında yapılmamalı. Üretim kabulü için ölçüm sonuçları, gerçek parça sipariş kodları ve test raporları gereklidir.
 
@@ -355,7 +398,7 @@ Erişim/inceleme tarihi 2026-12-12; doğrudan üretici dokümanları veya üreti
 - S8 TI SN65HVD75 ürün/datasheet: https://www.ti.com/product/SN65HVD75
 - S9 TI RS-485 Design Guide SLLA272D, Mayıs 2021, §6/7/11: https://www.ti.com/lit/an/slla272d/slla272d.pdf
 - S10 TI INA219: https://www.ti.com/product/INA219 ; modül örneği https://learn.adafruit.com/adafruit-ina219-current-sensor-breakout/overview
-- S11 TI INA226 SBOS547, Rev B Eylül 2024 s.5 görüntüsü; Rev C Ağustos 2026 indekslenen metin, §5.5: https://www.ti.com/lit/ds/symlink/ina226.pdf
+- S11 TI INA226 SBOS547, Rev B Eylül 2024 s.5 görüntüsü; Rev C Ağustos 2026 s.5 ve 15 görüntüsü, §5.5, 6.3, 6.5, 7; bazı register sayfa görüntüleri Rev B önbelleğinden geldi, Rev C metni ile karşılaştırıldı: https://www.ti.com/lit/ds/symlink/ina226.pdf
 - S12 QuinLED Dig-Uno DIY v3: https://quinled.info/quinled-dig-uno-diy-v3-specifications/
 - S13 QuinLED Dig-Quad v4 specs: https://quinled.info/quinled-dig-quad-pre-assembled-v4-specifications/ ; pinout https://quinled.info/quinled-dig-quad-pinout-guide/
 - S14 QuinLED v4 yedek sigorta listesi: https://quinled.shop/product/dig-quad/
@@ -379,3 +422,8 @@ Erişim/inceleme tarihi 2026-12-12; doğrudan üretici dokümanları veya üreti
 - İlgili WLED arşiv kanıtları: [05](05-wled-hardware.md) ve [06](06-luma-design-directions.md). IPC-2152 ve IEC standartlarının tam metin normatif denetimi yapılmadı; lisanslı standart ve pazar uygunluğu tasarım aşamasında teyit edilir.
 
 **Sonuç:** Araştırma kapsamındaki bütün on başlık, önceki rapor hata denetimi, nicel örnekler, MCU/GPIO, donanım mimarisi, BOM, kontrol algoritması ve doğrulama planı bu belgede birleştirildi. Kaynak erişim sınırlamaları, açık mühendislik kararları ve yapılmamış fiziksel testler kapatılmış gibi gösterilmedi. Belge üretime hazır veya hatasızlık garantisi değildir.
+
+### Son masa başı kabul kaydı (2026-12-12)
+- Bu denetimde 39 aritmetik kontrol geçti: akım senaryosu aritmetiği (15), INA226 CAL/ölçek/dönüşüm (6), tablodaki seri FPS değerleri (18). İlk grup formülün iki ondalığa yuvarlanmasını kontrol eder; fiziksel ölçüm veya firmware unit testi değildir.
+- Önceki rapora göre yeni düzeltmeler: sensör kalibrasyon sıfırlanması ve örnek tazeliği; gerçek register scaling ve bağımsız doğrulama; OFF/STARTING/RUN/LATCHED geçişleri; 474L'nin tüm fault tiplerinde iç latch sağlamadığı ve bağımsız kesici gerekliliği; H20–H21 testleri. Bunlar tasarım sözleşmeleridir, uygulanmış özellik değil.
+- Masa başı kapsamı 48–57 başlıklarının tamamını kapsar; bilinen doküman çelişkileri, tedarikçi şema/standart erişim eksikleri ve fiziksel kanıt gereksinimi açık bırakılmıştır. Nihai ürün güvenliği veya kusursuzluk iddiası yapılamaz. Donanım seçimi ve gerçek ölçüm için sorumlu mühendis/üretici bilgisi gerekir; aynı rapora tekrar tekrar yeni doğrulanmamış sayılar eklemek kabul kriteri değildir.
