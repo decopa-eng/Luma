@@ -754,3 +754,134 @@ Bu tur 50/50 ortak karar izlenebilirliği (47+3), 450 puan duyarlılık hesabı,
 
 Masa başı teslim kapsamındaki tüm 8 başlık, 127 grup ve ortak 50 karar belgelenmiş; fakat kullanıcının ilk talebindeki büyük raporların tüm satırlarını ayrıntılı okuma ve tüm dış kaynak/fix zincirini inceleme henüz tamamlanmış değildir. Bu tur 76/F/A tam okuma ve dört büyük raporun ek hedefli bölümleri ile ilerledi. 60 public preset örneği tarihi/unknown build corpus; v0.15.4/v16.0.1 verified device-export corpus yok. Mutlak eksiksizlik/hatasızlık iddiası yok. Yeni tasarım seçenekleri, eşikler, phase önerileri owner onayı veya üretim yetkisi değildir. Gerçek donanım, bağımsız kullanıcı ve dış test kaynaklarının önceki kısıtları desk-research teslimi için tekrar talep edilmez; A kritik release kapıları kapalı. Önceki kaynak/hesap/karar kayıtları korunur; başka dosya düzenlenmez.
 
+---
+
+# Altıncı araştırma turu — ağ ve donanım raporlarının tam metin denetimi, akım bütçesi ve protokol karşı örnekleri (2026-12-12)
+
+Girdi: [98bbffca1ce97a41db7977b75747958c27cfcd59](https://github.com/decopa-eng/Luma/tree/98bbffca1ce97a41db7977b75747958c27cfcd59/docs/research), başlangıç hedef blob `78135746f4400f75a373cc5ff19cab57b4162673`. Önceki beş tur korunmuştur. Bu turda iki uzman raporu **tam satır aralıklarıyla modele getirildi ve baştan sona incelendi**: 38–47 (L1–90, L91–162, L163–253, L254–373, blob a7c1e42a159c5df303eb3574ac39f406e965f089) ve 48–57 (L1–100, L101–200, L201–322, L323–456, blob 42d487c1faa374f858717a4e7c1ed8c65a1806c7). Toplam 829 satır; harici referansların tamamı veya PDF'ler baştan bağımsız incelenmiş değildir. 01–07, INDEX, ROADMAP, RISK_REGISTER, 76, 77, F/A önceki turlardaki tam metin incelemeleriyle birlikte korunur. Kalan uzun dosyalar 08–17, 18–27, 28–37, 58–67 ve ek 78–92 hâlen hedefli/bölüm düzeyi kapsamındadır, tüm satırları okunmuş değildir. Bu belge dışına yazılmaz.
+
+## T6.1 Ağ/entegrasyon raporu — her konu için ürün etkisi
+
+| Kaynak bölümü | İncelenen sözleşme / kullanıcı problemi | Öncelik ve kanıt |
+|---|---|---|
+| §0, §38 | HTTP/WS vs SSE/UDP/codec; 4KiB/depth8/32 op; exact decimal uint64; dedup cache principal+epoch+ID, bounded TTL 64/60s; one writer, preview backpressure | F07/08/11/16 P0; dedup guarantee bounded, offline destructive replay yok. CBOR yalnız ölçülmüş faydayla. A07/08/11/15. |
+| §39 | monotonic/wall ayrımı, four-timestamp offset/asymmetry, scheduled latch, uncertainty, partial commit | F17 timer P0; distributed sync F30/31 P2 deferred. No clock validity -> wall rules skip; no optical sync claim from ACK. A16/24. |
+| §40/40.1/40.2/40.3 | DDP/Art-Net/sACN/TPM2 variants, packet size, coverage vs frame identity, owner/lease, MTU | Ortak F18 P1, F41 P2; eski DDP P0 ve E1.31 P1 önerileri tarihsel. TPM2.NET ilk ürün kapsam dışı/opsiyon adayı. A17/25. |
+| §41 | HA MQTT state and availability, separate credential, retain/live difference, broker independent | F21 P1; no stale command, no optimistic state. A20. |
+| §42 | radio families, Matter/Thread/Zigbee, BLE/ESP-NOW, coexistence and certification | F42 P3; setup transport candidate separate from general support. No RF/SKU or certification promise. |
+| §43 | reconnect/backoff, physical pairing, protected recovery, IP fallback, browser trust | F07/09/11 P0; network-only reset preserves scenes; TLS trust R07 unresolved. A07/09/11. |
+| §44 | typed local rules, DST, cooldown, bounded hops, precedence | F17 P0 simple timer; F44 P1 contextual rules; 8-rule small initial profile hypothesis, no arbitrary code. A16. |
+| §45 | peer/group topology, fixed leader, partial semantics, membership identity | F30/31 P2, despite earlier P1 group proposal; no atomic physical result during partition. A24. |
+| §46 | WLED compatibility adapter, schema/version, no fake identity, plain legacy security limits | F19/20 P1 separated import vs live adapter; F36 rejected clone. A18/19. |
+| §47.1–47.3 | xLights, LedFx, Hyperion, OpenRGB, SignalRGB, HA, Node-RED, FPP, QLC+ compatibility hypotheses, benchmark protocol | Actual client versions/pcap not run; external apps optional, no all-protocol support marketing. A17/19/20/27. |
+| §47.4–47.6 | OpenRGB historical datatype regression, SignalRGB closed driver, DDP original unavailable, standards scope | P1 strict DDP first, explicit legacy only real need + fixture; no claim every driver works. |
+| §47.7–47.8, source register | N01–N26, corrected IPv6 MTU, decimal revisions, TLS, retain/replay, OFF under pressure | shared A gates unchanged; all N physical tests NOT RUN. |
+
+Clarification of T5 provisioning window: initial physically authorized pairing (example 5 min) and protected network recovery (example 10 min) are **separate purposes/scopes** per §47.7; not automatically one common extension window. Exact timeouts G1 decision, explicit bounded authorization, no default auto-open recovery AP. 60s connect/confirm UX target and 120s candidate rollback deadline not guaranteed SLA. Device-side physical controls work only within admitted safety profile.
+
+New direct primary web checks on 2026-12-12:
+- [MQTT 3.1.1 §3.3.1.3](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html) retained delivery on new subscription vs live delivery to established subscriber; [MQTT 5](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html) retain handling and retain-as-published subscription options.
+- [HA MQTT Light](https://www.home-assistant.io/integrations/light.mqtt/), [HA MQTT](https://www.home-assistant.io/integrations/mqtt/): supported JSON state/discovery/availability, command retain controls and message expiry option. No actual HA broker/device connection was made.
+- [WLED DDP](https://kno.wled.ge/interfaces/ddp/), [WLED WS](https://kno.wled.ge/interfaces/websocket/): documented DDP port and WS encapsulation support, not evidence of exact compatibility with Luma.
+- GitHub REST rechecked [#5532](https://github.com/wled/WLED/issues/5532), closed 2026-04-30, reporter's v16 nightly/OpenRGB regression; [PR #5547](https://github.com/wled/WLED/pull/5547) merged 2026-05-13, merge commit 0f30c54ca6d621feed1cb2ccedd06d527d36f5d4, wider header acceptance and length checks; [#5380](https://github.com/wled/WLED/issues/5380) closed 2026-03-29, invalid/status packet report. These three are historical regression evidence, not current vulnerabilities or independently reproduced bugs. Direct OpenRGB source, SignalRGB native driver, original DDP normative spec and full ANSI E1.31-2025 not revalidated.
+
+## T6.2 Two fundamental protocol counterexamples
+
+**DDP coverage is necessary, not sufficient for coherent sender frame.** Python tuple equality model executed: observations from same authorized source, seq=0 allowed, offset0 RGB red (PUSH false), offset3 RGB green (PUSH true). Hypothesis H1 both packets originated same sender frame; H2 offset0 from earlier frame, offset3 from later, other packets lost. Receiver observes identical packet fields/payload, complete coverage in both. Without explicit frame ID, no algorithm observing only those fields can distinguish H1/H2 universally. This is an indistinguishability counterexample, not packet capture or full DDP parser test. Even with seq 1–15, wrap and inter-frame loss may produce ambiguity; additional assumptions need fixture evidence. Therefore never promise perfect coherent multi-packet frame reconstruction. Strict profile rejects observed missing coverage/conflicting duplicate/invalid flags; stage only bounded allowed sender, deadline and epoch; N22/A17 test cross-frame mixing and report residual ambiguity. Single-packet 300 RGB example avoids inter-packet frame assembly, but still no authenticated source identity or guarantee of freshness. If user needs stronger integrity, native protocol with authenticated session/generation/frame ID and bounded coverage required, not weakening legacy parser. F18 remains P1.
+
+**MQTT retained flag cannot identify every retained publication in v3.1.1.** 4-state truth table executed in Python, abstract broker semantics from standard §3.3.1.3:
+
+| Publisher retain | Newly subscribing after publication | Delivered | Receiver RETAIN |
+|---|---|---|---|
+|0|no (live established)|yes|0|
+|0|yes (no queued message in this model)|no|—|
+|1|no (live established)|yes|0|
+|1|yes|yes|1|
+
+The two established-subscription observations can be identical. Receiver reject(RETAIN=1) prevents replay on subscription, not all publishers marking live command retain. Broker enforcement or vetted publisher configuration, retained topic cleanup and non-durable command sessions; MQTT5 options if negotiated and verified. MQTT5 retain-as-published can preserve flag on live forwarding, retain handling can suppress replay on subscription; neither alone proves freshness/authorization. HA native light commands are absolute values and generally lack custom requestId/epoch; do not expose toggle, require current authorized integration generation, no automatic offline command queue. Explicit physical/user OFF policy vetoes even a valid late command until rearm; ordinary absolute ON under normal control policy separately allowed. Duplicate absolute command no-op only within defined state semantics; two identical commands separated by other state changes aren't generally exactly-once. Native authenticated endpoint can provide bounded requestId cache; no false HA exactly-once claim. A20/N25 gates still open.
+
+Aritmetik independently run for IPv4 DDP 30fps, MTU1500 without options, 1440 RGB bytes per packet, 38B IP/UDP/DDP overhead, independent drop p=.01:
+
+| Pixels | Packets/frame | IP bit/s | theoretical complete probability |
+|---:|---:|---:|---:|
+|100|1|81120|0.990000|
+|300|1|225120|0.990000|
+|600|2|450240|0.980100|
+|1000|3|747360|0.970299|
+|2000|5|1485600|0.950990|
+
+2000 pixels@30fps is **network arithmetic only**, single lane wire timing does not support it. Actual correlated loss, Wi-Fi MAC contention, overhead, and display timing omitted. No implication measured throughput. P1 interoperability can be marketed only after named client/profile fixtures pass; core local operation never waits for optional broker, sender or proprietary desktop service.
+
+## T6.3 Hardware report — all topics and product implications
+
+| Source | Inspected contract | Product consequence / A gate |
+|---|---|---|
+| §0/48 | revision/pulse ranges, explicit lot, PWM vs update FPS, idle current varies; manufacturer table discrepancies | F01/02 P0. Do not advertise universal 60mA/800kHz; no unqualified output in production; lab low-energy test only within explicit verified profile. A01/02. |
+| §49 | PSU reserve not current limit, conductor/return/connector heating, backfeed, fuse DC/I²t and inrush | F15: separate installation envelope; app cannot certify cable or fuse. No arbitrary default current. A14. |
+| §50/50.1 | TTL-compatible buffer, OE interlocks, Ioff vs powered buffer/LED-off distinction, long-data transmission | qualified hardware profile, no phantom-power or automatic length guarantee; differential extension optional. A01/14. |
+| §51/51.1 | INA226 range and CAL, CVRF ownership, sample validity, signed raw, averaging windows | F24 P1; label measured only when valid; no low reading from reset CAL=0, no exact per-frame claim. A13/14. |
+| §52 | branch+total current model, aux once, quantized code check, independently latched hardware fault, no software-only rearm | F15 P0, F24/F34 P1; current clamp after all render/stream paths. Advanced sensor invalid/stale -> off/latch, not automatic sensorless fallback. A14/21/25. |
+| §53 | commercial model references: QuinLED, ESPixelStick, Athom; vendor claims not independently tested | competitor differentiation through safe UX/diagnostics, not claim more outputs or first integrated mic. A27. |
+| §54/54.0 | S3 native one DMA TX; 48 symbols/block non-DMA; active sync set and finite drain, no assume 4 DMA | F25 P1 conditional; no partial sync-group hang. A02/25. |
+| §54.1/54.2 | max lane wire model; GPIO candidate and module-specific reservations | board admission, no infer N16R8 or exact GPIO from software name. A01/02. |
+| §54.3/54.4 | Basic/Advanced architecture, 3A per branch example, BOM, cutoff and independent latch | T3 mic BOM correction retained; no fixed capacity/price claim. F04 mic P0 hardware; capture opt-in. A04/14. |
+| §55 | sensors/control types, ambient feedback oscillation and presence false triggers | no mandatory environmental/occupancy sensor, optional future context if qualified. F44. |
+| §56 | ESD/EMC and surge/ground, target test standard and safe measurement | product compliance external qualification; no software claims. A14. |
+| §57, H01–H25, closure/source notes | optical calibration, aging, physical and arithmetic evidence distinctions, manufacturer inconsistencies | F22/32/39; no unmeasured optical/energy superiority, no inferred lifetime; A21/27. |
+
+Critical new product distinction: **number of addressable pixels != safe electrical capacity.** Example prior 300 RGB reference is performance workload. Hardware Basic 1×3A illustrative branch is a different constraint. Under simplified example of 55mA total full-white/pixel and 0.7mA idle included, 300px full-white=16.5A, idle=0.21A; with 3A LED-only cap and no extra guard, max common dynamic scale=(3−.21)/(16.5−.21)≈0.1713 (17.13%). This is not a safe installation rating, actual brightness/optical percentage, or recommended PSU setting. Current model depends on real lot, guard, rail and coefficients. 3A example and 300px benchmark must not be conflated; if base idle+aux already exceeds admitted budget, inhibit output/qualified cutoff rather than dim to zero and assume safe. UI capability descriptor should separately show logical maxPixels, admitted rendering workload, physical power-domain/branch mapping and estimated/actual current class. Do not duplicate a power branch solely because UI has another logical segment. No exposed universal high-current setting.
+
+### T6.4 Actually executed arithmetic model for final-code current budget (not firmware)
+
+Python stdlib Fraction and deterministic random.Random(68). Model uses integer artificial current units, positive coefficient per channel and nonnegative code, branch idle, aux once in total. It deliberately omits electrical measurement, transfer curve, driver, feedback slew, dither time variation and fault races; test invariant pertains to arithmetic model only. For each fixture with valid shape, reject if any branch cap below its idle or total cap below sum idle+aux. Otherwise set common ratio min(1, per-branch available/dynamic for nonzero denominators, total available/sum dynamic). Quantize each byte with exact integer floor; re-evaluate each branch and total. This is a conservative example, not the only acceptable implementation; floor can sacrifice optical quality, alternative bounded rounding + final reduction allowed if checked.
+
+Reproduction core:
+```python
+from fractions import Fraction
+from random import Random
+from collections import Counter
+def admit(branches,budgets,total,aux):
+    base=sum(idle for idle,_ in branches)
+    if total<aux+base or any(b<idle for (idle,_),b in zip(branches,budgets)):
+        return None
+    dynamic=[sum(c*k for c,k in items) for _,items in branches]
+    ratios=[Fraction(1)]
+    ratios.extend(Fraction(b-idle,d) for (idle,_),b,d in zip(branches,budgets,dynamic) if d)
+    if sum(dynamic):
+        ratios.append(Fraction(total-aux-base,sum(dynamic)))
+    s=min(ratios)
+    assert 0<=s<=1
+    out=[[c*s.numerator//s.denominator for c,k in items] for _,items in branches]
+    load=[idle+sum(x*k for x,(_,k) in zip(values,items))
+          for (idle,items),values in zip(branches,out)]
+    assert all(l<=b for l,b in zip(load,budgets)) and sum(load)+aux<=total
+    assert all(0<=v<=c for (_,items),values in zip(branches,out)
+               for v,(c,_) in zip(values,items))
+    return out,load
+r=Random(68)
+count=Counter()
+for _ in range(1000):
+    branches=[(r.randrange(0,1000),
+        [(r.randrange(256),r.randrange(1,20)) for _ in range(r.randrange(0,25))])
+        for j in range(r.randrange(1,5))]
+    budgets=[r.randrange(0,50000) for _ in branches]
+    total=r.randrange(0,70000); aux=r.randrange(0,2000)
+    out=admit(branches,budgets,total,aux)
+    count['admitted' if out else 'denied']+=1
+    expect=(total>=aux+sum(x[0] for x in branches)
+            and all(b>=x[0] for x,b in zip(branches,budgets)))
+    assert (out is not None)==expect
+```
+
+Observed: 1000 synthetic scenarios, admitted 939, denied 61, no assertion failures. Three additional explicit cases passed: (1) two channels code1 coefficient1, cap1; half-up rounding at scale1/2 would produce 1+1=2 > cap; floor produces 0+0. (2) two idle-only branches idle4/5, caps4/5, aux2, total11 admitted (aux counted once). (3) same with total10 denied. These are **1003 modeled cases**, not actual amperes or H19 firmware completion; production integer overflow, invalid NaN coefficients, actual DMA frames, input provenance, thermal limits, dither and feedback separate. Exact rational arithmetic is a host oracle; target fixed-point needs checked width and verified conservative error bound. Additional safety requirement: validate coefficient ranges and units before enabling profile, don't use corrupt sensor sample to raise cap. No electrical protection replacement.
+
+## T6.5 Earlier test claims independently re-executed in this turn
+
+A separate Python 3 stdlib implementation of T4/T5 42 named classification cases was constructed and run (not byte-for-byte prior script, which is not preserved as a standalone repository file). Actual observed CANDIDATE=3, NOOP=3, REJECT=24, REVIEW=12, mismatches=0. Tests use explicit strict int/bool, duplicate object keys including escaped duplicate, max raw bytes/depth after JSON decode, max raw64/active8, segment ID and geometry, color component bounds, nonzero effect/unknown catalog/mixed scope review, stale revision as boolean. No actual digest, target parser, code execution, auth, flash or hardware. Same expected case contract, not 42 new independent feature tests. Residual limitations T5.3 persist.
+
+The exact T5 8-Boolean automation policy loop also independently re-run: OFF192, MANUAL32, LEASE16, RULE4, BASE12; 256/256 enumeration, zero violations for three specified assertions. T5 limited rule model does not include valid audio snapshot generation, monotonic timer, physical latch or simultaneous queues; therefore cannot replace A06/A08/A16/A17 test suite. No broadening to actual device performance.
+
+## T6.6 Closure and next bounded review
+
+This turn materially reduces incomplete line-level specialist review from seven to five large files (four originally requested expert reports plus extra audio): network 373 and hardware 456 lines fully read; all previous source identities maintained. It adds 1003 genuinely executed arithmetic fixtures and two protocol counterexample models, 42 and 256 prior-case re-executions, five DDP bandwidth calculations, and three verified historical upstream issue/PR records. Counts have distinct meanings and are not summed into a global pass percentage. Product feature decisions and phase counts remain unchanged; only new clarification of capabilities, power and interoperability limits. No user input is required for remaining document-level review. Real target build, independent external experts/users, vendor clarification, full standard text and hardware/optical tests remain external validation, not promised, not passed. All five remaining large files' contents and source references were previously acquired at least at section-level; no claim of line-by-line completion of those files. No absolute error-free guarantee, no new production approval. No source code or other report changed.
+
