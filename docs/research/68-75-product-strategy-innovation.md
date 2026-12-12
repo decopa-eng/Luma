@@ -640,3 +640,117 @@ New A18 sub-gates (proposed, not passed on actual firmware): (a) raw canonical r
 
 This round executed public corpus observation (60 records, 1 malformed separate example), source comparison (8 files, selected relevant code), 42 synthetic isolated classification cases. No report files missing. The 7 large specialist reports were previously fetched and section-level reviewed; this round does not convert that into complete line-level reading. Full external source/PR fix ancestry audit, verified v0.15.4/v16 source-build export corpus, user/device comparative tests and production implementation remain uncompleted. Physical/independent external validation is outside prior desk-only constraints, not a fabricated PASS. This is a material advance, not an endless repetition of counts; do not mark 100% exhaustive/hatasız. Only this product research file is revised. New limits and stage policies are proposed engineering choices, not owner-approved board/firmware release decisions.
 
+---
+
+# Beşinci araştırma turu — bütün kararların izlenebilirliği, güvenli yerel erişim ve model karşı denetimi (2026-12-12)
+
+Girdi: [6beb30ab2e30d66019a2e039904b9ae35f34d6e3](https://github.com/decopa-eng/Luma/tree/6beb30ab2e30d66019a2e039904b9ae35f34d6e3/docs/research), başlangıç hedef blob `b04880f665105e71dc4b815cc8f2b8439b970253`. Önceki dört tur korunur. Bu turda [FEATURE_DECISIONS](FEATURE_DECISIONS.md) blob 129662886031f4491e7a2e135d2b006cab8b604e, [ACCEPTANCE_CRITERIA](ACCEPTANCE_CRITERIA.md) blob ce7bbfdaae9a69e39cbd679e5feab071d1b6d051 ve [76](76-independent-technical-audit.md) blob cf35a79238b615910ca624c55c25614f93ddaa3b tam metin okundu. 58–67 L68–100, 38–47 L163–189, 18–27 L166–215, 08–17 L161–182 ayrıca ayrıntılı okundu. Bu kapsam önceki incelemeleri genişletir, yedi büyük raporun tüm satırlarının eksiksiz okunması anlamına gelmez. Üretim firmware yazılmadı; bu belge dışındaki araştırma ve ortak kayıtlar değiştirilmez.
+
+## T5.1 Karar tablosu bütünlüğü ve ağırlık duyarlılığı
+
+JavaScript ile ortak F01–F50 satırları, A01–A27 kimlikleri ve önceki X01–X36/G001–G127 satırları tekrar sayıldı. F dağılımı P0=20, P1=12, P2=8, P3=2, X=8; toplam 50. Tüm 50 kayıt için 3V+2F−C−2R tekrar hesaplandı; 0 aritmetik fark, 0 mevcut olmayan A referansı. Bu yalnız belge bütünlüğüdür. X tablosundaki F01/02 gibi kısaltılmış referanslar açıkça ayrıştırıldı; 47 farklı F kimliği doğrudan kapsanıyor. F25/F33/F39 doğrudan eksik. Aşağıdaki üç ek karar eksik bağlantıları tamamlar; 36 paketi 39 bağımsız ürün özelliği gibi saymaz, ortak 50 kararın önceliğini değiştirmez.
+
+| Ek iz | Ortak karar | Ürün değeri ve alternatif/itiraz | Kaynak ve bağımlılık tahmini | Ölçülebilir kabul / risk |
+|---|---|---|---|---|
+| T5-F25 | F25 P1 koşullu, dört mixed RMT çıkış | Aynı kurulumda daha kısa hat ve bölgesel bağlantı; tek uzun şerit veya ayrı kontrolcü daha basit. Çoklu çıkış her zaman hızlanma değildir. | CPU C2, RAM R2–R3, flash F1–F2, güç A/U, geliştirme H/bakım H, UI1; board/per-lane timing, tek native DMA TX, doğrulanmış non-DMA backend, pin sahipliği ve bağımsız branch protection | A01/A02/A14/A25. Her lane ve kombinasyon finite admission; IN_FLIGHT buffer overwrite=0, 1h referans stress corrupt frame=0, actual peak reserves; desteklenmeyen profile 4 kanal vaadi yok. En güçlü risk ISR contention ve EMI. |
+| T5-F33 | F33 P2 ertelenmiş, timeline/keyframes | Profesyonel sahne geçişleri; basit playlist ve scene timer aynı günlük işi daha düşük öğrenme maliyetiyle çözer. | CPU C0/C1 cursor/interpolation, RAM R1–R2, flash F1–F2, güç U, D/B H/H, UI2. Typed params, monotonic clock, deterministic easing, bounded keyframes ve scene schema. | A16/A21/A22. Yeniden açma: gösterilmiş görev ihtiyacı, timeline monotonic seek/loop, bounded keys, invalid/cycle reject, keyframe UI non-drag alternatifi. No auto replay after reboot. |
+| T5-F39 | F39 X reddedilmiş, her piksel her kare OKLab | Perceptual interpolation değeri olabilir ama aynı palette bake ile büyük ölçüde elde edilebilir; ayrı per-pixel floating transform hot path'i gerekçesiz. | CPU C2, RAM R0–R1 scratch veya profile bağlı, flash F1, güç A, D/B M/M, UI0. Float benchmark yok; bağımsız doğrulanmış color model gerekli. | A21/A25. Mevcut ret korunur. Sadece ölçülmüş görsel gereksinim + LUT/bake alternatifinin yetersizliği + matched peak/latency/power kanıtıyla yeniden açılır. X24 pre-bake alternatifidir. |
+
+Böylece X tablosu 47 F referansı + bu 3 ek iz = 50/50 belgesel karar kapsaması. X13 comfort, X11/12 shared audio gibi paketlerin örtüşmesi sürer. Bu eşleme her F için bağımsız benchmark, güvenlik onayı veya kullanıcı ihtiyacı kanıtı değildir.
+
+Ağırlık duyarlılığı gerçekten yürütüldü: 50 F satırı × 9 kombinasyon = 450 puan hesabı. Değer ağırlığı w=2,3,4; risk cezası q=1,2,3; score=wV+2F−C−qR. Diğer girdiler aynı öznel uzman varsayımlarıdır. Her senaryonun toplam aralığı ve her fazda tüm dokuz senaryoda pozitif olan kayıt sayısı:
+
+| Faz | Kayıt | Her senaryoda pozitif | En düşük–yüksek score |
+|---|---:|---:|---|
+| P0 |20|20|4…28|
+| P1 |12|9|−2…20|
+| P2 |8|0|−6…14|
+| P3 |2|0|−9…4|
+| X |8|0|−16…5|
+
+Sıfır/eşik işareti değişen 15 kayıt: F20, F24, F25, F27, F28, F29, F30, F31, F32, F33, F39, F40, F41, F42, F50. Bu nedenle P1 adapter/ölçüm sensörü/multi-output özellikle kaynak ve gerçek talep kanıtına bağlı. Pozitif puan tek başına kabul değildir (F39/F50 örneği); safety, privacy, feasibility ve hard gate veto her zaman önce. P0'ın bu testte pozitif olması gerçek kullanıcı sıralamasını doğrulamaz; girdiler ve ilk portföy aynı araştırma sürecinden geliyor.
+
+## T5.2 A07/R07 — yerel güven zinciri, internet bağımsızlığı ve tarayıcı ergonomisi
+
+Birincil kaynaklar (2026-12-12 erişimi):
+- [ESP-IDF v5.5 provisioning](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/api-reference/provisioning/wifi_provisioning.html) ve [Unified provisioning](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/provisioning/provisioning.html): Security 2 SRP6a + AES-GCM; protocomm setup ve sonraki genel HTTP yönetim kanalı ayrı protokollerdir. Pinned S3 SDK ve client desteği G1/G2.
+- [ESP-IDF v5.5.6 S3 HTTPS server](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32s3/api-reference/protocols/esp_https_server.html): HTTPS server desteği var; server sertifika sunabiliyor diye istemci sertifikaya güvenmez, gerçek handshake heap ayrıca.
+- [CA/Browser Forum TLS Baseline Requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/) kamuya güvenilen CA'ların internal names ve reserved IP adresleri için sertifika düzenlememesini şart koşar. Genel IP sertifikaları var diye RFC1918 IP veya .local için public trust çözülmüş değildir. [RFC 9525](https://datatracker.ietf.org/doc/html/rfc9525) sunucu kimliği eşleşmesini tanımlar; mDNS adı/IP değişimi sertifikanın doğruladığı identity'yi değiştirebilir.
+- [MDN secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts), [Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API), [Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access): localhost istisnası uzak özel IP için genel güven istisnası değildir; tarayıcı izinleri ve mixed-content istisnaları TLS peer authentication yerine geçmez. LNA/PNA davranışı sürüm/platforma göre test edilmelidir.
+
+**Çelişki:** İlk kullanım 5 dakika, zorunlu app/cloud yok, rastgele ev ağı, browser-only güvenli pairing ve browser tarafından güvenilen HTTPS aynı anda kolay sağlanamayabilir. Bu ürünün en önemli çözülmemiş edinim risklerinden biridir. QR'da fingerprint göstermek, standart browser JS'nin TLS doğrulamasından önce gelen sertifika hatasını güvenli şekilde otomatik aşacağı anlamına gelmez. Korumalı SoftAP ve protocomm Security 2 yalnız setup doğrulamasına hizmet eder; management session için trust lifecycle ayrı tasarım ister.
+
+| Seçenek | Kullanıcı değeri | Maliyet / itiraz | Karar |
+|---|---|---|---|
+| Plain HTTP + güçlü parola | En kolay kurulum | LAN snooping, credential/session exposure, client spoof, secure-context eksik | Production yönetim reddedildi; yalnız secrets-free help/discovery veya önceden belirlenmiş fiziksel lab scope |
+| Self-signed + warning bypass | Offline, küçük server | Kullanıcıya MITM uyarısını atlatmayı öğretir; browser fingerprint otomasyonu değil | Reddedildi |
+| Yerel güvenilir CA / doğrulanmış device certificate | WAN bağımsız, native browser UI | CA trust installation/revocation OS ve browser farkları, name/SAN lifecycle; CA private key risk; setup friction | Deney/profil adayı; trust anchor out-of-band doğrulanmalı; kullanıcıya global root kurmayı varsayılan dayatma yok |
+| Native helper / pinned client ve Security 2 setup | Fiziksel PoP ile güçlü başlangıç ve doğrulanmış kimlik adayı | Ek platform uygulaması ve dağıtım/bakım; browser-only hedefiyle gerilim; pin rotation/recovery | G1 karşılaştırmalı tasarım adayı, zorunlu client kararı henüz yok |
+| Güvenilir local gateway + secure device link | HA/kurulumcu ekosistemiyle uyum | Gateway sertifika güveni ve authenticated device leg ayrı; yeni dependency | İsteğe bağlı advanced profile; P0 zorunlu gateway yok |
+| Public domain + publicly trusted cert, local DNS | Bilinen browser trust | domain/renewal/DNS/TLS yaşam döngüsü, secret provisioning, offline expiry | Opsiyonel kullanıcı yönetimli advanced; WAN zorunluluğu yok |
+
+Minimum kabul: physically authorized time-limited setup; setup secret unique, no shared factory key; device identity confirmation independent of untrusted transport; issue/store per-device key without exposing private key in export; correct SAN/identity; wrong peer/expired/revoked/wrong name reject; authorized certificate renewal and rotation; DHCP/IP change tested; physical recovery revokes old admin sessions and pairing as configured, never silently disables auth; no auto-open AP; broker/gateway optional. If no verified trust path, management capability disabled, local physical/core offline behavior preserved as qualified. No claim that A07 resolved. Network setup 10min and security setup 5min differ: propose default physically opened 5min, extension explicit within bounded 10min maximum, owner/G1 selection; not automatically reopen. No new permanent CA installation or hardware action authorized.
+
+Resource and maintenance: TLS handshake concurrency one initial per supported profile until measurement; active session and subscriber caps separate. KDF login worker outside render with rate-limit and bounded admission, no denial by persistent global lock. Old security report 16KiB generic HTTP body/depth16 versus final 77 native command 4096B/depth8; smallest endpoint-specific limit governs command path. T4 import staged 64KiB/depth12 separate, no broad global body limit increase. OTA streaming signed image path distinct. Admin bootstrap and key management are P0 release-critical X16, not additional feature count.
+
+## T5.3 Gerçek çalıştırılmış bağımsız model tekrarları
+
+Bu tur Python 3 stdlib ile önceki T4.3 sınıflandırma politikasının yeni bir referans modeli gerçekten çalıştırıldı. Sonuç: 42/42 beklenen sınıf, CANDIDATE=3, NOOP=3, REJECT=24, REVIEW=12, fark=0. Bu önceki modelin kaynak kodunun birebir bağımsız audit'i değil; aynı vaka sözleşmesinin yeniden gerçekleştirilmesi. Toplam 84 bağımsız ürün testi diye birleştirilmez. Kullanılan model duplicate object keys (escaped keys dahil), UTF-8 decoding, size/depth, strict int/bool, segment cap/geometry/id/color, unknown fields, sentinel, catalogue/revision önkoşulu kontrol eder. Review dalı bazı başka invalid alanlardan önce dönüyor olabilir; REVIEW uygulanabilir anlamına gelmediği için cihazın bağımsız validation gereksinimi sürer. Parse sonrası depth check gerçek streaming/parser dayanıklılık kanıtı değildir.
+
+Ek standart kaynak denetimi: [RFC 8259](https://datatracker.ietf.org/doc/html/rfc8259) duplicate isimleri interoperability sorunu olarak tanımlar; [RFC 7493](https://datatracker.ietf.org/doc/html/rfc7493) I-JSON'da duplicate member name ve unpaired surrogate yasaklar; [RFC 8785](https://datatracker.ietf.org/doc/html/rfc8785) canonical serialization için I-JSON ve deterministic property order gerektirir. `JSON.parse` tek başına duplicate rejection sağlamaz. T4 modelinde tüm string değerleri için unpaired surrogate/noncharacter ve exponent overflow kontrolü eksiksiz değildir; 42 eşleşme bu açıkları kapatmaz. Yeni öneri: raw byte SHA-256 ile source file kimliği; plan canonicalization için sürümlü açık schema, validated types ve gerekiyorsa doğrulanmış JCS implementation, unicode normalization'ı sessizce uygulama; uint64 epoch/revision wire decimal string, safe integer sınırı ve digit limit; raw digest ile canonical plan digest farklı. Canonical hash yetkilendirme/imza değildir; server-side principal/epoch/revision/TTL ve explicit approval bağlanır. Prototypal keys `__proto__`, `constructor`, `prototype` generic merge'e verilmez; object allowlist/typed fields zorunlu. Yeni negative fixtures gerektirir, henüz üretim testinde koşulmadı.
+
+### 256 durumlu otomasyon öncelik kontrolü
+
+Ayrı Python exhaustive Boolean model çalıştı; 8 giriş: hardware fault, explicit OFF, mic mute, manual takeover, admitted stream lease, rule request, valid clock, rule audio-derived. Çalıştırılan mantık (araştırma modeli, üretim scheduler değil):
+
+```python
+from itertools import product
+from collections import Counter
+counts = Counter()
+violations = []
+for fault,off,mute,manual,lease,rule,clock,rule_audio in product([False,True],repeat=8):
+    if fault or off: result='OFF'
+    elif manual: result='MANUAL'
+    elif lease: result='LEASE'
+    elif rule and (not rule_audio and clock or rule_audio and not mute):
+        result='RULE'
+    else: result='BASE'
+    counts[result]+=1
+    if ((fault or off) and result!='OFF'
+        or (mute and rule_audio and result=='RULE')
+        or (not clock and not rule_audio and result=='RULE')):
+        violations.append(result)
+assert not violations
+```
+
+| Çıktı | Durum sayısı |
+|---|---:|
+| OFF |192|
+| MANUAL |32|
+| LEASE |16|
+| RULE |4|
+| BASE |12|
+| Toplam |256|
+
+Üç invariant için 0 ihlal: fault/OFF en üst, mute audio-derived rule'u veto, invalid clock wall schedule'u veto. Bu model rule türünü yalnız wall/audio olarak ayırır; monotonic timer, stale audio validity, sensor/clock uncertainty, session revocation, queue ordering, reboot/persistence/latched hardware fault, race ve lease expiry gerçek sistem davranışları dahil değil. Özellikle mute bütün ışığı kapatmaz ve manual/lease sonucunun audio-derived efekt bileşeni ayrıca render AudioFeatures generation veto ile engellenir. 'OFF' soyut komut sınıfı; LED'in fiziksel güç kesildiğini ispatlamaz. 256 sayısı üretim test sonucu veya 256 farklı kullanıcı senaryosu değil. Tam A06/A08/A16/A17/A24/A25 HIL ve stateful testleri açık.
+
+### Deadline kaynak karşı örnekleri
+
+Python ile 100,300,600,1000,2000 piksel modern eşit-bit 1.30us+350us wire modeli yeniden hesaplandı; 55fps ve 29fps hedefleri için seri yürütmede teorik kalan zaman (render+diğer overhead henüz yok):
+
+| N | Wire ms | 55fps kalan ms | 29fps kalan ms |
+|---:|---:|---:|---:|
+|100|3.47|14.712|31.013|
+|300|9.71|8.472|24.773|
+|600|19.07|−0.888|15.413|
+|1000|31.55|−13.368|2.933|
+|2000|62.75|−44.568|−28.267|
+
+Negatif seri margin, wire süresinin period'u geçtiği bu örneklerde ideal overlap ile de hedef FPS'ye erişilemez. Pozitif margin ise scheduler/ISR/alloc/transition/DSP/TLS yükleriyle uygunluk kanıtı değildir. 08–17 §8 eski task priorities 8/5/3 ile 77 audio18/render12/state10/network5–8/persist3 farklı; nihai öncelikler ölçüm sonucu seçilir. Hiçbir core daima boş varsayılmaz. 08–17 §8 FREE/READY/IN_FLIGHT/QUARANTINED buffer semantiği özellikle X20/X24/T5-F25 için ortak sözleşme. Timeout'ta buffer geri alma, completion/drain kesinleşmeden yapılmaz. 18–27 §21–22 crossfade snapshot ek 6N B; group isolation RGBA16 ek 8V B; 300px örnekleri 1800B ve 2400B. Bunları her render için zorunlu allocation yapma. Frame-level current limit geçiş/dither/stream dahil son drive codes üzerinde; kullanıcı comfort ve güç cap governor tarafından aşılamaz.
+
+## T5.4 Ürün kalitesi ve kapsam kararı
+
+Bu tur 50/50 ortak karar izlenebilirliği (47+3), 450 puan duyarlılık hesabı, 42 ayrı model tekrar sonucu, 256-state Boolean policy testi, 5 wire budget senaryosu ve A07 resmi kaynak karşılaştırması ekledi. 36 paket ve 127 grup sayısı değişmedi; önceki 23,040/1,067 sayıları korunur. Yeni araştırma odağı gerçek karar boşluğu ve güvenli kullanım, fikir adedi artırmak değil. Tam bağımsız güvenlik incelemesi, browser/device trust deneyi, real-world test, actual SDK build yok.
+
+Masa başı teslim kapsamındaki tüm 8 başlık, 127 grup ve ortak 50 karar belgelenmiş; fakat kullanıcının ilk talebindeki büyük raporların tüm satırlarını ayrıntılı okuma ve tüm dış kaynak/fix zincirini inceleme henüz tamamlanmış değildir. Bu tur 76/F/A tam okuma ve dört büyük raporun ek hedefli bölümleri ile ilerledi. 60 public preset örneği tarihi/unknown build corpus; v0.15.4/v16.0.1 verified device-export corpus yok. Mutlak eksiksizlik/hatasızlık iddiası yok. Yeni tasarım seçenekleri, eşikler, phase önerileri owner onayı veya üretim yetkisi değildir. Gerçek donanım, bağımsız kullanıcı ve dış test kaynaklarının önceki kısıtları desk-research teslimi için tekrar talep edilmez; A kritik release kapıları kapalı. Önceki kaynak/hesap/karar kayıtları korunur; başka dosya düzenlenmez.
+
