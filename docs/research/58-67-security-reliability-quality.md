@@ -340,3 +340,143 @@ Güncel docs/research dizini tarandı; 08–17, 18–27, 28–37, 38–47, 05 ve
 Ek release testleri: G17 invalid/expired/untrusted certificate ve DNS/NTP/broker yokluğu boot'u engellemez, offline control ve verified recovery çalışır; G18 empty/short/wrong-type arrays ve parser numeric conversion sınırları, host sanitizer hata 0; G19 her resolved dependency için purl/version/commit/hash/license/advisory/VEX ve build profile listesi, bilinmeyen kritik runtime bileşen 0; G20 her üretim profilinde explicit secure boot/rollback/encryption state ve signed binary doğrulaması, yanlış imza kabulü 0. G17–20 hedeflerdir, test geçişi değil.
 
 Son durum: araştırma kapsamı 58–67 tamamı ele alınmış ve ikinci turla kaynak doğrulaması genişletilmiştir. Kapsamın %100 deneysel veya artifact-level doğrulandığı iddia edilmez. Şu anda kullanıcıdan yeni bilgi istemeden statik tasarım çalışması yapılabilir; nihai donanım profilini ve irreversible eFuse işlemini seçmek için ileride açık ürün kararı ve gerçek test kartı gerekir. Doğrulanamayan bulgular silinmedi veya kesin açık gibi sunulmadı.
+
+---
+
+# Üçüncü doğrulama turu — 2026-12-12
+
+Bu bölüm önceki turlardaki açık noktaları daha yeni kanıtla günceller. Güvenlik araştırması üretim güvenlik garantisi değildir. Tamamlanmış belgesel kapsam, tekrarlanmış izole model, kaynak düzeyi bulgu ve gerçek binary/HIL testi farklı kanıt sınıflarıdır.
+
+## 22. Kararlı sürüm ve güncel upstream karşılaştırması
+
+GitHub latest-release API gözlemi: v16.0.1, 2026-07-07 18:19:48 UTC. Kararlı kaynak SHA 29b389df1c1aaec6ff53aea742d17063b985906c. Main snapshot bd325a45846fd5be1c95b877b299377d6a08be0e, commit tarihi 2026-12-11 01:05:51 UTC. Bunlar 12 Aralık erişimindeki sabit referanslardır; nightly, main ve stable aynı artifact değildir.
+
+| Konu | Main snapshot kanıtı | Sonuç |
+|---|---|---|
+| Playlist OOB | [playlist.cpp 101–113](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/playlist.cpp#L101-L113), blob d8dde0c744e8c86ad41b868f6a71c28fccaee0ba, it>0 guard mevcut | PR #5909 düzeltmesi main'de gerçekten var; stable'da yok. Boş dizi sonrası initialization konusu ayrı aday: allocation 72, durations 82–98, kullanımlar 178–180. |
+| Global PIN | [wled_server.cpp 423–458](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/wled_server.cpp#L423-L458), blob c139945537d845659ad8d5bd7a546fd458fcea57, global correctPIN ile config write kontrolü | Main'de bu handler'da session-bound kontrol görünmüyor; bütün yeni auth yolları bağımsız denetlenmedi. |
+| CORS/reset | [server 354–356, 414](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/wled_server.cpp#L354-L414) | Wildcard ve GET reset kodu sürüyor. |
+| Dosya yazma | [server 209–224](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/wled_server.cpp#L209-L224) | write dönüş değeri kullanılmıyor. |
+| Config persistence | [cfg.cpp 877–894](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/cfg.cpp#L877-L894), blob 483dd489ff0a5bba8a1c1b7fa07eac4cd8f7f906 | dirty flag temizleme davranışı var; tüm hata yolları dinamik test edilmedi. |
+| Allocation | [FX_fcn.cpp 147–198](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/FX_fcn.cpp#L147-L198), blob 41d61058d2bfba34bb641827385d2b1b84d90c37 | Budget hesabı hâlâ _dataLen çıkarıyor; show() null guard 1910 mevcut. |
+| ArduinoJson | [header 231](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/wled00/src/dependencies/json/ArduinoJson-v6.h#L231-L234), aynı blob 6b79d7a2aa6b6d72f9051fb060597b550c757b4a | Stable ile aynı vendored içerik. Upstream 2026 düzeltmesi açısından inceleme gerekli. |
+| SDK ve WebServer | [main platformio.ini 274–329](https://github.com/wled/WLED/blob/bd325a45846fd5be1c95b877b299377d6a08be0e/platformio.ini#L274-L329), blob 27afe9386797f9acb5998d4e4f65ec92d9d1ee8f | Main'de ESP32 default V5, Tasmota platform 2026.05.50, manifest IDF 5.5.4.260407/Arduino 3.3.8.260506 beyan ediyor; V4 de mevcut. WebServer main ref ac44e32abf2a69ae650412fb6bc193c59ccac38a, compat 2d3af2c32b1dd1a8fd9fb01d7b51fa3653221a89 (149–153, 260). Stable IDF4 EOL tespiti main'in tüm profillerine genellenmez. |
+
+NVD arama indeksinde [CVE-2026-71264](https://nvd.nist.gov/vuln/detail/cve-2026-71264) config disclosure kaydı yeniden bulundu; doğrudan açılan sayfa okunabilir satır vermedi. [CIRCL kaydı](https://cvepremium.circl.lu/vuln/cve-2026-71264) ve sabit stable koduyla çapraz destek; bu turda doğrudan NVD tam metin yeniden okunmadı. [GHSA-rrjq-j36x-xrpq](https://github.com/wled/WLED/security/advisories/GHSA-rrjq-j36x-xrpq) yine erişilemedi; [PR #5909](https://github.com/wled/WLED/pull/5909) commit API'si advisory bildirimini ve e22d1ffcd6c92d7317f8c5b2ec3361ba688264f2 fix commit'ini doğruladı. Advisory affected ranges/severity için ikinci el referans kesin kanıt sayılmaz.
+
+[ArduinoJson üretici açıklaması](https://arduinojson.org/news/2026/03/02/security-update/) tam metin yeniden okundu: numeric string conversion bug ve güncellemeler 7.4.3, 7.3.2, 7.2.2, 6.21.6, 5.13.6. Bunlar o duyurudaki düzeltmeler, her dalın bugün tamamen güvenli veya güncel olduğunun garantisi değil. Vendored WLED header için exact patch/çağrı zinciri denetimi hâlâ gerekir. [ESP32-C3 Secure Boot V2](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/security/secure-boot-v2.html) ECO3/v0.3 minimumu ve [4.4.5 belgesi](https://docs.espressif.com/projects/esp-idf/en/v4.4.5/esp32c3/security/secure-boot-v2.html) SoC ayrımını teyit ediyor.
+
+## 23. Resolved web-build lock envanteri ve advisory eşlemesi
+
+Sabit [package-lock.json](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/package-lock.json), blob 9181e1f5c6b57714281b64c8712c0069b5df3ec2, lockfileVersion 3; root hariç 67 package path, 67 integrity alanı. Integrity hash içeriğin beklenen bytes ile eşleşmesine yardım eder; güvenli yazılım veya imzalı artifact garantisi değildir. Aynı isim farklı nested path altında ayrı versiyonda bulunabilir. Bu, lock-resolved web-build envanteridir; npm install/audit veya çalıştırılan build sonucu değildir.
+
+```text
+@jridgewell/gen-mapping@0.3.8, @jridgewell/resolve-uri@3.1.2,
+@jridgewell/set-array@1.2.1, @jridgewell/source-map@0.3.6,
+@jridgewell/sourcemap-codec@1.5.0, @jridgewell/trace-mapping@0.3.25,
+acorn@8.14.0, ansi-colors@4.1.3, anymatch@3.1.3,
+balanced-match@4.0.4, binary-extensions@2.3.0, brace-expansion@5.0.5,
+braces@3.0.3, buffer-from@1.1.2, camel-case@4.1.2, chokidar@3.6.0,
+clean-css@5.3.3, commander@10.0.1, debug@4.4.0,
+dom-serializer@1.4.1, dom-serializer/node_modules/domhandler@4.3.1,
+dom-serializer/node_modules/entities@2.2.0, domelementtype@2.3.0,
+domhandler@3.3.0, domutils@2.8.0,
+domutils/node_modules/domhandler@4.3.1, dot-case@3.0.4, entities@4.5.0,
+escape-goat@3.0.0, fill-range@7.1.1, fsevents@2.3.3,
+glob-parent@5.1.2, has-flag@3.0.0, html-minifier-terser@7.2.0,
+htmlparser2@5.0.1, htmlparser2/node_modules/entities@2.2.0,
+ignore-by-default@1.0.1, is-binary-path@2.1.0, is-extglob@2.1.1,
+is-glob@4.0.3, is-number@7.0.0, lower-case@2.0.2, mime@2.6.0,
+minimatch@10.2.4, ms@2.1.3, no-case@3.0.4, nodemon@3.1.14,
+normalize-path@3.0.0, param-case@3.0.4, pascal-case@3.1.2,
+picomatch@2.3.2, pstree.remy@1.1.8, readdirp@3.6.0, relateurl@0.2.7,
+semver@7.7.0, simple-update-notifier@2.0.0, source-map@0.6.1,
+source-map-support@0.5.21, supports-color@5.5.0, terser@5.37.0,
+terser/node_modules/commander@2.20.3, to-regex-range@5.0.1,
+touch@3.1.1, tslib@2.8.1, undefsafe@2.0.5, valid-data-url@3.0.1,
+web-resource-inliner@7.0.0
+```
+
+| Advisory (12 Aralık 2026 itibarıyla okunan kayıt) | Sürüm eşlemesi | Uygulanabilirlik |
+|---|---|---|
+| [CVE-2026-102276 / GHSA-6j4f-fj2g-mc7p](https://github.com/advisories/GHSA-6j4f-fj2g-mc7p), 14 Eylül, update 29 Eylül | brace-expansion 5.0.5, affected >=4.0.0 ve <5.0.10 | Paket sürümü eşleşir. Untrusted glob gerekli; WLED firmware runtime exposure veya CI saldırı yolu kanıtlanmadı. |
+| [CVE-2026-118764 / GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), 27 Ekim | minimatch 10.2.4, affected >=7.0.0 ve <11.0.1 | Paket sürümü eşleşir. Belirli preprocessing koşulu ve untrusted pattern gerekir. |
+| [CVE-2026-140006 / GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | minimatch 10.2.4 ve brace-expansion 5.0.5, advisory davranış aralığına dahil | Glob literal escaping/selection logic riski; kullanıcı kontrollü pattern ve güvenlik açısından anlamlı match kullanımının ispatı gerekli. |
+
+Bu 3 sonuç **dependency-version matches**, WLED cihazında doğrulanmış üç uzaktan açık değildir. Güncel advisory revizyonu, transitive path, build-only exposure ve fix compatibility ile VEX kaydı üretilir. Luma kendi web toolchain'inde bunları taşımak zorunda değildir; sabitlenmiş ve güvenlik taramasından geçen araçlar, untrusted PR'a imza/yayımlama secret'ı vermeme, build network isolation ve sandbox gerekir. Tam 67 paket için API tabanlı toplu advisory taraması tamamlanmadı; paketler clean sayılmaz.
+
+## 24. Usermod tedarik zinciri ve izolasyon
+
+Stable Git tree recursive sorgusu truncated=false ve 60 aktif usermod library.json yolu döndürdü (disabled uzantılar dahil değil). 60 manifesti tek oturumda toplu okumak connector çağrı sınırına takıldı. Yüksek riskli yüzeylerden 8 manifest tek tek okundu:
+- wireguard: WireGuard-ESP32-Arduino, kienvu58 Git URL, immutable ref yok.
+- audioreactive: kosme/arduinoFFT 2.0.1, espressif32.
+- usermod_v2_RF433: sui77/rc-switch 2.6.4.
+- sd_card, smartnest, usermod_v2_HttpPullLightControl, usermod_v2_klipper_percentage, boblight: bu manifestlerde dependencies alanı yok. Bu, kaynak include'ları veya platformio overrides ile ek bağımlılık bulunmadığı anlamına gelmez.
+
+Kaynak: [stable usermods tree](https://github.com/wled/WLED/tree/29b389df1c1aaec6ff53aea742d17063b985906c/usermods) ve ilgili alt klasörlerin library.json dosyaları. Kalan 52 manifestin ayrıntılı okunması ve tüm opsiyonel profillerin resolved paket çözümü yapılmadı. Bunlar Luma P0 kapsamı için otomatik dahil edilmemelidir. Luma extension capability'leri: flash yazma, net socket, GPIO, stream ve DMA ayrı izin; modül init başarısızsa disable ve açık health status, ana controller boot'a devam; bounded resource/time budgets. ESP32 aynı privilege/address space içindeki native modül gerçek sandbox değildir; kötü amaçlı native kodu yalnız interface ile güvenli yapamazsın. Güvenilmeyen third-party executable modüller default dışı, curated build ve review zorunlu. User-defined effects bounded declarative DSL tercih etmeli.
+
+## 25. Gerçekten yeniden çalıştırılmış C++ model ve düzeltme
+
+Bu turda g++ Debian 14.2.0-19, C++17, -Wall -Wextra -Werror -fsanitize=undefined ile aşağıdaki izole model çalıştırıldı (exit 0). Bu, önceki modelin bağımsız tekrarıdır; gerçek WLED class veya firmware test sonucu değildir. Test edilen mantık kaynak bütçe invariant'ının basit sayısal temsili.
+
+```cpp
+#include <cassert>
+#include <cstddef>
+#include <iostream>
+struct Buffer { size_t len=64; bool live=true; };
+void model(bool clear_on_failure) {
+    size_t used=128; Buffer b;
+    used -= b.len; b.live=false;
+    if(clear_on_failure) b.len=0;
+    const size_t request=128, budget=160;
+    size_t projected=used+request-b.len;
+    const size_t actual=used+request;
+    if(clear_on_failure) {
+        assert(!b.live && b.len==0);
+        assert(projected==actual && projected>budget);
+    } else {
+        assert(!b.live && b.len!=0);
+        assert(projected<=budget && actual>budget);
+    }
+    std::cout << (clear_on_failure?"corrected":"original")
+              << " projected=" << projected << " actual=" << actual << '\n';
+}
+int main(){ model(false); model(true); std::cout << "2 model cases passed\n"; }
+```
+
+Komut: g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=undefined invariants.cpp -o invariants && ./invariants
+
+```text
+original projected=128 actual=192
+corrected projected=192 actual=192
+2 model cases passed
+```
+
+İlk case orijinal invarianta aykırılığı beklenen sonuç olarak assert eder; “pass” orijinal kod doğru demek değildir. Model allocator, PSRAM, concurrency ve WLED call graph'ını test etmez. G08/G09 release gate gerçek firmware üzerinde açık kalır.
+
+## 26. Çapraz araştırma güncellemesi ve sayısal düzeltmeler
+
+Son okunan bloblar:
+- 08–17 f885fe6044473b5d916641fb1a00d7b700f7b690: IDF support policy ve 5.5.4/6.0.2 anchor, driver ownership/timeout, actual DMA buffer hesabı. SDK ADR'yi açık tut; güvenlik lifecycle ve driver benchmark birlikte seçilir.
+- 18–27 9642c848bd8c866964032e5ec5c77e49392b5451: integer code budget, output completion ve dither state; yazılım akım limiti fiziksel güvenlik garantisi değil, optik geri bildirim yoksa tamamlanan TX fiziksel görüntünün ölçümü değil. G13 donanım koruması zorunlu inceleme.
+- 28–37 32f4b5da593dc27f824674b76a69cf37290082d5: önceki dizin sorgusu sırasında daha eski blob görünüyordu, son fetch bu SHA'yı verdi; eşzamanlı yazar güncellemesi var. Trusted HTTPS production release veto, backup/restore ilk kalıcı kullanıcı verisiyle release gate, pairing per-device secret. Bu raporla uyumlu.
+- 38–47 8b273792ce07091172e957fbc0c4a2ac31ba04bc: strict DDP, opt-in legacy compatibility, source verification, capture tests; source IP güvenli kimlik değildir, legacy stream fiziksel/VLAN policy ile sınırlandırılmalı, admin erişimi yok.
+- 48–57 donanım raporu bu tur başlangıcı dizin sorgusunda yine yoktu; mevcut 05 hardware belgesi önceki turda incelendi. Eşzamanlı araştırmalar için nihai cross-review tüm dosyalar main'e geldiğinde yapılır.
+
+Düzeltme: bölüm 20'nin RGB16 örneğindeki “2×12 KB” ifadesi hatalı/ambiguous. 1000 piksel × 3 × 2 byte = 6000 B bir RGB16 linear frame; iki frame = 12000 B toplam. RGB8 iki output buffer = 6000 B; bu iki sınıf birlikte 18000 B, alignment, renderer state, map, DSP, driver DMA, transition snapshot ve TLS hariç. Gerçek sürücü verisi için firmware raporunun target-specific encode/DMA hesabı kullanılır. 40 KiB internal reserve başlangıç hedefidir, tüm DMA allocation ihtiyacının yerine geçmez. Ölçülebilir fiziksel limitler için strip revision seçilir.
+
+## 27. Kapanış: kabul, gerçek engeller ve gerekli girdiler
+
+Belgesel ana kapsam 58–67 işlendi; 20 threat + 22 FMEA + 20 release gate ve kaynak bazlı regresyon planı mevcut. Stable/main ayrımı, 67 web-build lock package ve üç advisory eşleşmesi, seçilmiş usermod manifestleri, ikinci host model testi ve çapraz rapor güncellemeleri eklendi. Raporun doğrulanabilir ve uygulanabilir tarafları üretim tasarımında kullanılabilir; aşağıdaki açık maddeler bitmiş diye işaretlenemez.
+
+| Açık iş | Engel / gerekli kanıt | Karar |
+|---|---|---|
+| Tam WLED 29 stable release profili / main profile build | Bu ortamda g++ ve npm var; pio, idf.py ve osv-scanner bulunamadı. Resolved build, firmware binary, bootloader, sdkconfig ve dependency listesi yok. | Doğrulanmış build artifacts veya network erişimli izole SDK/PlatformIO/OSV CI ortamı; tüm profiller binary compare ve SBOM. |
+| Tüm transitive dependency ve 60 usermod CVE/patch audit | Connector batch limit; 8 manifest okundu, 52 ayrıntı açık. npm lock tamam ancak toplu advisory taraması yok. | Resolved package graph ve full advisory scan gerekir; opsiyonel usermod taraması core Luma P0 kararından ayrı scope. |
+| Orijinal GHSA metni | GitHub advisory endpoint connector tarafından reddedildi; web erişimi başarısız. | Maintainer advisory export veya izinli erişim; başka kaynaklardan affected range uydurulmaz. |
+| WLED allocation call graph/runtime ve Luma release gates | Gerçek firmware ve test kartları yok. Host model kanıtı yeterli değil. | İzole build fixture + HIL. Üretim öncesi G01–G20 sonuçları. |
+| Donanım ve kaynak maliyetleri | Gerçek board/module, silicon rev, flash/PSRAM, LED revision, güç ve hedef topoloji bilinmiyor. | Kullanıcıdan veya donanım tasarım ADR'sinden exact BOM/kapasite; ölçümle karar. |
+| Donanım raporu ile son çapraz denetim | 48–57 dosyası dizin snapshot'ında yok. | Dosya yayınlandığında yeniden compare. |
+| Tüm yardımcı standart ve kaynaklara kapsamlı independent review | Sınırlı erişim ve sürekli değişen upstream; her referans satır satır yeniden doğrulanmadı. | Bağımsız review ve release için pinlenmiş sürüm/standart sürümü; hatasızlık garantisi verilemez. |
+
+**Araştırma kabulü:** bu dosya statik tasarım araştırması ve kanıt planı olarak yeterli başlangıçtır; eksiksiz, hatasız ve tüm sonuçları doğrulanmış final qualification değildir. Bu noktada tekrar aynı açık kaynakları döngüsel aramak, eksik binary veya gerçek donanım verisini üretmez. Tam doğrulama için kullanıcı/proje sahibinden esas olarak test edilecek gerçek donanım profili ve build/HIL ortamı gerekir. İrreversible eFuse veya canlı sistem testi yapılmadı, üretim koduna dokunulmadı. GitHub arşivine sadece bu dosya yazılır; ölçüm sonuçları uydurulmaz.
