@@ -885,3 +885,98 @@ The exact T5 8-Boolean automation policy loop also independently re-run: OFF192,
 
 This turn materially reduces incomplete line-level specialist review from seven to five large files (four originally requested expert reports plus extra audio): network 373 and hardware 456 lines fully read; all previous source identities maintained. It adds 1003 genuinely executed arithmetic fixtures and two protocol counterexample models, 42 and 256 prior-case re-executions, five DDP bandwidth calculations, and three verified historical upstream issue/PR records. Counts have distinct meanings and are not summed into a global pass percentage. Product feature decisions and phase counts remain unchanged; only new clarification of capabilities, power and interoperability limits. No user input is required for remaining document-level review. Real target build, independent external experts/users, vendor clarification, full standard text and hardware/optical tests remain external validation, not promised, not passed. All five remaining large files' contents and source references were previously acquired at least at section-level; no claim of line-by-line completion of those files. No absolute error-free guarantee, no new production approval. No source code or other report changed.
 
+---
+
+# Yedinci araştırma turu — firmware ve görsel motor tam metin incelemesi; tampon, renk ve zaman değişmezleri (2026-12-12)
+
+Girdi: [4a21067e2ce3108064ba8cda83475531c29e32c2](https://github.com/decopa-eng/Luma/tree/4a21067e2ce3108064ba8cda83475531c29e32c2/docs/research); başlangıç hedef blob `686361b70d3504262a26f07e43fad023b31de991`. Önceki altı tur korunur. Bu tur 08–17 firmware uzman raporu (blob 665679f8f69dcb776b5de80a315037c160a5e733, L1–50, 51–140, 141–227, 228–328, 329–454, 455–592) ve 18–27 görsel efekt/renk uzman raporu (blob 02b3c51da39a4926680510105df2ab41c2744d79, L1–123, 124–243, 244–377, 378–499, 500–649) tam metin olarak alınıp incelendi. Toplam 1241 satır; her dış atfın kaynak kodu, fiziksel ölçümü veya PDF'si bu turda yeniden denetlenmiş değildir. Raporların kendi içindeki tarihsel kararlar, güncel ortak F/A/77 sözleşmesiyle karşılaştırıldı. Üretim kodu değiştirilmez.
+
+## T7.1 Firmware raporu — bölüm bazında ürün kararları
+
+| 08–17 kaynak bölümü | Ürün etkisi ve sınır | Ortak karar |
+|---|---|---|
+| §1–2 | Bağımsız ESP-IDF, tek native RMT çıkışı, nominal SRAM ve gerçek heap ayrımı; driver DMA, expanded/raw format, SDK ve async completion ayrımı | F01/02/08; A01/02/25 |
+| §3–4 | WLED sabit stable ve development kaynakları, flicker/allocator/heap/geometry hata raporları; rakip kategorileri farklı, SDK/CPU karşılaştırması ölçülmemiş | A27; historical regression corpus, no general competitor defect assertion |
+| §5–6 | S3 4 TX+4 RX aday ve yalnız 1 native RMT DMA TX; classic no RMT DMA. LED backends differ in memory/ownership/timeout; wrapper easy API ≠ safe deadline | F02/25; explicit HAL allocation, one-lane P0 |
+| §7 | SDK patch/toolchain/manifest/size/SBOM, dual OTA slots, signed image <=85% slot goal | F10/49; A10/26; no unsafe feature squeeze |
+| §8 | Immutable frame, one output owner, READY replacement, IN_FLIGHT/QUARANTINED fence; separate applied/TX/latch | F08/09/14; A08/09/25 |
+| §9 | Wire time depends on bit count/profile, raw, composite, staging and DMA memory separate | F02/15/25/34; actual capability and power independently qualified |
+| §10–12 | Latency/deadline/heap/stress measurements and source boundaries; initial 32 KiB low water | A25 final >=40 KiB internal post-peak, >=24 KiB largest general, independent DMA and stack gates; older value warning only |
+| §13 | WLEDpixelBus development pipeline, DMA chunk cap, partial lane barrier, EOF distinct from wire finish | T5-F25; no upstream copying; explicit frame ownership |
+| §14–15 | ESPHome/Tasmota/ESPixelStick/WLED-MM and library source comparisons, component manifest and support lifecycle | F46/49; stable semantic SDK, independent implementation; license and target build gates |
+| §16–17 | LED profile-specific pulse bounds, theoretical timing, real lot and bench unknown | A01/02/14; no universal timing or capacity guarantee |
+| §18 | Candidate SDK 5.5.6/6.1.1 and selected security advisories; source snapshot not production lock | A26; recheck exact reachable dependencies at freeze; no blanket "secure SDK" |
+| §19 | Historical issue/PR search scope, selected patch ancestry, new LED profile 1.30us/350us | A02/26; source fixes in ancestry ≠ all bugs fixed |
+| §20 | DMA last TX candidate, actual symbol allocation, library raw payload capability and license constraints | F02/25; reserve channel, check return; no four DMA lanes |
+| §21 | Variable T0/T1 bit period, nominal 10/20/40MHz tolerance grid, finite waits, explicit reset low | F02/25; per-lot worst-case deadlines, no automatic generic library timing |
+
+Historical priorities in §11 (audio P3, DDP P2, OTA before distribution) are not current product phases: F04–06/P0 local INMP441 with explicit capture consent, F10/P0 signed A/B prerequisite for release, F18/P1 DDP, F25/P1 conditional mixed RMT, F46/P1 metadata SDK. Basic single-channel native scenes/timer remain P0. Task split, core affinity, exact priorities and PSRAM allocations remain measurement-dependent. No extra code/backend solely for benchmark headline.
+
+### Independent current source check: RMT ownership
+
+Official [ESP-IDF v6.1 ESP32-S3 RMT guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/rmt.html) and [release-v5.3 guide](https://docs.espressif.com/projects/esp-idf/en/release-v5.3/esp32s3/api-reference/peripherals/rmt.html) search evidence rechecked: transaction queue admission need not start transmission immediately, queue_nonblocking controls queue-full behavior, payload must remain valid and immutable until completion, wait API accepts timeout. These documents support ownership design, not the entire native HAL implementation or exact selected patch. Upstream driver callbacks may not carry an application transaction ID; **do not assume token transport is natively supported**. Driver integration must bind completion to an immutable submitted context and prove callback/queue drain or quarantine before any handle/context reuse. If no safe identity mapping, single outstanding + strict verified stop/drain + context lifetime barrier, otherwise retain resources and controlled recovery. No invented hardware completion signal.
+
+## T7.2 Visual engine — all sections and product decisions
+
+| 18–27 source section | Product interpretation | Phase / proof |
+|---|---|---|
+| §0/18 | Linear sRGB D65 internal, calibrated physical LED output and sRGB preview distinct. HSV/HSL not perceptual luminance; optional OKLab/OKLCH palette bake | F03 P0 color; F22 P1 palette; F39 reject per-pixel OKLab. A03/21 |
+| §19 | Coordinate/time/seed primitives, noise/warp costs and bounded spatial-frequency choices | F26/35 P1; curated first, no duplicate effect solely palette change |
+| §20 | Fixed-step stateful effects, particle pool, bounded catch-up, full-fluid cost | F26 P1 bounded particles/heat; F40 P3 full fluid deferred |
+| §21 | Monotonic clock, interrupted transition and snapshot cost, fixed-step versus pure time | F22 P1; F33 P2 deferred, A21/22 |
+| §22 | Premultiplied source-over, explicit layer ordering and masks; group isolation separate buffer | MVP simple segments, advanced compositing conditional; no accidental double alpha |
+| §23 | Typed DAG and costs, no arbitrary execution, node/edge/feedback limits | F27 P2 deferred; F37/47 reject. A22/26 |
+| §24 | One shared FFT/features, bin/window/latency distinctions; privacy and stale states | F04–06 P0, F29 BPM experimental; 78–92 audio contract takes precedence |
+| §25 | Unique physical mapping, deliberate overlap, fan-out, geometry validation, holes black | F12 P0 basic 1D; F28 P2 2D; F25 conditional output. A03/14/22 |
+| §26 | Temporal/spatial dither, 8-bit physical levels, hold/drop and instantaneous modeled limit | F32 P2, disabled by default; no flicker-free assertion |
+| §27 | Seeded local generation, modulators and adaptive governor, comfort | F34/35/44 P1; F38/45 rejected; no LLM requirement |
+| Ek A | 12N minimal render bytes, 29N example advanced bytes, logical and DMA separately, estimated CPU | A25 40 KiB floor overrides historical 32; measured admission |
+| Ek B/F | WLED/FastLED/Pixelblaze/LedFx/xLights/Hyperion/OpenRGB evidence and license boundaries | A26/27, no code copy or proven superiority |
+| Ek C/D/E | C/E/M/audio/D/P/U/S test families, module contracts and source references | Local IDs are specialist-scoped, not shared A01–27. Actual firmware tests NOT RUN |
+| Ek G/H | Refined color/gamut/quantization, numerical references, original literature, unavailable plugin internals | A21/22/25; bounded experiments not physical tests |
+
+Historical §0/Ek D optional mic or P2 audio is superseded by F04–06/77: microphone hardware/capture capability P0, capture explicit opt-in; no raw PCM disclosure and unknown stop state not OFF. Early preview 10–20fps changed to shared max two 10Hz subscriptions; 32 samples/5Hz optional degraded profile. Resource estimates are not additive across documents without proving distinct ownership. Example 12N (RGB16 composite + two RGB8 TX) and 29N (additional scratch/snapshot/residual) are alternative render footprints, not 41N. For 300 pixels, 3600 B vs 8700 B; delta 5100 B. Audio plan 31,752 B and native RMT 4096 B example separate if allocations disjoint. If scene switching requires both active and prepared instances, budget simultaneous lifetimes and delayed old-buffer release. No per-frame malloc to escape budget.
+
+## T7.3 Actually executed bounded buffer lifecycle model
+
+Python 3 stdlib breadth-first state exploration to depth 12; start two FREE buffers, generation=1, nextToken=1, output not blocked. Each buffer stores status FREE/WRITING/READY/IN_FLIGHT/QUARANTINED, generation, abstract transaction token. One output transaction maximum; one READY maximum. No actual concurrency or DMA is represented.
+
+Transition definitions used:
+- begin(i): FREE and not blocked -> WRITING(current generation).
+- publish(i): WRITING -> READY only if current generation, not blocked and no other READY; otherwise FREE after worker has acknowledged completion.
+- drop(i): READY -> FREE. submit(i): READY current generation, not blocked, no IN_FLIGHT or QUARANTINED -> IN_FLIGHT with next token; increment token.
+- complete_match(i): IN_FLIGHT -> FREE (matching completion abstracted); timeout(i): IN_FLIGHT -> QUARANTINED.
+- verified_drain(i): QUARANTINED -> FREE. late_match(i) for QUARANTINED and stale_callback(i) for any state -> unchanged; conservative policy.
+- revoke: if unblocked, generation++, blocked=true, READY -> FREE, IN_FLIGHT -> QUARANTINED, WRITING stays until publish/discard acknowledgement; already quarantined remains.
+- explicit_rearm: blocked and both FREE -> unblocked; no implicit rearm.
+- BFS deduplicates whole state (buffers, generation, next token, blocked); count transitions including self-loops for each reached state of depth <12, expand each state once. This specifies the executed model, not a firmware patch.
+
+| Metric | Observed |
+|---|---:|
+| Distinct reachable abstract states |259|
+| Explored labeled transitions (incl self-loops) |1119|
+| Depth 12 frontier states |41|
+| Stale callback no-op edges |436|
+| Late matching quarantined callback no-op edges |56|
+| Invariant violations |0|
+
+Checked: max one IN_FLIGHT/QUARANTINED transaction combined; max one READY; no submit while blocked; no READY from stale generation; IN_FLIGHT/QUARANTINED -> FREE only through modeled matching completion or verified drain; stale/late notification no mutation. Remaining transitions by label: begin96, publish132, drop56, submit36, complete_match42, timeout42, verified_drain56, revoke155, explicit_rearm12 (with stale/late edges sum1119). This state machine models the **desired policy by construction**, not evidence of actual ISR safety or real callback identity. Depth 12 is bounded, not unbounded proof. No liveness/fairness, hardware power, exact ISR queue, memory ordering, driver bugs, clock wrap, token reuse, allocation failure or concurrent instruction interleaving. Need target fault injection for real guarantees. A07/A08/A14/A25 stay unpassed.
+
+Counterexample for unsafe simpler implementation: submit buffer0 token1; complete; reuse same buffer0 token2; delayed duplicate callback token1 arrives. A callback that only frees by slot index releases live token2. Require generation/transaction identity or proven queue/context barrier. Similar hazard: timeout is not successful completion. Never discard immutable payload merely because user OFF requested, while hardware may still read it. Safety OFF independent hardware path, not waiting on resource release. UI status separate from optical/power confirmation.
+
+## T7.4 Actually executed color/transition/dither reference checks
+
+Python stdlib Fraction exact rational reference; 10-value grid [0,1,257,16384,32767,32768,49151,65278,65534,65535] for a,b,w, full Cartesian triple grid (1000 cases). UNORM16 denominator M=65535 (often called Q0.16 informally; strict binary Q0.16 uses denominator 65536, so define encoding explicitly). Convex interpolation:
+`numerator=(M-w)*a+w*b; out=(numerator+M//2)//M`.
+Checked output between endpoints and error <=0.5 integer LSB relative to exact Fraction. Maximum observed error 0.49999237048905165 LSB, largest rounded numerator 4,294,868,992, uint32 max 4,294,967,295. All 1000 cases met specified invariants. Mathematical bound: convex weights sum M, numerator<=M²; adding M//2 still fits uint32. This does **not** justify arbitrary sum of two full products (2M²=8,589,672,450, overflow uint32). Wide intermediate or proven staged bounds for additive/other blends. Cast before multiplication on target; signed overflow and SIMD implementation untested. This is a host oracle only.
+
+Two exact counterexamples, also executed:
+- Interrupted crossfade: pre-master source composite =4/5, unchanged master brightness=1/2. Correct restart at same pre-master source yields displayed modeled code-domain value 2/5. If post-master snapshot 2/5 is treated as pre-master and scaled again, result 1/5, an unintended brightness jump of 50% relative to previous value. Keep pre-master/pre-power snapshot and profile/mapping/scene revision of last completed frame estimate; apply master and final budget once. If brightness, cap or profile changes, continuity of actual output is not promised; safety/off wins immediately. If old snapshot unavailable, bounded explicit fallback, no guessed inverse of clipping. Never use queued-not-completed frame as displayed proof.
+- Temporal dither: repeated output codes [0,1,0,1], displayed intervals [10,30,10,30] ms. Frame-count mean=.5; time-weighted mean=.75. Even exact equal-frame accumulated residual does not guarantee time-weighted brightness under stalls/holds; also low-frequency modulation may be visible. Dither remains F32 P2, default off, require constant displayed intervals, transactional residual update and reset/disable on uncertain completion. No optical or safety claim.
+
+Further product contract: publish capability and actual runtime profile separately; if optional quality tier refused, report actual cause, do not silently enable lower safety margin. User may reduce brightness and quality; governor cannot raise a user limit. Seed determinism requires execution class (pure timestamp function, stateful ordered simulation, immutable snapshot draw), algorithm/version, mapping/profile and input trace for audio; frame drops can change stateful step sequence. No promise of identical physical appearance across LED lots or unlike fixed/floating implementations. F35 can start with pure deterministic ambient primitives (P1); arbitrary graph/feedback and physics backlog experiments remain later.
+
+## T7.5 Research status and bounded remaining work
+
+Full-document reading now complete for 01–07, 08–17, 18–27, 38–47, 48–57, 76, 77 and the shared index/roadmap/risk/feature/acceptance records per previous and current logs. Remaining large reports not yet fully read: 28–37 UI/UX, 58–67 security/reliability, 78–92 additional INMP441 DSP. They were previously reviewed at section level; no claim of full reading. No required file missing. 127 group decisions, 50 F traces and original 36 packages unchanged. New tested scope is 259 abstract reachable states, 1119 transitions, 1000 rational interpolation cases and two arithmetic counterexamples; distinct counts, not a combined quality percentage. Prior reports' claims of executed experiments are source observations, not automatically re-executed this turn. Actual target build, electrical and optical tests, user studies, complete independent source/license audit and production approval remain unverified. No extra inputs requested for remaining documentary reading. New guard and snapshot policies are design proposals constrained by shared A gates; no production code, hardware activation or other document modified.
+
