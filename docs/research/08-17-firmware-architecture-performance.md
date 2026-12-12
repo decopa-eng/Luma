@@ -189,7 +189,7 @@ H: nominal 800 kbit/s, 1.25 µs/bit, RGB 24 bit, RGBW 32 bit, reset low 300 µs 
 | Eski WS2812B | 250–550 | 700–1000 | 650–950 | 300–600 | >50 µs | 0.7 VDD |
 | V5/W V6.0 | 220–380 | 580–1000 | 580–1000 | 580–1000 | >280 µs | 0.63 VDD |
 
-Önemli: iki datasheet'in T1L kesişimi yalnız 580–600 ns; 3-step SPI 110 kodu yaklaşık 417 ns low ile V5/W dokümanına uymaz. 4-step 1100 (625/625 ns) eski T1H min 650 ns, eski T1L max 600 ns ile uyuşmaz. RMT 20 MHz tick 50 ns ve nominal 1.25 µs örnek 0=350/900 ns, 1=650/600 ns iki tablonun kesişiminde (T1H/T1L sınırında); tolerans marjı yetersiz olduğundan tek evrensel profil ilan etme. Ayrı profil + gerçek lot scope ölçümü. V5/W 5 V için VIH 3.15 V, eski 3.5 V; 3.3 V doğrudan çıkış V5/W için nominal eşik üzerinde ancak ESP32 VOH ve noise/ground marjı garantili değil; uygun level shifting. V5/W modelindeki PWM scan 2 kHz wire frame rate ile karıştırılmaz. Manufacturer [V6.1 PDF](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) tam sayfa erişimi başarısız; V6.0 mirror esas. [2017 Adafruit revision report](https://blog.adafruit.com/2017/05/03/psa-the-ws2812b-rgb-led-has-been-revised-will-require-code-tweak/) reset değişimini ayrıca bildiriyor. Tüm üretim revizyonları/lotları doğrulanmış değil. Formula T_us=ceil(N/k)×b×1.25+300; FPS=1e6/T. Gerçek asimetrik dağılımda max(N_i). Eşzamanlı başlangıç varsayımı; ardışık transferde süreler toplanır. Gösterilen RGB / RGBW FPS ceiling; render ve driver maliyeti hariç.
+Önemli: iki datasheet'in T1L kesişimi yalnız 580–600 ns; 3-step SPI 110 kodu yaklaşık 417 ns low ile V5/W dokümanına uymaz. 4-step 1100 (625/625 ns) eski T1H min 650 ns, eski T1L max 600 ns ile uyuşmaz. RMT 20 MHz tick 50 ns ve nominal 1.25 µs örnek 0=350/900 ns, 1=650/600 ns iki tablonun kesişiminde (T1H/T1L sınırında); tolerans marjı yetersiz olduğundan tek evrensel profil ilan etme. Ayrı profil + gerçek lot scope ölçümü. V5/W 5 V için VIH 3.15 V, eski 3.5 V; 3.3 V doğrudan çıkış V5/W için nominal eşik üzerinde ancak ESP32 VOH ve noise/ground marjı garantili değil; uygun level shifting. V5/W modelindeki PWM scan 2 kHz wire frame rate ile karıştırılmaz. Manufacturer [V6.1 PDF](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf) önceki erişim başarısızlığı giderildi, resmi V6.1 PDF'nin s.3 tablosu doğrulandı; §19 güncel. [2017 Adafruit revision report](https://blog.adafruit.com/2017/05/03/psa-the-ws2812b-rgb-led-has-been-revised-will-require-code-tweak/) reset değişimini ayrıca bildiriyor. Tüm üretim revizyonları/lotları doğrulanmış değil. Formula T_us=ceil(N/k)×b×1.25+300; FPS=1e6/T. Gerçek asimetrik dağılımda max(N_i). Eşzamanlı başlangıç varsayımı; ardışık transferde süreler toplanır. Gösterilen RGB / RGBW FPS ceiling; render ve driver maliyeti hariç.
 
 | Toplam N | 1 hat RGB / RGBW | 4 hat RGB / RGBW | 8 hat RGB / RGBW |
 |---:|---:|---:|---:|
@@ -273,7 +273,7 @@ P0: host model+tests, native RMT single output, known board, solid/rainbow, loca
 | Original research scope | State |
 |---|---|
 | Prior documents | fetched all eight, visible content reviewed; full line-by-line audit not claimed |
-| WLED issue and source | 8 issue, 2 stable fonksiyon, historical allocator; 5 PR metadata, 2 PR diff, topluluk örnekleri doğrulandı; kapsamlı tüm PR/issue taraması ve release ancestry eksik |
+| WLED issue and source | İlk tur: 8 issue, 2 stable fonksiyon, historical allocator; 5 PR metadata, 2 PR diff. Sonraki kapsam ve release ancestry: §13, §19. |
 | Competitors | categories and concepts, not exhaustive current version/license/code audit |
 | Framework/FreeRTOS | design and official versioned references; exact patch security/support review and actual task affinity measurement pending |
 | RMT/SPI/I2S/LCD/PARLIO | target caps verified at v5.4.1, detailed FastLED LCD RGB source, remaining FastLED RMT/I2S and NeoPixelBus I2S implementation audit pending |
@@ -363,7 +363,7 @@ ESP-IDF release policy official [versions](https://docs.espressif.com/projects/e
 | [WS2812B V5, pp2–3](https://www.kiwi-electronics.com/image/catalog/pdf/WS2812B_EN.pdf#page=3) | 220–380 /580–1000 | 580–1000 /580–1000 | >280µs | 2.7V @5V |
 | [WS2812B-2020 V1.0, p3](https://www.mouser.com/pdfDocs/WS2812B-2020_V10_EN_181106150240761.pdf#page=3) | 220–380 /580–1000 | 580–1000 /220–420 | >280µs | 0.7VDD |
 
-V5 ve V5/W ile 2020 T1L aralıkları kesişmez (580–1000 vs 220–420); tek timing profile'ın tüm datasheet'lere uyduğu söylenemez. Datasheet'ler arasında terminoloji ve çelişkiler olabilir; actual decoder behavior test gerekir. V5/V5W için 12mA/channel test koşulu, 2020 için 16mA; akım boyutlandırması garanti max değildir. V6.1 üretici PDF tam erişim hatası yeniden doğrulandı; arama sonucu reset >280µs bildiriyor ama tüm timing tablosu bağımsız kontrol edilmedi. Üretim lot listesi bilinmediği için bütün tarihsel/klon varyantları kapsama garantisi yok. HAL timing struct: high0/low0/high1/low1/reset, source part revision, allowed tolerance, clock rounding, strict profile admission. Parallel cadence quantization profile'a uymuyorsa reject, silent closest-match yok. RMT 20MHz örnekleri H: V5/W 0=300/950,1=650/600 ns; 2020 0=300/950,1=900/350 ns. V5/W örneğinde T1L minimuma yakın; ayrı period/timing optimizasyonu scope doğrulaması gerektirir. 300µs nominal reset minimumdan yalnız 20µs pay; test ile 350µs seçimi değerlendir (FPS yeniden hesapla). Last pixel propagation latency: incelenen datasheet'lerde belirtilen test koşulunda tPLZ max 300ns per stage; 4096 zincir için 4095×300ns = 1.2285ms ek gecikme örneği, tüm zincir için garanti değil; throughput ile aynı kavram değil. Scope ilk ve son pixel pinleri ve optik sensor ile kontrol.
+V5 ve V5/W ile 2020 T1L aralıkları kesişmez (580–1000 vs 220–420); tek timing profile'ın tüm datasheet'lere uyduğu söylenemez. Datasheet'ler arasında terminoloji ve çelişkiler olabilir; actual decoder behavior test gerekir. V5/V5W için 12mA/channel test koşulu, 2020 için 16mA; akım boyutlandırması garanti max değildir. V6.1 üretici PDF önceki erişim hatası sonraki turda giderildi; §19 resmi tablo ve yeni V6/V7 karşılaştırması. Üretim lot listesi bilinmediği için bütün tarihsel/klon varyantları kapsama garantisi yok. HAL timing struct: high0/low0/high1/low1/reset, source part revision, allowed tolerance, clock rounding, strict profile admission. Parallel cadence quantization profile'a uymuyorsa reject, silent closest-match yok. RMT 20MHz örnekleri H: V5/W 0=300/950,1=650/600 ns; 2020 0=300/950,1=900/350 ns. V5/W örneğinde T1L minimuma yakın; ayrı period/timing optimizasyonu scope doğrulaması gerektirir. 300µs nominal reset minimumdan yalnız 20µs pay; test ile 350µs seçimi değerlendir (FPS yeniden hesapla). Last pixel propagation latency: incelenen datasheet'lerde belirtilen test koşulunda tPLZ max 300ns per stage; 4096 zincir için 4095×300ns = 1.2285ms ek gecikme örneği, tüm zincir için garanti değil; throughput ile aynı kavram değil. Scope ilk ve son pixel pinleri ve optik sensor ile kontrol.
 
 ### Bütünlük kontrolleri
 - FPS tablo hücreleri nominal ceil(N/k)×bits×1.25+300 formülüyle yeniden hesaplandı.
@@ -384,9 +384,9 @@ Masa başı karar paketi bütün ana araştırma başlıklarını kapsıyor; "b�
 | WLED | stable+HEAD, 12 issue,7 PR, yeni RMT/I2S/LCD ring/ownership | kapsamlı tarihsel issue/PR corpus ve her diff değil |
 | Rakipler | 4 açık kaynak firmware snapshot, Pixelblaze ve dış controller ayrımı | proprietary internals, tüm alternatifler, ölçüm yok |
 | Sürücüler | 4 kütüphane, RMT4/5, SPI, I2S, LCD RGB, mux, DMA caps | her backend/tüm dependencies audit ve compile matrix yok |
-| SDK/lisans | release anchor, manifest, repo/license ve support policy | actual production lock, exact security advisory review ve resolved SBOM |
+| SDK/lisans | release anchor, manifest, repo/license ve support policy | actual production lock, release-time security advisory review ve resolved SBOM |
 | FPS/RAM/flash/architecture | H/T tabloları ve test gate | actual target fit ve hardware limits |
-| LED revizyon | dört PDF profil, timing çelişkileri | V6.1 tam erişim, actual lot, bütün üretim/klon revizyonları |
+| LED revizyon | dört PDF profil, timing çelişkileri | actual lot, bütün üretim/klon revizyonları; V6.1 erişimi §19 ile giderildi |
 | Validation | quantitative acceptance matrix, failure decision, fault injection | tüm gerçek HIL/CPU/latency/heap/power sonuçları |
 
 Üretim kararları için zorunlu sonraki girdiler: kart/modül kimliği, flash/PSRAM, gerçek LED parça/lot, maksimum LED/hat ve test düzeneği. Bunlar olmadan fiziksel sonuç uydurulamaz; masa başı paketi P0 tasarımına temel olabilir, ürünün WLED'den üstünlüğü ancak aynı koşullarda ölçülür. Kapsamın dışına çıkılarak üretim kodu/flash işlemi yapılmadı.
@@ -438,7 +438,7 @@ Nominal 350µs reset instead of 300µs, same 1.25µs/bit. FPS RGB/RGBW:
 | 2000 | 16.6 / 12.4 | 65.1 / 49.1 | 127.4 / 96.6 |
 | 4096 | 8.1 / 6.1 | 32.2 / 24.2 | 63.7 / 48.0 |
 
-All four original datasheet timing tables were independently reopened and page images read (old WS2812B p3, V5/W V6.0 p3, V5 pp2–3, 2020 p3). The V5/W V6.1 URL was retried and remains inaccessible. At 20MHz, for a V5/W-specific 1250ns nominal bit period, T1H=600ns,T1L=650ns is an alternative candidate, but both bounds are near limits; no assertion of universal compatibility. For common old+V5/W, the narrow T1L overlap and 20MHz quantization make robust universal timing especially problematic. Select per-lot profiles, then measure under temperature/voltage and clock tolerance. Do not infer protocol conformance from nominal FPS.
+All four original datasheet timing tables were independently reopened and page images read (old WS2812B p3, V5/W V6.0 p3, V5 pp2–3, 2020 p3). The earlier V5/W V6.1 access limitation was resolved in §19. At 20MHz, for a V5/W-specific 1250ns nominal bit period, T1H=600ns,T1L=650ns is an alternative candidate, but both bounds are near limits; no assertion of universal compatibility. For common old+V5/W, the narrow T1L overlap and 20MHz quantization make robust universal timing especially problematic. Select per-lot profiles, then measure under temperature/voltage and clock tolerance. Do not infer protocol conformance from nominal FPS.
  
 RAM admission: compute size using checked multiplication/addition, account for alignment and every extra owned driver buffer. Physical free heap after SDK init is the dynamic pool; static DRAM must not be charged a second time. If the full P1 task set is enabled, stack sum is 23 KiB before TCB/queues, so the 20 KiB P0 allowance is not sufficient. Prefer 2 tasks until profiling warrants more. With two render buffers and no FREE, reclaim only READY under ownership transition or skip the upcoming render; no allocation escape hatch. If DMA can still read memory after timeout, quarantine until confirmed hardware quiescence. 
    
@@ -450,4 +450,75 @@ At first prototype: choose exact board, clock, LED SKU/lot, wiring and target N/
 
 - Desk-research deliverable: substantive coverage of requested architecture topics, source snapshots, issue/PR samples, driver alternatives, formula and test gates. This is not a claim of an exhaustive historical crawl or perfect error-free proof.
 - Rechecked in this pass: SDK version dates/commits and 7 public advisories, RMT caps across SDK generations and current header contract, four LED PDF timing/electrical tables, arithmetic sensitivity, stack/heap accounting, double-buffer backpressure, issue #5198 actual subject.
-- Remaining evidence dependent on user/product: exact board and LED lot/target capacity, physical HIL measurements, production build/dependency lock, intended distribution/license decisions. Exact V6.1 LED PDF unavailable via current source access. Proprietary firmware internals and all historical issues/PRs not comprehensively audited. No further production claims may be made without these inputs.
+- Remaining evidence dependent on user/product: exact board and LED lot/target capacity, physical HIL measurements, production build/dependency lock, intended distribution/license decisions. V5/W V6.1 official PDF access resolved in §19. Proprietary firmware internals and all historical issues/PRs not comprehensively audited. No further production claims may be made without these inputs.
+
+## 19. Kaynak boşluklarını kapatma ve son araştırma denetimi (2026-12-12)
+
+Bu bölüm önceki tarihsel durum tablolarını günceller. Sekiz arşiv belgesi 01–07 ve INDEX yeniden çekildi; önceki okumaların kalan bölümleri incelendi. Blob SHA'ları §1 ile eşleşti. Özellikle 02'de segment composite belleği, routing worst-case O(NB), shared JSON lock ve network stream; 03'te persistence hata senaryoları; 04'te usermod yaşam döngüsü; 05'te GPIO ve resource ownership; 06'da P0 scope ve açık kart/LED kararları; 07'de kaynak kapsamı ve lisans/tarih sınırlamaları çapraz kontrol edildi. Diğer belgelerin bulguları burada bağımsız doğrulanmış gibi tekrar edilmez. Bu commit yalnız firmware araştırma dosyasını değiştirir.
+
+### 19.1. Worldsemi'nin güncel birincil kaynakları
+
+Önceki erişilemeyen resmi V5/W V6.1 PDF başarılı şekilde açıldı ve s.3 sayfa görüntüsü okundu. Ayrıca üreticinin 30 Eylül 2025 [ürün değişikliği bildirimi](https://www.world-semi.com/web/index.php?classid=22&id=587&lanstr=en&topclassid=19) ve yeni ürünlere ait PDF sayfaları açıldı. V5/W datasheet revision **V6.1** ile yeni **WS2812B-V6** parça adı aynı şey değildir.
+
+| Parça / veri sayfası revizyonu (s.3–4) | T0H / T0L ns | T1H / T1L ns | Reset ve bit cycle | VIH min (25°C, 5V test) | Optik test kanal akımı |
+|---|---|---|---|---|---|
+| [V5/W belge V6.1](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf#page=3) | 220–380 / 580–1000 | 580–1000 / 580–1000 | >280 µs; s.3'te ayrıca min cycle satırı yok | 0.63VDD | 12mA |
+| [WS2812B-V6 belge V1.5](https://www.world-semi.com/downloads/datasheets/en/ws2812b-v6-1.0.pdf#page=4) | 220–380 / 580–1000 | 580–1000 / 580–1000 | >280 µs; Tdata ≥1250ns | 0.55VDD | 12mA |
+| [WS2812B-V7 belge V1.3](https://www.world-semi.com/downloads/datasheets/en/ws2812b-v7-1.0.pdf#page=4) | 220–380 / 580–1000 | 580–1000 / 580–1000 | >280 µs; Tdata ≥1250ns | 0.55VDD | 16mA |
+| [WS2812B-2020-V6 belge V1.4](https://www.world-semi.com/downloads/datasheets/en/ws2812b-2020-v6-1.0.pdf#page=4) | 220–380 / 580–1000 | 580–1000 / 580–1000 | >280 µs; Tdata ≥1250ns | 0.55VDD | 12mA |
+
+Bunlar önceki dört veri sayfasına ek dört belge: toplam sekiz ayrı datasheet, her biri ilgili sayfa görüntüsüyle okundu. Yeni V6/V7 dokümanlarında mutlak VDD aralığı 3.3–5.3V, elektrik tablosu 5V/25°C koşulunda, tPLZ üst sınırı 300ns, quiescent ≤1µA yalnız sinyal yok ve RGB kapalı koşulunda. Ürün kataloglarında bazı 5.5V ifadeleri, V7 ürün sayfasındaki 12mA ile datasheet'in 16mA optik test koşulu ve 2025 bildiriminin 0.6VDD ile yeni PDF'lerin 0.55VDD değerleri arasında fark var. Bunları birleştirip garanti sınırı üretme. Satın alınan lotun kontrollü üretici spesifikasyonu ve sıcaklık/gerilim testlerini esas al; mutlak maksimum değer çalışma hedefi değildir. Akım ölçümü/koruma için optik test akımı kesin maksimum kabul edilemez. Luma universal board 5V level shifter ve bağımsız güç korumasını korumalı; yeni V6/V7 eşik avantajı tek başına tüm ESP32 GPIO seviyelerinde garanti değildir. 2025 bildirimi pinlerin değiştirilebilir olduğunu söyler, gerçek PCB pinout ve lot doğrulanmalı.
+
+**Firmware çıkarımı:** WLED HEAD'in 300/900,700/500ns = 1.2µs nominal profile'ı yeni V6/V7/2020-V6 PDF'lerinde Tdata≥1.25µs ve T1L≥580ns şartlarını karşılamıyor. Bu yalnız dokümana göre timing mismatch; WLED'in gerçek şeritlerde çalışmadığının kanıtı değil. Klasik 3-step SPI ve bazı 4-step profilleri de revizyona göre yetersiz. Yeni profiller için 20MHz RMT clock'ta 0=350/950ns (7/19 ticks), 1=650/650ns (13/13 ticks), reset=350µs örnek H: 1.30µs bit süresi, T0H üst sınırına 30ns, T0L üst sınırına 50ns, T1H/T1L alt sınırına 70ns, minimum cycle'a 50ns nominal marj. Bu bir prototip test adayı, tolerans ve 800kbps nominal iletişim doğrulaması gerektirir; eski 2020 T1L şartına uymaz. Sabit 1.25µs sınırında çalışmak clock toleransına marj bırakmaz. Duty-cycle quantization ve worst-case sıcaklık/voltaj/jitter marjı ayrı kabul kapısıdır.
+
+1.30µs/bit +350µs reset, RGB 24-bit eşit dağılımlı eşzamanlı çıkışlar için güncel duyarlılık tablosu (H; fiziksel ölçüm değil):
+
+| Toplam RGB LED | 1 hat FPS | 4 hat FPS | 8 hat FPS |
+|---:|---:|---:|---:|
+| 300 | 102.99 | 371.75 | 651.21 |
+| 1000 | 31.70 | 122.70 | 235.29 |
+| 2000 | 15.94 | 62.70 | 122.70 |
+| 4096 | 7.80 | 30.96 | 61.26 |
+
+4096/8 için T=512×24×1.30+350=16324.4µs, 60FPS period 16666.7µs, serial render+overhead marjı ~342.3µs. Bu, 300µs resetli 1.25µs nominal modeldeki 1.01ms marjdan daha küçük; 60FPS'yi ürün garantisi yapma. Formüller her iki profile için yeniden hesaplanabilir. Fiziksel latch latency ve uzun zincir propagation ayrıca ölçülür.
+
+### 19.2. WLED tarihsel arama kapsamı ve ek kanıt
+
+GitHub issue search API, 2026-12-12, repo:wled/WLED. Arama anı sonuçları:
+| Sorgu | total_count | Sonuç sayfaları alınan | Not |
+|---|---:|---:|---|
+| is:issue | 3789 | yalnız count | bütün geçmişin kapsamı |
+| is:pr | 2184 | yalnız count | bütün geçmişin kapsamı |
+| is:issue RMT | 78 | 78 | tüm sonuç metadata çekildi |
+| is:pr RMT | 105 | 105 | iki sayfa metadata çekildi |
+| is:pr DMA | 71 | 71 | tüm sonuç metadata çekildi |
+| is:issue flicker | 227 | yalnız count | RMT ile kesişir |
+| is:issue heap | 163 | yalnız count | RMT ile kesişir |
+
+Her üç RMT/DMA metadata sorgusunda incomplete_results=false, kendi içinde unique sayısı total_count'a eşit. Bu 254 kayıt **sorgu eşleşmesi**, kesişim nedeniyle 254 benzersiz issue/PR değildir. Arama metadata çekimi tüm comment/diff ve kök neden denetimi değildir. Arama başlığı filtrelerinden ve önceki ilgili bulgulardan aşağıdaki ek teknik PR'lar seçildi. Toplam 12 önceki +5 yeni PR değil; önceki 7 +5 =12 PR ayrıntı kaydı. #5198 ayrı topluluk örneği olarak §3'te bulunmaktadır.
+
+| PR / merge SHA | Doğrulama | Gereksinim |
+|---|---|---|
+| [#5969](https://github.com/wled/WLED/pull/5969/files), [ebdfe521](https://github.com/wled/WLED/commit/ebdfe5211b2431274c2d12ceb2292e14dccbf374), 2026-11-13 | Diff: I2S total EOF erken completion kullanımı kaldırılıyor, reset continuation koşulu ve watchdog başlangıcı düzeltiliyor, reset byte hesabına +4. PR yazarı S2/classic/S3 test bildirmiş; Luma ölçümü değil. | Final descriptor, FIFO drain, reset padding, missed/duplicate EOF, boundary-length tests; exact abort state. |
+| [#5303](https://github.com/wled/WLED/pull/5303), [d1ed547](https://github.com/wled/WLED/commit/d1ed547a7cdf093f1bb56e44ac2d418980cc11b5), 2026-02-14 | PR açıklaması #4315 ve #5266 fix, default RMT, per-bus driver seçimi, buffer accounting. | Deterministic backend selection; UI ve firmware kapasite hesabı tek otorite; downgrade compatibility. |
+| [#4890](https://github.com/wled/WLED/pull/4890), [b16fbaf](https://github.com/wled/WLED/commit/b16fbafd83aceccb3eb27ea240acff4934f4b864), 2025-09-17 | PR açıklaması vendor RmtHI; #4389 fix XTensa, C3 hariç. | SoC-specific IRQ test; high-priority interrupt yaklaşımı taşınabilir kabul edilmez. |
+| [#4763](https://github.com/wled/WLED/pull/4763), [39f3c99](https://github.com/wled/WLED/commit/39f3c99cc13d4bbe912f049afe5f2e1adbbb27f0), 2025-07-16 | PR açıklaması mixed LED type parallel I2S engeli. | Shared timing group admission; explicit backend fallback. |
+| [#5698](https://github.com/wled/WLED/pull/5698/files), [bc7a3b4](https://github.com/wled/WLED/commit/bc7a3b4e966bb2868f6f584b52aa579519642739), 2026-06-23 | platformio.ini diff NeoPixelBus a0919d1→1d7ff38 pin; PR açıklaması unmapped gap'lerde uninitialized buffer ve #5378 fix. | Her frame geometry coverage, initialize black, unmapped pixel policy; dependency commit pinning. |
+
+Release ancestry GitHub compare API ile doğrulandı (base=fix commit, head=release/pinned HEAD, status=ahead ve behind=0). [RmtHI 0.15 backport→v0.15.3](https://github.com/wled/WLED/compare/4cee97561fd2c1e7b11f95ce8fa8accf7ce4751c...v0.15.3): ahead63; [pixelBus merge→HEAD](https://github.com/wled/WLED/compare/c82769893143b488cbd1f6f12abc13c454f08645...bd325a45846fd5be1c95b877b299377d6a08be0e): ahead88; [allocator fix→HEAD](https://github.com/wled/WLED/compare/bee516b220d0f948a0c719dbe9e2a77d9e7aed38...bd325a45846fd5be1c95b877b299377d6a08be0e): ahead30. Fix ancestry var demek tüm sorunlar çözüldü demek değil. PR #5969/5698 diff ve diğer üç PR metadata doğrudan okundu; her tarihsel diff ve comment tam denetlenmedi.
+
+### 19.3. SDK security patch ancestry
+
+[Espressif advisory GHSA-ch63-jxm5-vmvf](https://github.com/espressif/esp-idf/security/advisories/GHSA-ch63-jxm5-vmvf) yeniden okundu. Vendor affected ranges: 5.2.3–5.2.8, 5.3.2–5.3.6, 5.4–5.4.4, 5.5–5.5.5, 6.0–6.0.2. 5.2 EOL. CONFIG_LWIP_DNS_MAX_HOST_IP=1 default ve stack protection defense-in-depth; stack protection düzeltme yerine geçmez. Vendor fix commit ancestry:
+- [5.5 fix af7543d→v5.5.6](https://github.com/espressif/esp-idf/compare/af7543d00a4d7b489e010a70b59fd3d8022a40f4...v5.5.6): compare ahead852 behind0.
+- [6.1 fix 98e6e7a→v6.1.1](https://github.com/espressif/esp-idf/compare/98e6e7a08fca391563651a1e751cc45a3b27d18b...v6.1.1): compare ahead1730 behind0.
+Ancestry doğrulaması vendor fix'in seçili tag geçmişinde bulunduğunu kanıtlar; regressions veya bütün SDK güvenlik durumu konusunda garanti vermez.
+
+### 19.4. Araştırma kapanış kararı ve gerekli kullanıcı girdisi
+
+Önceki bütün ana başlıklar için karar girdisi, yöntem, kaynak ve test kapıları mevcut. Son kalan belirli erişim engeli V5/W V6.1 kapatıldı. Tam upstream geçmişi 5973 issue/PR kaydı (3789+2184); 254 arama eşleşmesi metadata düzeyinde, seçili teknik kayıtlar kaynak/diff düzeyinde incelendi. Bütün geçmişin her satırını incelemiş olma iddiası yok; hareketli upstream ve kapalı firmware iç yapıları nedeniyle mutlak eksiksizlik/hatasızlık sertifikası verilemez. Üretim onayı için artık gereklilikleri somutlaştır:
+1. Exact board/module model (classic ESP32 or ESP32-S3, flash/PSRAM configuration, available pins). Öneri S3 N16R8 reference + classic secondary, user-approved hardware değil.
+2. Actual LED strip manufacturer/SKU/revision/lot, VDD and datasheet; unknown revision explicitly flagged. Strip length, total LED and number of outputs, desired frame rate.
+3. Controlled hardware harness access: adequate PSU/level shift, logic analyzer/scope, voltage/current monitoring, serial logs, comparable WLED/Luma binaries; actual firmware implementation/compile/flash ayrı yetki ve aşama.
+
+Bunlar olmadan fiziksel benchmark, üretim SDK dependency lock ve gerçek SBOM oluşturmak veya Luma'nın WLED'den üstünlüğünü kanıtlamak mümkün değil. Masa başı sonuçları GitHub'da tasarım referansı olarak korunur; fiziksel ölçüm yapılmış gibi raporlanmaz. Bu araştırma dosyası haricinde başka arşiv veya üretim kodu değiştirilmemiştir.
