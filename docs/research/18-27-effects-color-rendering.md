@@ -161,7 +161,7 @@ Fire 1D özgün step: heat[i]←max(0,heat[i]-cool*h); old heat'ten upstream wei
 
 Ripple 2D explicit 5-point Laplacian, eşit grid spacing dx için c*h/dx≤1/√2 (undamped klasik wave scheme); damping term ve sınır şartları için ayrıca doğrula. Absorbing veya reflecting sınır seç. Gray-Scott: U_t=D_u∇²U-U V²+F_feed(1-U); V_t=D_v∇²V+U V²-(F_feed+k)V. Explicit 2D diffusion için D*h/dx²≤1/4 gerekli ama reaction nedeniyle tek başına yeterli değil; step sweep ve positivity; clamp hatayı gizlememeli. Gray-Scott çift alan ×2 buffer ×float32 =16M B; 32×32=16 KiB, 64×64=64 KiB, 128×128=256 KiB. Ripple 2–3 alan ×float32=8–12M B. Dye 3 kanal ×2×float32=24M B + velocity 8M B; 32×32 ~32 KiB. Bilinear upsample render cost O(V). Düşük grid upscale iyi sonuç vermezse host render. Semi-Lagrangian stabilitesi doğruluk veya mass conservation garantisi değildir; full fluid için pressure iterations I sabit üst sınır, divergence residual test.
 
-Kaynak adayları: [GPU Gems fluid chapter](https://developer.nvidia.com/gpugems/gpugems/chapter-38-fast-fluid-dynamics-simulation-gpu), Jos Stam Stable Fluids SIGGRAPH 1999, Pearson Complex Patterns in a Simple System Science 1993 DOI 10.1126/science.261.5118.189 (bibliyografik referans; bu oturumda tam metin bağımsız doğrulanmadı). Uygulama özgün, simülasyon görselleştirme amaçlı, fiziksel doğruluk iddiası yok.
+Kaynak adayları: [GPU Gems fluid chapter](https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu), Jos Stam Stable Fluids SIGGRAPH 1999, Pearson Complex Patterns in a Simple System Science 1993 DOI 10.1126/science.261.5118.189 (orijinal makale ve denklem daha sonra Ek H'de doğrulandı). Uygulama özgün, simülasyon görselleştirme amaçlı, fiziksel doğruluk iddiası yok.
 
 ## 21. Animasyon, easing, geçiş ve zaman
 
@@ -522,7 +522,7 @@ Open work not resolvable from documentary sources alone: actual installed LED lo
 - [ESP-DSP examples](https://docs.espressif.com/projects/esp-dsp/en/latest/esp32/esp-dsp-examples.html), [ESP FFT source](https://github.com/espressif/esp-dsp/blob/master/examples/fft/main/dsps_fft_main.c), [librosa onset](https://librosa.org/doc/1.0.1/api/generated/librosa.onset.onset_strength.html), [librosa beat](https://librosa.org/doc/main/api/generated/librosa.beat.beat_track.html).
 - [Worldsemi V5/W manufacturer URL (direct fetch unavailable; complete archived V6.1 in Ek G)](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf), [WS2812Tester](https://github.com/cpldcpu/WS2812Tester/blob/master/docs/findings.md).
 - [WCAG 2.2 flashes guidance (web context)](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
-- Further bibliographic reading, not fully accessed this session: Stam 1999 Stable Fluids; Pearson 1993 Gray-Scott patterns; GPU Gems chapter 38. Use source-specific license terms before reusing any code.
+- Stam 1999, Pearson 1993 and GPU Gems chapter 38 primary-source follow-up: Ek H. Source-specific license terms must be reviewed before any code reuse.
 
 **Sonuç:** 18–27 kapsamı için uygulanabilir bir araştırma ve tasarım temeli; tüm on alan, adaylar, algoritma modeli, karmaşıklık, tercih/alternatif, risk, kaynak ve test kriterleri kaydedildi. Fiziksel doğrulama ve açık kaynak denetim derinliği kapıları yukarıda ayrılmıştır. Bu belge bir firmware uygulaması veya ölçülmüş üstünlük iddiası değildir.
 
@@ -614,3 +614,35 @@ Reproduction notes: OKLab uses Ottosson updated published M1/M2 and inverse matr
 - 18–27 kapsamı belgesel düzeyde karşılandı; tüm ana alanlar, alternatifler, karmaşıklıklar, uygulama sırası, bağımlılıklar ve ölçülebilir kabul kapıları tanımlı. Previous deep research text unavailable, integrated original replacement retained. Full proprietary competitor source, every open-source effect and every dependency license not exhaustively audited.
 - Research can be used as input to architecture ADR and prototype; it is not a release sign-off. Actual board model, SDK commit, WS2812B strip lot and calibrated power/optical response require hardware access. No claim of zero errors or experimentally proven performance. Necessary user-side gate later: provide/choose representative hardware or grant access to actual lab measurements when implementation/validation starts. No additional user action required merely for committing documentary research.
 - Only target research file modified. Repo changes verified by commit metadata and reading immutable ref plus main after write.
+
+## Ek H. Kapanış denetimi: orijinal yayınlar ve ek referans deneyleri
+
+Tarih 2026-12-12. Başlangıç blob'u 9642c848bd8c866964032e5ec5c77e49392b5451. Önceki teslim [92aa1d662866c168a61cbf32099420e520094e2f](https://github.com/decopa-eng/Luma/commit/92aa1d662866c168a61cbf32099420e520094e2f) main üzerinde yeniden okundu; bu tur da yalnızca aynı dosyayı değiştirir.
+
+### H.1 Birincil kaynakların tamamlanması
+
+- [John E. Pearson, Complex Patterns in a Simple System, arXiv:patt-sol/9304003v1](https://arxiv.org/pdf/patt-sol/9304003), 1993. PDF 16 sayfa; üçüncü PDF sayfasındaki denklem (2) görselden de kontrol edildi. Gray–Scott için U,V iki ayrı alan, feed/kill, periyodik sınır ve sonlu genlikli başlangıç pertürbasyonu doğrulandı. Makale 256×256 mesh ile Euler kullanıyor; düşük çözünürlüklü Luma deneyi bu yayının desenlerini veya fiziksel çözünürlüğünü birebir yeniden üretme iddiası taşımaz.
+- [Jos Stam, Stable Fluids, SIGGRAPH 1999](https://www.josstam.com/_files/ugd/cf1fd6_898fe9b63df946689101b8d074f8efba.pdf), yazarın [yayın sayfası](https://www.josstam.com/publications) üzerinden 8 sayfalık PDF. Bölüm 2.2 ve üçüncü PDF sayfasındaki görsel denklem denetlendi: kuvvet ekleme, geriye izlemeli advection, implicit diffusion, projection. Yazarın tartıştığı sayısal dissipation nedeniyle görsel stabilite fiziksel doğruluk anlamına gelmez. Luma için düşük çözünürlüklü dye advection veya noise flow öncelikli, tam solver yalnız kapasite testi/host.
+- [Mark J. Harris, GPU Gems ch.38](https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu): 2D Cartesian alan, advection, diffusion, Poisson pressure projection, iteratif Jacobi ve sınır koşulları. Önceki kısa/yanlış NVIDIA URL'si kanonik adresle değiştirildi. GPU'nun paralel Jacobi performansı MCU varsayımı değildir.
+- [OpenRGB Effects Plugin resmî belge](https://openrgb.org/plugin_effects.html), Release 1.1 (2026-10-16), plugin API v5. Kullanıcıya sunulan GLSL editörü, audio visualization, ambient screen/matrix mapping ve device/zone başına eşzamanlı efektler doğrulandı. Luma karşılığı: typed graph, harici GPU/PC stream, logical zones; general GLSL interpreter MCU'da yok. [Plugin repo](https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin) açıldı, ancak NoiseMap kaynak ve LICENSE blob/raw uçları içerik vermedi. Bu nedenle ayrı plugin için SPDX veya uygulama ayrıntısı doğrulanmış sayılmaz, kod aktarımı önerilmez; ana OpenRGB controller kaynak kanıtı Ek F'de ayrı. Closed-source firmware ve erişilemeyen plugin kaynakları dış erişim sınırı.
+- Açık literatürde algoritmayı açıklayan denklemler ile kaynak kodun lisansı ayrıdır. Bu rapor hiçbir dependency seçip üretime bağlamaz; gerçek bağımlılık seçimi ve SBOM/lisans kapısı uygulama aşamasında zorunlu.
+
+### H.2 Ek sayısal referans deneyleri (gerçekten çalıştırıldı, JavaScript Float64)
+
+| Check | Result | Observed |
+|---|---|---|
+| Q16 normalized multiply | PASS | 65536 combinations; max error 0.498039216 LSB |
+| weighted quantization budget, two ports | PASS | 1000 frames; 0 bound violations |
+| Gray-Scott 32×32 reference | PASS | 2000 steps, periodic boundary, Du=.16 Dv=.08 F=.035 k=.06 h=1 dx=1; min=0.00000000, max=1.00000000, negative=0; no clamping |
+| damped ripple 32×32 reference | PASS | 1000 steps, periodic, c*h/dx=.5, damping coefficient .02, max /z/=0.73000000; no clamp |
+
+Reproduction: Q16 a,b=0,257,...,65535, round(a*b/65535) using integer numerator +32767; compare mathematical reference. Weighted budget: two ports, 12 channels, weights 1/2/3, deterministic varying desired codes and port/global budgets; one uniform scale then floor, then grant at most one extra integer code per channel when both bounds permit; a safety arithmetic test, not an unbiased temporal dither or physical current test. Gray–Scott: U=1,V=0 initially; central 6×6 U=.5,V=.25, periodic four-neighbor Laplacian, old→new ping-pong arrays, parameters in table; 2000 iterations; no clamp. This is dimensionless grid-unit test, not a physical seconds/length model or a validated visual preset. Ripple: 32×32, initially current and previous center=1, others=0, periodic 5-point Laplacian (dx normalized), next=2*curr-prev+.25*lap-.02*(curr-prev). Observed boundedness for one parameter set does not prove all settings stable. Actual firmware C/C++ implementation, performance, fixed point physics and appearance still untested. Earlier numerical checks Ek F/G remain valid.
+
+### H.3 Final gates / scope closure
+
+Belgesel kapsam (18–27) tamamlandı; araştırma aşaması mimari ADR/prototip için kullanılabilir. No assertion of universal correctness. Açık kalan doğrulamaların sahipliği:
+- Donanım geliştiricisi: actual board/SoC/PSRAM, SDK configuration, strip revision/lot, power profile, waveform/photodiode/calibration. No actual device attached to this research session.
+- Firmware geliştiricisi: build, host sanitizers/fuzz, fixed-point port, resource admission, driver timing/stress/soak, power and failure injection. No production firmware was authored by this research task.
+- Product/UX: matched hardware A/B study, actual scene preference, flicker/comfort, graph usability.
+- Dependency selection/release owner: chosen version, full dependency licenses/SPDX notices; inaccessible third-party source if adoption is proposed. Avoid adopting unavailable code.
+No additional documents/index or production code changed. These gates are prerequisites to implementation/release validation, not grounds for endlessly adding untested claims to a completed documentary scope. User action is needed only if insisting on actual hardware validation now: provide access to a representative board/strip and measurements or the corresponding bench setup. Merely recording the research requires no user action.
