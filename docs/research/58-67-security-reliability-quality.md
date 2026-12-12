@@ -480,3 +480,106 @@ Belgesel ana kapsam 58–67 işlendi; 20 threat + 22 FMEA + 20 release gate ve k
 | Tüm yardımcı standart ve kaynaklara kapsamlı independent review | Sınırlı erişim ve sürekli değişen upstream; her referans satır satır yeniden doğrulanmadı. | Bağımsız review ve release için pinlenmiş sürüm/standart sürümü; hatasızlık garantisi verilemez. |
 
 **Araştırma kabulü:** bu dosya statik tasarım araştırması ve kanıt planı olarak yeterli başlangıçtır; eksiksiz, hatasız ve tüm sonuçları doğrulanmış final qualification değildir. Bu noktada tekrar aynı açık kaynakları döngüsel aramak, eksik binary veya gerçek donanım verisini üretmez. Tam doğrulama için kullanıcı/proje sahibinden esas olarak test edilecek gerçek donanım profili ve build/HIL ortamı gerekir. İrreversible eFuse veya canlı sistem testi yapılmadı, üretim koduna dokunulmadı. GitHub arşivine sadece bu dosya yazılır; ölçüm sonuçları uydurulmaz.
+
+---
+
+# Dördüncü doğrulama turu — 2026-12-12
+
+Bu ek, üçüncü turdan kalan statik manifest denetimini tamamlar ve yeni donanım araştırması ile güvenlik sözleşmesini birleştirir. Sonuçlar 58–67 araştırmasıyla sınırlıdır; başka raporları veya üretim kodunu değiştirmez.
+
+## 28. Usermod manifest denetimi: 60/60
+
+Kaynak: WLED v16.0.1 commit 29b389df1c1aaec6ff53aea742d17063b985906c, [usermods](https://github.com/wled/WLED/tree/29b389df1c1aaec6ff53aea742d17063b985906c/usermods). Recursive Git tree sorgusu truncated=false; regex usermods/…/library.json ile 60 yol. Önceki turda 8, bu turda kalan 52 dosya 13'erli gruplarla fetch_file ve JSON.parse üzerinden okundu; çağrı/parse hatası yok. Her satırın birincil kanıtı ilgili klasördeki sabit library.json dosyasıdır. Bu envanter manifest beyanını kapsar; PlatformIO override, source include, SDK-provided lib ve transitive resolution ayrı işlerdir.
+
+| Usermod | Manifestte dependencies beyanı (sürüm/ref tam olarak veya eşdeğer kısaltmayla) |
+|---|---|
+| ADS1115_v2 | Adafruit_BusIO Git tag 1.13.2; Adafruit_ADS1X15 Git tag 2.4.0 |
+| AHT10_v2 | enjoyneering/AHT10 ~1.1.0 |
+| BH1750_v2 | claws/BH1750 ^1.2.0 |
+| BME280_v2 | finitespace/BME280 ~3.0.0 |
+| BME68X_v2 | boschsensortec/BSEC Software Library ^1.8.1492 |
+| DHT | alwynallan/DHT_nonblocking Git URL, ref yok |
+| INA226_v2 | wollewald/INA226_WE ~1.2.9 |
+| LD2410_v2 | ncmreynolds/ld2410 ^0.1.3 |
+| MAX17048_v2 | adafruit/Adafruit_MAX1704X Git tag 1.0.2 |
+| Si7021_MQTT_HA | finitespace/BME280 3.0.0; adafruit/Adafruit Si7021 Library 1.5.3; SPI *; adafruit/Adafruit BusIO 1.17.1 |
+| Temperature | paulstoffregen/OneWire ~2.3.8 |
+| VL53L0X_gestures | pololu/VL53L0X ^1.3.0 |
+| audioreactive | kosme/arduinoFFT 2.0.1 (espressif32) |
+| mpu6050_imu | electroniccats/MPU6050 1.0.1 |
+| quinled-an-penta | olikraus/U8g2 ~2.28.8; robtillaart/SHT85 ~0.3.3 |
+| rgb-rotary-encoder | lennarthennigs/ESP Rotary ^2.1.1 |
+| sensors_to_mqtt | adafruit/Adafruit BMP280 Library 2.6.8; CCS811 Library 1.1.3; Si7021 Library 1.5.3; Unified Sensor ^1.1.15 |
+| sht | robtillaart/SHT85 ~0.3.3 |
+| usermod_v2_RF433 | sui77/rc-switch 2.6.4 |
+| usermod_v2_animartrix | netmindz/animartrix commit 81eb09b91c8c9c8c01f8ea442787f8127d56c72f |
+| usermod_v2_four_line_display_ALT | U8g2 ~2.34.4; Wire boş sürüm |
+| wireguard | kienvu58/WireGuard-ESP32-Arduino Git URL, ref yok |
+
+38 diğer dosya (dependencies yok/null veya boş obje):
+Analog_Clock, Animated_Staircase, Battery, Cronixie, EXAMPLE (boş), Fix_unreachable_netservices_v2, Internal_Temperature_v2, LDR_Dusk_Dawn_v2, MY9291, PIR_sensor_switch, PS_Comet, PWM_fan, RTC, SN_Photoresistor, TetrisAI_v2, boblight, buzzer, deep_sleep, multi_relay, pov_display, pwm_outputs, sd_card, seven_segment_display, seven_segment_display_reloaded, smartnest, stairway_wipe_basic, udp_name_sync (boş), user_fx, usermod_rotary_brightness_color, usermod_v2_HttpPullLightControl, usermod_v2_auto_save, usermod_v2_brightness_follow_sun, usermod_v2_klipper_percentage, usermod_v2_ping_pong_clock, usermod_v2_rotary_encoder_ui_ALT, usermod_v2_word_clock, wizlights, word-clock-matrix.
+
+**Sonuç:** 22 nonempty dependency declaration + 38 none/empty = 60 manifest. Önceki “52 ayrıntılı manifest okunmadı” engeli kapanmıştır. Tam transitive dependency veya CVE kapsamı kapanmamıştır. Floating Git URL, caret/tilde, wildcard/boş sürüm ve değiştirilebilir tag ayrı risk; SHA ve archive digest ile pin önerilir. U8g2 ve BusIO gibi farklı modüllerin farklı sürüm gereksinimlerinde resolver sonucu build kombinasyonuna göre değişebilir; otomatik olarak ikisinin de çalıştığı varsayılmaz. BSEC paketinin lisansı/binary provenance ve hedef desteği ayrıca doğrulanır; lisans ihlali iddia edilmez. Native usermod'lar güven sınırı değildir. Network (wireguard, mqtt, HTTP pull), GPIO/relay, sensor, filesystem ve DSP modülleri ayrı test manifesti gerektirir. 60 manifestin hiçbiri sırf WLED'de bulunduğu için Luma'ya aktarılmaz.
+
+## 29. 48–57 donanım araştırmasıyla çapraz doğrulama
+
+[48–57 donanım raporu](https://github.com/decopa-eng/Luma/blob/main/docs/research/48-57-hardware-electronics.md) artık main'de mevcut; bu turda okunan blob c90e7ab570072a99f413e97204b028e63089715e, 367 satır. Önceki turdaki “rapor mevcut değil” engeli bu snapshot için kapanmıştır. İki raporun kanıt sınıfları aynı prensibe dayanır: tasarım hedefi ve gerçek ölçüm ayrımı.
+
+| Konu | Hardware rapor satırları | Ortak sözleşme / test |
+|---|---|---|
+| LED latch, güç kesme | 10–13, 109–147, 207–227 | OFF frame, OE off ve rail power disconnect üç ayrı eylem. Fiziksel fault'ta independent hardware shutdown talebi, latch üstünlüğü; yazılım tek başına kısa devre koruması değil. G13 + H06/H07/H08/H10. |
+| Dal sigortası ve backfeed | 63–74 | Her güç dalının kesme kapasitesi, I²t, inrush, tüm geri besleme yolları, USB/PSU sequencing. Yanlış firmware config fiziksel korumayı bypass edemez. |
+| GPIO ownership ve boot | 175–203 | Board/SoC/flash/PSRAM profile immutable; strap ve reserved pins deny-by-default. EN/OE reset boyunca güvenli. G05/G13 + H08. |
+| Brownout ve watchdog | 133–147, 223–227 | MCU internal watchdog ve bağımsız hardware watchdog farklı işlev. Power-good ve hardware fault latch yazılım heartbeat'inden üstün. Brownout recovery veri yazma fırtınası üretmez. |
+| Sensor ve stale data | 133–144, 269–273, H10 | Basic sensorsüz ise açıkça estimated. Advanced zorunlu sensör stale başlangıç 100 ms hedefi; bu, kısa devre fiziksel trip süresi değil. I2C NACK/timeout/stuck, NTC açık/kısa ve calibration mismatch test. |
+| Timing/FPS | 20–29, 175 | Nominal 800 kbit/s, reset 350 µs aday; 1000 px tek lane 30.35 ms, ideal wire-only ≈32.95 FPS, 30 FPS hedefinde render/network marjı ayrıca ölçülür. LED revizyonuna göre test; ortak timing varsayımı garanti değil. |
+| Isıl ve elektriksel eşikler | 137–147, 295–307 | Sabit 60 mA/pixel veya termal limit garantisi yok. Per-lot ölçüm, düşük akımlı kontrollü fixture, komponent/terminal/fuse koordinasyonu; critical cutoff fiziksel. |
+| SKU ayrımı | 10–11, 207–227 | Basic 1 lane, Advanced 4 lane aday; N16R8 ileri geliştirme, klasik ESP32 uyum. Exact BOM ve release current/thermal limits onaylanmadan ürün iddiası yok. |
+
+**Öncelik tutarlılığı:** Donanım raporunun P1 bağımsız eFuse/ölçüm/latched fault özellikleri bir özellik yol haritasıdır; güvenlik raporunun P0 veto kuralı ürünün risk analizi gerektiriyorsa bağımsız fiziksel kesmeyi ilk release için zorunlu kılar. Hata güvenliği bir ürün opsiyonu değildir; hangi devreyle sağlanacağı SKU'ya bağlıdır. Basic örnek blokta bağımsız sigorta ve donanım kesici gereksinimi ayrıca belirtilmiştir. Kritik trip sonrası cloud/UI reboot veya factory reset ile otomatik re-enable yok; fiziksel arıza giderildikten sonra yetkili ve gerektiğinde fiziksel reset. Eşik, latch beslemesi ve default-off sinyalleri elektrik şeması/HIL olmadan onaylanmaz.
+
+### Donanım/yazılım sözleşmesi (önerilen)
+
+Driver state: OFF, PRECHECK, RUN, DERATED, FAULT_LATCHED. Firmware sürücüsünün enable talebi donanımsal izinle AND edilir; power-good=false, hardware fault=true, latched=true veya heartbeat expired durumunda yük etkinleşmemeli. FW fault handler OFF isteği verir ve varsa güvenle sıfır frame yollar; hardware cutoff geciktirilmez. Fault status immutable snapshot, event code, measured/estimated flag, timestamp/age, affected zone. UI, fiziksel düğme, automation ve legacy stream aynı fault interlock'u aşamaz. Critical fault'ta EEPROM/flash'a her olay yazılmaz; bağımsız latch ve bounded diagnostics. Testler H06–H10 ve G05/G13/G16'ya bağlanır. Bu mantık bir elektrik şeması veya onaylı devre değildir.
+
+## 30. OTA, anti-rollback ve recovery kaynak denetimi
+
+[ESP-IDF resmi OTA belgesi](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html) 12 Aralık 2026 erişiminde v6.1.1 stable dokümantasyonu gösteriyor. Bunun Luma'nın seçilmiş SDK sürümü olduğu söylenmez. mark_app_valid_cancel_rollback çağrısının anti-rollback aktifken secure version eFuse güncellemesi ile ilişkili olduğu teyit edilir; health onayı ve irreversible epoch geçişini bağımsız ve istenen sırada çalıştırabileceğimizi varsaymayız. Seçilen SDK'da eFuse bit bütçesi, partition restrictions, eligible previous slot ve API behavior test edilir. [Espressif security overview](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/security/security.html) Wi-Fi credentials için NVS encryption önerisini ve imzalı image ile Secure Boot ilişkisini destekliyor. [Espressif yeni recovery bootloader yazısı](https://developer.espressif.com/blog/2026/07/esp-idf-bootloader-recovery/) yeni ROM/bootloader recovery yetenekleri anlatır; klasik ESP32/S3/C3'e otomatik genellenmez. Luma ilk hedef SoC'lerde bootloader field-update özelliğini varsayılan kapalı tutar ve gerçek eligible recovery yolu test edilmeden anti-rollback epoch yükseltmez.
+
+[ArduinoJson 6 release notes](https://arduinojson.org/v6/revisions/) 6.21.6 (02.03.2026) düzeltmesini yeniden destekliyor. Orijinal WLED GHSA metni bu tur arama sonucunda da bulunmadı; sabit PR kanıtının ötesinde severity/affected range sonucu üretilmedi. Önceki üç web-build CVE eşleşmesi bu tur yeniden bağımsız tam advisory audit olarak sunulmaz.
+
+## 31. Bu tur gerçekten çalıştırılmış soyut testler
+
+Yerel Python 3 ile aşağıdaki politika modelleri çalıştırıldı, exit 0. Model testleri flash controller, compiler-generated firmware, gerçek devre, kriptografik implementation veya adversarial input fuzz değildir. Yalnız sözleşme düzeyinde örnekleri ve truth table'ı kontrol eder. OTA ve hardware AND testlerinin bir kısmı tanımlanan boolean politikanın doğrudan sonucu olduğundan bağımsız güvenlik kanıtı sayılmaz.
+
+1. Persistence: eski committed valid generation ve yeni kaydın 5 soyut hali (absent, empty uncommitted, full uncommitted, committed CRC mismatch, full committed). Seçim = compatible schema + committed + CRC geçerli kayıtlar arasından en yüksek generation. İlk dört halde eski, son halde yeni. 5/5.
+2. Schema compatibility: schema1 eski, schema2 yeni kayıt; her app yalnız uyumlu kaydı seçiyor. 2/2.
+3. OTA: authorization, signature, target, epoch, health booleans için 2^5 kombinasyon. Yeni valid ancak tümü true; diğer durumlar old_valid. 32/32, **eski slotun bootable ve epoch açısından eligible kaldığı varsayımıyla**. Aksi durumda gerçek recovery image ve provisioning yolu ayrıca gerekir.
+4. Output enable: power-good, hardware-fault, latched-fault, software request, heartbeat booleans 2^5 kombinasyon. enable = pg AND NOT hw_fault AND NOT latched AND request AND heartbeat. İzinli tek kombinasyonda enable true; fault veto invariant 32/32. Timing, glitch ve component failure ölçülmedi.
+
+Çıktı (aynen):
+```text
+Persistence abstract cut points: 5/5
+Schema compatibility: 2/2
+OTA abstract policy: 32/32; assumes old slot remains eligible
+Output enable boolean policy: 32/32; not a circuit test
+```
+
+Toplam 71 kontrol; üretim acceptance G01–G20 geçilmiş sayılmaz. Persistence modelde CRC32 payload içindir; gerçek record header metadata ve commit marker da koruma/validation kapsamına alınmalıdır. Generation wrap-around, torn metadata, flash ECC/erase failure, duplicate generation tie, corrupt both records ayrı testler. Kriptografik integrity gereken tehdit modelinde MAC/imza gerekir; CRC saldırgana karşı yeterli değildir.
+
+## 32. Çalışma ortamının doğrulanması ve kapanış kararı
+
+Bu turda gerçek shell komutuyla g++ (Debian 14.2.0-19), Python3, Node/npm ve git mevcut olduğu görüldü. pio, idf.py, osv-scanner PATH'te bulunmadı; /dev/ttyUSB* ve /dev/ttyACM* eşleşmesi yok. OSV public API'ye 5 saniyelik HTTPS erişim denemesi DNS temporary failure ile sonuçlandı. Bu nedenle bu oturumdan SDK/paket indirerek tam firmware build veya 67 npm paketine toplu OSV sorgusu yapılamadı. Mevcut connector kaynak/manifest okuma yetkisi test donanımı ve ağ erişimli build ortamı yerine geçmez. Kullanıcı verisi veya private repo içeriği harici servise gönderilmedi.
+
+| Önceki açık madde | Son durum |
+|---|---|
+| 52 usermod manifest okuma | Kapandı: 60/60, manifest beyanı tam envanter |
+| 48–57 donanım cross-review | Kapandı: belirtilen blob için karşılaştırma ve güvenlik sözleşmesi |
+| Stable/main kaynak ayrımı | Önceki turdaki iki sabit commit ile tamam |
+| OTA/flash/security model | Yeni 71 soyut kontrol; gerçek firmware/donanım testi açık |
+| Tam resolved CVE/SBOM taraması | Açık: SDK/toolchain, ağ ve artifact gerekir |
+| GHSA birincil metni | Açık: maintainer export veya erişim gerekir |
+| Tam WLED build profile ve binary imza kontrolü | Açık: resolved build environment veya mevcut release binary/metadata gerekir |
+| Luma gerçek ölçümler ve acceptance | Açık: seçilmiş board/strip/PSU/topoloji, uygulanmış firmware, HIL ve bağımsız review gerekir |
+
+Bu dört tur 10 araştırma alanının tasarım kapsamını, risklerini, karşıt kanıtlarını ve ölçülebilir release planını dokümante etmiştir. Araştırma “hatasız” garantisi değildir; gerekirse yeni kanıtla düzeltilir. Önceki statik eksiklerden iki tanesi bu tur kapatıldı. Artık asıl kalan kapsam erişilebilir kaynak metni değil, eksik artifact/test verisidir. Gerçek doğrulama isteniyorsa proje sahibinden gerekli girdiler: (1) erişilebilir ağlı izole PlatformIO/ESP-IDF CI ve/veya WLED build artifact + resolved SBOM/config, (2) Luma için exact ESP32 modül, LED part/rev, PSU ve maksimum port/pixel bilgisi ve erişilebilir test fixture; (3) birincil GHSA metni varsa export. Eşzamanlı değişen diğer raporlar için son birleşik ADR review ürün mimarisi aşamasındadır. Kullanıcı onayı olmadan üretim kodu, CI ayarı, başka araştırma dosyaları veya donanım eFuse değişikliği yapılmadı.
