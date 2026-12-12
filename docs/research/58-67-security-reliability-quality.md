@@ -216,3 +216,127 @@ Erişim/araştırma tarihi 2026-12-12. Sabit WLED kaynakları bölüm 1'de. Aşa
 - Ek uygulama referansları (bu turda tüm sayfalar ayrı ayrı denetlenmedi): [ESP-IDF watchdog](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/wdts.html), [core dump](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/core_dump.html), [heap debug](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/heap_debug.html), [CWE](https://cwe.mitre.org/), [CycloneDX](https://cyclonedx.org/), [SPDX](https://spdx.dev/), [OSV](https://osv.dev/), [libFuzzer](https://llvm.org/docs/LibFuzzer.html), [reproducible builds](https://reproducible-builds.org/).
 
 **Açık sınırlar:** WLED'in bütün build flags ve dependency CVE matrisi, SEC-07'nin tüm build'lerdeki imza davranışı, BUG04/05 runtime erişilebilirliği, kısmi GHSA kimliği ve AR2024-008 etkisi bu çalışmada kesinleştirilmedi; adaylar doğrulanmış yeni açık olarak sunulmadı. Luma donanım SKU, gerçek flash dayanımı, bellek/latency/power ölçümleri, sertifika bootstrap UX'i ve release destek bütçesi henüz belirlenmiş değil. Bu araştırma tasarım kararları ve doğrulama planı sağlar, sertifikasyon veya test sonucu değildir.
+
+---
+
+# İkinci doğrulama turu — 2026-12-12
+
+Bu ek, bölüm 15'te açık bırakılan araştırma maddelerini yeniden ele alır. Çelişki halinde bu ekin daha yeni kanıtı ve açık düzeltmesi geçerlidir. Kaynak tabanı yine WLED v16.0.1 commit 29b389df1c1aaec6ff53aea742d17063b985906c. Yalnız bu araştırma dosyası güncellenir.
+
+## 16. Önceki açık referansların ve sürüm risklerinin çözümü
+
+**AR2024-008 — doğrulandı, sınıflandırma düzeltildi.** [Espressif resmi duyurusu, 02.07.2024](https://documentation.espressif.com/AR2024-008%20End-of-Life%20Advisory%20for%20ESP-IDF%20v4.4%20Release%20Branch%20EN.html) ve [advisory listesi](https://www.espressif.com/en/support/documents/advisories): ESP-IDF 4.4 dalı Temmuz 2024'te EOL oldu. Bu bir CVE veya tekil açığın kanıtı değildir; upstream destek ve düzeltme riski. Sabit [WLED platformio.ini 291–319](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/platformio.ini#L291-L319), Tasmota platform-espressif32 2024.06.00 ve Arduino 2.0.18/IDF 4.4.8 tabanı beyan ediyor. Bu statik yapılandırma kanıtı; dağıtılan her binary'nin gerçek SDK versiyonu veya downstream backport içeriği değildir. 16.0 release metnindeki büyük platform değişimi ile bu manifest arasındaki fark artifact seviyesinde çözülmeden SDK eşitliği iddia edilmez. Luma için EOL SDK seçimi release blocker; destek süresine göre güncel, sabit sürüm seçilmeli, sadece “5.x” demek yeterli değil (5.2 dalının EOL duyurusu da 15.09.2026). Build ID ve paket listesi artifact ile saklanmalı.
+
+**GHSA-rrjq-j36x-xrpq — kimlik ve kaynak düzeltmesi bulundu.** [WLED PR #5909](https://github.com/wled/WLED/pull/5909), 15.10.2026 merge, commit e22d1ffcd6c92d7317f8c5b2ec3361ba688264f2. PR diff, playlist transition dizisinin boş olduğunda son elemandan doldurma döngüsüne it>0 koruması ekliyor. Sabit [playlist.cpp 65–114](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/playlist.cpp#L65-L114), blob c5acecdaf183d6ef754c59a436466598f603aae3: preset listesi boş değilse allocation; transition listesi boş ve null değilse it sıfır kalır, it-1 indeksine erişim statik olarak geçersizdir. GHSA tam kimliği [ekosistem digest'inde](https://moonmodules.org/MoonLight/friend-repos/wled-WLED.html) bu PR ile ilişkilendirilmiş; [advisory sayfası](https://github.com/wled/WLED/security/advisories/GHSA-rrjq-j36x-xrpq) doğrudan okunamadı ve connector API bu endpoint'e izin vermedi. Dolayısıyla kimlik/ilişki ikincil kanıt, PR ve kaynak hatası birincil S kanıtıdır; advisory severity ve affected range bağımsız doğrulanmadı. Buna ayrıca CVE numarası atfedilmez. Merge tarihi stable tag'den sonra; tüm daha yeni release'lere fix girdiği varsayılmaz.
+
+**BUG-06 (S):** boş transition dizisi için geçersiz heap okuması; yerel parser'a ulaşabilen girdi ve uygun preset listesi önkoşuludur. Çıktı/etki, bellek yerleşimine göre değişebilir. Luma politika: boş, eksik ve yanlış tipte dizileri ayrı ayrı tanımla; default değerleri allocation anında initialize et; parse staging, tüm doğrulama sonrası publish. Düzeltme diff'i yalnız indeks hatasına guard ekler, bütün playlist alanlarının initialized olduğunu kanıtlamaz. Aynı dosyadaki boş durations dizisinin initialize edilmeyen dur alanına etkisi de ayrı inceleme adayıdır (struct 7–11, allocation 72, dur 82–98); çalışma zamanında doğrulanmadı. Test: host parser için missing/null/empty/short/long/wrong-type ve allocation failure matrisi, ASan/UBSan, live state değiştirilmeden hata döndürme.
+
+CVE-2026-71264: önceki turda NVD kaydı okunmuştu; bu turda [NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-71264) metni yeniden alınamadı. [CIRCL vulnerability lookup](https://cvepremium.circl.lu/search?product=WLED&vendor=Aircoookie) aynı CVE ve global PIN/config disclosure kaydını gösterdi. Asıl kaynak kodu S kanıtı bölüm 1'de kalır; yeni NVD doğrulaması yapılmış gibi sunulmaz.
+
+## 17. WLED release profili, OTA güven zinciri ve bağımlılık denetimi
+
+Sabit [release template](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/.github/platformio_release.ini.template#L16-L47) 29 release environment tanımlar. [build.yml 21–34, 48–96](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/.github/workflows/build.yml#L21-L96) template'i kopyalar, PlatformIO matrix'i hesaplar ve pio run ile artifact üretir. [release.yml](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/.github/workflows/release.yml) bin/bin.gz upload eder. Bu incelenen workflow'larda açık bir üretici imza adımı görülmedi; dış script, SDK config, özel build veya binary imzası olmadığı sonucu çıkarılamaz.
+
+| Profil | Template environment | OTA kaynak davranışı / risk |
+|---|---|---|
+| ESP8266 | nodemcuv2, esp8266_2m, esp8266_2m_min, esp01_1m_full, nodemcuv2_160, esp8266_2m_160, esp01_1m_full_160, nodemcuv2_compat, esp8266_2m_compat, esp01_1m_full_compat | gzip OTA yolu; ESP32 mark-valid yok. Minimum/compat flags ayrı çözülmeli. Luma hedef dışı. |
+| ESP32 classic | esp32dev, esp32dev_debug, esp32_eth, esp32_wrover | ESP32 app OTA; bootloader update kaynakta mevcut, silicon/build koşulları var. |
+| ESP32-S2 | lolin_s2_mini | ESP32 app OTA; bootloader update kodu ayrı doğrulama ister. Luma ilk hedef değil. |
+| ESP32-C3 | esp32c3dev, esp32c3dev_qio | ESP32 app OTA; bootloader OTA kaynakta unsupported. |
+| ESP32-S3 | esp32S3_wroom2, esp32s3dev_16MB_opi, esp32s3dev_8MB_opi, esp32s3dev_8MB_qspi, esp32s3dev_8MB_none, esp32s3_4M_qspi | ESP32 app OTA; bootloader OTA unsupported; flash/PSRAM partition farkları. |
+| HUB75 | esp32dev_hub75, esp32dev_hub75_forum_pinout, adafruit_matrixportal_esp32s3, esp32s3dev_16MB_opi_hub75, esp32s3dev_4MB_qspi_hub75, waveshare_esp32s3_32MB_hub75 | Classic/S3 ayrımı; ayrı output bağımlılığı ve flash/bellek yükü. Luma WS2812B referans profiline dahil değil. |
+
+Kaynak kararları: [wled_server.cpp 497–607](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/wled_server.cpp#L497-L607) WLED_DISABLE_OTA ise endpoint 501; açıkken subnet, global PIN ve otaLock koşulları. [ota_update.cpp 248–256](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/ota_update.cpp#L248-L256) uyumluluk doğrulamasını atlama seçeneği vardır; bu, donanım secure boot imza kontrolünü atladığına kanıt değildir. [wled.cpp 570–598](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/wled.cpp#L570-L598) başlatma sonunda markOTAvalid çağırır; [ota_update.cpp 421–429](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/ota_update.cpp#L421-L429) yalnız PENDING_VERIFY ise valid işaretler. SDK rollback flag'i ve health check kapsamı derleme/çalıştırma ile ayrıca doğrulanmalı. Luma OTA kabulü network reachability yerine gerçek local functional health'i doğrulamalı.
+
+### Bağımlılık envanteri (doğrudan kaynak, resolved SBOM değil)
+
+[platformio.ini 150–319](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/platformio.ini#L150-L319), blob d764bc286ebeea4e20fdccbe67419b66608bc7ac; [package.json](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/package.json), blob cee8c42c83c8d78b2e59fa5564c58341489c0ed9. Aşağıdaki "açık kayıt bulunmadı" temiz olduğunun kanıtı değildir.
+
+| Bileşen / beyan | Risk, kanıt durumu ve Luma kararı |
+|---|---|
+| Vendored ArduinoJson-v6.h 6.18.1 | S: [231–234](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/src/dependencies/json/ArduinoJson-v6.h#L231-L234), blob 6b79d7a2aa6b6d72f9051fb060597b550c757b4a. [Upstream 02.03.2026 güvenlik duyurusu](https://arduinojson.org/news/2026/03/02/security-update/) string-to-float dönüşümü için düzeltme 6.21.6 ve 7.4.3 dahil sürümlerde. Vendored eski sürüm öncelikli aday; WLED yerel patch/çağrı yolunun tam eşlemesi yapılmadan kesin istismar edilebilirlik yok. Luma patched parser, bounded coercion, regression. Manifest'teki eski ArduinoJson 5.13.5 yorumu gerçek başlık sürümü değil. |
+| Aircoookie/ESPAsyncWebServer v2.4.2; compat v2.4.0 | Fork sürümleri ESP32Async upstream ile birebir karşılaştırılamaz. [GHSA-4phx-fcj6-46r4](https://github.com/ESP32Async/ESPAsyncWebServer/security/advisories/GHSA-4phx-fcj6-46r4) upstream multipart parser DoS duyurusu; WLED fork etkisi belirsiz. Luma upload/parser fuzz ve upstream fix eşlemesi. |
+| esp32async/AsyncTCP 3.4.7, ESPAsyncTCP 1.2.2 | Network queue/lifecycle, resolved commit ve advisory eşlemesi gerekli; belirli açık ileri sürülmez. |
+| NeoPixelBus commit 1d7ff38f14d04a976f9c6e365c83a232bcba04fc; compat 2.7.9 | Buffer/DMA/driver güvenilirliği; exact ref iyi, donanım fault regression gerekli. |
+| IRremoteESP8266 2.8.2; AsyncMqttClient 0.9.0 | Untrusted input/control, optional compile surface; pin ve test. |
+| QuickESPNow branch optional-debug | Mutable ref; reproducibility ve ESP-NOW SDK riski. Exact SHA ve API feature reachability gerekir. |
+| ArduinoUZlib commit 20aff95cd80c141f80bdbf66895409a0046d2c2f | ESP8266 compressed OTA; decompression bounds; Luma scope dışı. |
+| AnimatedGIF ^1.4.7; GifDecoder bc3af189b6b1e06946569f6b4287f0b79a860f8e | GIF decode attack surface; ^ range immutable değil, P2/disabled default. |
+| esp_dmx 47db25d8c515e76fabcf5fc5ab0b786f98eeade0; HUB75 f17fb7fe9d487e9643f919eb5aeedea8d9d1f8d7 | Scope-specific parsers/driver; Luma default dışı. |
+| Node clean-css ^5.3.3, html-minifier-terser ^7.2.0, web-resource-inliner ^7.0.0, nodemon ^3.1.14 | package-lock mevcut; lock-resolved versiyonlar, npm audit/OSV ve build dev/runtime ayrımı gerekli. Bunlar cihazda JS runtime değildir; build supply-chain riski. |
+| ESP-IDF/Arduino platform + transitive lwIP/mbedTLS/FreeRTOS/Wi-Fi blobs | AR2024-008 ve SDK advisories ile eşleştir; binary resolved manifest ve patch set olmadan kesin CVE hükmü verilmez. |
+| Vendored Time/E1.31 ve usermod manifestleri | Transitive, optional bağımlılıklar; tree'de çok sayıda manifest var, hepsinin build-resolved sürümleri çıkarılmadı. |
+
+### Espressif advisory triage
+
+[Üretici vulnerability listesi](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/security/vulnerabilities.html) üzerinden şu riskler doğrulandı. Bunlar SDK veya feature riskleridir; WLED veya henüz yazılmamış Luma'nın doğrulanmış CVE'si olarak sunulmaz.
+
+| Kayıt | Özellik/etki | Luma kararı |
+|---|---|---|
+| CVE-2024-28183 | anti-rollback bootloader TOCTOU | SDK fix version/revision ve bootloader binary doğrulanmadan security epoch release yok |
+| CVE-2023-35818 | klasik ESP32 rev3.0/3.1 fiziksel EMFI güvenlik bypass | Fiziksel saldırı sınırı ve silikon mitigasyonu; secure boot mutlak fiziksel güvence değil |
+| CVE-2026-25532 | WPS enrollee fragment underflow | WPS gerekmiyorsa compile-out; patched SDK |
+| CVE-2026-25508 / 25507 | BLE provisioning UAF/OOB read | BLE provisioning optional; patched SDK ve negative test |
+| CVE-2025-68474 / 68473 / 66409 | Bluetooth AVRCP/SDP bellek erişimi | Classic Bluetooth gerekmiyorsa compile-out; SDK triage |
+| CVE-2025-64342 | ESP32 Bluetooth controller invalid access address | Hedef silicon/feature doğrula; kapalı BT |
+| CVE-2025-55297 | BluFi örneğinde memory overflow | Örneği kör kopyalama yok |
+| CVE-2025-52471 | ESP-NOW integer underflow | ESP-NOW optional, SDK patch ve frame validation |
+| CVE-2024-53845 | ESPTouch v2 AES/CBC sabit IV | Provisioning tasarımı doğrulanmış alternatif |
+| CVE-2023-52160 | PEAP phase 2 authentication | Enterprise Wi-Fi gerekirse sertifika ve SDK kontrolü |
+| CVE-2025-65092 | ESP32-P4 JPEG decoder | İlk üç Luma SoC kapsamı dışında |
+| CVE-2024-30949, CVE-2021-32020, CVE-2021-43997 | Üretici ilgili Newlib syscall, FreeRTOS allocator veya ARM MPU portu açısından uygulanamaz belirtiyor | Genel CPE eşleşmesinden otomatik pozitif üretme; VEX ile gerekçe sakla |
+
+Kapsamlı **artifact-level** tarama prosedürü: exact source SHA + release matrix + override snapshot; her env için pio project config ve pio pkg list çıktısı, .pio/libdeps manifest/hash, framework/SDK/version + binary bootloader config, package-lock resolved npm graph, vendored source fingerprints, transitive graph; CycloneDX/SPDX SBOM, OSV/GHSA/NVD + vendor advisory version/range ve fork patch diff; feature/link-map reachability, VEX status (affected/not affected/fixed/under investigation), owner, due date ve remediation; tekrar scan. Luma CI'da production artifact build edilmeden release claim yapılmaz. Bu oturumda pio ve idf.py mevcut değil; gerçek dependency install, npm audit ve release binary karşılaştırması çalıştırılmadı. Bu yüzden envanter genişletildi ancak tam resolved SBOM/CVE taraması olarak işaretlenemez.
+
+## 18. Runtime adayı incelemesi ve çalıştırılmış host model testi
+
+**BUG04:** Kaynak [FX_fcn.cpp 149–202](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/FX_fcn.cpp#L149-L202) failed allocation sonrası eski _dataLen bırakabilir; subsequent budget hesabı used+len-_dataLen; [FX.h 534,672](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/FX.h#L534-L672) muhasebe ve dataSize. Bu turda yerel g++ C++17, -Wall -Wextra -Werror -fsanitize=undefined ile izole minimal model derlenip çalıştırıldı, exit 0. Model başlangıcı diğer buffer 64 B + hedef 64 B = used 128; yeniden tahsis başarısızlığında used 64, data=false, length 64; tekrar tahsis 128 için projected 128, gerçek used 192. Düzeltilmiş model len=0 yapınca projected ve actual 192. Çıktı: "BUG04 model: stale length and underestimated projection reproduced"; "Fixed model: accounting invariant holds". Bu sonuç kaynakla uyumlu **T-model**, gerçek WLED sınıfı/ESP32 testi değildir. Modelde allocator bool ile temsil edildi, PSRAM/ownership/concurrency ve gerçek MAX sınırı test edilmedi. Luma invariant: (ptr==null) implies len==0; sum(live lengths)==used; allocation failure either retains old valid object or fully clears metadata. Integer overflow-safe checked budget.
+
+**BUG05:** [FX_fcn.cpp 1677–1683](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/FX_fcn.cpp#L1677-L1683) show() null guard içerir. Bu pozitif karşıt kanıttır; normal show yolunda null dereference iddiası geri çekilir. [2055–2085](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/FX_fcn.cpp#L2055-L2085) ve [2149–2152](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/FX_fcn.cpp#L2149-L2152) map değişiminde reallocation yolları; inline accessor'lar null check içermiyor. Null halinde başka call graph erişimi, gerçek firmware runtime/test olmadan doğrulanmadı. Luma fault injection: init/resize/map değiştirme sırasında her allocation noktasını sırasıyla fail et; renderer, realtime writer, preview ve driver buffer invariants; hiçbir invalid pointer access, safe output ve açık hata. Full WLED regression için host stubs veya gerçek fixture ve source build gerekir. Canlı cihaz test edilmedi.
+
+## 19. Gerçek olaylar ve güvenlik kontrol haritası
+
+| Olay / kaynak | Kanıtlanmış durum | Luma dersi ve test |
+|---|---|---|
+| [Bosch resmi açıklaması, Haziran 2025](https://community.bosch-smarthome.com/t5/smart-home-news/unser-statement-zum-system-update-vom-23-06-2025/ba-p/91353) | 24 Haziran'da restart eden bazı controller'lar erişilemez oldu; üretici cloud dağıtılan sertifikaların boot'a engel olduğunu açıkladı, düzeltilmiş sertifika ve restart kurtardı. Firmware hatası olduğu varsayılmaz. | Expired/invalid/missing certificate boot'u engellemesin; cloud yokken local output ve local recovery; güvenlik kontrolünü bypass etmeden bağımsız recovery. G03/G12. |
+| [Ortak devlet kurumları botnet advisory, 2024](https://www.cyber.gov.au/advisory/peoples-republic-of-china-linked-actors-compromise-routers-and-iot-devices-for-botnet-operations) | Router/IoT cihazları botnet operasyonlarında kullanıldı; default credential değiştirme ve gereksiz remote access kapatma önerildi. | Unique provisioning secret, minimal service, revoke, no UPnP; G01/G14. |
+| [ArduinoJson güvenlik duyurusu, 02.03.2026](https://arduinojson.org/news/2026/03/02/security-update/) | Uzun sayısal string dönüşümündeki buffer overrun, remote crash ve potansiyel memory disclosure riski. | Parser KDF/TLS kadar kritik; bounded input, explicit type checking, patched dependencies, regression. G09/G14. |
+| [ESP-IDF issue #19214](https://github.com/espressif/esp-idf/issues/19214) | Kullanıcı raporu: power cut sonrası NVS sonraki write kaybı; bağımsız reproduksiyon ve fix doğrulanmadı. | NVS transaction varsayma, power cuts sonrası tekrar write/read doğrulaması; G04. |
+| [WLED PR #5909](https://github.com/wled/WLED/pull/5909) | Ekim 2026 boş transition dizisi OOB read guard değişikliği. | Empty array testleri ve default initialization. G09. |
+| [WLED v16.0.1 release](https://github.com/wled/WLED/releases/tag/v16.0.1) | Ledmap parser bounds, segment destructor, C3 long strip glitches ve brownout iyileştirmeleri release notes'ta raporlanıyor. | Mapping geometry, destructor RAII, DMA/fault regression ve güç ölçümü. Release note her root cause'u kanıtlamaz. |
+
+[OWASP IoT Security Testing Guide](https://owasp.org/projects/iot-security-testing-guide) ve [ISVS](https://owasp.org/projects/iot-security-verification-standard) doğrudan okundu; test ve requirement çerçevesi sağlar, Luma sertifikasyonu değildir. [NIST SSDF 1.1](https://csrc.nist.gov/pubs/sp/800/218/final) (Şubat 2022) eşlemesi: PO prepare organization = ownership, gates, PSIRT; PS protect software = signing, repository/build isolation; PW produce well-secured software = threat model, tests, code review, reproducibility; RV respond to vulnerabilities = SBOM, triage, incident/patch/rotation. G01/G02/G04/G09/G14/G15/G16 bu kontrollerin teknik kanıt başlangıcıdır, tam normatif compliance audit değil. CWE eşlemesi: access control 862/863, out-of-bounds read 125, improper input validation 20, uncontrolled resource consumption 400, unchecked return 252, cleartext storage 312, code signing verification 347, TOCTOU 367. Birden çok CWE olasıdır; CNA sınıflandırmasıyla karıştırılmaz.
+
+## 20. Luma araştırmaları çapraz tutarlılık denetimi
+
+Güncel docs/research dizini tarandı; 08–17, 18–27, 28–37, 38–47, 05 ve 06 dosyaları GitHub'dan okundu. Aşağıdaki blob kimlikleri bu turdaki snapshot'tır. 48–57 donanım araştırması bu okuma anında dizinde yoktu; önceki 05 dosyası mevcut. 01–04 ve 07 önceki turda referans alındı, bu turda tam yeniden okuma yok. Aşağıdaki kararlar tek dosyada öneri olarak kaydedilir, başka yazarların raporları değiştirilmez.
+
+| Kaynak / blob | Tutarlılık / fark | Ortak sözleşme önerisi |
+|---|---|---|
+| 08–17 f9ebbe41ea578f4ebb858146cf77865a7722a91e | Tek writer, snapshot, finite HAL timeout, physical FPS; native IDF tercihi uyumlu. | Network/flash task render lock tutmaz; G07/G08'de gerçek LED sayısı/port/fps açık. SDK exact version EOL/support ile seçilir. |
+| 18–27 9bd391d88127a02758ba30e863bcdf2cdf454826 | Bounded DAG, linear framebuffer ve transition snapshot; bu rapor RGB8 iki buffer 6 KB örneği yalnız output katmanı. | 1000 px RGB16 linear 6 KB tek snapshot, 2×12 KB; output 6 KB ayrı, toplam RAM hesabına bütün staging/driver/DSP dahil. User code yok. Power clamp en son fiziksel output sınırı; flash/dither safety. |
+| 28–37 06e3b54ee43d7d465f7640c198ef17bc8a1731c2 | UI min internal heap 32 KiB ile burada 40 KiB farklı; asset firmware içinde sürümle bağlı. | 40 KiB hedefi worst-case güvenli referans profil için daha sıkı varsayım; UI 32 KiB tek başına release geçirmez. DMA largest block ayrıca driver ihtiyacına göre. UI asset ve API version aynı OTA slot'ta; offline cache secret/no-store. |
+| 38–47 2d1e818f8c44500ad5d5ecf017d476613d958282 | Native patch 4096 B, depth 8, 32 ops; burada 16 KiB/depth16 üst transport cap. | Native command 4 KiB/depth8/32 ops daha sıkı endpoint limiti; 16 KiB genel tavan, import/OTA ayrı stream cap. WSS/TLS, deny-by-default, DDP opt-in, integration scopes ve revision uyumlu. |
+| 05 996ef391c918f036d14e843a1102c87354fd17d0 | GPIO/flash/PSRAM ve N16R8 önerisi; 8 MiB örneğimiz minimum planlama varsayımı. | İlk ileri geliştirme N16R8 aday, SKU kullanıcı seçimi değil; hardware current/power/reset tests G13. |
+| 06 384ba3f106c6f570335534ad778e8a4b4ac767a7 | Daha önce signed OTA P1 değerlendirme idi. | Bu araştırma signed OTA'yı dış dağıtım öncesi zorunlu öneriyor; dev key ayrı, secure boot üretim profili. |
+
+Çapraz bağımlılıklar: boot health = driver init + config validation + local management worker, network/internet başarısı değil; config schema + asset/API epoch + firmware slot birbirine bağlı; render driver DMA memory ve security TLS aynı internal heap havuzunu paylaşır, bütçeler toplanmalı; raw realtime protokol güvenli admin API'den ayrılmalı. ADR onayı alınmadan bu sayılar kesin ürün kararı değildir.
+
+## 21. Kapanış doğrulama matrisi ve sonraki iş
+
+| Önceki açık madde | Bu tur sonucu | Kalan koşul |
+|---|---|---|
+| AR2024-008 | Kapandı: EOL duyurusu, CVE değil, manifest bağlantısı kuruldu | Artifact patch set doğrulama |
+| GHSA-rrjq | Tam kimlik ve merged PR, kaynak diff doğrulandı | Advisory metnine erişim yok, affected range ve severity açık |
+| BUG04 | Statik kanıt + gerçek çalıştırılmış minimal model | Tam WLED sınıfı ve ESP32 allocator HIL |
+| BUG05 | show null guard karşıt kanıtı; iddia daraltıldı | Diğer call graph ve fault injection |
+| Derleme profilleri | 29 release env gruplandı; flags/OTA kodu ve workflow incelendi | Her env resolved flags, sdkconfig, partition, binary signature ve exact SDK |
+| Bağımlılık CVE | Direct inventory, vendor CVE triage ve ArduinoJson/AsyncWebServer adayları | Transitive SBOM, exact artifact scan, fork patch matching; pio/idf araçları yok |
+| Gerçek vakalar | 6 kaynaklı olay ve kontrol/test eşlemesi | Issue iddiaları bağımsız test gerektirir |
+| Çapraz tutarlılık | 6 mevcut dosya, 4 ana araştırma grubu; sayısal farklar için sözleşme | 48–57 henüz yok; ADR/ürün profili onayı |
+| Kaynak denetimi | OTA 3 SoC, Secure Boot V2, Flash Encryption, NVS/NVS encryption, OWASP iki proje, NIST SSDF ve vendor advisories yeniden kontrol | Önceki tüm yardımcı referanslar ve her usermod için satır düzeyi audit yapılmadı |
+| Üretim kabulü | G01–G16 ve test planı mevcut | Luma production firmware/board/test fixture olmadan gerçek gate sonuçları yok |
+
+Ek release testleri: G17 invalid/expired/untrusted certificate ve DNS/NTP/broker yokluğu boot'u engellemez, offline control ve verified recovery çalışır; G18 empty/short/wrong-type arrays ve parser numeric conversion sınırları, host sanitizer hata 0; G19 her resolved dependency için purl/version/commit/hash/license/advisory/VEX ve build profile listesi, bilinmeyen kritik runtime bileşen 0; G20 her üretim profilinde explicit secure boot/rollback/encryption state ve signed binary doğrulaması, yanlış imza kabulü 0. G17–20 hedeflerdir, test geçişi değil.
+
+Son durum: araştırma kapsamı 58–67 tamamı ele alınmış ve ikinci turla kaynak doğrulaması genişletilmiştir. Kapsamın %100 deneysel veya artifact-level doğrulandığı iddia edilmez. Şu anda kullanıcıdan yeni bilgi istemeden statik tasarım çalışması yapılabilir; nihai donanım profilini ve irreversible eFuse işlemini seçmek için ileride açık ürün kararı ve gerçek test kartı gerekir. Doğrulanamayan bulgular silinmedi veya kesin açık gibi sunulmadı.
