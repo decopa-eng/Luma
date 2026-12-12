@@ -1,6 +1,6 @@
 # Luma — 58–67: Güvenlik, güvenilirlik ve yazılım kalitesi
 
-**Tarih:** 2026-12-12 • **Durum:** Araştırma ve önerilen mühendislik gereksinimleri; donanım/firmware doğrulaması henüz yapılmadı.
+**Tarih:** 2026-12-12 • **Durum:** Donanımdan bağımsız masa başı araştırması tamamlandı; gerçek firmware/donanım yeterlilik doğrulaması kapsam dışıdır. Nihai kapsam ve kanıt sınırları için bölüm 33–36 geçerlidir.
 **Kapsam:** Yerel çalışan ESP32 + WS2812B kontrol cihazı. Bu doküman önceki Deep Research taslağının düzeltilmiş ve genişletilmiş halidir. Üretim kodu veya başka araştırma dosyaları değiştirilmez.
 
 ## 0. Yönetici özeti ve kanıt yöntemi
@@ -10,7 +10,7 @@ Luma'nın güvenliği ve kararlılığı aynı mimari ilkeye dayanır: güvenilm
 - **P0:** ilk kullanılabilir güvenli firmware için zorunlu: yetki kontrolü, sınırlı bellek/kuyruk, güvenli açılış, A/B OTA + doğrulama, atomik veri, watchdog, hata raporlama, host testleri.
 - **P1:** üretim öncesi zorunlu: güvenilir üretici imzası, ürün profilinde Secure Boot + flash/NVS encryption, güvenli provisioning, güç kesintisi/HIL, tehdit ve bağımlılık denetimi, destek politikası. İmzalı OTA ilk dış dağıtımdan önce zorunlu.
 - **P2:** ihtiyaca göre: ileri sertifika altyapısı, fleet yönetimi, delta/resume OTA, çok kullanıcılı karmaşık RBAC, uzaktan telemetri, ikinci kurtarma MCU'su. Varsayılan kapalı. Ürün elektriksel risk analizi donanımsal çıkış kesme gerektirirse P0 olur.
-- Kanıt sınıfları: **S** sabit kaynak kodunda gözlendi; **A** resmi advisory/CVE kaydı; **D** üretici/standart belgesi; **H** hipotez veya tasarım önerisi; **T** fiziksel/çalıştırılan test. Bu çalışmada T yoktur. Bir statik bulgu istismar edilebilirlik kanıtı değildir.
+- Kanıt sınıfları: **S** sabit kaynak kodunda gözlendi; **A** resmi advisory/CVE kaydı; **D** üretici/standart belgesi; **H** hipotez veya tasarım önerisi; **T** fiziksel/çalıştırılan test. İlk turda T yoktu; sonraki turlardaki çalıştırılmış soyut modeller T-model olarak ayrılır, gerçek cihaz testleri değildir. Bir statik bulgu istismar edilebilirlik kanıtı değildir.
 - Luma önceki araştırma tabanı: commit `db7dfda733e93bdc907fd755703e40bd1020b334`; [03 güvenlik denetimi](https://github.com/decopa-eng/Luma/blob/db7dfda733e93bdc907fd755703e40bd1020b334/docs/research/03-wled-security-reliability.md) blob `9c7fbd387971ee77fdf73993336609e89da1f192`. 01–07 mevcut araştırma seti önceki aşamada referans alındı; güncel dizinde ayrıca 28–37 UI/UX raporu bulundu, bu yeni dosyanın tam içerik çapraz denetimi yapılmadı. Eşzamanlı araştırmaların tamamlandığı varsayılmaz.
 - WLED karşılaştırma sürümü v16.0.1, çözülmüş commit `29b389df1c1aaec6ff53aea742d17063b985906c`. Bu sürümün en yeni sürüm olduğu ileri sürülmez. Aşağıdaki sabit linkler bu commit'e aittir. Blob kimlikleri GitHub dosya API'sinden alındı. Canlı cihazlara istek/istismar yapılmadı.
 
@@ -583,3 +583,76 @@ Bu turda gerçek shell komutuyla g++ (Debian 14.2.0-19), Python3, Node/npm ve gi
 | Luma gerçek ölçümler ve acceptance | Açık: seçilmiş board/strip/PSU/topoloji, uygulanmış firmware, HIL ve bağımsız review gerekir |
 
 Bu dört tur 10 araştırma alanının tasarım kapsamını, risklerini, karşıt kanıtlarını ve ölçülebilir release planını dokümante etmiştir. Araştırma “hatasız” garantisi değildir; gerekirse yeni kanıtla düzeltilir. Önceki statik eksiklerden iki tanesi bu tur kapatıldı. Artık asıl kalan kapsam erişilebilir kaynak metni değil, eksik artifact/test verisidir. Gerçek doğrulama isteniyorsa proje sahibinden gerekli girdiler: (1) erişilebilir ağlı izole PlatformIO/ESP-IDF CI ve/veya WLED build artifact + resolved SBOM/config, (2) Luma için exact ESP32 modül, LED part/rev, PSU ve maksimum port/pixel bilgisi ve erişilebilir test fixture; (3) birincil GHSA metni varsa export. Eşzamanlı değişen diğer raporlar için son birleşik ADR review ürün mimarisi aşamasındadır. Kullanıcı onayı olmadan üretim kodu, CI ayarı, başka araştırma dosyaları veya donanım eFuse değişikliği yapılmadı.
+
+
+---
+
+# Nihai kapanış — donanımdan bağımsız masa başı araştırması (2026-12-12)
+
+**Kapsam kararı:** Proje sahibi, ağ erişimli PlatformIO/ESP-IDF derleme ortamı, fiziksel ESP32/WS2812B test düzeneği, kesin donanım/LED/güç profili, tam bağımlılık tarama araçları ve erişilemeyen özgün GHSA metninin sağlanmayacağını belirtti. Bunlar artık 58–67 araştırmasının kapanış önkoşulu değildir. Bu ek, önceki kapanış bölümlerindeki kullanıcıdan girdi bekleme ve tekrar araştırma şartlarının yerini alır. Tarihsel kanıtlar ve sınırlamalar korunur.
+
+**Sonuç: masa başı araştırması tamamlandı (10/10).** Bu, kusursuzluk, gerçek cihaz doğrulaması, güvenlik sertifikasyonu, elektriksel güvenlik onayı veya üretim release gate'lerinin geçtiği anlamına gelmez. Deneysel doğrulama yapılmayacaksa sonuçlar tasarım varsayımı/önerisi olarak kalır. Bu kapsam kararı güvenlik mekanizmalarını, güvenli varsayılanları veya release veto kurallarını kaldırmaz.
+
+## 33. Kapatılan kapsam ve kanıtların kullanım kuralları
+
+| Sağlanmayacak girdi | Masa başı araştırmasındaki ikame | İzin verilen sonuç | İzin verilmeyen iddia |
+|---|---|---|---|
+| PlatformIO/ESP-IDF build ortamı | Sabit kaynak commit'leri, manifest, CI ve OTA API incelemesi; 29 stable release env gruplandırması | Kaynak düzeyinde mimari, risk ve gereksinim çıkarımı | Gerçek binary build başarılı, imza aktif, tam SDK konfigürasyonu doğrulandı |
+| Fiziksel ESP32/WS2812B | Veri sayfalarına bağlı koşullu tasarım, matematiksel bütçe, soyut hata/karar modelleri | Güvenli varsayılanlar ve doğrulama protokolü | Ölçülmüş FPS/RAM/akım, doğrulanmış watchdog/rollback, elektriksel güvenlik |
+| Kesin donanım/LED/güç modeli | ESP32/S3/C3 profil ayrımı, capability-driven limits, 48–57 donanım raporuyla sözleşme | SKU bağımsız HAL ve parametreli sınırlar | Herhangi bir pin, PSU, sigorta, timing veya maksimum LED sayısının kesin ürün onayı |
+| Tam bağımlılık tarama araçları | 67 lock package, 60/60 usermod manifest, kaynak ve hedefli advisory eşlemesi | Envanter ve risk önceliklendirmesi | Tam resolved SBOM, tüm CVE'ler temiz, tüm optional modüller güvenli |
+| Orijinal GHSA metni | Sabit playlist.cpp, PR #5909 ve merged fix commit | Kaynak düzeyinde OOB bulgusu ve main'deki guard düzeltmesi | Doğrulanmış advisory severity/range, tüm sürümlere uygulanabilirlik |
+
+Kaynak erişimi olmayan iddialar kesin sonuçlardan çıkarılır; gerektiğinde yalnız “inceleme adayı” olarak korunur. CVE-2026-71264 kaydı için bölüm 1/16/22'deki NVD/CIRCL ve kaynak ayrımı geçerlidir; erişilemeyen GHSA için yeni CVE numarası, CVSS veya affected-range üretilmez. Üç web-build advisory sürüm eşleşmesi cihaz istismarı olarak genellenmez. 60 manifest envanteri tamdır; transitive resolution ve vulnerability scan değildir.
+
+## 34. Nihai donanımdan bağımsız mimari sözleşme
+
+- **Capability manifest:** board profile ID, silicon/SDK capability, GPIO reservations, storage capacity, LED/port limits, driver buffer class, timing profile, power safety capability. Bilinmeyen veya çelişkili hardware profile için LED power/output enable yok. Kullanıcıya sahne önizlemesi, config validation ve yönetim gibi donanımdan bağımsız işlevler sunulabilir; fiziksel çıkışa uygunluk iddia edilmez.
+- **Memory admission:** her allocation checked arithmetic ile doğrulanır. Kullanılabilir internal/DMA/PSRAM havuzları ayrı ölçülebilir sınıflar; teorik SRAM kapasitesi free heap değildir. Yeni state staging sonrası atomik yayın; kapasite yetersizse eski valid state veya safe OFF. Tüm SKU'lar için sabit RAM/FPS hedefi zorlanmaz.
+- **Power and output:** yazılım hesaplaması yalnız tahmini sınırdır. Fail-safe fiziksel davranış, koruma devresi ve parça/lot özellikleri bilinmiyorsa doğrulanmış sayılmaz. Controller reset, OE off ve power cutoff ayrı semantik. Risk gerektiriyorsa bağımsız koruma şartı korunur; üretim onayı olmadan bilinmeyen donanım enerjilenmez.
+- **OTA:** A/B, imza doğrulama, hedef/epoch/size/manifest kontrolü, health gate ve eski uyumlu generation korunması mimari gereksinimdir. Eski slot her zaman eligible varsayılmaz. Eligible slot yoksa yalnız doğrulanmış recovery yolu; mevcut değilse recovery-required, otomatik downgrade veya güvenlik bypass yok. SDK ve irreversible eFuse işlemleri bu araştırmada seçilmez/uygulanmaz.
+- **Security:** LAN trust yok, deny-by-default, per-session scope, authenticated administration, verified TLS/pairing tasarımı, bounded input, secret redaction; legacy protocol opt-in ve admin ayrımı. Native modül gerçek sandbox sayılmaz.
+- **Persistence:** compatible committed ve bütünlüğü doğrulanmış generation seçilir. Hiçbiri geçerli değilse recovery, otomatik format yok. Generation eşitliğinde çelişen kayıtları sessiz seçme; wrap ve stale pointer politikası tasarımda tanımlanır. CRC yalnız bozulma tespiti, adversarial integrity için MAC/imza gerekir.
+- **Supply chain:** bilinmeyen veya destek dışı bileşen otomatik güvenilir kabul edilmez. Luma yeni bağımlılıkları minimumda tutar, exact version/ref/hash ve lisans kaydı ister. İncelenmemiş native extension default kapalı. Tarama yapılamadığı için “açık yok” iddiası üretilmez.
+- **Diagnostics:** bounded RAM log, reset reason, generation, state revision ve build ID; export redacted. Ölçülemeyen değer unknown/unsupported; sahte sayısal health sonucu yok.
+
+## 35. Son soyut politika kontrolleri (çalıştırıldı)
+
+Bu kapanış turunda yerel Python ile 179 ek soyut vaka gerçekten çalıştırıldı. Önceki modellerin tekrarından farklı olarak iki kayıt aynı anda bozuk/uyumsuz olabileceği ve OTA eski slotunun eligible olmayabileceği durumlar dahil edildi.
+
+| Model | Vaka | Sonuç |
+|---|---:|---|
+| İki generation: compatible/committed/integrity kombinasyonları, equal-generation ambiguity | 65 | Beklenen model seçimleri ve recovery eşleşti |
+| OTA kabul booleans + old-slot eligibility | 64 | NEW yalnız tüm kabul koşullarında; OLD yalnız eligible; aksi durumda RECOVERY |
+| Beş role, beş operation ve geçerli/geçersiz oturum | 50 | Geçersiz session izin almadı; admin dışı config/OTA/reboot izin almadı |
+
+Yeniden üretim algoritması: iki slotun her birine üç boolean (compatible, committed, integrity) ver, 8×8 kombinasyonu dene, valid kayıtların en yüksek generation'ını seç; hiç geçerli yoksa veya iki valid kayıt aynı generation ise RECOVERY. OTA modelinde 6 boolean için 64 kombinasyon, tüm beş kabul koşulu true ise NEW, aksi halde old_eligible ise OLD, değilse RECOVERY. Bu OTA tablosu soyut boot/recovery seçimini temsil eder, yetkisiz API isteğinin cihazı recovery'ye geçirmesini önermemektedir; yetkisiz istek yalnız reddedilir, state değişmez. Role modeli anonymous={}, viewer={read}, controller={read,control}, admin={read,control,config,ota,reboot}, integration={control}; valid session ve scope üyeliğini birlikte denetle.
+
+Gerçek konsol sonucu:
+```text
+Record selection policy: 65 cases
+OTA abstract decision incl. ineligible fallback: 64 cases
+Role policy safety invariants: 50 cases
+Total: 179 abstract cases; not firmware tests
+```
+
+Bu kontroller tanımlı basit modelin invariant'larıdır; gerçek flash atomikliği, signature verification, concurrency, endpoint implementation veya HIL kanıtı değildir. Önceki model sonuçları ile birleştirilerek firmware test geçiş oranı çıkarılmaz.
+
+## 36. Nihai konu kabul tablosu
+
+| Araştırma | Belgesel teslim | Karar |
+|---|---|---|
+| 58 Fault tolerance | Hata sınıfları, ownership, backpressure, safe degradation | Tamam |
+| 59 OTA | Signed A/B, rollback, antirollback, recovery policy | Tamam |
+| 60 Persistence | Generation, integrity, atomicity, wear model | Tamam |
+| 61 Boot/watchdog | Safe startup, bounded recovery, brownout ayrımı | Tamam |
+| 62 Local network security | Session, authz, CSRF/CORS/WS ve integration scopes | Tamam |
+| 63 Hardware security | SoC ayrımı, provisioning, Secure Boot/flash/NVS encryption | Tamam |
+| 64 QA | Host/HIL test stratejisi, fuzz, sanitizer ve static analysis gereksinimleri | Tamam |
+| 65 Diagnostics | Logging, crash, privacy ve support bundle | Tamam |
+| 66 Reliability | G01–G20 ölçülebilir hedefler ve failure injection planı | Tamam |
+| 67 Supply chain | Manifest/lock envanteri, advisory riskleri, provenance ve lifecycle | Tamam |
+
+20 STRIDE ve 22 FMEA ana senaryosu, 20 release gate, WLED stable/main karşılaştırması, 67 web-build package ve 60 usermod manifest envanteri korunur. Bu sayılar rapordaki kapsamı gösterir, güvenli cihaz sayısını veya test başarısını değil. G01–G20 **ölçülmemiş üretim kriterleri** olarak kalır. Proje sahibi yukarıdaki beş kaynağı sağlamayacaksa bu araştırma için yeni talep, bekleme veya aynı kaynakların tekrar eden denetimi yoktur. Ürün gerçek donanımda kullanılacaksa doğrulanmamış elektriksel/operasyonel güvenlik iddiaları yapılamaz; bu rapor tek başına deployment onayı değildir.
+
+**Nihai durum: masa başı araştırması kapatıldı; deneysel yeterlilik değerlendirmesi kapsam dışı ve gerçekleştirilmedi.** Başka bir araştırma dosyası veya üretim kodu değiştirilmedi. Proje sahibinden bu araştırmayı kapatmak için ek işlem, bilgi, araç veya donanım istenmiyor.
