@@ -541,3 +541,102 @@ Re-ran the exact previous five-axis filter and obtained 127 unique P,M,T keys an
 
 Remaining genuine work: detailed line-level reading of the 7 large reports and full external citation/PR chain audit, plus actual version-specific preset corpus if publicly obtainable (no private user data requested). P0/P1 release tests and real comparison measurements remain NOT RUN/outside previously stated desk-only scope. No complete independent human audit. No arbitrary demand for new hardware or toolchain just to close research. This update narrows the prior open group-evaluation task to zero unclassified group keys, but does not assert full report-by-report exhaustive review or universal correctness.
 
+---
+
+# Dördüncü araştırma turu — gerçek preset örnekleri, sürümler arası semantik ve karşı örnekler (2026-12-12)
+
+Girdi: [Luma 5d23ebd7576775ae37d37fd350971a322139c130](https://github.com/decopa-eng/Luma/tree/5d23ebd7576775ae37d37fd350971a322139c130/docs/research), hedef önceki blob `e5bd06a96b1185072801b5735682a71988080280`. İlk üç tur korunur. Bu ek F19/A18 ve X06/X07 ile ilişkili olarak 68 numaralı araştırmayı genişletir; ortak F/A/R kayıtları, INDEX ve kod değiştirilmez. P1 migration önceliği değişmez. Yeni sonuçlar masa başı kaynak incelemesi ve izole model deneyleri; üretim importer, gerçek cihaz veya flash testi değildir.
+
+## T4.1 Kaynak kodu: iki kararlı sürümün somut farkları
+
+WLED v0.15.4 ve v16.0.1 etiketleri üzerinden aşağıdaki sekiz dosya getirildi; ilgili serialize/deserialize, registry ve playlist bölümleri incelendi. Blob SHA'ları içerik kimlikleridir, tag commit SHA değildir. Bunlar iki referans sürüm; bütün fork'lar ve bütün build konfigürasyonları değildir.
+
+| Dosya | v0.15.4 blob | v16.0.1 blob |
+|---|---|---|
+| [presets.cpp](https://github.com/wled/WLED/blob/v0.15.4/wled00/presets.cpp) / [16](https://github.com/wled/WLED/blob/v16.0.1/wled00/presets.cpp) | 1abcb52b93f4db942b4dfe93ed06d5ba95ff1a47 | 9023baf3444d28d3eae788f677d25bdef8d3bbf2 |
+| [playlist.cpp](https://github.com/wled/WLED/blob/v0.15.4/wled00/playlist.cpp) / [16](https://github.com/wled/WLED/blob/v16.0.1/wled00/playlist.cpp) | 36235ab9ea7e2ee8cb9aa028ab67a464ee835885 | c5acecdaf183d6ef754c59a436466598f603aae3 |
+| [json.cpp](https://github.com/wled/WLED/blob/v0.15.4/wled00/json.cpp) / [16](https://github.com/wled/WLED/blob/v16.0.1/wled00/json.cpp) | 2126de361d59eafa65da0b46fc1b43dc3cce06a3 | 19c40a38118b90cf8e8fbc8659252f00107f68a4 |
+| [FX.h](https://github.com/wled/WLED/blob/v0.15.4/wled00/FX.h) / [16](https://github.com/wled/WLED/blob/v16.0.1/wled00/FX.h) | e9d447e6ffa8d3b6e9bd55d4a8c4635479d3ca30 | a8f6e1cd76fb348347b00f6354f2e14c903c9496 |
+
+| Konu | Doğrudan kaynak bulgusu | Luma tasarım kararı |
+|---|---|---|
+| Reserved preset 0 | v16 presets.cpp L102–116, ilk dosya içeriği 0 anahtarında boş nesne | 0 yalnız boş sentinel kabulü; normal sahne ID'si değil, dolu 0 unsupported/reject; normal 1–250 canonical kaynak ID |
+| Save scope | v0.15.4 presets.cpp L245–247 ve v16 L246–248: ib, sb, sc ile brightness, bounds, selected only | Eksik alan varsayılan atama/silme değil; scope eksikse açık hedef bağlama gerekir |
+| Command preset | presets.cpp L186–198 / L187–199: win ile HTTP komutu veya JSON state apply | Hiçbir win/ps/psave/pdel/rastgele aralık, realtime/network/pin komutu çalıştırılmaz; statik altküme dışı inceleme |
+| Silme işaretçisi | json.cpp v0.15.4 L503–625, v16 L574–699: tam bounds ile pasif segmentler yalnız stop=0 kaydı olarak serileştirilebilir | 32 ham kayıt 32 aktif segment demek değildir; sentinel sessizce Luma silme işlemine çevrilmez |
+| Renk | aynı serializer üç renk slotu ve RGB ya da RGBW değerleri üretebilir | Tek RGB statik subset ile üç renk/RGBW semantiği ayrı; beyaz kanal 0 olsa dahi otomatik renk uzayı eşdeğerliği iddiası yok |
+| Yeni alanlar | v16 segment serializer lc ve bm, root bs ekler; v0.15.4 seçili serializer bu alanları yazmıyor | lc capability metadata olarak incelenebilir; bm/bs blend davranışı, yok sayarak exact deme |
+| Effect registry | FX.h static 0, rainbow 8, rainbow cycle 9, Tetrix 44, Blends 115 iki referansta aynı; MODE_COUNT 187 ve 220 | Bazı sayısal kimliklerin korunması tüm katalog/semantik eşleşmesi değildir; 44'ün eski anlam değişikliği yorumda bile mevcut; fx=0 doğrulanmış build için dar aday |
+| Playlist time | v0.15.4 playlist.cpp L75–100: dizi dur<=1 ise 100 (10s), scalar farklı; internal dur uint16 tenths. v16 L83–112: dur clamp ve ms dönüşümü, internal uint32 ms; L178 dur=0 infinite | 0, 1, negatif, çok büyük süre, eksik/boş ve kısa array ayrı fixture; format birimi dışarıda 100ms, v16 içeri ms; iki sürüm aynı kabul edilmez |
+| Playlist nesting | v16 playlist.cpp L58–65, L132–145, parent playlist state ve tek nested katman guard; v0.15.4 L56–57 doğrudan unload | P1'de playlist import yok; sonraki deneyde version-specific grammar, cycle/dangling/recursive/end=255 policy; sınırsız replay yok |
+| Playlist repeat/end | iki sürüm repeat=0 infinite, negative shuffle/infinite, end=255 restore original koşulu | Bunlar kullanıcıya açık semantik; asla düz sayısal preset ID'ye normalize etme, sonsuz olay üretme yok |
+
+Önceki 64 KiB/8 segment/64 preset sınırı ham export için tek kriter olarak kullanılamaz. **Yeni öneri:** ham giriş max 64 KiB (ilk küçük profil), raw segment token sayısı ≤64/record, active segments ≤8 veya daha düşük hedef capability, candidate presets ≤64; dış WLED kaynağında 250 preset olabileceğini kabul et. Bu bir tasarım bütçesidir, gerçek kapasite ölçümü değildir. Üst limiti aşan dosyayı otomatik truncate etme; tarayıcıda ayrı offline seçim/raporlama aracı değerlendirilebilir, fakat seçilen altkümenin bağımlılıkları ve kayıp alanları kullanıcıya açık gösterilmeden cihaza gönderilmez. API küçük komut 4096 B ile özel import staging cap 64 KiB ayrı endpoint/scope sözleşmeleri; aynı request buffer zorunlu değil. Aktif segment kapasitesi ile ham dosya token kapasitesi bağımsız kontrol edilmelidir.
+
+## T4.2 Kamuya açık gerçek veri örnekleri ve gözlemsel tarama
+
+Aşağıdaki kaynaklar kamuya açık; gerçek Luma kullanıcısının özel backup'ı değildir. Sürüm kapsamı sınırlıdır, rastgele/temsili örneklem değildir. İçerik yeni repo dosyası olarak kopyalanmadı; sadece türetilmiş sayımlar, blob kimliği ve linkler kaydedildi. Ana kaynaklar:
+
+- [Snipercaine/WLED-Presets Favorite_Presets.json](https://github.com/Snipercaine/WLED-Presets/blob/main/Favorite_Presets.json), blob 66d960b586da486d533778c6e9edaf7baa7d93f6: 6.284 karakter, 165 satır. Dosya uzantısı JSON olsa da tüm dosya geçerli tek JSON değil: // başlıkları ve ayrı state nesneleri var. Araştırma için boş/yorum satırları atlanıp kalan her satır ayrı JSON.parse ile okundu; 55 nesne, parse hatası 0. Bu yöntem üretim importer'ın yorum silmesi gerektiği anlamına gelmez. Sürüm/build kesin bilinmiyor.
+- [WLED issue 2507](https://github.com/wled/WLED/issues/2507): 2022-01-24, kapalı; bildirilen 0.13.0-b6 build 2112080, SK6812. Kamuya açık presets.json örneği, 0 sentinel + 1,2,3 static/effect records + 4 playlist record. Üç sahne kaydında her birinde 32 raw segment, 1 aktif ve 31 stop=0 sentinel; RGBW. Playlist ps=[3], end=1.
+- [WLED issue 3139](https://github.com/wled/WLED/issues/3139): 2023-03-19, kapalı; bildirilen 0.14.0-1b. Geçerli, biçimlendirilmiş backup örneğinde 0 sentinel, 1 effect record, 32 raw segment, 1 aktif ve 31 stop=0. Ayrıca sonradan bozulduğu bildirilen ayrı örnek geçersiz JSON; standart parser reddetti. Formatlı JSON'u reddetmek çözüm değil; Luma'nın kendi checked-write/transaction semantiği gerekli.
+- [WLED JSON API](https://kno.wled.ge/interfaces/json-api/), [presets](https://kno.wled.ge/features/presets/), [segments](https://kno.wled.ge/features/segments/), [HTTP API](https://kno.wled.ge/interfaces/http-api/), [MoonModules JSON API](https://mm.kno.wled.ge/interfaces/json-api/): komut, preset ID, scope, toggle/cycle/random, segment deletion ve custom kataloglar. Dokümantasyon hareketli; kesin davranış için kaynak build gerekir. MoonModules fork uyumluluğu otomatik varsayılmaz.
+
+Gerçek yürütme: 55 topluluk state örneği + 4 ve 1 backup record = 60 kayıt, reserved 0 anahtarları kayıt sayısına dahil edilmedi. Topluluk dosyasında 54 seg object ve 1 seg array, 55/55 bounds eksik, 55/55 fx nonzero; toplam 165 renk slotundan 162 RGB, 3 RGBW. 55 örnek bir cihazdan export edilmiş tek backup değildir. Basit risk işaretleyici aşağıdaki nedenleri saydı; bir kayıt birden çok nedene sahip olabilir.
+
+| Gözlenen alan / inceleme nedeni | Kayıt |
+|---|---:|
+| Segment scope açık değil |55|
+| Statik 0 dışı effect mapping gerekli |58|
+| Nonzero palette mapping gerekli |31|
+| RGBW değerleri |4|
+| stop=0 sentinel/delete semantiği |4|
+| Playlist |1|
+| İnceleme gerektiren toplam |60/60|
+| Dar statik candidate (bu örneklemde) |0/60|
+
+Sınıflandırıcı yalnızca komut/playlist alanı, seg object veya array, exact stop=0-only sentinel, eksik bounds, nonzero/unknown fx, RGBW ve nonzero pal işaretlerine baktı. Bu bir tam parser, gerçek sahne dönüştürücü veya uyumluluk yüzdesi değildir. Kayıtların %100 review çıkması öncelikle bu seçili corpus'un efekt odaklı ve eski sürümlü olmasının sonucudur. WLED'den geçiş imkansız demek değildir. Tam tersine statik subset tek başına kullanıcı ediniminde yetersiz kalabilir; manuel hedef/renk eşleme ve anlaşılır unsupported raporu F19 P1 değer önerisinin kritik parçasıdır. Üretim MVP'ye migration zorunlu eklenmez.
+
+## T4.3 İzole negatif ve sınır vaka deneyi — gerçekten çalıştırıldı
+
+Python 3 stdlib ile raw UTF-8 byte girişi, duplicate key tespiti (object_pairs_hook), non-finite constant reddi, 64 KiB sınırı, JSON parse sonrası max depth=12, strict int/bool, segment shape, ham count≤64, aktif≤8, id 0..63 tekil, geometry 0≤start<stop≤300, fx=0 ve tek RGB slotlu minimal aday, unknown fields review, catalog/revision boolean önkoşulu olan saf sınıflandırıcı çalıştırıldı. Bu **araştırma modeli** gerçek device parser değildir. Tek preset record üzerinde çalışır; root backup mapping/canonical numeric key validation, actual WLED effect catalogue ve endpoint/credential doğrulaması kapsam dışıdır. Revision ve catalogue eşleşmesi input boolean, gerçek digest/auth kontrolü değil. Raw parser depth kontrolü parse sonrasıdır, firmware bounded/streaming parser için yeterli güvenlik garantisi değildir. Nesne içi Unicode/escaped duplicate kontrolünün bazı örnekleri çalıştı, tüm Unicode eşdeğerlikleri değil. Output sadece CANDIDATE/REVIEW/REJECT/NOOP sınıfı, fiziksel veya kalıcı state değişikliği yok.
+
+| Beklenen sınıf | Test sayısı | Çalışan modelde sonuç |
+|---|---:|---|
+| CANDIDATE |3|3|
+| NOOP |3|3|
+| REJECT |24|24|
+| REVIEW |12|12|
+| Toplam |42|42 eşleşme, 0 farklı|
+
+Tekrar üretim baseline (UTF-8 JSON): `{"on":true,"bri":128,"seg":[{"id":0,"start":0,"stop":300,"fx":0,"col":[[255,80,0]]}]}`. Aşağıdaki kayıt beklenen ve görülen sınıfları birlikte gösterir; baseline dışındaki örnekler bağımsız değişikliklerdir.
+
+| Fixture grubu | Tekil örnekler (beklenen = görülen) |
+|---|---|
+| Aday 3 | baseline; on=false; bri=0 |
+| No-op 3 | boş object; seg=[]; yalnız n metadata |
+| Parse/bounds reject 10 | duplicate root bri; duplicate nested id; escaped duplicate br\\u0069; malformed JSON; NaN; invalid UTF-8; 65.537 byte; depth>12; null; array root |
+| Type/range reject 4 | bri=true; bri=1.0; bri=256; on=1 |
+| Segment reject 7 | 65 raw sentinel; 9 aktif segment; duplicate id; stop=0 with active fields; stop=301; start=-1; RGB component=256 |
+| Diğer reject 3 | RGB bool; stale revision; 129-byte name |
+| Review 12 | on="t"; win macro; playlist; unknown root key; single stop=0 sentinel; 1 active+31 sentinel; missing scope/seg object; nonzero fx; random fx; RGBW; three color slots; unknown catalogue |
+
+Önemli: CANDIDATE burada sözdizimsel ve dar model uygunluğu; exact semantic veya apply izni değildir. Örneğin bri=0 ile on=false etkilerinin WLED ve Luma'da birlikte nasıl tutulacağı özellikle test edilecek, son parlaklık kaybı önlenmeli. NOOP kayıt yeni sahne oluşturmaz; boş seg array fiziksel silme veya scene reset anlamına gelmez. stop=0 ile aktif alanlar bir arada bulunuyorsa model reject; gerçek WLED deletion semantiğinin güvenli yorumlanacağı daha geniş adapter ileride ayrı fixture ister. Python parser'ın ondalık bilimsel gösterimi float sayması ve strict int yaklaşımı kasıtlı dar subset; cihazın kabul etmemesi gereken coerce davranışları. Her sentetik vaka özel üretim import işleminin PASS sonucu değildir. Önceki 22-case predicate farklı model olduğundan 42 ile toplayıp 64 bağımsız production test diye sunulmaz.
+
+## T4.4 Kabul sözleşmesi ve ürün kararı düzeltmesi
+
+İki aşamalı migration pipeline önerisi:
+1. Offline document analyzer: max byte/token/depth, canonical key ve duplicate, root map vs single record vs commented collection, explicit source type; no regex-based sanitization that changes meaning. Source version and build known/unknown. Unknown kaynak "exact" değil. Orijinal dosya unchanged.
+2. Record graph: reserved zero sentinel ayrı; record IDs stable external key, no insertion/order assumptions; active/tombstone classification, preserve scope. Playlist edges ve special end conditions ayrı immutable graph, no recursion execution.
+3. Capability-aware mapping: semantic effect/palette version+parameter units; partial scenes bind explicit target; RGBW/geometry/layer/calibration mismatches review. Unsupported per-record reasons, byte/active limits and no silent truncation.
+4. Plan: keep existing vs replace vs import-as-new, explicit revision and source digest, exact/approximate/unsupported/unsafe report, user resolves all actionable ambiguity. Plan never enables output, mic, network, GPIO, OTA or writes to source. No credential transfer.
+5. Device staging: separately authorized endpoint, independently validated schema/digest/revision and bounded allocation, duplicate request protection, write/check/commit, previous compatible generation preserved. User confirms selection, LED activation separate. State applied/durable/TX/optical separate.
+
+New A18 sub-gates (proposed, not passed on actual firmware): (a) raw canonical root sentinel and duplicate detection, (b) >8 raw with ≤8 active legitimate report, >8 active deny, (c) stop=0 tombstones never auto-delete existing Luma scene, (d) missing scope never assume all LEDs, (e) v0.15.4/v16 playlist timing and nested behavior classified version-specifically, (f) malformed document no writes, (g) unknown/custom catalog no exact claims, (h) user resolve approximate/color/brightness state, (i) stale revision/replayed plan deny without mutation, (j) partial save/power cut previous compatible generation. Public examples now available for historical corpus, but source-build-specific v0.15.4/v16 real-device exports with verified catalogs still not collected; no real target migration run. Maintain small fixture descriptions, hash provenance, source URL and expected classifications; avoid republishing user-specific backups or secrets.
+
+**Priority remains P1**: safe import can differentiate but full parity is expensive and source-dependent. Existing WLED supports export, presets and sophisticated state; don't advertise novelty or measured superiority solely from parser tests. First native scene and recovery, then statics-only importer and manual mappings; richer playlist/command interpretation stays deferred. No public API command execution support proposed. This correction covers one substantive earlier gap (real sample access and source semantics); all 127 group dispositions and 36 package decisions remain traceable and unchanged.
+
+## T4.5 Research closure status, unresolved work
+
+This round executed public corpus observation (60 records, 1 malformed separate example), source comparison (8 files, selected relevant code), 42 synthetic isolated classification cases. No report files missing. The 7 large specialist reports were previously fetched and section-level reviewed; this round does not convert that into complete line-level reading. Full external source/PR fix ancestry audit, verified v0.15.4/v16 source-build export corpus, user/device comparative tests and production implementation remain uncompleted. Physical/independent external validation is outside prior desk-only constraints, not a fabricated PASS. This is a material advance, not an endless repetition of counts; do not mark 100% exhaustive/hatasız. Only this product research file is revised. New limits and stage policies are proposed engineering choices, not owner-approved board/firmware release decisions.
+
