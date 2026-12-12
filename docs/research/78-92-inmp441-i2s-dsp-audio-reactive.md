@@ -1,3 +1,5 @@
+> **Historical research — V5 supersession:** original evidence and conclusions below are preserved. For active requirements use [dual-platform baseline](DUAL_PLATFORM_BASELINE.md) and [92-topic audit](DUAL_RESEARCH_AUDIT.md). Older single-board/S3/PSRAM/2D/tier proposals are not binding; [original snapshot](https://github.com/decopa-eng/Luma/blob/e3919c19410512bd36c46628a38f047f77ffa17a/docs/research/78-92-inmp441-i2s-dsp-audio-reactive.md).
+
 # LUMA — 78–92: INMP441, I²S, DSP ve ses tepkili aydınlatma
 Tarih: 2026-12-12. Durum: **INCOMPLETE — doğrulanmış kısmi araştırma ve düzeltme revizyonu.** Bu dosya önceki Deep Research metninin hatalı önerilerini geçersiz kılar; tam kaynak denetimi veya cihaz benchmarkı yapılmış izlenimi vermemelidir. Üretim kodu değildir. Kullanıcı gereksinimi: ESP32 + WS2812B + INMP441, özgün yerel firmware. S3 referans aday, klasik ESP32 uyumluluk profili; SKU kesinleşmedi.
  

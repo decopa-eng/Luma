@@ -1,16 +1,16 @@
 # Luma — risk ve doğrulama kaydı
 
-> **HW-394 active scope (Rev4):** [Binding hardware baseline](HW394_BASELINE.md) and [01–92 crosswalk](HW394_RESEARCH_CROSSWALK.md) supersede conflicting historical proposals. Existing ESP32-D0WD-V3 rev3.1, 4MiB, no required PSRAM, WS2812B 1D only, INMP441. All target/product tests remain NOT RUN.
+> **Active V5 scope:** [Dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [parity](PLATFORM_PARITY.md). DEV-01 esp32 and DEV-02 esp32c3 equally required; same product, 4MiB, no PSRAM requirement, 1D WS2812B, INMP441. Every actual product/target test NOT RUN. No hardware tier.
 
-Tarih: 2026-12-12. Araştırma girdisi: Luma main `f27c464527f3f4c56a26d5874e6b258290cf3aef`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
+Tarih: 2026-12-12. Araştırma girdisi: Luma main `e3919c19410512bd36c46628a38f047f77ffa17a`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
 Severity qualitative impact, not CVSS or measured probability. All OPEN until corresponding test/decision evidence. Owner = responsible future engineering discipline, not currently appointed person. User's restriction against bench tests/external experts applies to research scope; unresolved release risk is not waived.
 
 | ID | Risk | Impact | Proposed mitigation | Gate |
 |---|---|---|---|---|
-| R01 | HW-394 pin/lot or module provenance mismatch | Critical | Unqualified output disabled; manifest, board trace, waveform | A01,A02 |
+| R01 | Both board/pin/lot or module provenance mismatch | Critical | Unqualified output disabled; manifest, board trace, waveform | A01,A02 |
 | R02 | Overcurrent/thermal/ground bounce | Critical | Independent DC fusing/cutoff, validated PSU/wire, no software-only protection | A14 |
 | R03 | LED holds frame after reset | High | Distinguish OE/data/power cutoff; independent fault veto | A14 |
-| R04 | Classic RMT shared blocks/ISR starvation | High | Non-DMA RMT shared 64-word blocks; IRQ/IRAM and I2S/Wi-Fi stress, finite admission | A02,A25 |
+| R04 | Both non-DMA RMT refill/ISR starvation | High | Classic 64-word / C3 48-word blocks; IRQ/IRAM and I2S/Wi-Fi stress, finite admission | A02,A25 |
 | R05 | I2S gap/clock alignment/noise | High | Validate 64 clocks, contiguous sample, gap invalidation; safe ambient | A04,A05 |
 | R06 | PCM leakage/backfeed or false mute | Critical | No PCM logs/network, generation veto, acknowledged stop and physical option | A06 |
 | R07 | TLS trust/provisioning unresolved | Critical | Verify proof of possession and trusted channel; block admin if not | A07 |
@@ -31,7 +31,13 @@ Severity qualitative impact, not CVSS or measured probability. All OPEN until co
 | R22 | Preview/client flood | High | One shared subscriber initially, 32 RGB samples×5Hz, latest-only, drop preview first; second connection stress only | A15,A25 |
 | R23 | Incompatible rollback data/no eligible slot | Critical | Keep compatible generation and recovery-required, no downgrade bypass | A09,A10 |
 | R24 | Power estimation mistaken for measurement | High | Label estimate vs sensor, actual independent protection | A14 |
+| R25 | C3 single-core/soft-float contention | High | No core1, fixed-point candidate, bounded work and idle/IRQ budget, matched p99 tests | A05,A25,A28 |
+| R26 | C3 v1.1 ROM/revision mismatch or wrong target artifact | Critical | Explicit min101 candidate, ROM ECO7 linker evidence, separate artifacts and negative guards | A10,A26,A30 |
+| R27 | Cross-target feature divergence | High | Shared catalogue/schema/UI hash, release gate both, no Lite/product tiers | A28 |
+| R28 | Backup identity mixup or unverified DEV-02 backup | Critical | Device-bound local manifests, two 4MiB reads, hash/identity checks and separate flash approval | A29,A30 |
 
-Owner: R01–04/R16/R24 hardware+firmware, R05–06/R15/R21 audio/security/render, R07–09/R12/R13/R17/R23 security/state/release, R10/R11/R19/R22 firmware/network, R14/R18/R20 product/UI. Actual HW-394 identity known from transcript; wiring/lot/PSU, target build, trust setup, dependency lock and physical measurement missing; document evidence alone cannot close. Record evidence URL/hash, selected profile, test environment, result, reviewer, residual risk and decision for each closure. No critical safety/security/privacy risk accepted by default. If external validation never available, supported product claims remain unverified and energization/release gates remain closed.
+Owner: R01–04/R16/R24 hardware+firmware, R05–06/R15/R21 audio/security/render, R07–09/R12/R13/R17/R23 security/state/release, R10/R11/R19/R22 firmware/network, R14/R18/R20 product/UI. DEV-01 identity known from transcript, DEV-02 identity from owner summary; C3 exact order code/PCB/pins/backup, wiring/lot/PSU, target builds, trust setup, dependency lock and physical measurement missing; document evidence alone cannot close. Record evidence URL/hash, selected profile, test environment, result, reviewer, residual risk and decision for each closure. No critical safety/security/privacy risk accepted by default. If external validation never available, supported product claims remain unverified and energization/release gates remain closed.
 
-HW-394 delta: R12/R23 also cover 4MiB signed image size and absence of factory slot, wired eligible recovery. R04/R10 also cover cache-off flash maintenance barrier, no PSRAM dependence. R01/R15/R20 include explicit rejection of matrix/2D/3D and no extra hardware assumption. No risk closed by this design update.
+Dual-platform delta: R12/R23 also cover 4MiB signed image size and absence of factory slot, wired eligible recovery. R04/R10 also cover cache-off flash maintenance barrier, no PSRAM dependence. R01/R15/R20 include explicit rejection of matrix/2D/3D and no extra hardware assumption. No risk closed by this design update.
+
+R25–R28 responsible disciplines: firmware/DSP/CI/release, product parity, and hardware/diagnostics. All 28 risks OPEN; mitigation design is not closure. No target-specific SKU. Source uncertainty on C3 AZ order code remains R01/R26; actual unknown pins block energization, not desk design.

@@ -1,3 +1,5 @@
+> **Historical V4 — superseded:** preserved for evidence only. Active requirements: [dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [hardware](REFERENCE_HARDWARE.json). [Original snapshot](https://github.com/decopa-eng/Luma/blob/e3919c19410512bd36c46628a38f047f77ffa17a/docs/research/HW394_DESIGN_CHECKS.md).
+
 # HW-394 Rev4 — design verification ledger
 
 Evidence base `dcbc4bd8678b31ea426807830ce74bdb69048d15`; proposed doc revision reviewed via `7df3b0938e7cee2fa5d8c820d62f816bb2562a66` before attaching final commit. This is a document/static arithmetic audit, not a device or production test.

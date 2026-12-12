@@ -1,13 +1,6 @@
-# 77 — LUMA MASTER BLUEPRINT — HW-394 Rev4
+# 77 — LUMA MASTER BLUEPRINT V5 / dual-platform
 
-**Current canonical design:** [HW394_BASELINE.md](HW394_BASELINE.md). Owner requirements supersede previous reference-board proposals. Target ESP32-D0WD-V3 rev3.1 / HW-394 / 4MiB flash / no PSRAM requirement / one WS2812B 1D strip initial / INMP441 P0 opt-in. Matrix/2D/3D/HUB75 excluded (not deferred). Native esp32 ESP-IDF, classic non-DMA RMT, I2S RX DMA, 4MiB A/B candidate, signed artifact budget, no new MCU. Use the new baseline for all resource, pin, flash, security, scope and timing decisions. Historical full 77 unchanged in [pinned original](https://github.com/decopa-eng/Luma/blob/dcbc4bd8678b31ea426807830ce74bdb69048d15/docs/research/77-LUMA-MASTER-BLUEPRINT.md); source research evidence preserved in Git history. 
+**Current canonical design: [DUAL_PLATFORM_BASELINE.md](DUAL_PLATFORM_BASELINE.md).** Equal LUMA-DEV-01 ESP32-D0WD-V3 rev3.1 and LUMA-DEV-02 ESP32-C3 rev1.1 (reported AZ; exact board/order code pending), one product/source/UI, separate binaries, 4MiB each, no PSRAM/FPU/SMP requirement, WS2812B 1D only, INMP441 both. No Full/Lite, matrix/2D/3D, replacement MCU or S3. Both required for qualification. [92-topic audit](DUAL_RESEARCH_AUDIT.md) · [hardware inventory](REFERENCE_HARDWARE.json) · [parity](PLATFORM_PARITY.md) · [resources](DUAL_RESOURCE_BUDGET.md) · [test plan](DUAL_PLATFORM_TEST_PLAN.md) · [ADR](ARCHITECTURE_DECISIONS.md). V4 pinned [previous record](https://github.com/decopa-eng/Luma/blob/e3919c19410512bd36c46628a38f047f77ffa17a/docs/research/77-LUMA-MASTER-BLUEPRINT.md). Design only; actual target builds/HIL/release NOT RUN. No flash/eFuse authorization.
 
-- [Machine-readable board](HW394_PROFILE.json) and [partition candidate](HW394_PARTITIONS_CANDIDATE.csv)
-- [01–92 crosswalk](HW394_RESEARCH_CROSSWALK.md)
-- [Features](FEATURE_DECISIONS.md), [risks](RISK_REGISTER.md), [acceptance](ACCEPTANCE_CRITERIA.md), [roadmap](DEVELOPMENT_ROADMAP.md)
-
-Design only, actual build and device qualification NOT RUN; no flashing/eFuse/production approval. All historical safety/security/privacy gates remain binding. Actual GPIO wiring, LED/mic lot, electrical protection, heap, signed build size and trust bootstrap open.
-
-## Efekt tasarımına ek — 2026-12-13
-
-[Luma Effect Engine vizyonu](LUMA_EFFECT_ENGINE_VISION.md) efekt alt sisteminde iki eşit referans hedefini ESP32 ve ESP32-C3 olarak belirler. Buradaki HW-394 teknik baseline klasik kart için korunur; tek MCU şartı efekt kapsamı için artık geçerli değildir. C3 kaynak/pin/partition ve 01–92 genel revizyonu ayrı iş akışı. Yeni belge mevcut güvenlik ve test kapılarını kaldırmaz.
+## Ortak efekt vizyonu
+[Luma Effect Engine / Composer / Signature / Effect Studio](LUMA_EFFECT_ENGINE_VISION.md) eşzamanlı kullanıcı onaylı alt sistem ürün yönüdür. 10–15 temsilci prototip, 100 aday katalog hedefi (zorunlu sayı değil), Composer P1, Studio P2, E01–E11 çift hedef kapıları korunur. Bu belge V5 kaynak ve fiziksel kabul sınırlarını gevşetmez.

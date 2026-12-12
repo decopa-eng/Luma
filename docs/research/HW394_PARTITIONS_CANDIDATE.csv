@@ -1,3 +1,4 @@
+# Historical V4 candidate, superseded by DUAL_PARTITIONS_CANDIDATE.csv; not a flash authorization.
 # DESIGN CANDIDATE ONLY; not a flash instruction. CONFIG_PARTITION_TABLE_OFFSET=0xE000
 # Name,Type,SubType,Offset,Size,Flags
 nvs,data,nvs,0xF000,0x6000,

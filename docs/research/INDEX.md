@@ -23,14 +23,25 @@ Tarih: 2026-12-12. Hedef: ESP32 + WS2812B tabanlı Luma projesinin araştırma v
 | [77 — Koşullu nihai tasarım baseline](77-LUMA-MASTER-BLUEPRINT.md) | Koşullu nihai tasarım baseline; kaynak temelli rapor, ürün doğrulaması ayrı |
 | [78–92 — INMP441 I2S DSP](78-92-inmp441-i2s-dsp-audio-reactive.md) | INMP441 I2S DSP; kaynak temelli rapor, ürün doğrulaması ayrı |
 
-## Güncel bağlayıcı tasarım — HW-394 Rev4
-- [HW-394 ana tasarım ve yeniden bütçeleme](HW394_BASELINE.md)
-- [01–92 uyarlama matrisi](HW394_RESEARCH_CROSSWALK.md)
-- [Donanım profili JSON](HW394_PROFILE.json)
-- [4MiB bölümleme taslağı CSV](HW394_PARTITIONS_CANDIDATE.csv)
-- [Statik tasarım denetim kaydı](HW394_DESIGN_CHECKS.md)
+## Güncel bağlayıcı tasarım — V5 / iki eşit referans platformu
+- [Ana vizyon, gereksinimler ve ortak HAL](DUAL_PLATFORM_BASELINE.md)
+- [Donanım envanteri ve yetenekler](REFERENCE_HARDWARE.json)
+- [25 ortak ürün yeteneği / özellik eşitliği](PLATFORM_PARITY.md)
+- [01–92 denetim ve uyarlama matrisi](DUAL_RESEARCH_AUDIT.md)
+- [Flash, SRAM, CPU, LED, DSP ve web bütçeleri](DUAL_RESOURCE_BUDGET.md)
+- [Ortak 4MiB bölümleme adayı](DUAL_PARTITIONS_CANDIDATE.csv)
+- [HWDiag, WLED karşılaştırması ve iki hedefli test planı](DUAL_PLATFORM_TEST_PLAN.md)
+- [ADR ve değişiklik kaydı](ARCHITECTURE_DECISIONS.md)
+- [Çalıştırılmış host referans modelleri](DUAL_PLATFORM_MODEL_RESULTS.md)
 
-Kullanıcı kapsamı: gerçek HW-394 ESP32-D0WD-V3 rev3.1, 4MiB flash, PSRAM bağımlılığı yok, WS2812B yalnız 1D şerit, INMP441 P0 opt-in. S3 ve matrix/2D/3D artık hedef değil. Tarihsel 01–92 raporları kanıt olarak korunur, çelişen önerilerde yeni baseline geçerli. 77 eski sürümü sabit Git commit'te erişilebilir. Tüm hedef/ürün testleri NOT RUN.
+DEV-01 ve DEV-02 eşit birinci sınıf; tek ürün/kod/UI, ayrı işlemci hedeflerine derlenmiş imajlar. 4MiB, no PSRAM/FPU/dual-core requirement, 1D WS2812B, INMP441 both. No S3, hardware tier, matrix/2D/3D. Both qualification gates required. Historical 01–76 and 78–92 source evidence retained; V5 overrides conflicting older proposals. 77 points to V5. All real target/product tests NOT RUN.
+
+### Historical V4 single-board design (not active)
+- [V4 HW394 baseline](HW394_BASELINE.md)
+- [V4 crosswalk](HW394_RESEARCH_CROSSWALK.md)
+- [V4 profile](HW394_PROFILE.json)
+- [V4 CSV](HW394_PARTITIONS_CANDIDATE.csv)
+- [V4 checks](HW394_DESIGN_CHECKS.md)
 
 ## Sentez kayıtları
 - [Özellik kararları](FEATURE_DECISIONS.md)
@@ -38,13 +49,13 @@ Kullanıcı kapsamı: gerçek HW-394 ESP32-D0WD-V3 rev3.1, 4MiB flash, PSRAM ba�
 - [Kabul kriterleri](ACCEPTANCE_CRITERIA.md)
 - [Geliştirme yol haritası](DEVELOPMENT_ROADMAP.md)
 
-**Durum (2026-12-12):** 01–92 konu numaralarının dosya kapsamı tamamlandı; 68–77 yeni kaynak temelli sentez ve koşullu tasarım. Tüm uzman raporları korunmuştur. 76 bağımsız insan denetimi değildir; 77 üretim onayı değildir. Fiziksel/deneysel yeterlilik, SDK build, gerçek güvenlik ve ürün karşılaştırmaları NOT RUN. 01–07 erken arşiv sınırları aşağıda korunur; sonraki raporların kendi kanıt/kapanış bölümleri geçerlidir.
+**Durum V5:** 01–92 arşiv kapsamı tam; her numara çift hedef denetim matrisinde mevcut. Tüm uzman raporları tarihsel kanıttır, V5 aktif. Tüm uzman raporları korunmuştur. 76 bağımsız insan denetimi değildir; 77 üretim onayı değildir. Fiziksel/deneysel yeterlilik, SDK build, gerçek güvenlik ve ürün karşılaştırmaları NOT RUN. 01–07 erken arşiv sınırları aşağıda korunur; sonraki raporların kendi kanıt/kapanış bölümleri geçerlidir.
 
 ## Kanıt ve kapsam
-- Birincil referans: [WLED v16.0.1](https://github.com/wled/WLED/tree/v16.0.1); ayrıca ilgili main dosyaları incelendi. Main hareketli bir ref'tir; farklı incelemelerde farklı snapshot'lar alınmış olabilir.
+- Tarihsel kaynak referansı: [WLED v16.0.1](https://github.com/wled/WLED/tree/v16.0.1); ayrıca ilgili main dosyaları incelendi. Main hareketli bir ref'tir; farklı incelemelerde farklı snapshot'lar alınmış olabilir.
 - Bu belgeler erişilebilir sohbet raporlarının teknik içeriğinin yeniden düzenlenmiş Markdown arşividir; sohbetlerin kelimesi kelimesine dökümü veya bütün ham araç çıktıları değildir. İnteraktif arayüzler formül, tablo ve açıklama olarak aktarılmıştır.
 - Kaynak düzeyinde inceleme yapılmıştır; derleme, cihaz testi, dinamik fuzzing, elektrik ölçümü, exploit doğrulaması veya bağımlılıkların eksiksiz denetimi yapılmamıştır.
 - Öneriler Luma'da uygulanmış özellikler değildir. Başka sohbetlerin tam metinlerine erişim yoktur; mevcut ayrı ekosistem raporu korunmuştur. Sayısal sınırlar sürüme/derlemeye özgüdür; lisanslar ve CVE iddiaları bağımsız olarak teyit edilmelidir.
 
-## Güncel efekt ürün vizyonu — 2026-12-13
-- [Luma Effect Engine, Composer, Signature ve Effect Studio](LUMA_EFFECT_ENGINE_VISION.md): 18–27 sentezi; ESP32 ve ESP32-C3 eşit hedef, ortak katalog ve kabul kapıları. Tarihsel araştırma korunur. Bu kayıt efekt kapsamındaki tek MCU varsayımını geçersiz kılar; genel 01–92 çift hedef uyarlaması ayrı iş akışıdır.
+## Güncel efekt ürün vizyonu
+- [Luma Effect Engine, Composer, Signature, Effect Studio](LUMA_EFFECT_ENGINE_VISION.md): kullanıcı onaylı 18–27 sentezi; 100 aday, ortak katalog, E01–E11; V5 genel donanım ve güvenlik kapıları ile birlikte uygulanır.

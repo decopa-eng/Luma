@@ -1,3 +1,5 @@
+> **Historical research — V5 supersession:** original evidence and conclusions below are preserved. For active requirements use [dual-platform baseline](DUAL_PLATFORM_BASELINE.md) and [92-topic audit](DUAL_RESEARCH_AUDIT.md). Older single-board/S3/PSRAM/2D/tier proposals are not binding; [original snapshot](https://github.com/decopa-eng/Luma/blob/e3919c19410512bd36c46628a38f047f77ffa17a/docs/research/76-independent-technical-audit.md).
+
 # 76 — Bağımsız eleştirel teknik denetim
 Tarih: 2026-12-12. Araştırma girdisi: Luma main `f27c464527f3f4c56a26d5874e6b258290cf3aef`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
 Bu denetim önceki araştırmaların ayrı bir sentez turunda eleştirilmesidir; bağımsız insan uzman denetimi değildir. Tüm mevcut dosyalar sabit ref ile getirildi, kapanış bölümleri ve hedeflenen sözleşmeler incelendi. Her satır ve dış kaynak baştan audit edilmedi. İddia sınıfları: S=arşiv kaynak gözlemi, D=resmî doküman, H=analitik hipotez, M=bu tur çalıştırılmış soyut model. Firmware/HIL yok.

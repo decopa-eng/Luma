@@ -1,3 +1,5 @@
+> **V5 entegrasyon notu:** Bu kullanıcı onaylı efekt vizyonu korunmuştur. Genel çift hedef uyarlaması artık [V5 baseline](DUAL_PLATFORM_BASELINE.md), [92 konu denetimi](DUAL_RESEARCH_AUDIT.md), [kaynak bütçeleri](DUAL_RESOURCE_BUDGET.md) ve [test planı](DUAL_PLATFORM_TEST_PLAN.md) ile kayıtlıdır. Aşağıdaki "ayrı iş akışı" ve HW394 referansları tarihsel bağlamdır; aktif kaynak/pin/flash/CPU sözleşmesi V5'tir. İki örnek wire modeli cihaz ölçümü değildir; V5 ihtiyatlı kabul modelini kullan. [Orijinal efekt kaydı](https://github.com/decopa-eng/Luma/blob/2f99b1c98350f741a6380e9639aa103c07bedf05/docs/research/LUMA_EFFECT_ENGINE_VISION.md).
+
 # Luma — Efekt motoru ve Effect Studio ürün vizyonu
 
 Tarih: 2026-12-13. Durum: **kullanıcı tarafından onaylanan ürün yönü; teknik uygulama ve eşikler koşullu tasarım önerisi.** Üretim kodu, cihaz testi ve benchmark: NOT RUN. Kaynak: 13 Aralık WLED/Luma sohbetindeki efekt mimarisi önerisi ve kullanıcının GitHub'a işleme onayı; önceki iki eşit donanım hedefi kararı. Bu kayıt yeni bağımsız araştırma veya yenilik/patent iddiası değildir.

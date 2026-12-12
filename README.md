@@ -1,16 +1,16 @@
 # Luma
 
-ESP32 tabanlı, WS2812B adreslenebilir LED kontrol projesi.
+Local-first independent WS2812B 1D lighting — one product, one source tree, same UX and shared features for two equal reference devices.
 
-## Araştırma arşivi
+| Target | Reference |
+|---|---|
+| esp32 | LUMA-DEV-01 HW-394, ESP32-D0WD-V3 rev3.1, 4MiB |
+| esp32c3 | LUMA-DEV-02 ESP32-C3 AZ reported rev1.1, 4MiB; board/pins unqualified |
 
-[Research index](research/README.md) — WLED kaynak kodu, donanım, güvenlik, özel efektler ve Luma tasarım çıkarımları.
+INMP441 local audio on both; no required PSRAM, FPU, dual-core CPU, S3, replacement MCU, matrix/2D/3D or hardware tiers. Separate correct architecture/revision binaries. WLED runs on both per owner; matched comparative tests required. No production firmware or target qualification yet.
 
-Bu depo başlangıçta araştırma ve tasarım notlarını içerir; üretim firmware'i henüz oluşturulmamıştır. WLED referans projesidir; Luma'nın bağımsız mimari veya fork kararı ayrıca belirlenecektir.
+[Active V5 blueprint](docs/research/DUAL_PLATFORM_BASELINE.md) · [Research index 01–92](docs/research/INDEX.md) · [Feature parity](docs/research/PLATFORM_PARITY.md) · [Test plan](docs/research/DUAL_PLATFORM_TEST_PLAN.md) · [Roadmap](docs/research/DEVELOPMENT_ROADMAP.md).
+Historical research preserved; current owner scope overrides old proposals. No flash/eFuse/production approval.
 
-## Current hardware scope
-HW-394 / ESP32-D0WD-V3 rev3.1 / 4 MiB flash / no required PSRAM / WS2812B 1D strip only / INMP441. [Binding baseline](docs/research/HW394_BASELINE.md) · [92-topic crosswalk](docs/research/HW394_RESEARCH_CROSSWALK.md). Matrix/2D/3D and replacement MCU out of scope. Research and design only; target qualification NOT RUN.
-
-## Efekt motoru vizyonu
-
-[Luma Effect Engine / Composer / Signature / Effect Studio](docs/research/LUMA_EFFECT_ENGINE_VISION.md) — kullanıcı onaylı efekt yönü, ESP32 ve ESP32-C3 eşit destek, 1D WS2812B ve INMP441, 100 efekt aday hedefi ve çift hedef kabul kapıları. Önceki tek kart kapsamı efektler için güncel değildir; geniş donanım uyarlaması ayrı yürütülür. Tasarım, henüz firmware değil.
+## Efekt ürün vizyonu
+[Luma Effect Engine / Composer / Signature / Effect Studio](docs/research/LUMA_EFFECT_ENGINE_VISION.md): kullanıcı onaylı ortak efekt yönü, 100 aday (sürüm koşulu değil), iki hedefte E01–E11 kapıları.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profileId": "LUMA_HW394_ESP32_V31_4MB",
-  "status": "design_candidate_not_qualified",
+  "status": "HISTORICAL_SUPERSEDED_V5",
   "chip": {
     "target": "esp32",
     "model": "ESP32-D0WD-V3",
@@ -108,5 +108,7 @@
     "actual SDK build size",
     "trusted management bootstrap",
     "qualified waveform and stress results"
-  ]
+  ],
+  "supersededBy": "REFERENCE_HARDWARE.json",
+  "originalSnapshot": "e3919c19410512bd36c46628a38f047f77ffa17a"
 }

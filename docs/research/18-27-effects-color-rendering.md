@@ -1,3 +1,5 @@
+> **Historical research — V5 supersession:** original evidence and conclusions below are preserved. For active requirements use [dual-platform baseline](DUAL_PLATFORM_BASELINE.md) and [92-topic audit](DUAL_RESEARCH_AUDIT.md). Older single-board/S3/PSRAM/2D/tier proposals are not binding; [original snapshot](https://github.com/decopa-eng/Luma/blob/e3919c19410512bd36c46628a38f047f77ffa17a/docs/research/18-27-effects-color-rendering.md).
+
 # 18–27 — LUMA: Görsel efekt, renk bilimi ve grafik motoru araştırması
 
 **Tarih:** 2026-12-12 | **Durum:** kaynak temelli mühendislik araştırması ve uygulanabilir tasarım önerisi; fiziksel performans/renk doğrulaması henüz yapılmadı.
