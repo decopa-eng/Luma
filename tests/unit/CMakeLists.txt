@@ -131,3 +131,11 @@ target_include_directories(output_driver_test PRIVATE ../../firmware/components/
 add_test(NAME output_wire_driver_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_output_wire_driver_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+find_package(Threads REQUIRED)
+luma_contract_test(native_output_inbox_test native_output_inbox_test.cpp)
+target_include_directories(native_output_inbox_test PRIVATE ../../firmware/components/platform/include)
+target_link_libraries(native_output_inbox_test PRIVATE Threads::Threads)
+add_test(NAME native_output_inbox_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_native_output_inbox_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
