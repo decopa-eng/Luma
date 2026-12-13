@@ -174,3 +174,6 @@ EV-HOST-023 partial WP06.04/.10/.12/.17 evidence for F02/A02 and F15/A14, A25/A2
 
 
 EV-HOST-024 partial WP06.01/.04/.17 and WP03.15 for F02/A02, A25/A28/T04 and R04/R33: bounded portable wire encoding, candidate datasheet timing, golden and mutation tests; real native adapters and qualification not yet implemented/tested. A14 and linked safety risks remain open; no changed gate/phase. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+
+EV-HOST-025 partial WP06.01/.04/.17 and WP03.15 evidence for F02/A02, F15/A14, A25/A28/T04, R04/R33 and linked safety/resource risks: reusable platform adapter, triple token and exact handoff, synthetic idle/completion/stop, actual coordinator host integration. Common FinalRgb8 avoids third conversion buffer. No native adapter, physical or gate closure; see evidence index.

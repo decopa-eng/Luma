@@ -73,3 +73,6 @@ F21 covers MQTT baseline. Advanced HA entities (P1), native brokerless HA (P2) a
 
 
 EV-HOST-024: F02 partial portable WS2812B wire encoding and golden waveform tests under WP06.01/.04/.17. Native adapters, pin/lot qualification, physical waveform/blackout/stop and capacity/deadline on both targets pending. F02 remains P0; no release gate or scope change. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+
+EV-HOST-025: F02 partial implementation advanced by portable OutputWireDriver and host integration with existing coordinator, common FinalRgb8 and bounded native-port handoff. No real RMT adapter, pin/lot or measured waveform/stop/throughput proof. F02 remains P0; independent physical cutoff and A02/A14/A25/A28/T04 unchanged.

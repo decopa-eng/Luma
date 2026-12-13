@@ -38,3 +38,6 @@ EV-REF-005: both pinned static reference scripts re-executed in V8 memory filesy
 
 
 EV-HOST-024: GitHub connector accessible; direct Git DNS FAIL; prior Host21 archive not present in current container or located by available file search, full checkout not reconstructed. GCC14.2/Clang17/Node22.16 available; SDK/cross tools absent on PATH. Actual direct dependency regression and operational Node CLI executed; full CTest/source guard and the two static Node CLI tests NOT RUN this increment. B02/B03/B05/B07/B09 remain open, candidate V5/W timing not actual lot. No paid CI started, no branch gate bypass.
+
+
+EV-HOST-025: direct Git DNS still FAIL; previous EV-HOST-024 partial archive recovered and additional exact source blobs transferred, not full checkout. GCC/Clang/CMake/Ninja/Node available; idf.py/cross tools not on PATH. Local partial CMake/Ninja/CTest 9/9 distinct groups per compiler and exact host include guard on 5 TUs/12 observed edges, 14 fixtures each; full repo CMake/CTest and full guard still NOT RUN. Operational Node CLI 42/42; two static Node CLI inputs not fully materialized, those commands NOT RUN. B02/B03/B05/B07/B09 remain open; no native ACK/CI/release promotion.

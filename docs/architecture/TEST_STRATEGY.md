@@ -51,3 +51,6 @@ Design checks vs actual checks: host reference fixtures cannot prove target timi
 
 
 EV-HOST-024 host-only partial F02/A02/T04 coverage: independently unpacked candidate waveform and literal golden GRB frame, 1–64 chunk capacity tests, exact token/early completion/stop quarantine negatives, sanitizer positives and exact-exit mutation variants. Actual target continuous waveform under Wi-Fi/I2S/TLS stress, measured jitter, deadline, idle/reset, native callback/stop ACK and independent cutoff still mandatory on both; host tests do not prove physical acceptance. Full host CTest/source guard NOT RUN in this increment; see evidence index.
+
+
+EV-HOST-025 partial host-only F02/A02/T04 regression: actual coordinator + reusable portable platform adapter with synthetic native port. Independent 300px black/color waveform oracle at 48/64 chunk capacities (28,800 data words, four resets), strict partial/error/early/stale/timeout/starvation/stop negatives and 13 exact-exit mutants, ASan/UBSan on positive host binaries. Exact host include guard executed on 5 local TUs, 14 guard fixtures; full host suite and native target builds/physical continuous waveform, actual ACK, IRAM, mixed load and all product gates still NOT RUN. No gate change.

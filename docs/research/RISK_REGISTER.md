@@ -100,3 +100,6 @@ EV-HOST-023 increment: R02/R03/R04/R09/R10/R24/R32/R33 remain open. Host model/s
 
 
 EV-HOST-024 increment: R04/R33 remain open (R33 Critical); portable GRB/MSB-first waveform, bounded refill/copy, exact token, early-completion veto and quarantine verified in host tests only. No actual LED lot, real clock, target non-DMA ISR timing/starvation, native TX/stop ACK, memory placement or cutoff. R02/R03/R09/R10/R24/R32 remain open; model/authorization/resource issuer and real cross-task ownership not solved. A02/A14/A25/A28/T04 remain open. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+
+EV-HOST-025 increment: R04/R33 remain open (R33 Critical). Host adapter tests exact upstream/wire/native token correlation, full handoff count, early/unverified TX, partial/error handoff, simulated starvation, resource/clock loss, stop-request failure and fresh simulated stop, OFF then separate blackout. No actual native driver, ISR/prefill/continuity, actual physical stop/cutoff or target mixed-load qualification. R02/R03/R09/R10/R24/R32 remain open; actual issuer, authorization and cross-task ownership not proven. A02/A14/A25/A28/T04 open. See evidence index.
