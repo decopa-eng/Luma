@@ -382,3 +382,14 @@ Input parent `cfc423abb9771fa4b5e4dfaed0a2d8badf314c66`. Linux x86_64, GCC 14.2.
 - mutants normalized outcomes SHA256 9ef19f40e4b69e3a0b15aee38ef58ab661fe61224429873c00200488978a498f
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 HOST_EXECUTION partial, remaining two static Node CLI checks NOT RUN, full target/CI/HIL and product qualification NOT RUN.
+
+
+## EV-HOST-009 — TX lease metadata and completion quarantine (WP03.05/.11 partial)
+Parent `965c5f68691504a95fa138cac51ca7482a0ebd87`. Same Linux x86_64 GCC/Clang/CMake configuration and flags as EV-HOST-008. Commands `cmake --build build07-gcc; ctest --test-dir build07-gcc -V; cmake --build build07-clang; ctest --test-dir build07-clang -V`. Acceptance: 11/11 CTest groups each compiler, 16 TX lease assertion groups incl. 255 sequence allocations, 14 architecture fixtures, no sanitizer diagnostics. Actual all PASS, 9 TUs/18 active edges each. Four isolated GCC mutants (same command shape as EV-HOST-008): timeout frees slot (expected/actual exit 7); late completion frees quarantine (8); fault frees slot (12); sequence limit bypass (16). All exact exits, no mutants in committed source. Metadata only, single owner, unique epoch/slot pair supplied externally; positive completion or quiescence ACK must be genuinely verified by driver owner, no proof from method invocation. No physical buffer, ISR, hardware driver, optical claim, deadline, or actual Virtual LED. R33 and A02/A25 remain open.
+- tx_lease.hpp SHA256 fd944f21c8e11d646e1b7429e1114027f690082da4ea6756c00e476b97db2ca1; local blob 73b903fe2123da11c364241018ff8722a29b6291
+- tx_lease_test.cpp SHA256 4103a11a051bd4be9e2a2d823e7c5f8f47f1fb4ca10b8a440769e24a9d7709ec; local blob 86c6aab0fae14a9d37dcbf266b669a2881fc2ac5
+- CMakeLists.txt SHA256 7b593df0c5f4e12980b5f681cffd8723edd9a034552b3ca0615890adbc8ebf9b; local blob 19979194dad49a20fd75a13fb10ae4c338a3a9db
+- GCC final log SHA256 7e2c8e9a028cfe7febca35fac31f4e7bd2ae48dce8912d8cc5b928d55688cf4f
+- Clang final log SHA256 41088efd556b56ba5ac77444050ea1e7440133f1923089a000039774dca1f699
+- TX mutant normalized log SHA256 edd566bf233f407f2c4463753c1ce9b588f801cd5e67b745f21d5dc0ce5d9b19
+Host07 evidence ZIP (local source subset, raw logs, compile_commands and SHA256SUMS, 36 entries) SHA256 3fc9616ce5412991e4528529b027ca430459d2f5f5fee6c126b17ec6f95397de; attached in conversation, not committed as binary. Archive integrity and individual entry hashes verified locally. HOST_EXECUTION only; target compile/link, CI and HIL NOT RUN.

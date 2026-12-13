@@ -18,3 +18,5 @@ BoundedQueue, logical ReservationLedger and host tests authored from Luma's acti
 VirtualClock, integration tests and host simulator boundary extensions authored for Luma using standard C++ and existing contract primitives; no new external dependency intentionally introduced.
 
 LightPatch, LightIntentOwner and host tests authored for Luma from existing operational/runtime contracts; no intentional external source copy or new dependency. Local counter sentinel decision is reversible before wire schema freeze; no scope or quality gate changes.
+
+TxLease/DriverCompletion metadata and tests authored for Luma from active ownership and runtime contracts; standard C++ only, no new dependency or external source intentionally copied.
