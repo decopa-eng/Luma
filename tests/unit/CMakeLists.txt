@@ -292,3 +292,11 @@ target_include_directories(independent_segments_test PRIVATE ../../firmware/comp
 add_test(NAME independent_segments_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_independent_segments_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Candidate data-only preset codec and host storage fault composition.
+luma_contract_test(scene_preset_test scene_preset_test.cpp)
+luma_contract_test(preset_storage_test preset_storage_test.cpp)
+target_include_directories(preset_storage_test PRIVATE ../../simulator/include)
+add_test(NAME scene_preset_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_scene_preset_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

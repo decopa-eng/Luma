@@ -307,5 +307,50 @@ int main() {
     auto old_scene=scarce.root.live();CHECK(se->submit(scarce.cmd(ha,{{},{},{},duo}),0).status==ok && scarce.root.dispatch()==ok && scarce.root.commit_scene(255)==Status::resource_limit && scarce.root.live()==old_scene,131);
     scarce.b.now=3;CHECK(scarce.root.render_frame()==ok && scarce.root.step()==ok && scarce.finish() && scarce.b.grb==red,132);
     CHECK(scarce.root.begin_retire(100000)==ok,133);scarce.proofs();CHECK(scarce.root.retire_step()==ok && scarce.budget.used()==ResourceCredits{},134);
-    std::printf("effect transaction: 65536 ID/schema cases, 134 groups; graph3=%zu B, selection=%zu B, patch=%zu B, prepared=%zu B\n",Root::graph_bytes(),sizeof(EffectSelection),sizeof(LightPatch),sizeof(luma::effects::PreparedBasicEffect));
+    // Data-only preset applies through the same authenticated owner path.
+    Fixture pf;CHECK(pf.start()==ok && pf.root.step()==ok && pf.finish(),135);
+    auto pe=pf.root.endpoint({rest,1,10}),pw=pf.root.endpoint({ws,1,10}),ph=pf.root.endpoint({ha,1,10});CHECK(pe && pw && ph,136);
+    ScenePreset preset{255,{255,0,0},duo};preset.effect.second_style=SegmentStyle{EffectId::solid,1,{0,0,255},{},0,0,{}};
+    auto saved=ScenePresetCodec::encode(preset,3);CHECK(saved.ok(),137);
+    auto invalid_preset=*saved.get();invalid_preset[68]=2;
+    CHECK(pe->submit_preset(invalid_preset,90000,0,1).status==Status::invalid && pf.root.intent()->stamp.revision==0,138);
+    pf.auth.live=false;CHECK(pe->submit_preset(*saved.get(),90000,0,1).status==Status::unauthorized,139);pf.auth.live=true;
+    CHECK(pe->submit_preset(*saved.get(),90000,0,1).status==ok && pw->submit_preset(*saved.get(),90000,0,1).duplicate,140);
+    auto different=*saved.get();different[69]=1;CHECK(pw->submit_preset(different,90000,0,1).status==Status::conflict,141);
+    CHECK(pf.root.dispatch()==ok && pf.root.commit_scene(0)==ok && !pf.root.intent()->requested_on && !pf.root.live() && pf.n.starts==0,142);
+    CHECK(ph->submit(pf.cmd(ha,on),0).status==ok && pf.root.dispatch()==ok && pf.root.commit_scene(255)==ok,143);
+    pf.b.now=3;CHECK(pf.root.render_frame()==ok && pf.root.step()==ok && pf.finish() && (pf.b.grb==std::array<std::uint32_t,3>{0x00ff00,0x0000ff,0x0000ff}),144);
+    CHECK(ph->submit_preset(*saved.get(),90000,{},0).status==ok && ph->submit(pf.cmd(ha,off),0).status==ok && pf.root.dispatch()==Status::conflict && !pf.root.live(),145);
+    CHECK(pf.root.step()==ok && pf.finish() && pf.b.grb==black && pf.n.starts==0,146);
+    CHECK(pf.root.begin_retire(100000)==ok,147);pf.proofs();CHECK(pf.root.retire_step()==ok && pf.budget.used()==ResourceCredits{},148);
+    Fixture pg;CHECK(pg.start()==ok && pg.root.step()==ok && pg.finish(),149);
+    auto ga=pg.root.endpoint({rest,1,10}),gb=pg.root.endpoint({ws,1,10});CHECK(ga && gb,150);
+    auto over=preset;over.effect.layout.ranges[1].count=3;auto large=ScenePresetCodec::encode(over,4);CHECK(large.ok(),151);
+    pg.auth.live=false;CHECK(ga->submit_preset(*large.get(),90000,0,1).status==Status::unauthorized,152);pg.auth.live=true;
+    CHECK(ga->submit_preset(*large.get(),90000,0,1).status==Status::invalid && pg.root.intent()->stamp.revision==0,153);
+    ScenePreset shared{200,{255,0,0},{EffectId::gradient,1,{0,0,255}}};auto enc=ScenePresetCodec::encode(shared,3);CHECK(enc.ok(),154);
+    auto legacy=*enc.get();legacy[2]=1;legacy[3]=68;
+    CHECK(ga->submit_preset(std::span<const std::uint8_t>(legacy).first(68),90000,0,1).status==ok && gb->submit_preset(*enc.get(),90000,0,1).duplicate,155);
+    CHECK(pg.root.dispatch()==ok && pg.root.commit_scene(0)==ok && !pg.root.live() && pg.n.starts==0,156);
+    CHECK(pg.root.begin_retire(100000)==ok,157);pg.proofs();CHECK(pg.root.retire_step()==ok && pg.budget.used()==ResourceCredits{},158);
+    // Live preset replacement follows the same dispatch reauthorization,
+    // expiry and old/new scene reservation as any other light patch.
+    Fixture pl;CHECK(pl.start()==ok && pl.root.step()==ok && pl.finish(),159);
+    auto le=pl.root.endpoint({ha,1,10});CHECK(le && le->submit(pl.cmd(ha,on),0).status==ok && pl.root.dispatch()==ok && pl.root.commit_scene(255)==ok,160);
+    auto live_old=pl.root.live();ScenePreset blue{255,{0,0,255},{}};auto blue_bytes=ScenePresetCodec::encode(blue,3);CHECK(blue_bytes.ok(),161);
+    CHECK(le->submit_preset(*blue_bytes.get(),90000,{},0).status==ok,162);
+    pl.auth.live=false;CHECK(pl.root.dispatch()==Status::unauthorized && pl.root.live()==live_old,163);pl.auth.live=true;
+    pl.b.now=3;CHECK(pl.root.render_frame()==ok && pl.root.step()==ok && pl.finish() && pl.b.grb==red,164);
+    CHECK(le->submit_preset(*blue_bytes.get(),4,{},0).status==ok,165);pl.b.now=4;
+    CHECK(pl.root.dispatch()==Status::timeout && pl.root.live()==live_old,166);
+    CHECK(le->submit_preset(*blue_bytes.get(),90000,{},0).status==ok && pl.root.dispatch()==ok && pl.root.commit_scene(255)==ok,167);
+    pl.b.now=16667;CHECK(pl.root.render_frame()==ok && pl.root.step()==ok && pl.finish() && (pl.b.grb==std::array<std::uint32_t,3>{0x0000ff,0x0000ff,0x0000ff}),168);
+    CHECK(pl.root.begin_retire(100000)==ok,169);pl.proofs();CHECK(pl.root.retire_step()==ok && pl.budget.used()==ResourceCredits{},170);
+    Fixture prf;auto rc=cfg;auto required=Root::resident(rc);CHECK(required.ok(),171);rc.envelope={required.get()->bytes+80U,100};
+    CHECK(prf.start(rc)==ok && prf.root.step()==ok && prf.finish(),172);
+    auto re=prf.root.endpoint({ha,1,10});CHECK(re && re->submit(prf.cmd(ha,on),0).status==ok && prf.root.dispatch()==ok && prf.root.commit_scene(255)==ok,173);
+    auto prev=prf.root.live();CHECK(re->submit_preset(*blue_bytes.get(),90000,{},0).status==ok && prf.root.dispatch()==ok && prf.root.commit_scene(255)==Status::resource_limit && prf.root.live()==prev,174);
+    prf.b.now=3;CHECK(prf.root.render_frame()==ok && prf.root.step()==ok && prf.finish() && prf.b.grb==red,175);
+    CHECK(prf.root.begin_retire(100000)==ok,176);prf.proofs();CHECK(prf.root.retire_step()==ok && prf.budget.used()==ResourceCredits{},177);
+    std::printf("effect transaction: 65536 ID/schema cases, 177 groups; graph3=%zu B, selection=%zu B, patch=%zu B, prepared=%zu B\n",Root::graph_bytes(),sizeof(EffectSelection),sizeof(LightPatch),sizeof(luma::effects::PreparedBasicEffect));
 }

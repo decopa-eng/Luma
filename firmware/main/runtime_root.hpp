@@ -4,6 +4,7 @@
 #include "restartable_audio_port.hpp"
 #include "audio_feature_consumer.hpp"
 #include "luma/effects/basic_effects.hpp"
+#include "luma/contracts/scene_preset.hpp"
 #include <memory>
 #include <new>
 
@@ -116,6 +117,17 @@ public:
             if (c.epoch!=epoch_ || c.peer.transport!=peer_.transport || c.peer.principal!=peer_.principal ||
                 c.peer.session!=peer_.session) return {Status::conflict};
             return root_->submit(epoch_,c,id);
+        }
+        // Decode data only on the owner task. The resulting normal light
+        // command still passes endpoint binding, live auth, TTL, replay and
+        // the existing resource/scene transaction. No power or mic operation.
+        [[nodiscard]] AdmissionReceipt submit_preset(std::span<const std::uint8_t> bytes,
+                std::uint64_t expires,std::optional<std::uint64_t> revision,std::uint64_t id) const noexcept {
+            // Format validation is bounded; real output capacity is checked
+            // by the common owner after authorization.
+            auto p=contracts::ScenePresetCodec::decode(bytes,std::numeric_limits<std::uint32_t>::max());
+            if (!p.ok()) return {p.status()};
+            return submit({peer_,CommandOperation::light,epoch_,expires,revision,p.get()->patch()},id);
         }
     };
     class LocalEndpoint final {
