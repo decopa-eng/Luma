@@ -463,3 +463,26 @@ Observed 17/17 CTest each; 55 interruption boundaries on 32-byte payload capacit
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host10 ZIP 42 entries, SHA256 c2c9b58fcc36373a7cce88a4e74a7186bcfb910261a6c20c47548cf113dc6c09; source subset/logs/compile commands/SHA256SUMS; archive and manifest verified locally.
 HOST_EXECUTION partial only, no product qualification.
+
+
+## EV-HOST-013 — Synthetic microphone and integer level features (WP03.05/.12/.15 partial)
+Parent `f00f75e1322790da7b8e96abb2ec4d71f790e371`; local pre-change tests/unit/CMakeLists.txt blob 081559485dd762a7deb8fb3de60944e95e3c789a matched recorded remote, reused source subset (not full checkout). Linux x86_64, GCC 14.2.0, Clang 17.0.0, CMake 3.31.6, Python 3.13.5, Node 22.16.0, Git 2.47.3. Existing strict C++20 host configurations, Clang ASan/UBSan. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 2
+ctest --test-dir build09-clang -V -j 2
+node tests/reference/operational_contract_models.js
+```
+Initial GCC 18/18. Strengthened live eligibility to expire at next hop even without another capture call; added automatic mutation fixture. Final both 19/19 CTest, no sanitizer diagnostics in positives, 65536 signed constant sample values (including -32768) + 19 assertion groups; exact silence/impulse, square wave, sample indexes and ceil deadlines 10667/21334/32000 us, freshness, explicit local grants, mute/gap/late hop and overflow stop. Five strict compiler-built isolated mutants rejected at expected exits 1/7/11/15/16 (no grant, stale equality, epoch reuse, missed-hop equality, peak bound); not sanitizer-instrumented. Guard 13 TUs/33 observed edges + 14 fixtures; Node HOST_MODEL 42/42. Threshold all groups pass and mutations exact exits. 24k/256 int16 local block is candidate; levels floor sqrt(mean(square)) magnitude 0..32768, bounded sum and max 16 integer sqrt steps; no FFT/bands/DC filter/gain or measured DSP latency. VirtualMic host-only one owner, clock outlives object, no real consent/auth or DMA stop; eligibility check required immediately before local use; retained caller PCM not erased by mute, no physical zeroization or cross-task publication claim. No new network/log/storage path. Same-instance epoch strictly increases; global issuer/boot uniqueness pending. Direct git DNS FAIL; ESP-IDF/cross compilers not found on PATH. Full checkout, two remaining static Node CLI checks, both target builds/CI/HIL NOT RUN. R05/R06 open; A04/A05/A06 not closed.
+- audio_block.hpp SHA256 c8071f8a50e7ff32f7820776d03bbaecab0aaa388d4b3515bffed41323593a41; blob 03ccf01c3e00372fe43b456730ddb6f9c34d0732
+- audio_levels.hpp SHA256 66fa6dc8d0b26f7ee5ab270c81934ee686fec3d87a515e8e0d559808e1334256; blob ddfaa446367616b91615344090d8c569fad9813b
+- virtual_microphone.hpp SHA256 b2b3ce4c2ba335f4401401e2a58d203ee0c44115f553e9df46743b5ee33a6544; blob ed12414735b21add64510255a48e88f3d856c3e0
+- virtual_microphone_test.cpp SHA256 446eca70b68e74f905060792d8c6043ae381652fd70e2f07bb4f2892dfd4db12; blob 21f850b15548360d9a8361c7b28f1e0e4d1fde66
+- test_virtual_microphone_mutants.py SHA256 c81378f4d7b663749da8f95890f23d4fd271be43c22fd7905910e12dc1dcde7e; blob 7cc95ad9852148ed483df9e36f70bca7185008d8
+- CMakeLists.txt SHA256 639662910ced59ccaafe36c5c2e29d311e5a41392b8cd1dde2e33558c6fd69d3; blob 869b1e9461fff1d384805b23832e65fe60c5e0d5
+- GCC build/test SHA256 603f5d2a820093ad4440e67bf41a9d8cc0c268b0abfc506ca07457d4f40b735d / 97eec65f465e9a5e949ea17c0c479c4bf7d1d3c99d9b95cc3ac7c611fcfca69c
+- Clang build/test SHA256 5b57e67aa20d4bce14bc89649dbcb5c86e9afb08744efe0f59cbac4a60ac942f / 78184ce04259e2f52bbc3d6093eb9a7e07e8044317b106cd8b2abcc5bed273fa
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host11 ZIP (47 entries source subset, logs, compile commands, SHA256SUMS) SHA256 3a8ccbb97629a31094706e6659fc79ebe4af66b7f43b05f4999648d6341c6ea8; archive and exact entry bytes verified locally.
+HOST_EXECUTION partial, no product qualification or gate closure.

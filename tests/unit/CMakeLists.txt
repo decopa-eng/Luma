@@ -34,6 +34,9 @@ target_include_directories(virtual_led_test PRIVATE ../../simulator/include)
 luma_contract_test(virtual_storage_test virtual_storage_test.cpp)
 target_include_directories(virtual_storage_test PRIVATE ../../simulator/include)
 
+luma_contract_test(virtual_microphone_test virtual_microphone_test.cpp)
+target_include_directories(virtual_microphone_test PRIVATE ../../simulator/include ../../firmware/components/audio_dsp/include)
+
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 get_filename_component(LUMA_ROOT ../.. ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -52,4 +55,7 @@ add_test(NAME light_scene_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
 add_test(NAME virtual_storage_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_virtual_storage_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+add_test(NAME virtual_microphone_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_virtual_microphone_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

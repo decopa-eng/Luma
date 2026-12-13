@@ -1,0 +1,28 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace luma::contracts {
+
+// Candidate common capture hop, not a qualified I2S or FFT format.
+inline constexpr std::uint32_t audio_sample_rate = 24000;
+inline constexpr std::size_t audio_hop = 256;
+struct AudioStamp {
+    std::uint64_t epoch{}, first_sample{}, end_us{};
+    constexpr bool operator==(const AudioStamp&) const noexcept = default;
+};
+// Local capture/DSP only. Consumer must discard/wipe copies on mute or gap;
+// never serialize PCM to logs, storage or network.
+struct AudioBlock {
+    AudioStamp stamp{};
+    std::array<std::int16_t, audio_hop> pcm{};
+};
+// Partial feature contract: Q15 magnitude units 0..32768 inclusive.
+// RMS is floor(sqrt(mean(square))); no frequency bands or beat claims.
+struct AudioLevelFeatures {
+    AudioStamp stamp{};
+    std::uint16_t rms{}, peak{};
+};
+
+} // namespace luma::contracts

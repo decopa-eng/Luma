@@ -26,3 +26,5 @@ VirtualLed, owned-buffer/fault tests and Python mutation harness authored for Lu
 PreparedLightScene, LightSceneOwner, tests and mutation harness authored for Luma using existing internal contracts and standard C++/Python; no new third-party code or runtime dependency intentionally introduced.
 
 StorageRecord, VirtualStorage, tests and mutation harness authored for Luma with standard C++/Python and existing internal contracts; no new external implementation or runtime dependency intentionally introduced.
+
+AudioBlock, integer level calculation, VirtualMicrophone, tests and mutation harness authored for Luma using standard C++/Python; no new external implementation or dependency intentionally introduced.
