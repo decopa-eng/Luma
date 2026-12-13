@@ -68,6 +68,17 @@ struct PaletteSelection {
     }
     return Status::ok;
 }
+// Optional second-range style. The first range keeps the existing effect
+// fields and LightPatch::color; absent override means shared style.
+struct SegmentStyle {
+    EffectId id{EffectId::solid};
+    std::uint8_t schema{1};
+    Rgb8 primary{},end_color{};
+    std::uint32_t seed{};
+    std::uint16_t period_ms{};
+    PaletteSelection palette{};
+    constexpr bool operator==(const SegmentStyle&) const noexcept = default;
+};
 struct EffectSelection {
     EffectId id{EffectId::solid};
     std::uint8_t schema{1};
@@ -76,17 +87,27 @@ struct EffectSelection {
     std::uint32_t seed{};
     SegmentLayout layout{};
     PaletteSelection palette{};
+    std::optional<SegmentStyle> second_style{};
     constexpr bool operator==(const EffectSelection&) const noexcept = default;
 };
-[[nodiscard]] constexpr Status validate_effect(const EffectSelection& e,std::uint32_t capacity=std::numeric_limits<std::uint32_t>::max()) noexcept {
+template<class Style>
+[[nodiscard]] constexpr Status validate_style(const Style& e) noexcept {
     if (e.schema!=1 || (e.id!=EffectId::solid && e.id!=EffectId::gradient && e.id!=EffectId::pulse && e.id!=EffectId::noise)) return Status::unsupported;
     if (e.id==EffectId::solid && e.end_color!=Rgb8{}) return Status::invalid;
     const bool animated=e.id==EffectId::pulse || e.id==EffectId::noise;
     if (animated ? (e.period_ms<min_effect_period_ms || e.period_ms>max_effect_period_ms) : e.period_ms!=0) return Status::invalid;
     if (e.id==EffectId::noise ? e.seed>max_effect_seed : e.seed!=0) return Status::invalid;
-    if (auto s=validate_layout(e.layout,capacity);s!=Status::ok) return s;
     if (auto s=validate_palette(e.palette);s!=Status::ok) return s;
     if (e.palette.size && (e.id!=EffectId::gradient || e.end_color!=Rgb8{})) return Status::invalid;
+    return Status::ok;
+}
+[[nodiscard]] constexpr Status validate_effect(const EffectSelection& e,std::uint32_t capacity=std::numeric_limits<std::uint32_t>::max()) noexcept {
+    if (auto s=validate_style(e);s!=Status::ok) return s;
+    if (auto s=validate_layout(e.layout,capacity);s!=Status::ok) return s;
+    if (e.second_style) {
+        if (e.layout.size!=2) return Status::invalid;
+        return validate_style(*e.second_style);
+    }
     return Status::ok;
 }
 enum class PowerIntent : std::uint8_t { off, on };

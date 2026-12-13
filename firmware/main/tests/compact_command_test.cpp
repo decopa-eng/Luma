@@ -24,6 +24,12 @@ int main() {
         e.layout.geometry=static_cast<Geometry>(byte());e.layout.size=byte();e.palette.size=byte();
         for(auto& r:e.layout.ranges) r={next(rng),next(rng),next(rng),(byte()&1U)!=0,(byte()&1U)!=0};
         for(auto& p:e.palette.stops) p={word(),rgb()};
+        if (n&1U) {
+            SegmentStyle second{static_cast<EffectId>(byte()),byte(),rgb(),rgb(),next(rng),word(),{}};
+            second.palette.size=byte();
+            for(auto& p:second.palette.stops) p={word(),rgb()};
+            e.second_style=second;
+        }
         LightPatch p{};
         if(mask&1U) p.power=static_cast<PowerIntent>(byte());
         if(mask&2U) p.brightness=byte();

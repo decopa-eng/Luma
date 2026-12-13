@@ -26,12 +26,12 @@ CASES = [
     (P, 'if (e.palette.size && (e.id!=EffectId::gradient || e.end_color!=Rgb8{}))', 'if (false)', V, 14),
     (E, 'if (selection.palette.size) {', 'if (false) {', V, 20),
     (E, 'for (;cursor<start;++cursor) sink(cursor,domain::LinearRgb16{});', 'cursor=start;', V, 20),
-    (E, 'if (second_) {if (auto s=emit(*second_);s!=Status::ok) return s;}', '', V, 20),
+    (E, 'if (second_) {if (auto s=emit(*second_,second_input_?*second_input_:input_);s!=Status::ok) return s;}', '', V, 20),
     (O, 'contracts::validate_light_patch(patch,capacity_)', 'contracts::validate_light_patch(patch)', T, 71),
     (P, 'constexpr bool operator==(const EffectSelection&) const noexcept = default;',
-     'constexpr bool operator==(const EffectSelection& o) const noexcept {return id==o.id && schema==o.schema && end_color==o.end_color && period_ms==o.period_ms && seed==o.seed && palette==o.palette;}', T, 77),
+     'constexpr bool operator==(const EffectSelection& o) const noexcept {return id==o.id && schema==o.schema && end_color==o.end_color && period_ms==o.period_ms && seed==o.seed && palette==o.palette && second_style==o.second_style;}', T, 77),
     (P, 'constexpr bool operator==(const EffectSelection&) const noexcept = default;',
-     'constexpr bool operator==(const EffectSelection& o) const noexcept {return id==o.id && schema==o.schema && end_color==o.end_color && period_ms==o.period_ms && seed==o.seed && layout==o.layout;}', T, 78),
+     'constexpr bool operator==(const EffectSelection& o) const noexcept {return id==o.id && schema==o.schema && end_color==o.end_color && period_ms==o.period_ms && seed==o.seed && layout==o.layout && second_style==o.second_style;}', T, 78),
     (E, 'if (!capacity_ || size!=capacity_) return Status::invalid;', 'if (!capacity_) return Status::invalid;', V, 18),
 ]
 selected = CASES[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else CASES

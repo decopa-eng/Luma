@@ -19,6 +19,7 @@ public:
         if (!p.effect) return;
         present_|=8U;
         const auto& e=*p.effect;
+        if (e.second_style) {present_|=16U;second_=*e.second_style;}
         id_=e.id;schema_=e.schema;end_=e.end_color;period_=e.period_ms;seed_=e.seed;
         geometry_=e.layout.geometry;range_count_=e.layout.size;stop_count_=e.palette.size;
         for (std::size_t i=0;i<2;++i) {
@@ -39,11 +40,13 @@ public:
             for (std::size_t i=0;i<2;++i)
                 e.layout.ranges[i]={starts_[i],counts_[i],groups_[i],(mapping_&(1U<<(2U*i)))!=0,(mapping_&(2U<<(2U*i)))!=0};
             for (std::size_t i=0;i<4;++i) e.palette.stops[i]={positions_[i],colors_[i]};
+            if (present_&16U) e.second_style=second_;
             p.effect=e;
         }
         return p;
     }
 private:
+    SegmentStyle second_{};
     std::array<std::uint32_t,2> starts_{},counts_{},groups_{};
     std::uint32_t seed_{};
     std::array<std::uint16_t,4> positions_{};

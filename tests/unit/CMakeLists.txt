@@ -285,3 +285,10 @@ target_include_directories(compact_command_test PRIVATE ../../firmware/main)
 add_test(NAME compact_command_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_compact_command_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Independent owned segment styles and complete scene identity probes.
+luma_contract_test(independent_segments_test independent_segments_test.cpp)
+target_include_directories(independent_segments_test PRIVATE ../../firmware/components/domain/include ../../firmware/components/effects/include)
+add_test(NAME independent_segments_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_independent_segments_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
