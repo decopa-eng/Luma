@@ -167,3 +167,5 @@ F12 preset/segment/palette WP06 + WP08; F49 supply-chain WP02 + WP12; A14 indepe
 EV-HOST-020 partial implementation evidence for F03/F12 and applicable E01/E02/E04: candidate Solid/Gradient, palette, typed preparation and deterministic golden/oracle host tests. No change to task ownership/IDs, feature phase or gate criteria. See [evidence index](../validation/EVIDENCE_INDEX.md); target, UI/HA/schema parity, calibration/power and physical acceptance remain open.
 
 EV-HOST-021 partial F15/WP06.10 host implementation evidence: final-code PowerGovernor estimate and conservative per-port/total clamp, idle/shared load and final-byte check. F15 scope/priority unchanged; no physical A14 acceptance, R02/R03/R24 remain open. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-022 partial WP06.04/.11/.12/.17 host evidence for F02/A02, F15/A14 and related A25/A28: absolute pacing and host composition completion/blackout fixture; no physical LED/target/throughput or acceptance closure. See [evidence index](../validation/EVIDENCE_INDEX.md).

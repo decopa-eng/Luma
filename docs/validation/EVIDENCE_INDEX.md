@@ -681,3 +681,29 @@ Model uses explicit microamp coefficients and contiguous physical port partition
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host19 ZIP 80 entries, 67 source entries, 106620 bytes, SHA256 0b03a0b22d56b2a5119f94930f0755d2baf0de5c7b7a3be8e13435325b575c4c; exact archive entry bytes and manifest verified locally.
 HOST_EXECUTION partial only. R02/R03/R24 and A14 remain open; no product qualification.
+
+
+## EV-HOST-022 — Absolute 60 Hz pacing and correlated host output (WP06.11/.12/.17/.04 and WP03.15 partial)
+Input parent `e3212d6d9b6fcd27f795f494bc036b87bb87492c`, tested source commit `3ab7121dedfd8b8c37dffe731ddf79ffbaf07487`. Previous Host19 ZIP SHA256 0b03a0b22d56b2a5119f94930f0755d2baf0de5c7b7a3be8e13435325b575c4c; all 79 manifest entries and 67 local source bytes verified before changes, baseline CMake blob ea8f25f6a005785677466b45edf72aa93d04da6c. Linux x86_64 GCC 14.2.0, Clang 17.0.0 ASan/UBSan, strict C++20 existing CMake/Ninja configurations. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 6 -E 'mutants|fixtures'
+ctest --test-dir build09-gcc -V -j 6 -R 'mutants|fixtures'
+ctest --test-dir build09-clang -V -j 5 -R '^frame_pacer_(test|mutants)$'
+ctest --test-dir build09-clang -V -j 6 -E 'mutants|fixtures'
+ctest --test-dir build09-clang -V -j 5 -R '^(host_include_guard_fixtures|virtual_led_mutants|light_scene_mutants|virtual_storage_mutants|virtual_microphone_mutants|virtual_network_mutants|fixed_byte_pool_mutants)$'
+ctest --test-dir build09-clang -V -j 5 -R '^(frame_slot_mutants|virtual_board_mutants|registry_fixtures|color_mapping_mutants|basic_effects_mutants|power_governor_mutants)$'
+node tests/reference/operational_contract_models.js
+```
+Actual final results all listed CTest calls exit 0: GCC 23+14 distinct tests; Clang 2+23+7+6 with one duplicated pacer positive, 37 distinct each verified by test-name union. No ASan/UBSan diagnostics observed in completed instrumented positives; mutants use strict flags without sanitizers. Architecture Guard 22 TUs/85 observed cross-module/public test edges and 14 fixtures each; Node HOST_MODEL 42/42. 5,184,000 synthetic tick start/end/settlement checks against independent integer rational oracle over a 24h logical timeline, zero discrepancy relative to ceil(k*1000000/60); not wall-clock soak or measured FPS. 33 further assertion groups including skip/jump, exact deadline equality, duplicate/foreign ticket, terminal clock regression and uint64 boundary overflow. Seven isolated compiler-built mutants exact exits 2/2/5/6/8/10/30 on both compilers. Initial fixture exit 18 due to incorrect expected code 99 instead of exact 100 (remaining/dynamic = 100/255, UNORM16 factor 25700); corrected test expectation, expanded integration and reran. Initial build passed.
+Single owner FramePacer: one nonzero uniquely issued epoch/origin; constant-work latest tick selection, one pending opportunity; skipped/failed opportunities counted without loop; deadline exclusive, clock regression/overflow terminal. A ticket is not a driver lease. Counts are logical opportunities observed by poll and caller-reported correlated successes before next boundary; pending excluded from missed until settled/replaced/faulted, no unobserved time accrued until poll. Caller must distinguish intentional OFF/maintenance from workload window and report only actual correlated eligible TX successes; counts alone not delivered physical FPS/miss ratio. No auto-reclaim or catch-up. Host fixture explicitly correlates separate FrameSlot and VirtualLed tokens, discards superseded READY, tests OFF after submit and historical completion, separate black frame with drop/timeout/quarantine then simulated stop and retry, clear protection does not auto-ON, failed power admission does not submit old codes, fresh explicit ON and on-time correlated completion. Fixture uses synthetic 3-pixel solid and explicit model; not reusable production composition, actual power model generation validation, cross-task publication, timer/RTOS, physical blackout/cutoff, real DMA/RMT ownership or quiescence. Actual jitter/deadline/CPU/heap/stack and defined 300px/60Hz workload, 55 degraded floor, both target builds/HIL/CI NOT RUN. Direct Git DNS unresolved; idf.py/cross tools not on PATH. Remaining two static Node CLI tests NOT RUN. No budget or gate change.
+- frame_pacer.hpp SHA256 ee9ae1888dff9fefe9f1d4a0f7b0685b64905220594e90e12686401423e1921b; blob 031664c2159d430290e9837158f9b34c0db20644
+- frame_pacer_test.cpp SHA256 2d744fa84c5f2b578fd435467a96ae35bddb578b75d5ea15186aae7c468483f0; blob 5c85400d020ff5d2d7d21977485c22d008fe6bcd
+- test_frame_pacer_mutants.py SHA256 9098fb7979da94e364e38c280bcf733c352fd14b38479aa2293a12bef3f19647; blob b147bce92908e58f98d25f40c9132d7384186242
+- CMakeLists.txt SHA256 9ba56ffda9d1c69875a8158c89c8ba0d82ba5d8e6c1d8df33cc888efe15be5e6; blob e112e2d3318f778741ba4d2099ee4974b423ddb5
+- GCC build/positive/negative SHA256 35eb9e5670610e35a05b6fdd1a64606f43d624a9c92954cd1ffe7f3095a45263 / eefc679a0219f8d550d71510bacbc07c0bd162e76c910d115ce0572b779c16fd / b9b10dbc01afef890fefd05f98bde7b7ac00baa04731ced781fc73ffa7f3a85f
+- Clang build/positive/pacer/negative A/negative B SHA256 7dd81b78db508d3ed2bef9a22c3ad84973b143a884963b896ce025e7239b3989 / 5fc82cab13d8f63bf69d19f179021cfeeeb5763a8035518a79b41bccfff5edc4 / 6b5f66b187be14a3ea017e95242a325bc1b541ae8c9f604727ad8861f64b3709 / 602bf165ef1982d07c4c2d4570724558070503bfda2fb4e4cf6deffd52438487 / 482c235cc8a71e99e87cc82f906096639e021d4c5d0f46b42cad2920b4aedad3
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host20 ZIP 85 entries, 70 source entries, 115147 bytes, SHA256 49939080c8ac815cbfec38441d1636345a630d40964243283841a69d8eac8557; entry bytes and manifest verified locally.
+HOST_EXECUTION partial only; no product gate closure.
