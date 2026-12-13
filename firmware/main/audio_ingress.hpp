@@ -146,6 +146,10 @@ public:
             return R::failure(Status::resource_limit);
         return R::success(resources::ResourceCredits{c});
     }
+    // Cross-task privacy notification only; physical stop and lease cleanup
+    // remain the serialized interlock owner's responsibility.
+    void privacy_veto() noexcept { ingress_.mute(); }
+    [[nodiscard]] bool capture_healthy() const noexcept { return ingress_.healthy(); }
     // Only called by MaintenanceInterlock after consent and lease binding.
     [[nodiscard]] Status start_audio(AudioCaptureToken t) noexcept {
         if (stopping_ || active_.capture_epoch || t!=ingress_.token()) return Status::conflict;
@@ -168,7 +172,8 @@ public:
         if (!stopping_ || t!=active_) return Status::conflict;
         auto verify=[&]() noexcept {
             if (auto s=native_.verify_audio_stopped(t);s!=Status::ok) return s;
-            return native_.verify_audio_released(t);
+            if (auto s=native_.verify_audio_released(t);s!=Status::ok) return s;
+            return native_.verify_audio_readers_detached(t);
         };
         // No capture started: native absence proof still mandatory.
         return t.capture_epoch?ingress_.purge(t,verify):verify();

@@ -3,6 +3,7 @@
 #include "luma/render/frame_pacer.hpp"
 #include "luma/render/frame_slot.hpp"
 #include "luma/render/power_governor.hpp"
+#include "luma/render/audio_modulation.hpp"
 
 namespace luma::render {
 
@@ -110,7 +111,19 @@ public:
     template<class Send>
     [[nodiscard]] contracts::Result<Token> dispatch(std::optional<OutputAdmission> live,
             std::uint64_t now, std::uint64_t timeout_us, Send&& send) noexcept {
+        return dispatch_with(live,now,timeout_us,
+            [](OutputAdmission,FrameTicket,std::uint64_t) noexcept {
+                return contracts::Result<AudioModulation>::success(AudioModulation{});
+            },[]() noexcept {return true;},static_cast<Send&&>(send));
+    }
+    // Apply attenuation only at dispatch, never queue an audio-modulated READY
+    // frame. The trusted app rechecks live authorization immediately before
+    // submitting and again at its native-start boundary. No new pixel buffer.
+    template<class Select,class Verify,class Send>
+    [[nodiscard]] contracts::Result<Token> dispatch_with(std::optional<OutputAdmission> live,
+            std::uint64_t now,std::uint64_t timeout_us,Select&& select,Verify&& verify,Send&& send) noexcept {
         using R=contracts::Result<Token>;
+        static_assert(noexcept(select(OutputAdmission{},FrameTicket{},now)) && noexcept(verify()));
         static_assert(noexcept(send(Token{},std::span<const DutyRgb8>{})));
         if (!time_ok(now)) return R::failure(Status::driver_fault);
         (void)sync(live,now);
@@ -132,8 +145,12 @@ public:
             if (!pacer_.eligible(active_->ticket,now)) {
                 discard_ready(); settle(now,Status::timeout); return R::failure(Status::conflict);
             }
+            auto m=select(*live,active_->ticket,now);
+            if (!m.ok() || !verify()) { discard_ready(); settle(now,Status::conflict); return R::failure(Status::conflict); }
+            if (m.get()->active) for (auto& p:data_) p=modulate(p,*m.get());
             auto e=G::estimate(data_,model_span(),total_);
             if (!e.ok() || !e.get()->within_limits) { veto(now); return R::failure(Status::resource_limit); }
+            if (!verify()) { discard_ready(); settle(now,Status::conflict); return R::failure(Status::conflict); }
         }
         const auto token=active_->token;
         if (lease_.submit(token)!=Status::ok) return R::failure(Status::driver_fault);

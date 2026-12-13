@@ -193,3 +193,14 @@ target_include_directories(audio_spectral_test PRIVATE ../../firmware/main ../..
 add_test(NAME audio_spectral_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_audio_spectral_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only feature consumption, candidate filter oracle and audio TX integration.
+luma_contract_test(audio_consumer_test ../../firmware/main/tests/audio_consumer_test.cpp)
+target_include_directories(audio_consumer_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include)
+target_link_libraries(audio_consumer_test PRIVATE Threads::Threads)
+luma_contract_test(audio_dispatch_test ../../firmware/main/tests/audio_dispatch_test.cpp)
+target_include_directories(audio_dispatch_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include)
+target_link_libraries(audio_dispatch_test PRIVATE Threads::Threads)
+add_test(NAME audio_consumer_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_audio_consumer_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

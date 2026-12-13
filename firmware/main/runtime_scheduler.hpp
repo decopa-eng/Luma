@@ -120,6 +120,24 @@ public:
         drain();
     }
     [[nodiscard]] Status step(Live live) noexcept {
+        return step_with(live,[&]() noexcept {return owner_.dispatch(live,tx_timeout_);});
+    }
+    template<class Consumer>
+    [[nodiscard]] Status step_modulated(Live live,Consumer& consumer,bool consent) noexcept {
+        if (!consumer.matches(safety_,epoch_)) return step(live); // safe neutral, no unrelated stop
+        if (!consent) consumer.withdraw_consent();
+        return step_with(live,[&]() noexcept {
+            return owner_.dispatch_modulated(live,tx_timeout_,consumer,consent,[this]() noexcept {
+                const auto now=port_.now_us();
+                return protection_.load(std::memory_order_acquire)==0 && now>=last_ &&
+                    now>=last_service_ && now-last_service_<=gap_;
+            });
+        });
+    }
+private:
+    template<class Dispatch>
+    [[nodiscard]] Status step_with(Live live,Dispatch&& dispatch) noexcept {
+        static_assert(noexcept(dispatch()));
         (void)observe_protection();
         if (phase_==RuntimePhase::running) {
             if (!safety_.healthy()) { protect(); return Status::driver_fault; }
@@ -129,7 +147,7 @@ public:
             if (!clock(true)) { protect(); return Status::timeout; }
             if (observe_protection()) return Status::driver_fault;
             if ((owner_.phase()==Phase::free && owner_.blackout_pending()) || owner_.phase()==Phase::ready) {
-                auto r=owner_.dispatch(live,tx_timeout_);
+                auto r=dispatch();
                 if (!r.ok() && r.status()!=Status::busy && r.status()!=Status::conflict) { protect(); return r.status(); }
             }
             if (!clock(true)) { protect(); return Status::timeout; }
@@ -160,6 +178,7 @@ public:
         }
         return Status::conflict;
     }
+public:
     // Fresh checks, not a cached readiness flag. Exactly one logical entry;
     // caller must hold global safety barrier throughout separate worker IO.
     [[nodiscard]] Status enter_maintenance() noexcept {

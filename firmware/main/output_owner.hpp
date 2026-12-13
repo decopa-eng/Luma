@@ -69,10 +69,39 @@ public:
         return coordinator_.prepare(t,source,codes,bound(live),now_);
     }
     [[nodiscard]] R dispatch(Live live,std::uint64_t timeout) noexcept {
+        return dispatch_with(live,timeout,[](render::OutputAdmission,render::FrameTicket,std::uint64_t) noexcept {
+            return contracts::Result<render::AudioModulation>::success(render::AudioModulation{});
+        },[]() noexcept {return true;});
+    }
+    template<class Consumer,class Allowed>
+    [[nodiscard]] R dispatch_modulated(Live live,std::uint64_t timeout,Consumer& consumer,bool consent,Allowed&& allowed) noexcept {
+        static_assert(noexcept(allowed()));
+        if (!consent) consumer.withdraw_consent();
+        std::optional<typename Consumer::Decision> decision;
+        std::uint64_t frame_deadline{};
+        auto select=[&](render::OutputAdmission a,render::FrameTicket ticket,std::uint64_t now) noexcept {
+            using M=contracts::Result<render::AudioModulation>;
+            auto d=consumer.select(a,armed(),consent,now);
+            if (!d.ok()) return M::failure(d.status());
+            decision=*d.get(); frame_deadline=ticket.deadline_us;
+            return M::success(render::AudioModulation{decision->modulation});
+        };
+        auto verify=[&]() noexcept {
+            if (!decision) return true; // blackout never depends on microphone
+            if (!allowed()) return false;
+            const auto current=port_.now_us();
+            return current<frame_deadline && consumer.verify(*decision,bound(live),armed(),consent,current);
+        };
+        return dispatch_with(live,timeout,select,verify);
+    }
+private:
+    template<class Select,class Verify>
+    [[nodiscard]] R dispatch_with(Live live,std::uint64_t timeout,Select&& select,Verify&& verify) noexcept {
         if (auto s=health();s!=Status::ok) return R::failure(s);
         if (auto s=driver_.preflight();s!=Status::ok) return R::failure(s);
-        auto r=coordinator_.dispatch(bound(live),now_,timeout,
-            [this](Token t,std::span<const contracts::FinalRgb8> c) noexcept {
+        auto r=coordinator_.dispatch_with(bound(live),now_,timeout,static_cast<Select&&>(select),verify,
+            [this,&verify](Token t,std::span<const contracts::FinalRgb8> c) noexcept {
+                if (!verify()) return driver_.start(t,c,false);
                 return driver_.start(t,c,!inbox_.lost() && port_.resource_generation()==generation_);
             });
         if (!r.ok()) {
@@ -85,6 +114,7 @@ public:
         if (auto s=health();s!=Status::ok) return R::failure(s);
         return R::success(Token{driver_.tokens()->native});
     }
+public:
     // At most Budget dequeues including stale notices. Sample clock/loss
     // before each action and after the loop. Idle service still detects loss.
     [[nodiscard]] Status service(Live live) noexcept {

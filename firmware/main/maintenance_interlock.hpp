@@ -48,6 +48,14 @@ public:
     [[nodiscard]] bool accepts_audio(AudioCaptureToken token) const noexcept {
         return audio_bound_ && !stopping_ && !fault_ && token==audio_ && issuer_.usable(audio_handle_);
     }
+    // Serialized owner check for a specific consumer binding, not a token alone.
+    [[nodiscard]] bool audio_binding_matches(AudioCaptureToken token,Handle lease,const Native& port) const noexcept {
+        return &native_==&port && audio_bound_ && token==audio_ && lease.incarnation==audio_handle_.incarnation &&
+            lease.sequence==audio_handle_.sequence && lease.slot==audio_handle_.slot;
+    }
+    [[nodiscard]] bool accepts_audio(AudioCaptureToken token,Handle lease,const Native& port) const noexcept {
+        return audio_binding_matches(token,lease,port) && accepts_audio(token);
+    }
     [[nodiscard]] Status request_cutoff(std::uint64_t epoch) noexcept {
         if (!valid(epoch)) return Status::conflict;
         cutoff_requested_=true; return native_.request_cutoff(epoch);

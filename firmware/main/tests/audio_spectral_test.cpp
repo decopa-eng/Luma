@@ -29,6 +29,7 @@ struct Native {
     Status request_audio_stop(AudioCaptureToken t) noexcept {stop=t;return Status::ok;}
     Status verify_audio_stopped(AudioCaptureToken t) noexcept {return t==stop&&stopped?Status::ok:Status::busy;}
     Status verify_audio_released(AudioCaptureToken t) noexcept {return t==stop&&released?Status::ok:Status::busy;}
+    Status verify_audio_readers_detached(AudioCaptureToken t) noexcept {return t==stop?Status::ok:Status::conflict;}
     Status request_cutoff(std::uint64_t) noexcept {return Status::ok;}
     Status verify_cutoff(std::uint64_t) noexcept {return Status::ok;}
     Status verify_quiescent(std::uint64_t) noexcept {return Status::ok;}
