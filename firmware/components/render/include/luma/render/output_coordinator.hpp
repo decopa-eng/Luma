@@ -89,15 +89,31 @@ public:
     }
     [[nodiscard]] Status prepare(FrameTicket ticket, OutputAdmission source,
             std::span<const DutyRgb8> codes, std::optional<OutputAdmission> live, std::uint64_t now) noexcept {
+        return prepare_generated(ticket,source,live,now,[&](std::span<DutyRgb8> out) noexcept {
+            for (std::size_t i=0;i<Pixels;++i) out[i]=codes[i];
+            return Status::ok;
+        },codes.size());
+    }
+    // Trusted synchronous generator; span is valid only during this call.
+    // Neither a network caller nor an asynchronous renderer may retain it.
+    template<class Fill>
+    [[nodiscard]] Status prepare_generated(FrameTicket ticket,OutputAdmission source,
+            std::optional<OutputAdmission> live,std::uint64_t now,Fill&& fill,std::size_t count=Pixels) noexcept {
+        static_assert(noexcept(fill(std::span<DutyRgb8>{})));
         if (!time_ok(now)) return Status::driver_fault;
         if (!sync(live,now) || source!=*live || !pacer_.eligible(ticket,now)) return Status::conflict;
         if (phase()==Phase::in_flight || phase()==Phase::quarantined) return Status::busy;
-        if (codes.size()!=Pixels) return Status::invalid;
+        if (count!=Pixels) return Status::invalid;
         discard_ready();
         auto t=lease_.begin_fill();
         if (!t.ok()) { veto(now); return t.status(); }
         const auto token=*t.get();
-        for (std::size_t i=0;i<Pixels;++i) data_[i]=codes[i];
+        // Clear the existing slot so a short/failed generator cannot leak
+        // pixels from a previous scene. No extra framebuffer.
+        (void)G::blackout_codes(data_);
+        if (auto r=fill(std::span<DutyRgb8>(data_));r!=Status::ok) {
+            (void)lease_.abort_fill(token);settle(now,Status::conflict);return r;
+        }
         auto limited=G::limit(data_,model_span(),total_);
         if (!limited.ok()) {
             (void)lease_.abort_fill(token); veto(now); return limited.status();

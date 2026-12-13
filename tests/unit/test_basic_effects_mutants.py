@@ -17,7 +17,7 @@ def main():
         ("duplicate stop", palette, "stops[i].position<=stops[i-1].position", "stops[i].position<stops[i-1].position", 3),
         ("lost stop copy", palette, "stops_[i]=stops[i]", "stops_[i]={stops[i].position,{}}", 2),
         ("wrong gradient position", basic, "+(count-1U)/2U", "+0U", 12),
-        ("solid fill lost", basic, "pixel=*color", "pixel={color->r,0,0}", 17),
+        ("solid fill lost", basic, "sink(i,*color)", "sink(i,domain::LinearRgb16{color->r,0,0})", 17),
         ("schema bypass", basic, "schema!=descriptor->schema", "(void(schema),false)", 18),
     )
     with tempfile.TemporaryDirectory(prefix="luma-basic-mutants-") as temp:

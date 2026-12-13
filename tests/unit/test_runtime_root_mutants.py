@@ -38,7 +38,7 @@ for header, old, new, expected in selected:
         binary = work/'probe'
         cmd = [COMPILER,'-std=c++20','-Os','-fno-exceptions','-fno-rtti','-Wall','-Wextra','-Wconversion','-Wsign-conversion','-Werror',
                '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I',str(work),'-I',str(APP)]
-        for module in ('contracts','resources','control','platform','render','audio_dsp'):
+        for module in ('contracts','resources','control','platform','render','audio_dsp','domain','effects'):
             cmd.extend(['-I',str(ROOT/'firmware/components'/module/'include')])
         cmd.extend([str(APP/'tests/runtime_root_test.cpp'),'-o',str(binary)])
         subprocess.run(cmd,check=True,timeout=40)

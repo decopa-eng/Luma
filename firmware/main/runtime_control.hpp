@@ -156,6 +156,11 @@ public:
         if (!bound_) return Status::conflict;
         return scheduler_.prepare(ticket,source,codes,live());
     }
+    template<class Fill>
+    [[nodiscard]] Status prepare_generated(render::FrameTicket ticket,render::OutputAdmission source,Fill&& fill) noexcept {
+        if (!ready()) return Status::conflict;
+        return scheduler_.prepare_generated(ticket,source,live(),static_cast<Fill&&>(fill));
+    }
     [[nodiscard]] Status step() noexcept {
         if (!bound_) return Status::conflict;
         const auto s=scheduler_.step(live());

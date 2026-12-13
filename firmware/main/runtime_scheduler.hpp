@@ -97,6 +97,11 @@ public:
         if (!normal()) return Status::conflict;
         return owner_.prepare(t,a,c,live);
     }
+    template<class Fill>
+    [[nodiscard]] Status prepare_generated(render::FrameTicket t,render::OutputAdmission a,Live live,Fill&& fill) noexcept {
+        if (!normal()) return Status::conflict;
+        return owner_.prepare_generated(t,a,live,static_cast<Fill&&>(fill));
+    }
     // Claim credits() through the issuer before construction. Attach rechecks
     // the complete minimum. Failed attach is terminal; ambiguous registration
     // is drained, unbound claim cleanup remains with the trusted issuer.

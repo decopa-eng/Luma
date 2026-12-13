@@ -244,8 +244,15 @@ add_test(NAME runtime_control_mutants COMMAND "${Python3_EXECUTABLE}"
 
 # Host-only stable runtime root, restricted endpoints and destruction accounting.
 luma_contract_test(runtime_root_test ../../firmware/main/tests/runtime_root_test.cpp)
-target_include_directories(runtime_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include)
+target_include_directories(runtime_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
 target_link_libraries(runtime_root_test PRIVATE Threads::Threads)
 add_test(NAME runtime_root_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_runtime_root_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only generated-slot renderer, exact pacing and root audio/scene faults.
+luma_contract_test(generated_render_test generated_render_test.cpp)
+target_include_directories(generated_render_test PRIVATE ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/render/include)
+add_test(NAME generated_render_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_generated_render_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

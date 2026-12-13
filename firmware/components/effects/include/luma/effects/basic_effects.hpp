@@ -30,21 +30,26 @@ public:
     [[nodiscard]] static constexpr auto prepare(std::string_view id,std::uint32_t schema,
         domain::StripMapping mapping,const BasicInput& input) noexcept;
     [[nodiscard]] constexpr contracts::Status render(std::span<domain::LinearRgb16> out) const noexcept {
+        return render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 pixel) noexcept {out[i]=pixel;});
+    }
+    // Synchronous sink, one linear pixel at a time; no second pixel buffer.
+    template<class Sink>
+    [[nodiscard]] constexpr contracts::Status render_each(std::size_t size,Sink&& sink) const noexcept {
         using contracts::Status;
-        if (out.size()!=mapping_.physical_count()) return Status::invalid;
+        static_assert(noexcept(sink(std::size_t{},domain::LinearRgb16{})));
+        if (size!=mapping_.physical_count()) return Status::invalid;
         if (const auto* color=std::get_if<domain::LinearRgb16>(&input_)) {
-            for (auto& pixel:out) pixel=*color;
+            for (std::size_t i=0;i<size;++i) sink(i,*color);
             return Status::ok;
         }
         const auto* palette=std::get_if<domain::Palette>(&input_);
         if (!palette) return Status::invalid;
         const auto count=mapping_.logical_count();
         for (std::uint32_t i=0;i<mapping_.physical_count();++i) {
-            // Factory-valid mapping and exact length prove logical_at succeeds.
             const auto index=mapping_.logical_at(mapping_.physical_start()+i);
             const auto position=count==1 ? std::uint16_t{0} : static_cast<std::uint16_t>(
                 (std::uint64_t{*index.get()}*65535U+(count-1U)/2U)/(count-1U));
-            out[i]=palette->sample(position);
+            sink(i,palette->sample(position));
         }
         return Status::ok;
     }

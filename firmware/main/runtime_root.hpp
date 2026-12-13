@@ -2,6 +2,8 @@
 
 #include "runtime_control.hpp"
 #include "restartable_audio_port.hpp"
+#include "audio_feature_consumer.hpp"
+#include "luma/effects/basic_effects.hpp"
 #include <memory>
 #include <new>
 
@@ -51,6 +53,7 @@ class RuntimeRoot final {
     using Audio=RestartableAudioPort<AudioIngress<Hops>,Native>;
     using Authority=LocalConsentAuthority<Verifier>;
     using Safety=MaintenanceInterlock<Issuer,Audio,Authority>;
+    using Consumer=AudioFeatureConsumer<Audio,Safety>;
     using Port=LeasedOutputPort<Issuer,Backend>;
     using Output=OutputOwner<Pixels,Ports,Chunk,Inbox,Drain,Port>;
     using Scheduler=RuntimeScheduler<Output,Port,Safety>;
@@ -62,6 +65,9 @@ public:
         std::uint64_t gap, tx_timeout, command_ttl, scene_ttl, local_ttl, model_generation;
         std::uint8_t brightness;
         contracts::Rgb8 color;
+        // Explicit trusted configuration; zero age disables modulation.
+        render::AudioModulationConfig modulation{};
+        std::uint64_t audio_age_us{};
     };
 private:
     struct Graph {
@@ -77,6 +83,9 @@ private:
         std::optional<Scheduler> scheduler;
         std::optional<Control> control;
         std::optional<LocalConsentScope> pending;
+        std::optional<LocalConsentScope> capture;
+        std::optional<Consumer> consumer;
+        std::optional<render::OutputAdmission> consumer_scene;
         std::uint64_t retire_deadline{},retire_observed{};
         bool pending_startable{};
         Graph(const Config& c,std::uint64_t e,std::uint64_t now,Native& n,Verifier& v) noexcept
@@ -146,6 +155,7 @@ public:
         if (!c.led_mask || !c.mic_mask || (c.led_mask&c.mic_mask) || !c.hz || !c.gap || !c.tx_timeout ||
             !c.command_ttl || !c.scene_ttl || !c.local_ttl || !c.model_generation || !c.brightness ||
             !c.capture.bytes || !c.capture.cycles || !c.intent.bytes || !c.intent.cycles || !c.scene.bytes || !c.scene.cycles) return Status::invalid;
+        if (c.audio_age_us && !render::AudioModulator(c.modulation).configured()) return Status::invalid;
         auto cost=resident(c);
         if (!cost.ok() || cost.get()->bytes>c.envelope.bytes || cost.get()->cycles>c.envelope.cycles) return Status::resource_limit;
         const auto now=backend_.now_us();std::uint64_t expires{};
@@ -205,6 +215,18 @@ public:
     [[nodiscard]] Status step() noexcept {
         if (!graph_) return Status::conflict;
         (void)healthy();auto& g=*graph_;cleanup_pending(g);
+        const auto live=g.control->live();
+        // Bind a single resident consumer to an exact currently authorized
+        // capture and committed scene. Never carry smoothing across epochs.
+        if (g.cfg.audio_age_us && live && g.capture &&
+            g.safety.accepts_audio(g.capture->token,g.capture->lease,g.audio)) {
+            if (!g.consumer || g.consumer_scene!=live) {
+                g.consumer.emplace(g.audio,g.safety,g.capture->token,g.capture->lease,*live,g.cfg.modulation,g.cfg.audio_age_us);
+                g.consumer_scene=live;
+            }
+            return g.control->step_modulated(*g.consumer);
+        }
+        g.consumer.reset();g.consumer_scene.reset();
         return g.control->step();
     }
     [[nodiscard]] Status dispatch() noexcept {return healthy()?graph_->control->dispatch():Status::conflict;}
@@ -214,12 +236,33 @@ public:
         return graph_?std::optional<S>{graph_->control->intent()}:std::optional<S>{};
     }
     [[nodiscard]] auto live() const noexcept {return graph_?graph_->control->live():std::optional<render::OutputAdmission>{};}
-    // Trusted renderer, not an endpoint. No new framebuffer.
-    [[nodiscard]] Status prepare(std::span<const contracts::FinalRgb8> codes) noexcept {
+    // Render only the historical scene matching the current live admission,
+    // not the newest pending intent. Candidate Solid is the only scene schema
+    // currently wired; no unapproved persistent effect ID is introduced.
+    [[nodiscard]] Status render_frame() noexcept {
         if (!healthy()) return Status::conflict;
-        auto& c=*graph_->control;auto l=c.live();if (!l) return Status::conflict;
-        auto t=c.poll();return t.ok()?c.prepare(*t.get(),*l,codes):t.status();
+        auto& g=*graph_;auto& c=*g.control;
+        const auto live=c.live();const auto scene=c.last_scene();
+        if (!live || !scene || live->scene!=render::FrameSceneKey{scene->request_stamp,scene->applied_revision}) return Status::conflict;
+        if (g.output->phase()!=contracts::TxPhase::free || g.output->driver_phase()!=contracts::TxPhase::free) return Status::busy;
+        static_assert(Pixels>0 && Pixels<=UINT32_MAX);
+        constexpr auto mapping=domain::StripMapping::create(contracts::Geometry::strip,static_cast<std::uint32_t>(Pixels),0,static_cast<std::uint32_t>(Pixels),1,false,false);
+        static_assert(mapping.ok());
+        auto effect=effects::PreparedBasicEffect::prepare("candidate-solid",1,*mapping.get(),domain::decode_srgb(scene->color));
+        if (!effect.ok()) return effect.status();
+        const auto weight=static_cast<std::uint16_t>(std::uint32_t{scene->effective_brightness}*257U);
+        auto t=c.poll();if (!t.ok()) return t.status();
+        return c.prepare_generated(*t.get(),*live,[&](std::span<contracts::FinalRgb8> out) noexcept {
+            return effect.get()->render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 p) noexcept {
+                const auto scaled=domain::scale(p,weight);
+                out[i]={domain::quantize_linear(scaled.r),domain::quantize_linear(scaled.g),domain::quantize_linear(scaled.b)};
+            });
+        });
     }
+    [[nodiscard]] std::optional<render::PacingStats> pacing_stats() const noexcept {
+        return graph_ && graph_->output?std::optional<render::PacingStats>{graph_->output->pacing_stats()}:std::nullopt;
+    }
+
 private:
     // Trusted local adapter reserves an exact scope before authenticating it.
     // One pending claim maximum. Failed proof/expiry/mute consumes this attempt;
@@ -243,6 +286,7 @@ private:
         if (!g.pending || !g.pending_startable || g.pending->local_session!=session) return Status::conflict;
         g.pending_startable=false;
         const auto s=g.control->start_local(proof,*g.pending);
+        if (s==Status::ok) {g.consumer.reset();g.consumer_scene.reset();g.capture=g.pending;}
         cleanup_pending(g);return s;
     }
     [[nodiscard]] Status mute_local(std::uint64_t epoch) noexcept {

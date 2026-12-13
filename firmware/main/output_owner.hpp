@@ -68,6 +68,12 @@ public:
         if (auto s=health();s!=Status::ok) return s;
         return coordinator_.prepare(t,source,codes,bound(live),now_);
     }
+    template<class Fill>
+    [[nodiscard]] Status prepare_generated(render::FrameTicket t,render::OutputAdmission source,Live live,Fill&& fill) noexcept {
+        if (auto s=health();s!=Status::ok) return s;
+        return coordinator_.prepare_generated(t,source,bound(live),now_,static_cast<Fill&&>(fill));
+    }
+    [[nodiscard]] auto pacing_stats() const noexcept {return coordinator_.stats();}
     [[nodiscard]] R dispatch(Live live,std::uint64_t timeout) noexcept {
         return dispatch_with(live,timeout,[](render::OutputAdmission,render::FrameTicket,std::uint64_t) noexcept {
             return contracts::Result<render::AudioModulation>::success(render::AudioModulation{});

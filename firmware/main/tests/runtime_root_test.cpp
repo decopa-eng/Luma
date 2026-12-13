@@ -91,7 +91,9 @@ using Endpoint=Root::TransportEndpoint;
 template<class E> concept LeaksControl=requires(E& e) {e.dispatch();};
 template<class E> concept LeaksLocal=requires(E& e) {e.prepare_local(1,1);};
 template<class E> concept LeaksNative=requires(E& e) {e.deliver(NativeOutputEvent{});};
-static_assert(!LeaksControl<Endpoint> && !LeaksLocal<Endpoint> && !LeaksNative<Endpoint>);
+template<class E> concept LeaksRender=requires(E& e) {e.render_frame();};
+template<class R> concept RawPixels=requires(R& r,std::span<const FinalRgb8> p) {r.prepare(p);};
+static_assert(!LeaksControl<Endpoint> && !LeaksLocal<Endpoint> && !LeaksNative<Endpoint> && !LeaksRender<Endpoint> && !RawPixels<Root>);
 static_assert(!std::is_constructible_v<Endpoint,Root&,std::uint64_t,CommandPeer>);
 static_assert(!std::is_copy_constructible_v<Root> && !std::is_move_constructible_v<Root>);
 constexpr ResourceCredits cap{20000,100};
@@ -129,8 +131,8 @@ int main() {
     CHECK(a->submit(denied,1).status==Status::unauthorized && f.n.starts==0,9);
     CHECK(!f.root.intent()->requested_on && f.root.step()==ok && f.finish() && f.b.grb==0,10);
     CHECK(a->submit(f.cmd(rest,on,0),2).status==ok && f.root.dispatch()==ok && f.root.commit_scene(100)==ok,11);
-    f.b.now=3;const std::array<FinalRgb8,1> codes{{{100,200,255}}};
-    CHECK(f.root.prepare(codes)==ok && f.root.step()==ok && f.finish() && f.b.grb==0xc864ffU,12);
+    f.b.now=3;
+    CHECK(f.root.render_frame()==ok && f.root.step()==ok && f.finish() && f.b.grb==0x3a0d64U,12);
     // Exact local scope, rejected proof retains a claim until absence proof.
     auto local=f.root.local_endpoint(1);auto wrong_local=f.root.local_endpoint(2);
     CHECK(local && wrong_local && !f.root.local_endpoint(0) && !f.root.endpoint({rest,0,10}),56);
@@ -152,7 +154,7 @@ int main() {
     auto again=local->prepare(3);CHECK(again.ok(),23);
     CHECK(a->submit(m,3).duplicate && local->start(test::Proof{*again.get(),true})==ok && f.n.starts==2,24);
     // Start retirement while TX and mic capture active; no early free.
-    f.b.now=16667;CHECK(f.root.prepare(codes)==ok && f.root.step()==ok,25);
+    f.b.now=16667;CHECK(f.root.render_frame()==ok && f.root.step()==ok,25);
     const auto old=f.b.tx;CHECK(f.root.begin_retire(100000)==ok && !f.root.endpoint({rest,1,10}),26);
     CHECK(f.root.deliver({old,NativeEventKind::refill,48})==Status::conflict && f.root.retire_step()==Status::busy && f.alloc.frees==0 && f.budget.used()==cap,27);
     // A second real root cannot claim the same parent budget while first lives.
@@ -262,5 +264,62 @@ int main() {
     lb.now=100;ln.quiet_fail_at=0;
     CHECK(late.retire_step()==Status::timeout && late.occupied() && late_budget.used()==cap && late_arena.frees==0,74);
     CHECK(late.retire_step()==Status::conflict && late.start(fc,model,{0,1000})==Status::conflict,75);
-    std::printf("78 assertion groups; graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
+    // Root-owned rendering and audio: no caller final-code array or consumer.
+    Fixture music;auto mc=cfg;mc.modulation={AudioChannel::peak,256,0,32768,100,100};mc.audio_age_us=20000;
+    auto bad_mc=mc;bad_mc.modulation.attack_us=0;
+    CHECK(music.start(bad_mc)==Status::invalid && !music.root.occupied(),79);
+    CHECK(music.start(mc)==ok && music.root.step()==ok && music.finish() && music.b.grb==0,80);
+    auto me=music.root.endpoint({rest,1,10});auto ml=music.root.local_endpoint(1);CHECK(me && ml,81);
+    auto ms=ml->prepare(1);CHECK(ms.ok() && ml->start(test::Proof{*ms.get(),true})==ok,82);
+    const std::array<std::uint32_t,audio_hop> silence{};
+    music.b.now=1;CHECK(music.n.context->publish(music.n.current,0,1,silence)==ok && music.root.step()==ok,83);
+    music.b.now=2;CHECK(music.n.context->publish(music.n.current,256,2,silence)==ok && music.root.step()==ok && !music.root.intent()->requested_on && music.root.render_frame()==Status::conflict,84);
+    CHECK(me->submit(music.cmd(rest,on,0),1).status==ok && music.root.dispatch()==ok && music.root.commit_scene(100)==ok,85);
+    music.b.now=3;CHECK(music.root.render_frame()==ok && music.root.render_frame()==Status::busy && music.root.step()==ok && music.finish() && music.b.grb==0x3a0d64U,86);
+    music.b.now=16667;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0,87);
+    CHECK(music.root.render_frame()==Status::busy,88);
+    music.b.now=33334;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0x3a0d64U,89);
+    auto stats=music.root.pacing_stats();CHECK(stats && stats->completed==3 && stats->opportunities==3 && stats->missed==0,90);
+    music.b.now=33335;CHECK(music.n.context->publish(music.n.current,512,33335,silence)==ok && music.root.step()==ok,91);
+    music.b.now=33336;CHECK(music.n.context->publish(music.n.current,768,33336,silence)==ok && music.root.step()==ok,92);
+    music.b.now=50000;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0x3a0d64U,93);
+    music.b.now=50001;CHECK(music.n.context->publish(music.n.current,1024,50001,silence)==ok && music.root.step()==ok,94);
+    music.b.now=66667;CHECK(music.root.render_frame()==ok,95);
+    // Mute after candidate generation, before TX: only the unmodulated scene
+    // is eligible, and native stop still waits for actual reader proof.
+    CHECK(ml->mute()==ok && music.n.stops==1 && music.root.step()==ok && music.finish() && music.b.grb==0x3a0d64U && music.n.context,96);
+    music.n.stopped=music.n.released=music.n.readers_detached=true;CHECK(music.root.step()==ok && !music.n.context,97);
+    // Rejected scene commit must render old committed color, not new intent.
+    LightPatch red{{},100,Rgb8{255,0,0}};
+    CHECK(me->submit(music.cmd(rest,red,music.root.intent()->stamp.revision),2).status==ok && music.root.dispatch()==ok,98);
+    music.auth.live=false;CHECK(music.root.commit_scene(100)==Status::unauthorized,99);music.auth.live=true;
+    music.b.now=83334;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0x3a0d64U,100);
+    CHECK(music.alloc.allocs==1 && music.alloc.frees==0 && music.budget.used()==cap,101);
+    music.b.now=83335;auto restarted=ml->prepare(2);CHECK(restarted.ok() && restarted.get()->token.capture_epoch>ms.get()->token.capture_epoch && ml->start(test::Proof{*restarted.get(),true})==ok,111);
+    CHECK(music.n.context->publish(ms.get()->token,0,83335,silence)==Status::conflict,112);
+    CHECK(me->submit(music.cmd(rest,{PowerIntent::on,100,Rgb8{255,0,0}},music.root.intent()->stamp.revision),3).status==ok && music.root.dispatch()==ok && music.root.commit_scene(100)==ok,113);
+    music.b.now=100000;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0x006400U,114);
+    music.b.now=100001;CHECK(music.n.context->publish(music.n.current,0,100001,silence)==ok && music.root.step()==ok,115);
+    music.b.now=100002;CHECK(music.n.context->publish(music.n.current,256,100002,silence)==ok && music.root.step()==ok,116);
+    music.b.now=116667;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0x006400U,117);
+    music.b.now=116668;CHECK(music.n.context->publish(music.n.current,512,116668,silence)==ok && music.root.step()==ok,118);
+    music.b.now=133334;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0,119);
+    music.b.now=133335;CHECK(me->submit(music.cmd(rest,{{},100,Rgb8{0,255,0}},music.root.intent()->stamp.revision),4).status==ok && music.root.dispatch()==ok && music.root.commit_scene(100)==ok,120);
+    music.b.now=150000;CHECK(music.root.render_frame()==ok && music.root.step()==ok && music.finish() && music.b.grb==0x640000U,121);
+    CHECK(music.n.starts==2 && music.alloc.allocs==1 && music.alloc.frees==0,122);
+    music.b.now=150001;CHECK(music.n.context->publish(music.n.current,768,150001,silence)==ok && music.root.step()==ok,123);
+    music.b.now=166667;CHECK(music.root.render_frame()==ok,124);
+    music.verifier.live=false;CHECK(music.root.step()==ok && music.finish() && music.b.grb==0x640000U && music.n.stops==2,125);
+    music.verifier.live=true;music.n.stopped=music.n.released=music.n.readers_detached=true;
+    CHECK(music.root.step()==ok && !music.n.context && music.n.starts==2,126);
+    CHECK(music.root.begin_retire(180000)==ok,102);music.proofs();CHECK(music.root.retire_step()==ok && music.alloc.held_on_free && music.budget.used()==ResourceCredits{},103);
+    // Independent power bound on the actual wire code, after generated fill.
+    Fixture limited;constexpr std::array<PortBudget,1> low{{{1,1,255,255,255,50}}};
+    CHECK(limited.root.start(cfg,low,{0,50})==ok && limited.root.step()==ok && limited.finish(),104);
+    auto le=limited.root.endpoint({rest,1,10});CHECK(le && le->submit(limited.cmd(rest,on,0),1).status==ok && limited.root.dispatch()==ok && limited.root.commit_scene(100)==ok,105);
+    limited.b.now=3;CHECK(limited.root.render_frame()==ok && limited.root.step()==ok && limited.finish(),106);
+    auto wire=limited.b.grb;CHECK(wire!=0 && wire!=0x3a0d64U && 1+(wire&255U)+((wire>>8)&255U)+((wire>>16)&255U)<=50,107);
+    CHECK(le->submit(limited.cmd(rest,off,limited.root.intent()->stamp.revision),2).status==ok && limited.root.render_frame()==Status::conflict && limited.root.step()==ok && limited.finish() && limited.b.grb==0,108);
+    CHECK(limited.root.begin_retire(100000)==ok,109);limited.proofs();CHECK(limited.root.retire_step()==ok && limited.budget.used()==ResourceCredits{},110);
+    std::printf("126 assertion groups; graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
 }
