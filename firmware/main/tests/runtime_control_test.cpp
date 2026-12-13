@@ -296,5 +296,13 @@ int main() {
     CHECK(effect.control.commit_scene_with(100,staged_ok,publish_ok,discard)==ok && published && !staged_state && effect.control.last_scene()->effect==gradient && effect.ledger.used()==effect.base({60,15}),105);
     Fixture constrained({65,16});CHECK(constrained.start() && constrained.turn_on(),106);
     CHECK(constrained.control.submit(constrained.cmd(ha,select),0).status==ok && constrained.control.dispatch()==Status::resource_limit && constrained.control.intent().effect==EffectSelection{} && constrained.control.live(),107);
-    std::printf("107 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes, shared issuer=%zu bytes, ledger=%zu bytes\n",sizeof(Control),sizeof(Scheduler),sizeof(Issuer),sizeof(Ledger));
+    // Timed publish receives the ledger commit sample after preparation,
+    // not the initial admission or prepare timestamp.
+    Fixture timed;CHECK(timed.start() && timed.turn_on(),108);
+    CHECK(timed.control.submit(timed.cmd(ha,select),0).status==ok && timed.control.dispatch()==ok,109);
+    std::uint64_t at=0;
+    auto delayed=[&](luma::control::LightIntentSnapshot) noexcept {timed.b.now=123;return ok;};
+    auto timed_publish=[&](luma::control::AppliedLightScene scene,std::uint64_t t) noexcept {if(scene.effect==gradient) at=t;};
+    CHECK(timed.control.commit_scene_with(100,delayed,timed_publish,[]() noexcept {})==ok && at==123,110);
+    std::printf("110 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes, shared issuer=%zu bytes, ledger=%zu bytes\n",sizeof(Control),sizeof(Scheduler),sizeof(Issuer),sizeof(Ledger));
 }

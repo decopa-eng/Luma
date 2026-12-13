@@ -264,3 +264,10 @@ target_link_libraries(effect_scene_transaction_test PRIVATE Threads::Threads)
 add_test(NAME effect_scene_transaction_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_effect_scene_transaction_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Deterministic fixed-point animation, seed/time oracle and exact negative probes.
+luma_contract_test(animated_effects_test animated_effects_test.cpp)
+target_include_directories(animated_effects_test PRIVATE ../../firmware/components/domain/include ../../firmware/components/effects/include)
+add_test(NAME animated_effects_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_animated_effects_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

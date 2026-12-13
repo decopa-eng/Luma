@@ -79,6 +79,6 @@ int main() {
     std::array<LinearRgb16,3> golden{};
     if(!three.ok() || three.get()->render(golden)!=Status::ok || golden!=std::array<LinearRgb16,3>{{
         {0,65535,0},{32768,32767,32768},{65535,0,65535}}}) return 20;
-    if(BasicRegistry::entries().size()!=2 || BasicRegistry::find("candidate-solid")->algorithm!=1) return 21;
+    if(BasicRegistry::entries().size()!=4 || BasicRegistry::find("candidate-solid")->algorithm!=1) return 21;
     std::printf("basic effects: 65536 palette positions, %u gradient and %u solid pixels, golden PASS\n",positions,positions);
 }

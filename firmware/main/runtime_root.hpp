@@ -91,6 +91,7 @@ private:
         std::array<std::optional<effects::PreparedBasicEffect>,2> effects;
         std::size_t active_effect{};
         std::optional<render::FrameSceneKey> effect_key;
+        std::uint64_t effect_origin_us{};
         std::uint64_t retire_deadline{},retire_observed{};
         bool pending_startable{};
         Graph(const Config& c,std::uint64_t e,std::uint64_t now,Native& n,Verifier& v) noexcept
@@ -245,9 +246,11 @@ public:
             auto p=effects::PreparedBasicEffect::prepare_selection(s.effect,*mapping.get(),s.color);
             if (!p.ok()) return p.status();
             g.effects[next].emplace(std::move(*p.get()));return Status::ok;
-        },[&](control::AppliedLightScene s) noexcept {
+        },[&](control::AppliedLightScene s,std::uint64_t committed_at) noexcept {
             g.effects[g.active_effect].reset();g.active_effect=next;
-            g.effect_key=render::FrameSceneKey{s.request_stamp,s.applied_revision};
+            const render::FrameSceneKey key{s.request_stamp,s.applied_revision};
+            if (g.effect_key!=key) g.effect_origin_us=committed_at;
+            g.effect_key=key;
         },[&]() noexcept {g.effects[next].reset();});
         return r;
     }
@@ -268,11 +271,12 @@ public:
         if (!effect || g.effect_key!=live->scene) return Status::conflict;
         const auto weight=static_cast<std::uint16_t>(std::uint32_t{scene->effective_brightness}*257U);
         auto t=c.poll();if (!t.ok()) return t.status();
+        const auto elapsed=t.get()->start_us>=g.effect_origin_us?t.get()->start_us-g.effect_origin_us:0;
         return c.prepare_generated(*t.get(),*live,[&](std::span<contracts::FinalRgb8> out) noexcept {
             return effect->render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 p) noexcept {
                 const auto scaled=domain::scale(p,weight);
                 out[i]={domain::quantize_linear(scaled.r),domain::quantize_linear(scaled.g),domain::quantize_linear(scaled.b)};
-            });
+            },elapsed);
         });
     }
     [[nodiscard]] std::optional<render::PacingStats> pacing_stats() const noexcept {

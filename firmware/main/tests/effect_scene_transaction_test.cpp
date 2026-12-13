@@ -126,7 +126,7 @@ int main() {
     // All byte encodings of the version and ID, independent contract oracle.
     for (unsigned id=0;id<256;++id) for(unsigned version=0;version<256;++version) {
         const auto e=EffectSelection{static_cast<EffectId>(id),static_cast<std::uint8_t>(version),{}};
-        CHECK(validate_effect(e)==(version==1 && (id==1 || id==2)?ok:Status::unsupported),1);
+        CHECK(validate_effect(e)==(version==1 && (id==1 || id==2)?ok:version==1 && (id==3 || id==4)?Status::invalid:Status::unsupported),1);
     }
     CHECK(validate_effect({EffectId::solid,1,{1,0,0}})==Status::invalid,2);
     Fixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish() && f.b.grb==black,3);
@@ -177,5 +177,46 @@ int main() {
     CHECK(ep->submit(peak.cmd(ha,gradient_patch),0).status==ok && peak.root.dispatch()==ok && peak.root.commit_scene(255)==Status::resource_limit && peak.root.live()==old,35);
     peak.b.now=3;CHECK(peak.root.render_frame()==ok && peak.root.step()==ok && peak.finish() && peak.b.grb==red,36);
     CHECK(peak.root.begin_retire(100000)==ok,37);peak.proofs();CHECK(peak.root.retire_step()==ok && peak.alloc.held_on_free && peak.budget.used()==ResourceCredits{},38);
-    std::printf("effect transaction: 65536 ID/schema cases, 38 groups; graph3=%zu B, selection=%zu B, patch=%zu B, prepared=%zu B\n",Root::graph_bytes(),sizeof(EffectSelection),sizeof(LightPatch),sizeof(luma::effects::PreparedBasicEffect));
+    // Animations derive phase from the scheduled ticket and the committed
+    // scene origin, not from render wall time, dispatch count or pending intent.
+    Fixture anim;auto ac=cfg;ac.scene_ttl=1000000;
+    CHECK(anim.start(ac)==ok && anim.root.step()==ok && anim.finish(),39);
+    auto ar=anim.root.endpoint({rest,1,10}), aw=anim.root.endpoint({ws,1,10}), ah=anim.root.endpoint({ha,1,10});
+    CHECK(ar && aw && ah,40);
+    constexpr EffectSelection pulse{EffectId::pulse,1,{0,0,255},100,0}, noise{EffectId::noise,1,{0,0,255},100,7};
+    constexpr LightPatch pulse_on{PowerIntent::on,{},{},pulse}, noise_patch{{},{},{},noise};
+    anim.b.now=1000;
+    auto request=anim.cmd(rest,pulse_on,0);
+    CHECK(ar->submit(request,1).status==ok && anim.root.dispatch()==ok && anim.root.commit_scene(255)==ok,41);
+    auto repeat=request;repeat.peer.transport=ws;
+    CHECK(aw->submit(repeat,1).duplicate,42);
+    repeat.patch.effect->period_ms=101;CHECK(aw->submit(repeat,1).status==Status::conflict,43);
+    anim.b.now=5000;CHECK(anim.root.render_frame()==ok && anim.root.step()==ok && anim.finish() && anim.b.grb==red,44);
+    anim.b.now=51000;CHECK(anim.root.render_frame()==ok && anim.root.step()==ok && anim.finish() && (anim.b.grb==std::array<std::uint32_t,3>{0x0005fa,0x0005fa,0x0005fa}),45);
+    const auto animated_key=anim.root.live()->scene;
+    anim.b.now=52000;CHECK(ah->submit(anim.cmd(ha,pulse_on),0).status==ok && anim.root.dispatch()==ok && anim.root.commit_scene(255)==ok && anim.root.live()->scene==animated_key,46);
+    anim.b.now=67000;CHECK(anim.root.render_frame()==ok && anim.root.step()==ok && anim.finish() && (anim.b.grb==std::array<std::uint32_t,3>{0x0050af,0x0050af,0x0050af}),47);
+    anim.b.now=68000;CHECK(ah->submit(anim.cmd(ha,noise_patch),0).status==ok && anim.root.dispatch()==ok,48);
+    anim.auth.live=false;CHECK(anim.root.commit_scene(255)==Status::unauthorized && anim.root.live()->scene==animated_key,49);anim.auth.live=true;
+    anim.b.now=100500;CHECK(anim.root.render_frame()==ok && anim.root.step()==ok && anim.finish() && (anim.b.grb==std::array<std::uint32_t,3>{0x00fa05,0x00fa05,0x00fa05}),50);
+    anim.b.now=101000;auto noise_request=anim.cmd(rest,noise_patch,anim.root.intent()->stamp.revision);
+    CHECK(ar->submit(noise_request,2).status==ok && anim.root.dispatch()==ok && anim.root.commit_scene(255)==ok && anim.root.live()->scene!=animated_key,51);
+    auto noise_repeat=noise_request;noise_repeat.peer.transport=ws;
+    CHECK(aw->submit(noise_repeat,2).duplicate,52);
+    noise_repeat.patch.effect->seed=8;CHECK(aw->submit(noise_repeat,2).status==Status::conflict,53);
+    anim.b.now=117000;CHECK(anim.root.render_frame()==ok && anim.root.step()==ok && anim.finish() && (anim.b.grb==std::array<std::uint32_t,3>{0x007689,0x0056a9,0x00e11e}),54);
+    anim.b.now=133334;CHECK(anim.root.render_frame()==ok && ah->submit(anim.cmd(ha,off),0).status==ok && !anim.root.live(),55);
+    CHECK(anim.root.step()==ok && anim.finish() && anim.b.grb==black && anim.root.render_frame()==Status::conflict && anim.n.starts==0,56);
+    CHECK(ah->submit(anim.cmd(ha,noise_patch),0).status==ok && anim.root.dispatch()==ok && anim.root.commit_scene(0)==ok && !anim.root.live(),57);
+    anim.b.now=134000;CHECK(ah->submit(anim.cmd(ha,on),0).status==ok && anim.root.dispatch()==ok && anim.root.commit_scene(255)==ok,58);
+    anim.b.now=150000;CHECK(anim.root.render_frame()==ok && anim.root.step()==ok && anim.finish() && anim.b.grb!=black && anim.n.starts==0 && anim.alloc.allocs==1,59);
+    CHECK(anim.root.begin_retire(200000)==ok,60);anim.proofs();CHECK(anim.root.retire_step()==ok && anim.alloc.held_on_free && anim.budget.used()==ResourceCredits{},61);
+    Fixture expiry;auto ec=cfg;ec.scene_ttl=30000;
+    CHECK(expiry.start(ec)==ok && expiry.root.step()==ok && expiry.finish(),62);
+    auto ee=expiry.root.endpoint({ha,1,10});CHECK(ee && ee->submit(expiry.cmd(ha,pulse_on),0).status==ok && expiry.root.dispatch()==ok && expiry.root.commit_scene(255)==ok,63);
+    expiry.b.now=16667;CHECK(expiry.root.render_frame()==ok,64);
+    expiry.b.now=30000;CHECK(expiry.root.step()==ok && expiry.finish() && expiry.b.grb==black && !expiry.root.live() && !expiry.root.intent()->requested_on,65);
+    CHECK(expiry.root.render_frame()==Status::conflict && ee->submit(expiry.cmd(ha,noise_patch),0).status==ok && expiry.root.dispatch()==ok && expiry.root.commit_scene(0)==ok && !expiry.root.live() && expiry.n.starts==0,66);
+    CHECK(expiry.root.begin_retire(100000)==ok,67);expiry.proofs();CHECK(expiry.root.retire_step()==ok && expiry.budget.used()==ResourceCredits{},68);
+    std::printf("effect transaction: 65536 ID/schema cases, 68 groups; graph3=%zu B, selection=%zu B, patch=%zu B, prepared=%zu B\n",Root::graph_bytes(),sizeof(EffectSelection),sizeof(LightPatch),sizeof(luma::effects::PreparedBasicEffect));
 }

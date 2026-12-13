@@ -110,7 +110,10 @@ public:
     // the old prepared state before old credit can be released.
     template<class Prepare,class Publish,class Discard>
     [[nodiscard]] Status commit_scene_with(std::uint8_t effective,Prepare&& prepare,Publish&& publish,Discard&& discard) noexcept {
-        static_assert(noexcept(prepare(control::LightIntentSnapshot{})) && noexcept(publish(control::AppliedLightScene{})) && noexcept(discard()));
+        static_assert(noexcept(prepare(control::LightIntentSnapshot{})) && noexcept(discard()));
+        if constexpr (requires {publish(control::AppliedLightScene{},std::uint64_t{});}) {
+            static_assert(noexcept(publish(control::AppliedLightScene{},std::uint64_t{})));
+        } else {static_assert(noexcept(publish(control::AppliedLightScene{})));}
         if (!ready()) return Status::conflict;
         if (!pending_) return Status::busy;
         const auto p=*pending_;
@@ -143,13 +146,17 @@ public:
         if (!ready()) return reject(Status::conflict);
         if (!auth_.permits(p.command)) return reject(Status::unauthorized);
         if (!ready()) return reject(Status::conflict);
-        if (auto r=ledger_.commit(h,port_.now_us());r!=Status::ok) return reject(r);
+        const auto committed_at=port_.now_us();
+        if (committed_at<fresh) return reject(Status::conflict);
+        if (auto r=ledger_.commit(h,committed_at);r!=Status::ok) return reject(r);
         if (auto r=scene_.commit_at_boundary(*prepared.get());r!=Status::ok) {
             discard();
             if (ledger_.release(h)!=Status::ok) {fail_closed();return Status::driver_fault;}
             return r;
         }
-        publish(*scene_.last_committed());
+        if constexpr (requires {publish(control::AppliedLightScene{},std::uint64_t{});})
+            publish(*scene_.last_committed(),committed_at);
+        else publish(*scene_.last_committed());
         const auto old=scene_credit_;scene_credit_=h;
         if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}
         if (!s.requested_on) {live_.reset();return Status::ok;}

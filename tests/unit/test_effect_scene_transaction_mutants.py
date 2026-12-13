@@ -26,8 +26,8 @@ CASES = [
     (C, 'if (auto r=prepare(s);r!=Status::ok) return reject(r);', '(void)prepare(s);', U, 100),
     (C, 'discard();return cancel(h,r);', 'return cancel(h,r);', U, 100),
     (C, 'if (!auth_.permits(p.command)) return reject(Status::unauthorized);', '', U, 103),
-    (C, 'publish(*scene_.last_committed());\n        const auto old=scene_credit_;scene_credit_=h;\n        if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}',
-     'const auto old=scene_credit_;scene_credit_=h;\n        if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}\n        publish(*scene_.last_committed());', U, 105),
+    (C, 'if constexpr (requires {publish(control::AppliedLightScene{},std::uint64_t{});})\n            publish(*scene_.last_committed(),committed_at);\n        else publish(*scene_.last_committed());\n        const auto old=scene_credit_;scene_credit_=h;\n        if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}',
+     'const auto old=scene_credit_;scene_credit_=h;\n        if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}\n        if constexpr (requires {publish(control::AppliedLightScene{},std::uint64_t{});})\n            publish(*scene_.last_committed(),committed_at);\n        else publish(*scene_.last_committed());', U, 105),
     (E, 'domain::decode_srgb(selection.end_color)', 'domain::decode_srgb(primary)', T, 15),
     (R, 'g.active_effect=next;', 'static_cast<void>(next);', T, 15),
 ]
