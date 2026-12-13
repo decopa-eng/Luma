@@ -192,3 +192,6 @@ EV-HOST-029 partial WP03.04/.07/.08/.15, WP06.04/.12/.17, WP08.13, WP12.05/.06 h
 
 
 EV-HOST-030 partial WP03.04/.07/.08/.15, WP07.01/.14/.16, WP08.13, WP12.05/.06 with existing WP06 output composition: held same-issuer admission, exact epoch/generation and audio capture lease/stop, verified unbound rollback, bounded synchronous maintenance worker proof lifetime. Related A02/A04/A10/A14/A25/A28/T04 and R04/R09/R10/R32/R33 remain open. No ownership/phase/gate changes.
+
+
+EV-HOST-031 partial WP03.05/.07/.12/.15, WP07.01/.03/.04/.06/.13/.14/.16, WP12.05/.06: real local bounded PCM ingress, signed24/Q15 candidate, exact capture token and feature age, minimum resource admission, mute/loss and verified stop/delete/absence. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No ownership/phase/gate changes.

@@ -91,3 +91,6 @@ EV-HOST-029: portable runtime/maintenance lifecycle and host proof-sequencing te
 
 
 EV-HOST-030: existing runtime/audio maintenance and recovery scope only; portable held logical admission seal, exact audio capture lease/stop and scoped worker proof sequencing added. One capture lifetime per composition is an implementation increment, not feature removal or new product tier. Native audio and maintenance operations/product acceptance still open; no F-ID or phase changes.
+
+
+EV-HOST-031: F04/F06 existing local capture/privacy scope only; reusable bounded ingress, signed24/Q15 candidate and partial RMS/peak feature snapshot, consent/lease/stop-release integration. No new feature, wire schema, phase or product tier; native hardware/privacy and full AudioFeatures/FFT/target qualification remain open.

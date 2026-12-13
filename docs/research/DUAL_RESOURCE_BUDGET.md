@@ -96,3 +96,6 @@ EV-HOST-029 host metadata only: scheduler=88 B and EpochIssuer=8 B on both x86_6
 
 
 EV-HOST-030 host-only metadata: MaintenanceInterlock=80 B (includes AudioCaptureToken), AudioCaptureToken=16 B, three-slot default uint64 issuer=272 B, scheduler=88 B, both host compilers. Existing runtime_credits still charges owner/port/scheduler plus externally accounted Safety/issuer/backend/stack/native costs, and separate audio lease credits. No added PCM/pixel buffer; no target layout or measured peak claim. All numerical budgets unchanged.
+
+
+EV-HOST-031 host-only audio object costs: AudioBlock 536 B, feature value 32 B, ingress usable capacity 1/2/4/8=1152/1688/2760/4904 B incl sentinel and metadata, AudioCapturePort<2>=48 B. Two-hop test candidate 1688+48=1736 B excluding all native/DMA/stack/backend and later FFT/window costs. New logical minimum checked at bind; external bytes/cycles must reflect measured simultaneous peaks. No capacity or performance threshold locked; no target size or latency measurement.

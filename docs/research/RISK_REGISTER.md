@@ -118,3 +118,6 @@ EV-HOST-029: R04/R09/R10/R32/R33 remain open (R33 Critical). Bounded runtime ser
 
 
 EV-HOST-030: R04/R09/R10/R32/R33 remain open (R33 Critical). Actual same-issuer seal, retained audio/unbound claims and exact composition identity, scoped worker before/after proofs, deadline/protection and retirement veto tested using synthetic Native/Backend observations. One owner only; external resources/producer lifetime, actual I2S DMA stop/delete, physical cutoff, native held barrier, trusted consent/authorization, worker WCET and real target timing/codegen still required. A02/A04/A10/A14/A25/A28/T04 open; no gate promotion.
+
+
+EV-HOST-031: R05/R06 remain open (R06 Critical), R09/R10/R32/R33 open. Actual portable copied ring, candidate signed24/Q15 decode, strict sample sequence/timestamp, stale/overflow/mute veto and exact native stop/release boundary integrated with real interlock and issuer; host ASan/UBSan and GCC TSan. Physical I2S slot/clock/gap, native all-producer stop/delete, physical mic privacy, target atomics/cache-off, scheduler timing, cross-task feature publication/consumption, consent issuer, secure discard of every copy and calibrated DSP still mandatory. A04/A05/A06/A25/A28/T04/T06 remain open.
