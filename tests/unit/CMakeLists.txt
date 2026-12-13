@@ -119,3 +119,9 @@ add_test(NAME frame_pacer_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME output_coordinator_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_output_coordinator_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+luma_contract_test(ws2812_wire_test ws2812_wire_test.cpp)
+target_include_directories(ws2812_wire_test PRIVATE ../../firmware/components/platform/include)
+add_test(NAME ws2812_wire_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_ws2812_wire_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
