@@ -18,9 +18,16 @@ public:
     ExclusiveLeaseTable(const ExclusiveLeaseTable&)=delete;
     ExclusiveLeaseTable& operator=(const ExclusiveLeaseTable&)=delete;
     [[nodiscard]] ResourceCredits used() const noexcept { return ledger_.used(); }
+    // One-way global admission closure for this issuer lifetime. Cleanup stays legal.
+    [[nodiscard]] Status seal() noexcept {
+        if (executing_) return Status::busy;
+        sealed_=true; return Status::ok;
+    }
+    [[nodiscard]] bool sealed() const noexcept { return sealed_; }
+    [[nodiscard]] bool quiescent() const noexcept { return sealed_ && !held_ && !executing_; }
     [[nodiscard]] auto claim(std::uint32_t mask,ResourceCredits credits,std::uint64_t now,std::uint64_t expires) noexcept {
         using R=contracts::Result<Handle>;
-        if (executing_) return R::failure(Status::busy);
+        if (executing_ || sealed_) return R::failure(Status::busy);
         if (!mask || (mask&~allowed_)) return R::failure(Status::invalid);
         if (mask&held_) return R::failure(Status::busy);
         auto r=ledger_.reserve(credits,now,expires);
@@ -30,11 +37,11 @@ public:
         entries_[h.slot]={h,mask,credits,false,false}; held_|=mask;
         return R::success(Handle{h});
     }
-    [[nodiscard]] bool usable(Handle h) const noexcept { const auto* e=find(h); return e && !e->revoked; }
+    [[nodiscard]] bool usable(Handle h) const noexcept { const auto* e=find(h); return e && !e->revoked && !sealed_; }
     [[nodiscard]] Status bind(Handle h,std::uint32_t mask,ResourceCredits minimum,std::uint64_t epoch) noexcept {
         if (executing_) return Status::busy;
         const auto* e=find(h);
-        if (!e || e->revoked || e->bound || e->mask!=mask || epoch<=last_epoch_) return Status::conflict;
+        if (sealed_ || !e || e->revoked || e->bound || e->mask!=mask || epoch<=last_epoch_) return Status::conflict;
         if (e->credits.bytes<minimum.bytes || e->credits.cycles<minimum.cycles) return Status::resource_limit;
         entries_[h.slot].bound=true; last_epoch_=epoch; return Status::ok;
     }
@@ -70,6 +77,17 @@ public:
         if (auto s=ledger_.release(h);s!=Status::ok) return s;
         held_&=~e->mask; entries_[h.slot]={}; return Status::ok;
     }
+    // Only an unbound claim may use absence rollback. Freeze before proof;
+    // a failed proof retains credits and exclusive bits for a later retry.
+    template<class Verify>
+    [[nodiscard]] Status rollback_unbound(Handle h,Verify&& verify) noexcept {
+        static_assert(noexcept(verify()));
+        if (executing_) return Status::busy;
+        const auto* e=find(h);
+        if (!e || e->bound) return Status::conflict;
+        entries_[h.slot].revoked=true;
+        return release(h,static_cast<Verify&&>(verify));
+    }
 private:
     [[nodiscard]] const Entry* find(Handle h) const noexcept {
         if (h.slot>=Capacity || !h.sequence) return nullptr;
@@ -81,7 +99,7 @@ private:
     const std::uint32_t allowed_;
     std::uint32_t held_{};
     std::uint64_t last_epoch_{};
-    bool executing_{};
+    bool executing_{},sealed_{};
 };
 
 } // namespace luma::resources

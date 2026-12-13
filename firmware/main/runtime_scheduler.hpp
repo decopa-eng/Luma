@@ -85,11 +85,17 @@ public:
     // the complete minimum. Failed attach is terminal; ambiguous registration
     // is drained, unbound claim cleanup remains with the trusted issuer.
     [[nodiscard]] Status activate(std::uint32_t mask,std::uint32_t external,std::uint32_t cycles) noexcept {
-        if (phase_!=RuntimePhase::dormant || observe_protection()) return Status::conflict;
+        if (phase_!=RuntimePhase::dormant) return Status::conflict;
+        if (!composition_matches()) {
+            fault_=true; phase_=RuntimePhase::retired; return Status::conflict;
+        }
+        if (observe_protection()) return Status::conflict;
+        if (!safety_.healthy()) { protect(); return Status::driver_fault; }
         auto c=credits(external,cycles);
         if (!epoch_ || !gap_ || !tx_timeout_ || !c.ok() || !clock(false)) { protect(); return Status::invalid; }
         const auto s=port_.attach(mask,*c.get());
         if (s!=Status::ok) { protect(); return s; }
+        if (safety_.activate_scope(epoch_)!=Status::ok) { protect(); return Status::driver_fault; }
         phase_=RuntimePhase::running;
         if (!clock(true)) { protect(); return Status::timeout; }
         if (observe_protection()) return Status::driver_fault;
@@ -101,16 +107,22 @@ public:
         if (observe_protection()) return Status::driver_fault;
         if (!authorized) return Status::unauthorized;
         if (phase_!=RuntimePhase::running) return Status::conflict;
+        if (!safety_.healthy()) { protect(); return Status::driver_fault; }
         if (!clock(true)) { protect(); return Status::timeout; }
         if (deadline<=last_) return Status::invalid;
         deadline_=deadline; wanted_=true; drain();
         return fault_?Status::driver_fault:Status::ok;
     }
     // Reserved safety lane: no queue, no normal admission or deadline needed.
-    void protect() noexcept { fault_=true; drain(); }
+    void protect() noexcept {
+        fault_=true;
+        if (!composition_matches()) { phase_=RuntimePhase::retired; return; }
+        drain();
+    }
     [[nodiscard]] Status step(Live live) noexcept {
         (void)observe_protection();
         if (phase_==RuntimePhase::running) {
+            if (!safety_.healthy()) { protect(); return Status::driver_fault; }
             if (!clock(true)) { protect(); return Status::timeout; }
             const auto s=owner_.service(live);
             if (s!=Status::ok) { protect(); return s; }
@@ -128,19 +140,22 @@ public:
         if (phase_==RuntimePhase::draining) {
             if (!clock(false) || (wanted_ && last_>=deadline_)) fault_=true;
             if (!released_) {
-                if (!detached_) {
+                if (!port_.bound() && safety_.verify_cutoff(epoch_)==Status::ok) {
+                    released_=port_.rollback_unbound()==Status::ok;
+                } else if (!detached_) {
                     if (owner_.phase()==Phase::quarantined && owner_.driver_phase()==Phase::quarantined)
                         (void)owner_.reclaim_after_stop();
                     detached_=owner_.close()==Status::ok;
                 }
-                if (detached_ && safety_.verify_cutoff(epoch_)==Status::ok)
+                if (!released_ && detached_ && safety_.verify_cutoff(epoch_)==Status::ok)
                     released_=port_.release()==Status::ok;
             }
+            (void)safety_.verify_audio_stopped(epoch_); // cleanup even when maintenance vetoed
             if (!clock(false) || (wanted_ && last_>=deadline_)) fault_=true;
             return fault_?Status::driver_fault:Status::busy;
         }
         if (phase_==RuntimePhase::maintenance) {
-            if (fault_ || !clock(false) || !proofs() || !clock(false) || observe_protection()) { protect(); return Status::driver_fault; }
+            if (fault_ || !clock(false) || !proofs() || !clock(false) || last_>=deadline_ || observe_protection()) { protect(); return Status::driver_fault; }
             return Status::ok;
         }
         return Status::conflict;
@@ -153,21 +168,38 @@ public:
         if (!released_ || !proofs()) return Status::busy;
         if (!clock(false) || last_>=deadline_) { protect(); return Status::timeout; }
         if (observe_protection()) return Status::driver_fault;
+        if (safety_.enter_scope(epoch_)!=Status::ok) { protect(); return Status::driver_fault; }
+        if (!clock(false) || last_>=deadline_ || observe_protection()) { protect(); return Status::driver_fault; }
         phase_=RuntimePhase::maintenance; return Status::ok;
+    }
+    template<class Work>
+    [[nodiscard]] Status run_worker(Work&& work) noexcept {
+        static_assert(noexcept(work()));
+        if (phase_!=RuntimePhase::maintenance || fault_ || observe_protection()) return Status::conflict;
+        if (!clock(false) || last_>=deadline_ || !proofs() || observe_protection()) { protect(); return Status::driver_fault; }
+        const auto s=safety_.run_worker(epoch_,static_cast<Work&&>(work));
+        if (s!=Status::ok || !clock(false) || last_>=deadline_ || !proofs() || observe_protection()) { protect(); return Status::driver_fault; }
+        return Status::ok;
     }
     [[nodiscard]] Status retire() noexcept {
         if (phase_!=RuntimePhase::maintenance || fault_ || observe_protection()) return Status::conflict;
         if (!clock(false) || !proofs() || !clock(false) || observe_protection()) { protect(); return Status::driver_fault; }
+        if (last_>=deadline_) { protect(); return Status::timeout; }
+        if (auto s=safety_.finish_scope(epoch_);s!=Status::ok) return s;
+        if (!clock(false) || last_>=deadline_ || !proofs() || observe_protection()) { protect(); return Status::driver_fault; }
         phase_=RuntimePhase::retired; return Status::ok;
     }
 private:
+    [[nodiscard]] bool composition_matches() const noexcept {
+        return port_.epoch()==epoch_ && owner_.matches(port_,epoch_,port_.lease_generation()) && safety_.matches(epoch_,port_);
+    }
     [[nodiscard]] bool observe_protection() noexcept {
         if (protection_.load(std::memory_order_acquire)==0) return false;
         protect(); return true;
     }
     [[nodiscard]] bool normal() noexcept {
         if (observe_protection() || phase_!=RuntimePhase::running) return false;
-        if (!clock(true)) { protect(); return false; }
+        if (!safety_.healthy() || !clock(true)) { protect(); return false; }
         return true;
     }
     [[nodiscard]] bool clock(bool enforce_gap) noexcept {

@@ -34,6 +34,9 @@ public:
     OutputOwner(const OutputOwner&)=delete;
     OutputOwner& operator=(const OutputOwner&)=delete;
     static constexpr std::size_t storage_bytes() noexcept { return sizeof(OutputOwner); }
+    [[nodiscard]] bool matches(const Port& port,std::uint64_t epoch,std::uint64_t generation) const noexcept {
+        return &port_==&port && idle_token_.epoch==epoch && generation_==generation;
+    }
     [[nodiscard]] auto tokens() const noexcept { return driver_.tokens(); }
     [[nodiscard]] Phase phase() const noexcept { return coordinator_.phase(); }
     [[nodiscard]] Phase driver_phase() const noexcept { return driver_.phase(); }

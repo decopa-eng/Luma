@@ -162,3 +162,11 @@ target_link_libraries(runtime_scheduler_test PRIVATE Threads::Threads)
 add_test(NAME runtime_scheduler_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_runtime_scheduler_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only held maintenance and audio ownership integration.
+luma_contract_test(maintenance_interlock_test ../../firmware/main/tests/maintenance_interlock_test.cpp)
+target_include_directories(maintenance_interlock_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/render/include ../../firmware/components/resources/include)
+target_link_libraries(maintenance_interlock_test PRIVATE Threads::Threads)
+add_test(NAME maintenance_interlock_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_maintenance_interlock_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

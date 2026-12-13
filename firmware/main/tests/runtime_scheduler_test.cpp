@@ -27,9 +27,15 @@ struct Backend {
     Status verify_completion(TxToken t) noexcept { return t==tx&&final&&ack?Status::ok:Status::busy; }
     Status request_detach(std::uint64_t) noexcept { ++detaches; return Status::ok; }
     Status verify_detached(std::uint64_t) noexcept { return detached?Status::ok:Status::busy; }
+    Status verify_unbound(ReservationHandle,std::uint64_t) noexcept { return Status::busy; }
     Status verify_released(std::uint64_t) noexcept { return released?Status::ok:Status::busy; }
 };
 struct Safety {
+    template<class P> bool matches(std::uint64_t,const P&) const noexcept { return true; }
+    bool healthy() const noexcept { return true; }
+    Status activate_scope(std::uint64_t) noexcept { return Status::ok; }
+    Status enter_scope(std::uint64_t) noexcept { return Status::ok; }
+    Status finish_scope(std::uint64_t) noexcept { return Status::ok; }
     std::uint64_t epoch{};
     unsigned order{},cut{},block{},audio{};
     bool cutoff{},audio_off{},quiescent{},fail{};

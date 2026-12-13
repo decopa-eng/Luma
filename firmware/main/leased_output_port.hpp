@@ -20,6 +20,12 @@ public:
         : issuer_(issuer),backend_(backend),lease_(lease),epoch_(epoch),slot_(slot) {}
     LeasedOutputPort(const LeasedOutputPort&)=delete;
     LeasedOutputPort& operator=(const LeasedOutputPort&)=delete;
+    [[nodiscard]] bool matches(const Issuer& issuer,std::uint64_t epoch) const noexcept {
+        return &issuer_==&issuer && epoch_==epoch;
+    }
+    [[nodiscard]] std::uint64_t epoch() const noexcept { return epoch_; }
+    [[nodiscard]] std::uint64_t lease_generation() const noexcept { return lease_.sequence; }
+    [[nodiscard]] bool bound() const noexcept { return bound_; }
     // Sink/context must already exist. Registration failure is ambiguous;
     // retain binding and require detach/physical release proof anyway.
     [[nodiscard]] Status attach(std::uint32_t mask,resources::ResourceCredits minimum) noexcept {
@@ -96,6 +102,12 @@ public:
     }
     // Only after owner.close() and independent physical release/safe-state
     // proof. The external detach proof covers rejected invocations as well.
+    [[nodiscard]] Status rollback_unbound() noexcept {
+        if (bound_) return Status::conflict;
+        return issuer_.rollback_unbound(lease_,[this]() noexcept {
+            return backend_.verify_unbound(lease_,epoch_);
+        });
+    }
     [[nodiscard]] Status release() noexcept {
         if (!bound_) return Status::conflict;
         const auto s=issuer_.release(lease_,[this]() noexcept {

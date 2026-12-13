@@ -25,7 +25,15 @@ for name, old, new, expected in mutants:
     assert old in original, name
     with tempfile.TemporaryDirectory() as temp:
         tmp = pathlib.Path(temp)
-        (tmp / 'runtime_scheduler.hpp').write_text(original.replace(old, new))
+        weakened = original.replace(old, new)
+        if name == 'ignore retirement proof':
+            # Retirement now has an additional independent post-finish proof.
+            # Remove both checks within retire to test absence of the guard.
+            anchor = 'if (!clock(false) || last_>=deadline_ || !proofs() || observe_protection())'
+            assert anchor in weakened
+            before, after = weakened.split('    [[nodiscard]] Status retire() noexcept {', 1)
+            weakened = before + '    [[nodiscard]] Status retire() noexcept {' + after.replace(anchor, 'if (!clock(false) || last_>=deadline_ || observe_protection())', 1)
+        (tmp / 'runtime_scheduler.hpp').write_text(weakened)
         binary = tmp / 'test'
         subprocess.run([compiler, '-std=c++20', '-Os', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Wconversion', '-Wsign-conversion', '-Werror', '-pthread', '-I', str(tmp), '-I', str(app), *[arg for module in ('contracts','platform','render','resources') for arg in ('-I',str(root / 'firmware/components' / module / 'include'))], str(app / 'tests/runtime_scheduler_test.cpp'), '-o', str(binary)], check=True)
         result = subprocess.run([str(binary)], timeout=15)
