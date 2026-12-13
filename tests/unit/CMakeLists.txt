@@ -300,3 +300,10 @@ target_include_directories(preset_storage_test PRIVATE ../../simulator/include)
 add_test(NAME scene_preset_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_scene_preset_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Bounded candidate catalog and ordinary host generation fault composition.
+luma_contract_test(preset_catalog_test preset_catalog_test.cpp)
+target_include_directories(preset_catalog_test PRIVATE ../../simulator/include)
+add_test(NAME preset_catalog_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preset_catalog_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
