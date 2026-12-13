@@ -17,3 +17,7 @@ Her port id/version, input/output type/unit/range, error, owner/lifetime, task/I
 | StorageTransaction | gen/schema/CRC/commit/readback, old valid retained |
 
 State revision decimal uint64 string + epoch; no assumption of atomic uint64 access on 32-bit CPU, explicit safe snapshot lease/copy and memory ordering. Error codes invalid/unauthorized/conflict/busy/resource_limit/unsupported/timeout/driver_fault; redacted details. Canonical schemas and generated validators when implemented; backward-compatible semantic tests, not signature-only. Accepted/applied/durable/TX completed/optical separate. Owner acquires/releases explicitly; no UAF.
+
+
+## Portable contract primitives — initial host increment
+[checked_arithmetic.hpp](../../firmware/components/contracts/include/luma/contracts/checked_arithmetic.hpp): unsigned non-bool arithmetic, zero alignment rejected, overflow preserves output. [result.hpp](../../firmware/components/contracts/include/luma/contracts/result.hpp): typed internal Status and move-only Result<T>; value only on success, invalid failure codes normalized, no throwing accessor; get() returns borrowed pointer on lvalues only, invalidated by move/destruction. Caller must not store borrowed pointer across owner/async boundary; explicit resource quiescence remains owner's obligation. Status is not a serialized schema. These primitives do not authorize hardware or prove timing/resource bounds. Host evidence EV-HOST-001/002; DeviceCapabilities and other contracts pending.

@@ -26,3 +26,6 @@ B14 yalnız burada belirtilen iki metin senkronizasyonu için plan commit'iyle �
 
 ## 2026-12-13 execution authorization
 Owner explicitly authorized production source development, accessible builds, tests and scoped GitHub changes under the existing work plan. B01 authorization resolved; no flash/erase/eFuse, provisioning, energization, license selection, spending, scope change or release authorization. Existing quality and dependency gates unchanged. WP01.07 remains in progress; see EV-ENV-001. Historical planning-only statements describe the initial plan, not the current authorization.
+
+
+B09 update: private repo, no combined status/workflow run/review at inspected PR head; free Actions allowance/billing and required branch rules not verified. Do not trigger paid cloud execution or bypass merge conditions. Local real host tests available; two full-checkout Node CLI checks remain pending. B07: initial [provenance inventory](PROVENANCE.md) only; rights holder license and full SBOM/advisory audit remain open.

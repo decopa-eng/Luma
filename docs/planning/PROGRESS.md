@@ -33,8 +33,8 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | WP01.05 | DONE (plan yapısı) | [İzlenebilirlik](TRACEABILITY_MATRIX.md), yapısal test; uzman test applicability daha sonra |
 | WP01.06 | IN_PROGRESS | [Engeller](BLOCKERS.md), teknik kararların çözümü açık |
 | WP01.07 | IN_PROGRESS | EV-ENV-001: host araçları ve GitHub connector erişimi doğrulandı; SDK ve doğrudan Git ağ erişimi açık |
-| WP01.08 | BACKLOG | Hak sahibi lisans/provenance kararı |
-| WP01.09 | BACKLOG | Var olan tehdit modeli yeniden uygulanabilir kapsamda gözden geçirilecek |
+| WP01.08 | IN_PROGRESS | [Provenance inventory](PROVENANCE.md); owner license and full audit pending |
+| WP01.09 | IN_PROGRESS | SECURITY_MODEL initial increment review; full threat model/fixtures pending |
 | WP01.10 | DONE (şablon) | [Evidence index](../validation/EVIDENCE_INDEX.md) |
 | WP01.11 | IN_PROGRESS | İş akışı tanımlı, gerçek repo rule/CI doğrulaması yok |
 | WP01.12 | DONE (politika) | [Engeller](BLOCKERS.md) ve AGENTS; izin verilmiş sayılmaz |
@@ -56,3 +56,5 @@ WP01.07 / EV-REF-004: exact Git blob transferred for operational model; Node CLI
 
 
 WP03.02 / IN_PROGRESS / EV-HOST-001: portable checked unsigned arithmetic implementation and real host tests (GCC, Clang ASan/UBSan); Result/Status and DeviceCapabilities not yet implemented. WP02.04/.05 host-only evidence partial; actual ESP32/ESP32-C3 flags and C ABI NOT RUN. R09/R10/R32/R33 remain open; no gate closure. B02/B09 remain open. Isolated contract increment, no SDK dependencies or board operations.
+
+WP03.02 / IN_PROGRESS / EV-HOST-002: Result/Status and arithmetic contracts implemented and host-tested; DeviceCapabilities pending. WP01.11 / IN_PROGRESS: private repo and PR/CI status inspected; no hosted run initiated without verified free allowance. Local host checks are reproducible via tests/unit CMake. B09 remains open; no merge or branch policy bypass.

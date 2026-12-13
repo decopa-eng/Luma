@@ -1,0 +1,8 @@
+# Source provenance — initial implementation increment (WP01.08 partial)
+
+2026-12-13. No project license selected. No distribution, contribution license or third-party clearance is implied.
+
+- Initial checked arithmetic and Result/Status implementation and tests were authored for Luma in the authorized AI-assisted development session, based on the repository's active C++20/module contracts; no external implementation was intentionally copied. This is a provenance declaration, not an independent similarity or legal audit.
+- Source uses ISO C++ standard library headers only; no new firmware third-party component installed or imported. Host compilers, CMake, Ninja, Node and sanitizer runtime remain external development tools. Their versions are recorded in EV-HOST-001/002 and EV-REF-004; license/SBOM/advisory scan and release dependency qualification remain open under B07.
+- Future contributions must identify author/source, upstream URL, immutable revision, applicable license and modifications. Do not import code of unknown provenance or distribute until the rights holder's license and dependency audit are resolved.
+- GitHub Actions checkout v6 candidate inspected at upstream d23441a48e516b6c34aea4fa41551a30e30af803; upstream LICENSE MIT and action manifest Node24 were read, not imported or executed. No workflow added or paid execution initiated; repository is private and free allowance/billing not verified. B09 remains open. Local tests independent of GitHub Actions.

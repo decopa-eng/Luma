@@ -288,3 +288,13 @@ Locally tested file SHA256:
 - Clang executable 71a5b6edc6d8f6f81aec1e778771763c2e8f5c58c01ecc2143d49ac64cd04a04
 - normalized arithmetic mutant result d3d33f71fc5b58e7681c966bec2614ee6927e3834e204d891a766c0d3ccfeb38
 HOST_EXECUTION PASS for this increment, full C03 and C01/C02 not closed. Target compile/link, SDK, full Architecture Guard, actual CI, hardware/resource/RT evidence NOT RUN. Tested source subset, not a full checkout. No product performance claim.
+
+
+## EV-HOST-002 — Result/Status (WP03.02 partial)
+Parent HEAD `e8ea57d91fdb38f9640967797109b9c3be64657a`. Based on MODULE_CONTRACTS error codes, SDK-free C++20 Result owns a value or valid failure status; invalid failure(ok/unknown) maps to invalid, no throwing access, move-only, moved-from invalid; borrow lifetime limited to live unmoved owner, temporary get deleted, no representation serialization. Payload must be unqualified non-array object with nothrow move and destruction; Result does not provide async quiescence. No allocation by wrapper. No firmware performance claim. Real Linux x86_64 host GCC 14.2.0 and Clang 17.0.0 ASan/UBSan; same CMake flags and configure commands as EV-HOST-001. Rebuild: cmake --build build-gcc; ctest --test-dir build-gcc -V; cmake --build build-clang; ctest --test-dir build-clang -V. Both 2/2 tests PASS (arithmetic regression and Result value/error/move/lifetime/overloaded address/Status payload checks). Threshold exit 0 for both tests with no sanitizer diagnostics. Negative compile fixture: g++ -std=c++20 -fno-exceptions -fno-rtti -I firmware/components/contracts/include -c mutant/dangling.cpp -o mutant/dangling.o; source includes result.hpp and main returns *Result<int>::success(42).get(); expected deleted rvalue get diagnostic; observed nonzero with expected deleted function error. Host only; no target or full C03 closure.
+- result.hpp SHA256 51cc9476c532ac944c8e25fbcce11ad3d9f5ba9117740e1499b98a79bff96525, local Git blob 9f49cf39b339c8a5619c70e9ab16ff29b3680f09
+- result_test.cpp SHA256 75071bea99691e64f965890cae6e3dac71c0aa94b7f3020b239c6fb49e3bf6ed, local Git blob 84156e0f1cb57e47c53a2a0109e8c646b2ccdb14
+- CMakeLists.txt SHA256 0e79bb3edea64627bfa617691a6557810e8cd97de37159b5fe879dba78466c99, local Git blob dcea1786f58e3e55f31b7f832eef9a436c164c26
+- GCC CTest log SHA256 41f2d570bc157f9aa2e772b5052ddd75b8d616fb46233942b3c7c1b37fabc854
+- Clang CTest log SHA256 bbd84ca44300493ca812e9353d2b498c89bb23cad937a269cdfea88475f8e367
+- Negative compile log SHA256 7f28b32a0089f3fcf1ebcfb29a88e6b5a0fe47efaeec81d58f811d9686afb81d
