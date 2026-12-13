@@ -115,3 +115,6 @@ EV-HOST-028: R04/R09/R10/R32/R33 remain open (R33 Critical). Host actual logical
 
 
 EV-HOST-029: R04/R09/R10/R32/R33 remain open (R33 Critical). Bounded runtime service and one-way maintenance entry verified with real portable owner/port/issuer and synthetic Safety/backend observations. Deadline equality, loss/revoke, clock regression, protection notification, under-budget rejection, missing cutoff/audio/global quiescence, release/retire ordering tested. Real held global admission barrier, actual I2S/DMA/native stop/detach, independent physical cutoff, authorization, epoch identity across reset, worker IO lifetime, target scheduling/codegen/measurement remain mandatory. A02/A04/A10/A14/A25/A28/T04 open; no gate closure.
+
+
+EV-HOST-030: R04/R09/R10/R32/R33 remain open (R33 Critical). Actual same-issuer seal, retained audio/unbound claims and exact composition identity, scoped worker before/after proofs, deadline/protection and retirement veto tested using synthetic Native/Backend observations. One owner only; external resources/producer lifetime, actual I2S DMA stop/delete, physical cutoff, native held barrier, trusted consent/authorization, worker WCET and real target timing/codegen still required. A02/A04/A10/A14/A25/A28/T04 open; no gate promotion.

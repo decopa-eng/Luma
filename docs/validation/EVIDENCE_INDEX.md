@@ -932,3 +932,36 @@ HOST_EXECUTION partial only. Direct Git DNS FAIL, SDK tools absent on PATH. Full
 
 ## EV-REF-011 — Post-EV-HOST-029 static document regression
 Input commit cc93bb14296707db06c2e220c4c7c6933c1e481b. Both unchanged exact scripts executed with 12 pinned remote documents in V8 read-only in-memory fs/path adapter. Positive decision and work plan PASS; 8+10 negative fixtures rejected for expected reasons. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. See decision check ledger. HOST_MODEL only; actual static Node CLI/full checkout NOT RUN. No gate promotion.
+
+
+## EV-HOST-030 — Held maintenance interlock, audio capture ownership, scoped worker (partial)
+Input parent 0e6ad0f08f4207c7051e5cc50e28240375fe81ae; tested source commit ed2bca74fe9d29f3722808acc0a9f01abbea3a05. Prior EV-HOST-029 ZIP SHA256 e595cdd4cd7690288d70ba38c2a683e551b47eb5ec354f8c64d873297a6690e3 verified; all prior SHA256 manifest entries checked and 39 prior ZIP Git blob IDs independently recomputed. 42 final local Git input IDs matched tested remote source tree (33 unchanged, 6 modified, 3 new). Linux x86_64 GCC14.2.0, Clang17.0.0, Node22.16.0, CMake3.31.6, Ninja1.12.1. Actual evidence-only partial build, not full repository. From snapshot root:
+```sh
+# for c=g++ and clang++:
+cmake -S snapshot-build -B /tmp/luma30-build-$c -G Ninja -DCMAKE_CXX_COMPILER=$c
+cmake --build /tmp/luma30-build-$c -j 3
+ctest --test-dir /tmp/luma30-build-$c -V -j 3 -E mutants
+# selection-only slice runner, exact harness bodies:
+python snapshot-build/run_mutant_slice.py . "$c" tests/unit/test_maintenance_interlock_mutants.py 0 4
+# repeat 4 8, 8 12, 12 16
+# runtime scheduler and leased output port: same runner, respective harnesses, 0 6 and 6 11
+# output owner: same runner, 0 5 and 5 9
+node tests/reference/operational_contract_models.js
+g++ -std=c++20 -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pthread -fsanitize=thread -I firmware/main -I firmware/components/contracts/include -I firmware/components/platform/include -I firmware/components/render/include -I firmware/components/resources/include firmware/main/tests/maintenance_interlock_test.cpp -o /tmp/luma30-tsan
+/tmp/luma30-tsan
+```
+Initial combined build interrupted by tool timeout; separate incremental builds GCC/Clang each exit 0. Final uninterrupted 13/13 positive CTest per compiler (11 strict C++20 ASan/UBSan binaries, actual include guard 11 TUs/56 cross-module/public test edges, 14 guard fixtures). New 64 numbered groups PASS (initial 48 then 57 then 63), real owner/driver/port/issuer/scheduler and synthetic Native/Backend. Actual new 16 mutants exact exits 21/64/10/11/12/17/3/49/6/15/63/60/22/42/54/45 both compilers, selection slices exit 0. Initial held-resource mutant expected 16 but first failed earlier 11; corrected expected exit and reran. Directly affected prior 31 mutants per compiler (scheduler11, leased11, owner9) PASS in slices; old single retirement-proof removal initially survived because of new post-finish proof, changed that mutation to remove both retirement checks, exact exit58 both compilers. Encoder9, driver13 and inbox7 unchanged mutation harnesses NOT RUN this increment; their real positive golden/ownership tests passed. Total 47 exact-exit mutant scenarios per compiler, not full mutation CTest. GCC TSan new integration exit0 without observed diagnostic (controlled thread posts protection during worker chunk); Clang TSan NOT RUN. Node operational CLI 42/42. Host proof only.
+Actual issuer seal rejects claim/bind/use, preserves resources until proof; unbound rollback only after exact absence, bound/ambiguous callback registration requires actual detach/release. Exact composition mismatches fail terminal without operating on unrelated backend, external independent safety/cleanup required. Audio requires consent and activated scope plus separate fresh binding epoch/lease; invalidates before stop and holds credits until exact stop/release proof; failed start retained, no capture requires absence, one capture per composition. Worker synchronous scoped chunks, no reentry or normal use during maintenance; idle and all fresh proofs before/after, deadline and protection veto, proof/idle before retirement, no auto restart. Native backend must hold physical cutoff, external admission and verify all producer/callback/DMA release and worker idle; no real capture/PCM data path, worker IO, physical proof or authorization, target ISR/cache-off/RTOS WCET. New interlock 80 B, AudioCaptureToken 16 B, ExclusiveLeaseTable<3,uint64_t> 272 B, Scheduler88, Port88, Owner1 1160 B on both host compilers; external budget includes safety/issuer/backend/etc; no third frame or PCM storage.
+- exclusive_lease.hpp blob 439428f3c324adc5bae966521038ffa39f25af8c SHA256 1f0ff24f01f6bb24e2fb7507cd6592d6688d3d138e054d226a865b5c48e9d1c2
+- output_owner.hpp blob 66d06e30f74bbe07410db306e60743bb353246d7 SHA256 1ba3527c2535c6bcf9b03bec835aff77032b6000def93d4c691da59db9cba519
+- leased_output_port.hpp blob 2e2abdd4050f0fcbd172ed2ea55d6c67ccb06519 SHA256 bc81a65232c399adcf91e28521a303ac1b6187a53bdd3512aa6fa9ee6cb62087
+- runtime_scheduler.hpp blob 46b7c25e522108aeff8a7f2f14fdeaa7acc906bb SHA256 7fc761896a84510ddc965f0e309994d6e5aafa2d46953140745570846ca99da4
+- runtime_scheduler_test.cpp blob 8ac4b187efe85059a8392ec9f3c55c21d779b367 SHA256 2d689e500b495be386e93115fca4c73f3870a818afc63cdb315855c9c92e2f42
+- test_runtime_scheduler_mutants.py blob d7676340f98d4d797869c8a985769e6b16a629b8 SHA256 57ba6c7a75a12d054718e4f058b759eee2dbf66310d0f7d708dc1b0d16331171
+- maintenance_interlock.hpp blob 4859a3dd54867fc21a2e13ddc5f5fd7dc5d09b09 SHA256 1579e6e299ade598c67b9765ef2deeb1babfeb17190f1a8d704b0645ed854874
+- maintenance_interlock_test.cpp blob 7adbce74fab8bc9fe98ebb8321ddb16da8a609fd SHA256 542c51543137b7ec3e0b4bf2aa6152b45e0dd857b0e55077140b0f0d124350fc
+- test_maintenance_interlock_mutants.py blob 6f9890a3ed4977df9d74dbf9adc4855c3494b48f SHA256 775f3c2179316f2f8a42f33f1f84b07eb37078cd396fa0c8d4b852385b157fa2
+- Repo CMake registration blob 2c8df132724caea01a903c8b901fa6385c0b0910 (not executed full); partial local CMake SHA256 74de4a643e99f74e7f0a4045e0b9377f125e5dbbb8e5ad6d620b8a6b3124f18a
+- GCC/Clang final positive logs SHA256 9917f0379ab4bce6b57a66e7e1611f8267bdc17d84abdc7daef06efa3d2abace / 5c1fc3f3238c472d5642ae0cb1d6542cad7b5baa2c9401a4a2f46cf550f47ae7; GCC TSan 7f09260252836a9470737cc00854500b7e136a34d73f988f4cb06486135576a8; Node fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2. All remaining log hashes in archive manifest.
+- Luma_EV-HOST-030_partial_snapshot.zip: 85 entries, 42 exact Git inputs, 96949 bytes, SHA256 3f6b81a0692862585565546259be6b00896b1b52ff2ee40a0035d4875400fae5. Reopened and all entry bytes compared. Preliminary/interrupted logs distinct from final runs.
+HOST_EXECUTION partial. Direct Git DNS FAIL, SDK/cross tools absent; full repo CMake/CTest/guard, actual two static Node CLI, both target builds, HIL and CI NOT RUN. B02/B03/B05/B07/B09 open. No physical action, flash/erase/OTA, scope/budget/gate change, provisioning, paid action or merge.

@@ -93,3 +93,6 @@ EV-HOST-028 host-only metadata observation: CallbackFence=4 B, two-slot exclusiv
 
 
 EV-HOST-029 host metadata only: scheduler=88 B and EpochIssuer=8 B on both x86_64 compilers, no new frame. Whole runtime object minimum checked against logical credits; external allocation/stack/native/safety/issuer costs and peak measured resources still required. No target RAM or scheduler latency result, no threshold change.
+
+
+EV-HOST-030 host-only metadata: MaintenanceInterlock=80 B (includes AudioCaptureToken), AudioCaptureToken=16 B, three-slot default uint64 issuer=272 B, scheduler=88 B, both host compilers. Existing runtime_credits still charges owner/port/scheduler plus externally accounted Safety/issuer/backend/stack/native costs, and separate audio lease credits. No added PCM/pixel buffer; no target layout or measured peak claim. All numerical budgets unchanged.

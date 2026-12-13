@@ -88,3 +88,6 @@ EV-HOST-028: F02 P0 remains partial; resource lease and callback lifecycle compo
 
 
 EV-HOST-029: portable runtime/maintenance lifecycle and host proof-sequencing tests added under existing WP03/WP06/WP08/WP12; no new product feature or phase changes. Native/physical, storage/OTA operation and product acceptance still open.
+
+
+EV-HOST-030: existing runtime/audio maintenance and recovery scope only; portable held logical admission seal, exact audio capture lease/stop and scoped worker proof sequencing added. One capture lifetime per composition is an implementation increment, not feature removal or new product tier. Native audio and maintenance operations/product acceptance still open; no F-ID or phase changes.

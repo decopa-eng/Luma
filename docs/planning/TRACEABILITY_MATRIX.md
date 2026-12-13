@@ -189,3 +189,6 @@ EV-HOST-028 partial WP03.04/.07/.08/.15 and WP06.01/.04/.12/.17 evidence for F02
 
 
 EV-HOST-029 partial WP03.04/.07/.08/.15, WP06.04/.12/.17, WP08.13, WP12.05/.06 host implementation: bounded service, independent safety notification, monotonic epoch, checked runtime credit minimum and one-way maintenance proof boundary. Related A02/A04/A10/A14/A25/A28/T04 and R04/R09/R10/R32/R33 remain open; actual native/audio/global worker and physical proof unimplemented. No ownership/phase/gate changes.
+
+
+EV-HOST-030 partial WP03.04/.07/.08/.15, WP07.01/.14/.16, WP08.13, WP12.05/.06 with existing WP06 output composition: held same-issuer admission, exact epoch/generation and audio capture lease/stop, verified unbound rollback, bounded synchronous maintenance worker proof lifetime. Related A02/A04/A10/A14/A25/A28/T04 and R04/R09/R10/R32/R33 remain open. No ownership/phase/gate changes.
