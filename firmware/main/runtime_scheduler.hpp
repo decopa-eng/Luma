@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio_start_grant.hpp"
 #include "output_owner.hpp"
 #include "leased_output_port.hpp"
 #include "luma/contracts/checked_arithmetic.hpp"
@@ -128,15 +129,19 @@ public:
     }
     // Trusted owner only. Physical protection remains independent; check
     // before and after synchronous capture start (including its duration).
-    template<class Grant>
-    [[nodiscard]] Status start_capture(Grant grant,std::uint32_t mask,
-            resources::ResourceCredits minimum,bool consent) noexcept
-        requires requires(Safety& s) { s.start_authorized_audio(grant,mask,minimum,std::uint64_t{},consent); } {
+    template<class Authority>
+    [[nodiscard]] bool matches_consent(const Authority& authority) const noexcept {
+        if constexpr (requires { safety_.consent_matches(authority); })
+            return composition_matches() && safety_.consent_matches(authority);
+        else return false;
+    }
+    [[nodiscard]] Status start_capture(AudioStartPermit& permit) noexcept
+        requires requires(Safety& s) { s.start_authorized_audio(permit,std::uint64_t{}); } {
         if (!normal()) return Status::conflict;
-        const auto s=safety_.start_authorized_audio(grant,mask,minimum,last_,consent);
+        const auto s=safety_.start_authorized_audio(permit,last_);
         if (!safety_.healthy() || !clock(true)) {protect();return Status::driver_fault;}
         if (observe_protection()) return Status::driver_fault;
-        if (s==Status::ok && last_>=grant.expires_us) {
+        if (s==Status::ok && last_>=permit.grant().expires_us) {
             if (safety_.request_audio_stop(epoch_)!=Status::ok) {protect();return Status::driver_fault;}
             return Status::timeout;
         }
@@ -170,8 +175,8 @@ private:
         if (phase_==RuntimePhase::running) {
             if (!safety_.healthy()) { protect(); return Status::driver_fault; }
             if (!clock(true)) { protect(); return Status::timeout; }
-            if constexpr (requires { safety_.service_audio(); }) {
-                safety_.service_audio();
+            if constexpr (requires { safety_.service_audio(last_); }) {
+                safety_.service_audio(last_);
                 if (!safety_.healthy() || !clock(true)) {protect();return Status::driver_fault;}
                 if (observe_protection()) return Status::driver_fault;
             }

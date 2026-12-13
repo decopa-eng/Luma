@@ -26,6 +26,8 @@ public:
         using R=contracts::Result<Credits>;
         return external_.bytes && external_.cycles?R::success(Credits{external_}):R::failure(Status::resource_limit);
     }
+private:
+    template<class,class,class> friend class MaintenanceInterlock;
     [[nodiscard]] Status start_audio(AudioCaptureToken t) noexcept {
         if (!t.runtime_epoch || t.runtime_epoch!=active_.runtime_epoch || t.capture_epoch<=active_.capture_epoch ||
             t.capture_epoch<=t.runtime_epoch || ingress_ || (stopping_ && !released_)) return Status::conflict;
@@ -36,6 +38,7 @@ public:
         if (s!=Status::ok) ingress_->mute(); // ambiguous attach: keep context
         return s;
     }
+public:
     // Owner-only. Capture-task veto uses the native capture-scoped ingress.
     void privacy_veto() noexcept { if (ingress_) ingress_->mute(); }
     [[nodiscard]] bool capture_healthy() const noexcept { return ingress_ && !stopping_ && ingress_->healthy(); }

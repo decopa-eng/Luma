@@ -8,28 +8,37 @@ namespace luma::app {
 // Owner-task only. Native must independently hold cutoff, stop/delete DMA,
 // unregister all producers, and verify external resource/worker quiescence.
 // This is a logical interlock, not authorization for physical flash or IO.
-template<class Issuer,class Native>
+template<class Issuer,class Native,class Authority=void>
 class MaintenanceInterlock final {
     using Status=contracts::Status;
     using Handle=resources::ReservationHandle;
 public:
-    MaintenanceInterlock(Issuer& issuer,Native& native,std::uint64_t epoch) noexcept
+    static constexpr bool restartable=[]() constexpr {
+        if constexpr (requires { Native::restartable_audio; }) return Native::restartable_audio;
+        else return false;
+    }();
+    MaintenanceInterlock(Issuer& issuer,Native& native,std::uint64_t epoch) noexcept requires (!restartable)
         : issuer_(issuer),native_(native),epoch_(epoch),audio_{epoch,0} {}
+    template<class A=Authority>
+    MaintenanceInterlock(Issuer& issuer,Native& native,std::uint64_t epoch,A& authority) noexcept
+        requires (restartable && !std::is_void_v<Authority> && std::is_same_v<A,Authority>)
+        : issuer_(issuer),native_(native),epoch_(epoch),audio_{epoch,0},authority_(&authority),consent_bound_(authority.bind(this,epoch)) {}
+    template<class A>
+    [[nodiscard]] bool consent_matches(const A& authority) const noexcept {
+        if constexpr (restartable && std::is_same_v<A,Authority>) return consent_bound_ && authority_==&authority;
+        else return false;
+    }
     MaintenanceInterlock(const MaintenanceInterlock&)=delete;
     MaintenanceInterlock& operator=(const MaintenanceInterlock&)=delete;
     template<class Port>
     [[nodiscard]] bool matches(std::uint64_t epoch,const Port& port) const noexcept {
         return epoch && epoch==epoch_ && port.matches(issuer_,epoch);
     }
-    [[nodiscard]] bool healthy() const noexcept { return !fault_ && !issuer_.sealed(); }
+    [[nodiscard]] bool healthy() const noexcept { return !fault_ && !issuer_.sealed() && (!restartable || consent_bound_); }
     [[nodiscard]] Status activate_scope(std::uint64_t epoch) noexcept {
         if (!valid(epoch) || activated_ || !healthy() || cutoff_requested_) return Status::conflict;
         activated_=true; return Status::ok;
     }
-    static constexpr bool restartable=[]() constexpr {
-        if constexpr (requires { Native::restartable_audio; }) return Native::restartable_audio;
-        else return false;
-    }();
     [[nodiscard]] static constexpr std::size_t resident_audio_bytes() noexcept {
         if constexpr (restartable) return Native::resident_audio_bytes();
         else return 0;
@@ -52,9 +61,11 @@ public:
     }
     // Opt-in stable port only. A consumed grant cannot be retried, even if
     // binding failed. The caller owns any unbound claim until absence rollback.
-    [[nodiscard]] Status start_authorized_audio(AudioStartGrant g,std::uint32_t mask,
-            resources::ResourceCredits minimum,std::uint64_t now,bool consent) noexcept requires (restartable) {
-        if (!consent || !g.consent_generation || now>=g.expires_us) return Status::unauthorized;
+    [[nodiscard]] Status start_authorized_audio(AudioStartPermit& permit,std::uint64_t now) noexcept requires (restartable && !std::is_void_v<Authority>) {
+        if (!consent_bound_) return Status::unauthorized;
+        if (auto s=permit.consume(authority_,this,now);s!=Status::ok) return s;
+        const auto g=permit.grant(); const auto mask=permit.mask_; const auto minimum=permit.minimum_;
+        if (!g.consent_generation || now>=g.expires_us) return Status::unauthorized;
         if (!activated_ || !healthy() || cutoff_requested_ || audio_bound_ || g.token.runtime_epoch!=epoch_ ||
             g.token.capture_epoch<=epoch_ || g.token.capture_epoch<=audio_.capture_epoch ||
             g.consent_generation<=last_consent_) return Status::conflict;
@@ -63,6 +74,7 @@ public:
         const auto required=native_.minimum_audio_credits();
         if (!required.ok()) return required.status();
         if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;
+        if (!authority_->permit_authorized(permit)) return Status::unauthorized;
         if (auto s=issuer_.bind(g.lease,mask,minimum,g.token.capture_epoch);s!=Status::ok) return s;
         audio_=g.token; audio_handle_=g.lease; audio_bound_=true; stopping_=false;
         const auto s=issuer_.use(g.lease,[this]() noexcept {return native_.start_audio(audio_);});
@@ -79,12 +91,16 @@ public:
         return request_audio_stop(epoch_);
     }
     // One hop or one proof poll; no loop or wait in the runtime scheduler.
-    void service_audio() noexcept requires (restartable) {
+    void service_audio(std::uint64_t now) noexcept requires (restartable && !std::is_void_v<Authority>) {
+        if (!consent_bound_) {fault_=true;return;}
+        if (authority_->service(*this,now)!=Status::ok) fault_=true;
         if (stopping_) { if (audio_bound_) (void)verify_audio_stopped(epoch_);return; }
         if (audio_bound_) (void)native_.service(*this,audio_);
     }
     [[nodiscard]] bool accepts_audio(AudioCaptureToken token) const noexcept {
-        return audio_bound_ && !stopping_ && !fault_ && !cutoff_requested_ && token==audio_ && issuer_.usable(audio_handle_);
+        if (!audio_bound_ || stopping_ || fault_ || cutoff_requested_ || token!=audio_ || !issuer_.usable(audio_handle_)) return false;
+        if constexpr (restartable && !std::is_void_v<Authority>) return consent_bound_ && authority_->active_authorized(token,audio_handle_);
+        else return !restartable;
     }
     // Serialized owner check for a specific consumer binding, not a token alone.
     [[nodiscard]] bool audio_binding_matches(AudioCaptureToken token,Handle lease,const Native& port) const noexcept {
@@ -104,6 +120,9 @@ public:
     }
     [[nodiscard]] Status request_audio_stop(std::uint64_t epoch) noexcept {
         if (!valid(epoch)) return Status::conflict;
+        if constexpr (restartable && !std::is_void_v<Authority>) {
+            if (consent_bound_) authority_->revoke_bound();
+        }
         if (stopping_) return stop_status_;
         stopping_=true; // invalidate samples before any stop request
         if (audio_bound_ && issuer_.revoke(audio_handle_)!=Status::ok) fault_=true;
@@ -164,6 +183,8 @@ private:
     AudioCaptureToken audio_;
     Handle audio_handle_{};
     std::uint64_t last_consent_{};
+    Authority* authority_{};
+    bool consent_bound_{};
     Status stop_status_{Status::invalid};
     bool activated_{},audio_bound_{},stopping_{},cutoff_requested_{},fault_{},opened_{},active_{},finished_{};
 };

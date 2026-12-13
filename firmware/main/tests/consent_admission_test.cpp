@@ -37,8 +37,9 @@ struct Native {
     AudioCaptureToken active{7,0};
     unsigned starts{},stops{};
     bool stopped{},released{},absence{},fail_start{};
-    Result<ResourceCredits> minimum_audio_credits() noexcept {return Result<ResourceCredits>::success(ResourceCredits{100,20});}
-    Status start_audio(AudioCaptureToken t) noexcept {active=t;++starts;stopped=released=false;return fail_start?Status::driver_fault:ok;}
+    Verifier* revoke_during_start{}; Verifier* revoke_during_minimum{};
+    Result<ResourceCredits> minimum_audio_credits() noexcept {if(revoke_during_minimum) revoke_during_minimum->live=false;return Result<ResourceCredits>::success(ResourceCredits{100,20});}
+    Status start_audio(AudioCaptureToken t) noexcept {active=t;++starts;stopped=released=false;if(revoke_during_start) revoke_during_start->live=false;return fail_start?Status::driver_fault:ok;}
     bool capture_healthy() noexcept {return !fail_start;}
     Status request_audio_stop(AudioCaptureToken t) noexcept {if (t!=active) return conflict;++stops;return ok;}
     Status verify_audio_stopped(AudioCaptureToken t) noexcept {return t==active&&stopped?ok:busy;}
@@ -51,17 +52,14 @@ struct Native {
     template<class I> Status service(I&,AudioCaptureToken) noexcept {return ok;}
 };
 using Issuer=ExclusiveLeaseTable<3>;
-using Safety=MaintenanceInterlock<Issuer,Native>;
 using Authority=LocalConsentAuthority<Verifier>;
+using Safety=MaintenanceInterlock<Issuer,Native,Authority>;
 struct StartBridge {
-    Safety& safety; std::uint64_t now; Verifier* revoke_during_start{};
+    Safety& safety; std::uint64_t now;
     // Host-only bridge to actual interlock; actual scheduler's clock and native
     // producer/reader proof require separate integration regression.
-    Status start_capture(AudioStartGrant g,std::uint32_t mask,ResourceCredits credits,bool consent) noexcept {
-        const auto result=safety.start_authorized_audio(g,mask,credits,now,consent);
-        if (revoke_during_start) revoke_during_start->live=false;
-        return result;
-    }
+    bool matches_consent(const Authority& a) const noexcept {return safety.consent_matches(a);}
+    Status start_capture(AudioStartPermit& permit) noexcept {return safety.start_authorized_audio(permit,now); }
     Status stop_capture(AudioCaptureToken token) noexcept {return safety.stop_authorized_audio(token);}
 };
 struct Mute {
@@ -88,8 +86,8 @@ OwnerCommand command(ControlTransport t,CommandOperation op,LightPatch patch={},
     return {{t,11,22},op,7,expiry,rev,patch};
 }
 int main() {
-    Verifier v; Issuer issuer(7,{500,100},3); Native native; Safety safety(issuer,native,7);
-    Authority a(v,7,100,0); StartBridge bridge{safety,0};
+    Verifier v; Issuer issuer(7,{500,100},3); Native native; Authority a(v,7,100,0); Safety safety(issuer,native,7,a);
+    StartBridge bridge{safety,0};
     CHECK(safety.activate_scope(7)==ok,1);
     auto claim=issuer.claim(2,credits,0,100);CHECK(claim.ok(),2);
     auto h=*claim.get(); auto s=scope(h,0,1,8); Proof p{s,true};
@@ -169,11 +167,11 @@ int main() {
     CHECK(exhausted.submit(command(mqtt,CommandOperation::light,on,std::nullopt),14)==limit,64);
     CHECK(exhausted.mute_local()==ok&&mute.requests==3,65);
     CHECK(exhausted.submit(command(mqtt,CommandOperation::light,off,std::nullopt),14)==ok&&!light.snapshot().requested_on,66);
-    Verifier v2;Authority overflow(v2,7,100,0,max-1);
+    Verifier v2;Authority overflow(v2,7,100,0,max-1);Issuer io(7,{500,100},3);Native no;Safety so(io,no,7,overflow);StartBridge bo{so,1};
     auto smax=scope({7,99,0},max-1,1,99);auto gm=overflow.issue(Proof{smax,true},smax,1);
     CHECK(gm.ok()&&overflow.generation()==max,67);
-    CHECK(overflow.mute(safety)==limit&&overflow.generation()==max,68);
-    CHECK(overflow.start_capture(bridge,*gm.get(),2,credits,1)==unauthorized,69);
+    CHECK(overflow.mute(so)==limit&&overflow.generation()==max,68);
+    CHECK(overflow.start_capture(bo,*gm.get(),2,credits,1)==unauthorized,69);
     CHECK(overflow.issue(Proof{smax,true},smax,1).status()==limit,70);
     Authority rollback(v2,7,100,20);auto sr=scope({7,98,0},0,1,100);
     CHECK(rollback.issue(Proof{sr,true},sr,19).status()==conflict,71);
@@ -190,7 +188,7 @@ int main() {
     CHECK(native.starts==2&&native.stops==2,78);
     // Independent fixture: revocation before consumption, stale event/capture
     // counters, after native start and active session loss without renderer.
-    Verifier vv;Issuer ii(7,{500,100},3);Native nn;Safety ss(ii,nn,7);Authority aa(vv,7,100,0);StartBridge bb{ss,0};
+    Verifier vv;Issuer ii(7,{500,100},3);Native nn;Authority aa(vv,7,100,0);Safety ss(ii,nn,7,aa);StartBridge bb{ss,0};
     CHECK(ss.activate_scope(7)==ok,81);
     auto cc=ii.claim(2,credits,0,100);CHECK(cc.ok(),82);
     auto sc=scope(*cc.get(),0,1,8);auto gg=aa.issue(Proof{sc,true},sc,1);CHECK(gg.ok(),83);
@@ -207,11 +205,11 @@ int main() {
     nn.stopped=nn.released=true;CHECK(ss.verify_audio_stopped(7)==ok,94);
     vv.live=true;auto ce=ii.claim(2,credits,6,100);CHECK(ce.ok(),95);
     auto se=scope(*ce.get(),4,3,10);auto ge=aa.issue(Proof{se,true},se,6);CHECK(ge.ok(),96);
-    bb.now=7;bb.revoke_during_start=&vv;
+    bb.now=7;nn.revoke_during_start=&vv;
     CHECK(aa.start_capture(bb,*ge.get(),2,credits,7)==unauthorized&&!ss.accepts_audio({7,10})&&nn.starts==2&&nn.stops==3,97);
     nn.stopped=nn.released=true;CHECK(ss.verify_audio_stopped(7)==ok&&ii.used()==ResourceCredits{},98);
     CHECK(aa.start_capture(bb,*ge.get(),2,credits,8)==unauthorized,99);
-    vv.live=true;bb.revoke_during_start=nullptr;
+    vv.live=true;nn.revoke_during_start=nullptr;
     auto cf=ii.claim(2,credits,9,100);CHECK(cf.ok(),106);
     auto sf=scope(*cf.get(),6,4,11);auto gf=aa.issue(Proof{sf,true},sf,9);CHECK(gf.ok(),107);
     bb.now=10;CHECK(aa.start_capture(bb,*gf.get(),2,credits,10)==ok,108);
@@ -219,7 +217,7 @@ int main() {
     CHECK(aa.service(ss,10)==ok&&!ss.accepts_audio({7,11})&&nn.stops==4,110);
     nn.stopped=nn.released=true;CHECK(ss.verify_audio_stopped(7)==ok&&ii.used()==ResourceCredits{},111);
     // Fresh composition, interlock-originated stop invalidates authority too.
-    Verifier vx;Issuer ix(7,{500,100},3);Native nx;Safety sx(ix,nx,7);Authority ax(vx,7,100,0);StartBridge bx{sx,0};
+    Verifier vx;Issuer ix(7,{500,100},3);Native nx;Authority ax(vx,7,100,0);Safety sx(ix,nx,7,ax);StartBridge bx{sx,0};
     CHECK(sx.activate_scope(7)==ok,112);
     auto cx=ix.claim(2,credits,0,100);CHECK(cx.ok(),113);
     auto rx=scope(*cx.get(),0,1,8);auto gx=ax.issue(Proof{rx,true},rx,1);CHECK(gx.ok(),114);
@@ -231,7 +229,7 @@ int main() {
     auto bad_peer=command(rest,CommandOperation::light,on);bad_peer.peer.principal=12;
     CHECK(gateway.submit(bad_peer,20)==unauthorized,119);
     // Ambiguous native attach must retain the committed lease until proof.
-    Verifier vy;Issuer iy(7,{500,100},3);Native ny;Safety sy(iy,ny,7);Authority ay(vy,7,100,0);StartBridge by{sy,0};
+    Verifier vy;Issuer iy(7,{500,100},3);Native ny;Authority ay(vy,7,100,0);Safety sy(iy,ny,7,ay);StartBridge by{sy,0};
     CHECK(sy.activate_scope(7)==ok,120);
     auto cy=iy.claim(2,credits,0,100);CHECK(cy.ok(),121);
     auto ry=scope(*cy.get(),0,1,8);auto gy=ay.issue(Proof{ry,true},ry,1);CHECK(gy.ok(),122);
@@ -249,5 +247,30 @@ int main() {
     CHECK(last_sequence.submit(command(mqtt,CommandOperation::light,on,std::nullopt),20)==ok,103);
     CHECK(last_sequence.submit(command(mqtt,CommandOperation::light,on,std::nullopt),20)==limit&&last_sequence.size()==0,104);
     CHECK(last_sequence.dispatch(20)==conflict&&last_sequence.mute_local()==ok,105);
-    std::printf("126 assertion groups; 64 FIFO wrap cycles; authority=%zu gateway2=%zu bytes\n",sizeof(a),sizeof(gateway));
+    // No raw bool start entry and no public construction or copy of a permit.
+    static_assert(!std::is_constructible_v<Safety,Issuer&,Native&,std::uint64_t>);
+    static_assert(!std::is_default_constructible_v<AudioStartPermit> && !std::is_copy_constructible_v<AudioStartPermit> && !std::is_move_constructible_v<AudioStartPermit>);
+    Verifier vz;Authority az(vz,7,100,0);Issuer iz(7,{500,100},3);Native nz;Safety sz(iz,nz,7,az);StartBridge bz{sz,1};
+    CHECK(sz.activate_scope(7)==ok,127);
+    Issuer other_issuer(7,{500,100},3);Native other_native;Safety other(other_issuer,other_native,7,az);
+    CHECK(other.activate_scope(7)==conflict&&!other.healthy(),128);
+    auto cz=iz.claim(2,credits,0,100);CHECK(cz.ok(),129);
+    auto rz=scope(*cz.get(),0,1,8);auto gz=az.issue(Proof{rz,true},rz,1);CHECK(gz.ok(),130);
+    CHECK(az.start_capture(bridge,*gz.get(),2,credits,1)==unauthorized&&nz.starts==0,131);
+    CHECK(az.mute(safety)==unauthorized&&az.service(safety,1)==unauthorized,132);
+    CHECK(az.start_capture(bz,*gz.get(),2,credits,1)==ok&&sz.accepts_audio({7,8}),133);
+    vz.live=false;CHECK(!sz.accepts_audio({7,8})&&nz.stops==0,134);
+    vz.live=true;CHECK(!sz.accepts_audio({7,8}),138);
+    sz.service_audio(2);CHECK(nz.stops==1&&!sz.accepts_audio({7,8})&&iz.used()==credits,135);
+    nz.stopped=nz.released=true;sz.service_audio(3);CHECK(iz.used()==ResourceCredits{},136);
+    vz.live=true;sz.service_audio(4);CHECK(nz.starts==1&&nz.stops==1,137);
+    Verifier vp; Authority ap(vp,7,100,0); Issuer ip(7,{500,100},3); Native np; Safety sp(ip,np,7,ap); StartBridge bp{sp,1};
+    CHECK(sp.activate_scope(7)==ok,139);
+    auto cp=ip.claim(2,credits,0,100);CHECK(cp.ok(),140);
+    auto rp=scope(*cp.get(),0,1,8);auto gp=ap.issue(Proof{rp,true},rp,1);CHECK(gp.ok(),141);
+    np.revoke_during_minimum=&vp;
+    CHECK(ap.start_capture(bp,*gp.get(),2,credits,1)==unauthorized&&np.starts==0&&ip.used()==credits,142);
+    np.absence=true;CHECK(sp.rollback_audio_claim(*gp.get())==ok&&ip.used()==ResourceCredits{},143);
+    vp.live=true;CHECK(ap.start_capture(bp,*gp.get(),2,credits,1)==unauthorized,144);
+    std::printf("144 assertion groups; 64 FIFO wrap cycles; authority=%zu gateway2=%zu bytes\n",sizeof(a),sizeof(gateway));
 }

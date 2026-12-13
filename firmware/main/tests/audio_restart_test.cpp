@@ -1,4 +1,5 @@
 #include "runtime_scheduler.hpp"
+#include "local_consent_authority.hpp"
 #include "audio_feature_consumer.hpp"
 #include "restartable_audio_port.hpp"
 #include <thread>
@@ -9,7 +10,7 @@ using namespace luma::contracts;
 using namespace luma::platform;
 using namespace luma::render;
 using namespace luma::resources;
-#define CHECK(c,n) do { if (!(c)) return n; } while(false)
+#define CHECK(c,n) do { if (!(c)) {std::fprintf(stderr,"assertion %d\n",n);return n;} } while(false)
 constexpr auto ok=Status::ok;
 constexpr AudioCaptureToken token{7,8};
 using Ingress=AudioIngress<2>;
@@ -69,28 +70,48 @@ struct Backend {
 };
 using Issuer=ExclusiveLeaseTable<2>;
 using AudioPort=RestartableAudioPort<Ingress,Native>;
-using Safety=MaintenanceInterlock<Issuer,AudioPort>;
+// Test-only identity/physical proof fixture, not a native authentication adapter.
+struct Proof { LocalConsentScope scope; bool verified; };
+struct Verifier {
+    bool live{true};
+    bool verify_local_consent(const Proof& p,LocalConsentScope s) noexcept {
+        const auto& a=p.scope;
+        return live && p.verified && a.local_session==s.local_session && a.event_sequence==s.event_sequence &&
+            a.expected_generation==s.expected_generation && a.token==s.token && same_lease(a.lease,s.lease) &&
+            a.mask==s.mask && a.minimum==s.minimum && a.expires_us==s.expires_us;
+    }
+    bool still_authorized(LocalConsentScope) noexcept {return live;}
+};
+using Authority=LocalConsentAuthority<Verifier>;
+using Safety=MaintenanceInterlock<Issuer,AudioPort,Authority>;
 using Port=LeasedOutputPort<Issuer,Backend>;
 using Owner=OutputOwner<1,1,48,4,2,Port>;
 using Scheduler=RuntimeScheduler<Owner,Port,Safety>;
 using Consumer=AudioFeatureConsumer<AudioPort,Safety>;
-constexpr std::uint32_t external=100+sizeof(Consumer);
+constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(Safety)+sizeof(Authority)+sizeof(Verifier);
 struct Fixture {
     Issuer issuer; Backend b; Native n; AudioPort audio{n,7,{100,20}};
-    Safety safety;ResourceCredits cost;ReservationHandle led;
+    Verifier verifier;Authority authority;Safety safety;ResourceCredits cost;ReservationHandle led;
     Port port;Owner owner;Scheduler scheduler;ResourceCredits audio_cost;ReservationHandle mic;
     OutputAdmission live;Consumer consumer;
     static ResourceCredits credit() noexcept {auto r=Scheduler::credits(external,20);return *r.get();}
     static ResourceCredits audio_credit(const AudioPort& p) noexcept {auto r=p.minimum_audio_credits();return *r.get();}
     static ReservationHandle claim(Issuer& i,std::uint32_t mask,ResourceCredits c) noexcept {auto r=i.claim(mask,c,0,1);return *r.get();}
-    explicit Fixture(AudioCaptureToken binding=token) noexcept : issuer(binding.runtime_epoch,{30000,300},3),safety(issuer,audio,binding.runtime_epoch),
+    explicit Fixture(AudioCaptureToken binding=token) noexcept : issuer(binding.runtime_epoch,{30000,300},3),authority(verifier,binding.runtime_epoch,100000,0),safety(issuer,audio,binding.runtime_epoch,authority),
         cost(credit()),led(claim(issuer,1,cost)),port(issuer,b,led,binding.runtime_epoch,3),
         owner(port,binding.runtime_epoch,1,2,3,0,20000000,led.sequence,Owner::storage_bytes()),scheduler(owner,port,safety,binding.runtime_epoch,0,30000,1000),
         audio_cost(audio_credit(audio)),mic(claim(issuer,2,audio_cost)),live{{{binding.runtime_epoch,1,0},1},1,led.sequence,100000},
         consumer(audio,safety,binding,mic,live,{AudioChannel::peak,256,0,32768,100,100},50000) {}
     Status start() noexcept {return scheduler.activate(1,external,20);}
-    AudioStartGrant grant(std::uint64_t e,std::uint64_t g,ReservationHandle h,std::uint64_t expiry=100000) const noexcept {return {{7,e},h,g,expiry};}
-    Status start_mic(AudioStartGrant g,bool consent=true) noexcept {return scheduler.start_capture(g,2,audio_cost,consent);}
+    LocalConsentScope grant(std::uint64_t e,std::uint64_t event,ReservationHandle h,std::uint64_t expiry=100000) const noexcept {
+        return {1,event,authority.generation(),{7,e},h,2,audio_cost,expiry};
+    }
+    Status start_mic(LocalConsentScope s,bool verified=true) noexcept {
+        auto g=authority.issue(Proof{s,verified},s,b.now);
+        if (!g.ok()) return g.status();
+        return authority.start_capture(scheduler,*g.get(),s.mask,s.minimum,b.now);
+    }
+    Status rollback(LocalConsentScope s) noexcept {return safety.rollback_audio_claim({s.token,s.lease,0,s.expires_us});}
     void proof() noexcept {n.stopped=n.released=n.readers_detached=true;}
     Status hop(AudioCaptureToken t,std::uint64_t sample,std::uint64_t end,std::uint32_t word=0) noexcept {
         if(!n.context) return Status::conflict;
@@ -118,7 +139,7 @@ int main() {
     const auto first=f.grant(8,1,f.mic);
     CHECK(f.safety.start_audio(f.mic,2,f.audio_cost,8,true)==Status::unsupported && f.n.starts==0,4);
     CHECK(f.start_mic(first,false)==Status::unauthorized && f.n.starts==0,5);
-    CHECK(f.start_mic(f.grant(8,1,f.mic,0))==Status::unauthorized,6);
+    CHECK(f.start_mic(f.grant(8,1,f.mic,0))==Status::invalid,6);
     CHECK(f.start_mic(first)==ok && f.n.starts==1 && !f.owner.armed(),7);
     CHECK(f.start_mic(first)==Status::conflict,8);
     CHECK(f.hop(token,0,1)==ok && f.step()==ok && f.hop(token,256,2)==ok && f.step()==ok,9);
@@ -134,18 +155,18 @@ int main() {
     CHECK(f.start_mic(f.grant(9,2,f.mic))==Status::conflict && f.n.starts==1,18);
     f.n.readers_detached=true;CHECK(f.step()==ok && !f.n.context && f.issuer.used()==f.cost && f.owner.armed(),19);
     auto h=Fixture::claim(f.issuer,2,f.audio_cost);
-    CHECK(f.start_mic(f.grant(8,2,h))==Status::conflict && f.n.starts==1,20);
-    CHECK(f.start_mic(f.grant(9,1,h))==Status::conflict,21);
+    CHECK(f.start_mic(f.grant(8,3,h))==Status::conflict && f.n.starts==1,20);
+    CHECK(f.start_mic(f.grant(10,1,h))==Status::conflict,21);
     // Recheck held proof; a failed attempt consumes its consent generation.
-    f.n.readers_detached=false;CHECK(f.start_mic(f.grant(9,2,h))==Status::busy && f.n.starts==1,22);
-    f.n.readers_detached=true;CHECK(f.start_mic(f.grant(9,2,h))==Status::conflict,23);
-    CHECK(f.start_mic(f.grant(9,3,h))==ok && f.n.starts==2 && f.n.context==address && f.owner.armed(),24);
-    constexpr AudioCaptureToken fresh{7,9};
+    f.n.readers_detached=false;CHECK(f.start_mic(f.grant(10,3,h))==Status::busy && f.n.starts==1,22);
+    f.n.readers_detached=true;CHECK(f.start_mic(f.grant(10,3,h))==Status::conflict,23);
+    CHECK(f.start_mic(f.grant(11,4,h))==ok && f.n.starts==2 && f.n.context==address && f.owner.armed(),24);
+    constexpr AudioCaptureToken fresh{7,11};
     CHECK(f.hop(token,0,4)==Status::conflict && f.hop(fresh,0,4)==ok && f.step()==ok,25);
     CHECK(f.audio.stream_snapshot(f.safety,fresh,4,100).status()==Status::conflict,26);
     f.consumer.withdraw_consent();CHECK(f.n.stops==1 && f.audio.capture_healthy(),27);
     CHECK(f.hop(fresh,256,5)==ok && f.step()==ok,28);
-    auto value=f.audio.stream_snapshot(f.safety,fresh,5,100);CHECK(value.ok() && value.get()->stamp.epoch==9 && value.get()->stamp.first_sample==0,29);
+    auto value=f.audio.stream_snapshot(f.safety,fresh,5,100);CHECK(value.ok() && value.get()->stamp.epoch==11 && value.get()->stamp.first_sample==0,29);
     Consumer next(f.audio,f.safety,fresh,h,f.live,{AudioChannel::peak,256,0,32768,100,100},50000);
     f.b.now=16667;CHECK(f.prepare()==ok && f.scheduler.step_modulated(f.live,next,true)==ok && f.finish(),30);
     CHECK(f.owner.armed() && f.b.grb==0xc864ffU,31);
@@ -154,7 +175,7 @@ int main() {
     CHECK(f.step()==ok && f.n.stops==2 && !f.audio.capture_healthy(),32);
     f.proof();CHECK(f.step()==ok && f.issuer.used()==f.cost,33);
     // Repeat in same fixed address; no previous PCM/history or generation.
-    for(std::uint64_t e=10;e<42;++e) {
+    for(std::uint64_t e=12;e<44;++e) {
         auto l=Fixture::claim(f.issuer,2,f.audio_cost);
         CHECK(f.start_mic(f.grant(e,e,l))==ok && f.n.context==address,34);
         CHECK(f.hop({7,e},0,e)==ok && f.step()==ok && f.audio.stream_snapshot(f.safety,{7,e},e,100).status()==Status::conflict,35);
@@ -162,14 +183,14 @@ int main() {
         CHECK(f.step()==ok && f.issuer.used()==f.cost && f.owner.armed(),37);
     }
     // Failed unbound admission freezes claim pending independent absence proof.
-    auto l=Fixture::claim(f.issuer,2,f.audio_cost);auto g=f.grant(42,42,l);
-    CHECK(f.scheduler.start_capture(g,2,{99,20},true)==Status::resource_limit,38);
-    CHECK(f.start_mic(g)==Status::conflict && f.safety.rollback_audio_claim(g)==Status::busy,39);
-    f.n.absence=true;CHECK(f.safety.rollback_audio_claim(g)==ok && f.issuer.used()==f.cost,40);
+    auto l=Fixture::claim(f.issuer,2,f.audio_cost);auto g=f.grant(44,44,l);g.minimum={99,20};
+    CHECK(f.start_mic(g)==Status::resource_limit,38);
+    CHECK(f.start_mic(g)==Status::conflict && f.rollback(g)==Status::busy,39);
+    f.n.absence=true;CHECK(f.rollback(g)==ok && f.issuer.used()==f.cost,40);
     // Maintenance cannot be reopened, even with a fresh consent grant.
     auto lm=Fixture::claim(f.issuer,2,f.audio_cost);
-    CHECK(f.scheduler.request_maintenance(20000,true)==ok && f.start_mic(f.grant(43,43,lm))==Status::conflict,41);
-    CHECK(f.safety.rollback_audio_claim(f.grant(43,43,lm))==ok,42);
+    CHECK(f.scheduler.request_maintenance(20000,true)==ok && f.start_mic(f.grant(45,45,lm))==Status::conflict,41);
+    CHECK(f.rollback(f.grant(45,45,lm))==ok,42);
     // Ambiguous attach retains context and both leases until actual proofs.
     Fixture fail;CHECK(fail.start()==ok,43);fail.n.fail=true;
     CHECK(fail.start_mic(fail.grant(8,1,fail.mic))==Status::driver_fault && fail.n.context && fail.n.stops==1 && fail.scheduler.faulted(),44);
@@ -219,5 +240,25 @@ int main() {
     const auto renewed=Fixture::claim(held.issuer,2,held.audio_cost);
     CHECK(held.start_mic(held.grant(9,2,renewed))==ok && held.n.context==borrowed && held.hop(token,0,2)==Status::conflict,64);
     CHECK(held.scheduler.stop_capture(AudioCaptureToken{7,9})==ok,65);held.proof();CHECK(held.step()==ok,66);
-    std::printf("66 groups; 34 capture lifetimes; resident=%zu ingress=%zu interlock=%zu B\n",sizeof(AudioPort),sizeof(Ingress),sizeof(Safety));
+    // Production stable path has no constructible raw-start permission.
+    static_assert(!std::is_constructible_v<Safety,Issuer&,AudioPort&,std::uint64_t>);
+    static_assert(!std::is_copy_constructible_v<AudioStartPermit> && !std::is_move_constructible_v<AudioStartPermit>);
+    Fixture idle;CHECK(idle.start()==ok && idle.scheduler.install_model(1,model,{0,1000})==ok && idle.step()==ok && idle.finish(),67);
+    CHECK(idle.start_mic(idle.grant(8,1,idle.mic))==ok && !idle.owner.armed(),68);
+    CHECK(idle.hop(token,0,1)==ok && idle.scheduler.step(idle.live)==ok && idle.hop(token,256,2)==ok && idle.scheduler.step(idle.live)==ok,69);
+    idle.b.now=3;CHECK(idle.scheduler.arm(idle.live)==ok,70);
+    auto selection=idle.consumer.select(idle.live,true,true,3);CHECK(selection.ok() && selection.get()->modulation.active,71);
+    idle.verifier.live=false;
+    CHECK(!idle.consumer.verify(*selection.get(),idle.live,true,true,3) && !idle.safety.accepts_audio(token) && idle.n.stops==0,72);
+    idle.verifier.live=true;CHECK(!idle.consumer.verify(*selection.get(),idle.live,true,true,3) && !idle.safety.accepts_audio(token),80);
+    const auto before=idle.b.starts;
+    CHECK(idle.scheduler.step(idle.live)==ok && idle.n.stops==1 && idle.owner.armed() && idle.b.starts==before && !idle.audio.capture_healthy(),73);
+    CHECK(idle.issuer.used()==(ResourceCredits{idle.cost.bytes+100,idle.cost.cycles+20}),74);
+    idle.proof();CHECK(idle.scheduler.step(idle.live)==ok && idle.issuer.used()==idle.cost && idle.owner.armed(),75);
+    idle.verifier.live=true;CHECK(idle.scheduler.step(idle.live)==ok && idle.n.starts==1 && !idle.safety.accepts_audio(token),76);
+    Fixture revoking;CHECK(revoking.start()==ok,77);
+    revoking.n.arg=&revoking.verifier;revoking.n.during_start=[](void* p) noexcept {static_cast<Verifier*>(p)->live=false;};
+    CHECK(revoking.start_mic(revoking.grant(8,1,revoking.mic))==Status::unauthorized && revoking.n.stops==1 && !revoking.owner.armed() && !revoking.scheduler.faulted(),78);
+    revoking.proof();CHECK(revoking.scheduler.step(revoking.live)==ok && revoking.issuer.used()==revoking.cost,79);
+    std::printf("80 groups; 34 capture lifetimes; resident=%zu ingress=%zu interlock=%zu B\n",sizeof(AudioPort),sizeof(Ingress),sizeof(Safety));
 }
