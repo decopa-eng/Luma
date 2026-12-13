@@ -46,3 +46,5 @@ EV-HOST-020 palette and basic effect algorithms, oracle/golden fixtures and muta
 EV-HOST-021 PowerGovernor and host oracle/mutation fixtures authored for Luma from active internal contracts using standard C++/Python. No third-party implementation or new runtime dependency intentionally introduced. All numeric fixture current coefficients are synthetic and not production hardware profiles.
 
 EV-HOST-022 FramePacer, host composition fixture and mutation harness authored for Luma from active internal contracts using standard C++/Python; no third-party implementation or dependency intentionally introduced.
+
+EV-HOST-023 OutputCoordinator and integration/mutation fixtures authored for Luma from existing internal contracts using standard C++/Python. No third-party implementation or new dependency intentionally introduced. All test model coefficients and ACK signals synthetic.
