@@ -61,6 +61,9 @@ target_include_directories(basic_effects_test PRIVATE ../../firmware/components/
 luma_contract_test(power_governor_test power_governor_test.cpp)
 target_include_directories(power_governor_test PRIVATE ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
 
+luma_contract_test(frame_pacer_test frame_pacer_test.cpp)
+target_include_directories(frame_pacer_test PRIVATE ../../firmware/components/render/include ../../firmware/components/control/include ../../firmware/components/domain/include ../../firmware/components/effects/include ../../simulator/include)
+
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 get_filename_component(LUMA_ROOT ../.. ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -106,4 +109,7 @@ add_test(NAME basic_effects_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
 add_test(NAME power_governor_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_power_governor_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+add_test(NAME frame_pacer_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_frame_pacer_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
