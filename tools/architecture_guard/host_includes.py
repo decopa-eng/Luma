@@ -24,6 +24,8 @@ def module(path, root, graph):
         return parts[2], parts[3] == "include"
     if parts[:2] == ("firmware", "main"):
         return "app", False
+    if parts[:1] == ("simulator",):
+        return "simulator", len(parts) >= 3 and parts[1] == "include"
     if parts[:2] == ("tests", "unit"):
         return "test", False
     return None, False
@@ -48,7 +50,9 @@ def check_trace(trace, source, cwd, root, graph):
             continue
         if target == "test" or not public:
             raise Violation(f"private include: {owner} -> {target}: {child}")
-        if owner != "test" and target not in graph.get(owner, []):
+        # Host simulator is not a firmware group. Keep its initial edge explicit.
+        allowed = ["contracts"] if owner == "simulator" else graph.get(owner, [])
+        if owner != "test" and (target == "simulator" or target not in allowed):
             raise Violation(f"forbidden edge: {owner} -> {target}")
         edges += 1
     return edges

@@ -355,3 +355,15 @@ Final 8/8 CTest groups on each compiler, ASan/UBSan no diagnostics. FIFO oracle 
 - Mutants normalized log SHA256 bad798fa97b5323b12b00f73193c5e1a82519874c11ff3920ed98143cc3c53e0
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 HOST_EXECUTION partial; C03, A08, A25/A28 remain open.
+
+
+## EV-HOST-007 — Virtual Clock and simulator boundary (WP03.11/.08/.09 partial)
+Parent `28002cd0b8b5b1e6b9a4c817a3f38e763f03cc46`. Same actual host compiler/flags as EV-HOST-006. Commands `cmake --build build06-gcc; ctest --test-dir build06-gcc -V; cmake --build build06-clang; ctest --test-dir build06-clang -V`. Acceptance: all 9 CTest groups on each compiler, 15 VirtualClock assertion groups and reservation integration, 14 compiler-backed guard fixtures (4 positive/10 negative), no sanitizer findings. Actual PASS 9/9 each, 7 TUs/12 observed edges per host guard. Monotonic and optional nonnegative Unix UTC microseconds; wall adjustment does not alter monotonic time or reservation expiry; advance overflow rejected without either clock changing. No real hardware clock or scheduling latency. Host-only simulator paths have explicit guard ownership, initially may include contracts; active firmware->simulator and simulator->platform edges rejected. Firmware 15 groups/32 edges unchanged. Does not cover inactive includes, target graph/link or other guard limits.
+- virtual_clock.hpp SHA256 e94dca4ed7d8007b7963d6669fa8d11e074a1e3dfdc56513c383a5aa925a3888; local blob c7b40aca02240d0ebbab0ff55c7b79239f15594e
+- virtual_clock_test.cpp SHA256 5913fef26b34c2a02bfa02b20b8a4ee59caab9f8f8e2a61920f52b278eeb9533; local blob 5ac9088eb22236b0995ff26fa876d2375c272748
+- host_includes.py SHA256 1d3974afcb4f8fdfd3ac4deead87ac13eb9d0ffcc8051f24e963e8a626d9ecf3; local blob ec55a1a2f7d3587d16efc979775465169923088d
+- test_host_includes.py SHA256 bcb77d814dec4f41fc110301c898c1d74c9e593f572d8435096caca9bed914a6; local blob 081a8c204c3abab90ad2af07c175503c77e5712f
+- CMakeLists.txt SHA256 edeab204f9b46fb336808f74897464c5e3097137df60375bea867edb42e6c749; local blob a8f1afaccf5109d84ad732e22f7da33b21b40597
+- GCC regression log SHA256 70f46c1f4a831ab7df01b45478d881f910a2c45477e7ae59374a9d102f3d58b2
+- Clang regression log SHA256 0b2843792bcb55aca69f075d3717acd35b9b380154bad6b50b08980f464384fd
+Host06 evidence ZIP (local source subset, raw logs, compile_commands and SHA256SUMS, 28 entries) SHA256 c63cbdfddcc79e634e8791c71779908c0058d802511c224cae7409043458c94d, attached in conversation, not uploaded to Git. HOST_EXECUTION partial, target compile/link and HIL NOT RUN, no product timing or gate closure.

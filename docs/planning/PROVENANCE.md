@@ -14,3 +14,5 @@ Host include guard and fixtures authored for Luma against existing dependency po
 Control freshness stamp and tests authored for Luma from current operational contracts; ISO standard library only, no new dependency or intentional upstream source copy.
 
 BoundedQueue, logical ReservationLedger and host tests authored from Luma's active contracts; ISO C++ standard library only; std::deque used only as host oracle. No new external source or dependency intentionally introduced.
+
+VirtualClock, integration tests and host simulator boundary extensions authored for Luma using standard C++ and existing contract primitives; no new external dependency intentionally introduced.

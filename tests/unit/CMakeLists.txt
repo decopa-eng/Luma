@@ -21,6 +21,8 @@ luma_contract_test(control_stamp_test control_stamp_test.cpp)
 luma_contract_test(bounded_queue_test bounded_queue_test.cpp)
 luma_contract_test(reservation_ledger_test reservation_ledger_test.cpp)
 target_include_directories(reservation_ledger_test PRIVATE ../../firmware/components/resources/include)
+luma_contract_test(virtual_clock_test virtual_clock_test.cpp)
+target_include_directories(virtual_clock_test PRIVATE ../../simulator/include ../../firmware/components/resources/include)
 
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

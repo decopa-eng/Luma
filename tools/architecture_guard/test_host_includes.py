@@ -20,12 +20,19 @@ def main():
         ("transitive", "render", "effects", "include", None),
         ("wrong standard", "domain", "contracts", "include", "host language flags"),
         ("bad compiler flags", "domain", "contracts", "include", "forbidden host compiler flags"),
+        ("simulator contract", "simulator", "contracts", "include", None),
+        ("firmware simulator", "contracts", "simulator", "include", "forbidden edge: contracts -> simulator"),
+        ("test simulator", "test", "simulator", "include", None),
+        ("simulator platform", "simulator", "platform", "include", "forbidden edge: simulator -> platform"),
+        ("test private simulator", "test", "simulator", "src", "private include: test -> simulator"),
     ]
     for name, owner, target, access, expected in cases:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            source = root / ("tests/unit" if owner == "test" else f"firmware/components/{owner}/src") / "probe.cpp"
-            header = root / f"firmware/components/{target}/{access}/probe.hpp"
+            source_dir = {"test": "tests/unit", "simulator": "simulator/src"}.get(owner, f"firmware/components/{owner}/src")
+            target_dir = "simulator" if target == "simulator" else f"firmware/components/{target}"
+            source = root / source_dir / "probe.cpp"
+            header = root / target_dir / access / "probe.hpp"
             source.parent.mkdir(parents=True)
             header.parent.mkdir(parents=True)
             source.write_text('#include "probe.hpp"\nint main() {}\n')
