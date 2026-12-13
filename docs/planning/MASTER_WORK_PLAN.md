@@ -64,7 +64,7 @@ Bağımlılık DAG'i başlangıç/uygulama için gereken sözleşme veya minimum
 4. WP06/07 temel görsel/ses motorları; WP08 veri nesli ve migration; WP09/10 web/HA; WP11 timer/diagnostics; WP12 OTA/recovery.
 5. WP13 bütünleşik kanıt, release izni ve sonra WP14/15; WP16 sürekli.
 
-Her görev: current HEAD+AGENTS+ilgili sözleşme → etki/risk/DoR → tasarım ve test fixture → yetkili uygulama → gerçek uygulanabilir test/karşıt senaryo → düzelt/etkilenen testleri tekrarla → DoD/kanıt/commit ve uzak ref doğrulaması → ilerleme/engel güncelle. Bağımsız iş varsa fiziksel engel bütün çalışmayı durdurmaz; sonsuz döngü veya sahte PASS yok. İzin/erişim/fiziksel işlem için gerekli olduğunda kullanıcıya dön.
+Her bütünleşik teslim: current HEAD+AGENTS+ilgili sözleşme → ilgili hazır görevler ve etki/risk/DoR → tasarım ve test fixture → yetkili uygulama → gerçek uygulanabilir test/karşıt senaryo → düzelt/etkilenen testleri tekrarla → DoD/kanıt ve yetkili kayıtların güncellenmesi → commit ve uzak ref doğrulaması. Her değişiklik etki analizine tabidir; engel/risk/karar kayıtları yalnız etkilenmişse güncellenir. Bağımsız iş varsa fiziksel engel bütün çalışmayı durdurmaz; sonsuz döngü veya sahte PASS yok. İzin/erişim/fiziksel işlem için gerekli olduğunda kullanıcıya dön.
 
 2026-12-14: [ADR 0006](../adr/0006-focused-development-execution.md) governs execution method: continuous core improvement, early memory optimization and host-test emphasis retained; coherent increments, conservative risk-based regression, lean records and independent parallel work under the existing DAG adopted. All DoD, evidence and product gates remain unchanged.
 
