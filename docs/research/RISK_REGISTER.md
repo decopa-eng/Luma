@@ -121,3 +121,6 @@ EV-HOST-030: R04/R09/R10/R32/R33 remain open (R33 Critical). Actual same-issuer 
 
 
 EV-HOST-031: R05/R06 remain open (R06 Critical), R09/R10/R32/R33 open. Actual portable copied ring, candidate signed24/Q15 decode, strict sample sequence/timestamp, stale/overflow/mute veto and exact native stop/release boundary integrated with real interlock and issuer; host ASan/UBSan and GCC TSan. Physical I2S slot/clock/gap, native all-producer stop/delete, physical mic privacy, target atomics/cache-off, scheduler timing, cross-task feature publication/consumption, consent issuer, secure discard of every copy and calibrated DSP still mandatory. A04/A05/A06/A25/A28/T04/T06 remain open.
+
+
+EV-HOST-032: R05/R06 remain open (R06 Critical), R09/R10/R32/R33 open. Portable contiguous overlap/mean DC/Hann half-scale and clipping count verified against host Float64 oracle; value-only mailbox with bounded contention, mute/freshness veto, reader clear and existing interlock path tested. No qualified ESP-DSP FFT/band/gain/calibration, target atomic codegen/timing, physical privacy or native stop/delete, actual trusted consumer revalidation/all-reader lifetime fence or same-composition restart. A04/A05/A06/A25/A28/T04/T06 open.

@@ -99,3 +99,6 @@ EV-HOST-030 host-only metadata: MaintenanceInterlock=80 B (includes AudioCapture
 
 
 EV-HOST-031 host-only audio object costs: AudioBlock 536 B, feature value 32 B, ingress usable capacity 1/2/4/8=1152/1688/2760/4904 B incl sentinel and metadata, AudioCapturePort<2>=48 B. Two-hop test candidate 1688+48=1736 B excluding all native/DMA/stack/backend and later FFT/window costs. New logical minimum checked at bind; external bytes/cycles must reflect measured simultaneous peaks. No capacity or performance threshold locked; no target size or latency measurement.
+
+
+EV-HOST-032 host-only metadata: window544 B, mailbox40 B (includes feature32 B), half-table512 B separately; ingress1/2/4/8=1736/2272/3344/5488 B both compilers, two-hop ingress+port=2320 B excluding table/native/stack/FFT. No full second window allocation. At 24 kHz N512 spans 21.33 ms, H256 10.67 ms, not measured end-to-end latency. Preserve 31752 B planning reserve and all numerical gates; real target linker placement, CPU/heap/DMA/stack measurements mandatory.

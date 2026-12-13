@@ -59,3 +59,6 @@ EV-HOST-030: previous ZIP and manifest recovered; 42 exact local Git inputs matc
 
 
 EV-HOST-031: previous archive SHA256 and file manifest recovered, all 47 final local Git input IDs matched source tree (including corrected transcription of output_driver_test hash). Direct Git DNS FAIL, idf.py and both cross compilers absent on PATH. Actual partial CMake/Ninja/CTest/guard, new and affected mutation suites, GCC TSan and Node operational CLI executed; full repo CMake/guard, two static Node CLI, target builds/CI/HIL NOT RUN. Actual I2S/DMA/producer detach, physical privacy and scheduler cadence remain external. B02/B03/B05/B07/B09 open, no paid CI or merge.
+
+
+EV-HOST-032: previous ZIP SHA256 and file manifest verified; 51 final local Git input IDs matched remote source (manual transcription of output_driver_test SHA corrected via exact fetch). Direct Git DNS FAIL, idf.py and both cross compilers not on PATH. Real partial CMake/Ninja/CTest/guard, new/affected mutants, GCC TSan and operational Node CLI executed. Full checkout/CMake/guard, two actual static Node CLI, target builds/CI/HIL NOT RUN. Actual ESP-DSP FFT and native I2S/physical privacy/producer-reader lifetime/scheduler remain external. B02/B03/B05/B07/B09 open, no paid CI or merge.

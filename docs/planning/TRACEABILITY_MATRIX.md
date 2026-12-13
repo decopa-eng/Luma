@@ -195,3 +195,6 @@ EV-HOST-030 partial WP03.04/.07/.08/.15, WP07.01/.14/.16, WP08.13, WP12.05/.06 w
 
 
 EV-HOST-031 partial WP03.05/.07/.12/.15, WP07.01/.03/.04/.06/.13/.14/.16, WP12.05/.06: real local bounded PCM ingress, signed24/Q15 candidate, exact capture token and feature age, minimum resource admission, mute/loss and verified stop/delete/absence. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No ownership/phase/gate changes.
+
+
+EV-HOST-032 partial WP03.05/.07/.12/.15, WP07.05/.06/.08/.13/.14/.16 and WP12.05/.06: actual streaming N512/H256 preparation, integer mean/Hann/half-scale, Float64 oracle, clipping/gap and value mailbox, interlock checked snapshot and cleanup. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. WP07.07/.09 actual FFT/bands not yet implemented. No ownership/phase/gate changes.

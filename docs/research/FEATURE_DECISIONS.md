@@ -94,3 +94,6 @@ EV-HOST-030: existing runtime/audio maintenance and recovery scope only; portabl
 
 
 EV-HOST-031: F04/F06 existing local capture/privacy scope only; reusable bounded ingress, signed24/Q15 candidate and partial RMS/peak feature snapshot, consent/lease/stop-release integration. No new feature, wire schema, phase or product tier; native hardware/privacy and full AudioFeatures/FFT/target qualification remain open.
+
+
+EV-HOST-032: existing F04/F06 and audio-reactive preparation only, portable streaming window and partial feature value publication. No FFT/band/beat implementation, new feature phase, schema, tier or target acceptance. Native and actual audio modulation remain open.
