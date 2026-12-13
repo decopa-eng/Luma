@@ -758,3 +758,7 @@ Implementation candidate source [Worldsemi WS2812B-V5/W V6.1 pp.3–4](https://w
 - GCC and Clang direct regression stdout SHA256 4c5d2ac84a35b4802a0c501f337abaad03c60ff68f39338acb144ca8db5da7c9 each
 - Node operational stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 HOST_EXECUTION partial only. Direct Git DNS FAIL, no SDK/cross tools on PATH; full regression CTest, source guard, two actual static Node CLI checks, native firmware builds, CI and HIL NOT RUN this increment. No physical actions or gate closure.
+
+
+## EV-REF-006 — Post EV-HOST-024 static document regression
+Input remote commit `38d78bdd581bef933e096c51c503bff439aa8780`; both unchanged pinned scripts and 12 exact input documents executed in V8 with in-memory fs/path adapter. Decision consistency PASS (92 research, 51 features, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges), all eight negative fixtures rejected at exact expected reason; work plan PASS (16 packages, 225 tasks, 31 core/35 all edges, DAG), all ten negative fixtures rejected at exact expected reason. See [decision check ledger](../architecture/DECISION_CHECK_RESULTS.md). HOST_MODEL only; real Node CLI for the two static checks NOT RUN, no full checkout or source guard. EV-HOST-024 operational Node CLI 42/42 was actual local execution.
