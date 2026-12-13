@@ -102,6 +102,15 @@ public:
     // Busy retains pending command until expiry; any rejected transaction
     // consumes it. Scene reservation is logical metadata, not DMA allocation.
     [[nodiscard]] Status commit_scene(std::uint8_t effective) noexcept {
+        return commit_scene_with(effective,[](control::LightIntentSnapshot) noexcept {return Status::ok;},
+            [](control::AppliedLightScene) noexcept {},[]() noexcept {});
+    }
+    // Trusted owner-only synchronous hooks. Prepare owns the inactive effect
+    // slot while old scene credit is held; publish is infallible and destroys
+    // the old prepared state before old credit can be released.
+    template<class Prepare,class Publish,class Discard>
+    [[nodiscard]] Status commit_scene_with(std::uint8_t effective,Prepare&& prepare,Publish&& publish,Discard&& discard) noexcept {
+        static_assert(noexcept(prepare(control::LightIntentSnapshot{})) && noexcept(publish(control::AppliedLightScene{})) && noexcept(discard()));
         if (!ready()) return Status::conflict;
         if (!pending_) return Status::busy;
         const auto p=*pending_;
@@ -129,12 +138,18 @@ public:
         if (!staged.ok()) return staged.status();
         const auto h=*staged.get();
         if (h.incarnation!=s.stamp.epoch) return cancel(h,Status::conflict);
-        if (!ready()) return cancel(h,Status::conflict);
-        if (auto r=ledger_.commit(h,port_.now_us());r!=Status::ok) return cancel(h,r);
+        const auto reject=[&](Status r) noexcept {discard();return cancel(h,r);};
+        if (auto r=prepare(s);r!=Status::ok) return reject(r);
+        if (!ready()) return reject(Status::conflict);
+        if (!auth_.permits(p.command)) return reject(Status::unauthorized);
+        if (!ready()) return reject(Status::conflict);
+        if (auto r=ledger_.commit(h,port_.now_us());r!=Status::ok) return reject(r);
         if (auto r=scene_.commit_at_boundary(*prepared.get());r!=Status::ok) {
+            discard();
             if (ledger_.release(h)!=Status::ok) {fail_closed();return Status::driver_fault;}
             return r;
         }
+        publish(*scene_.last_committed());
         const auto old=scene_credit_;scene_credit_=h;
         if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}
         if (!s.requested_on) {live_.reset();return Status::ok;}

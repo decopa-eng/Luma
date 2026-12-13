@@ -10,16 +10,22 @@ namespace luma::effects {
 // Candidate internal IDs, not public/persisted IDs. Typed color/palette input
 // is separate from the integer schema; full metadata/schema integration pending.
 enum class BasicKind : std::uint8_t { solid, gradient };
-struct BasicDefinition { Descriptor descriptor; BasicKind kind; };
+struct BasicDefinition { Descriptor descriptor; BasicKind kind; contracts::EffectId selection; };
 inline constexpr std::array basic_definitions{
-    BasicDefinition{{"candidate-solid","label-solid",1,1,1,0,0,{}},BasicKind::solid},
-    BasicDefinition{{"candidate-gradient","label-gradient",1,1,1,0,0,{}},BasicKind::gradient}};
+    BasicDefinition{{"candidate-solid","label-solid",1,1,1,0,0,{}},BasicKind::solid,contracts::EffectId::solid},
+    BasicDefinition{{"candidate-gradient","label-gradient",1,1,1,0,0,{}},BasicKind::gradient,contracts::EffectId::gradient}};
 inline constexpr auto basic_catalog = [] {
     std::array<Descriptor,basic_definitions.size()> result{};
     for (std::size_t i=0;i<result.size();++i) result[i]=basic_definitions[i].descriptor;
     return result;
 }();
 using BasicRegistry = Registry<basic_catalog>;
+static_assert([] {
+    for (std::size_t i=0;i<basic_definitions.size();++i)
+        for (std::size_t j=0;j<i;++j)
+            if (basic_definitions[i].selection==basic_definitions[j].selection) return false;
+    return true;
+}());
 using BasicInput = std::variant<domain::LinearRgb16,domain::Palette>;
 
 // Owned prepared inputs, single caller task. Output is a segment-local linear
@@ -29,6 +35,8 @@ class PreparedBasicEffect final {
 public:
     [[nodiscard]] static constexpr auto prepare(std::string_view id,std::uint32_t schema,
         domain::StripMapping mapping,const BasicInput& input) noexcept;
+    [[nodiscard]] static constexpr auto prepare_selection(contracts::EffectSelection selection,
+        domain::StripMapping mapping,contracts::Rgb8 primary) noexcept;
     [[nodiscard]] constexpr contracts::Status render(std::span<domain::LinearRgb16> out) const noexcept {
         return render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 pixel) noexcept {out[i]=pixel;});
     }
@@ -71,6 +79,24 @@ constexpr auto PreparedBasicEffect::prepare(std::string_view id,std::uint32_t sc
         (kind==BasicKind::gradient && !std::holds_alternative<domain::Palette>(input)))
         return R::failure(Status::invalid);
     return R::success(PreparedBasicEffect(mapping,input));
+}
+
+// Translate the versioned internal command using the same static definitions
+// as the string registry. The prepared value owns both gradient endpoints.
+constexpr auto PreparedBasicEffect::prepare_selection(contracts::EffectSelection selection,
+        domain::StripMapping mapping,contracts::Rgb8 primary) noexcept {
+    using R=contracts::Result<PreparedBasicEffect>;
+    if (auto s=contracts::validate_effect(selection);s!=contracts::Status::ok) return R::failure(s);
+    for (const auto& entry:basic_definitions) {
+        if (entry.selection!=selection.id) continue;
+        const auto color=domain::decode_srgb(primary);
+        if (entry.kind==BasicKind::solid) return prepare(entry.descriptor.id,selection.schema,mapping,color);
+        const std::array stops{domain::PaletteStop{0,color},domain::PaletteStop{65535,domain::decode_srgb(selection.end_color)}};
+        auto palette=domain::Palette::create(stops);
+        if (!palette.ok()) return R::failure(palette.status());
+        return prepare(entry.descriptor.id,selection.schema,mapping,*palette.get());
+    }
+    return R::failure(contracts::Status::unsupported);
 }
 
 } // namespace luma::effects

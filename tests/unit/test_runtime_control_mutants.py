@@ -40,14 +40,17 @@ CASES = [
 def check(item):
     index, (header, old, new, expected) = item
     source = (ROOT / ("firmware/components/resources/include" if header.startswith("luma/") else "firmware/main") / header).read_text()
-    if source.count(old) != 1:
-        return f"{index}: anchor count {source.count(old)} FAIL", False
+    # Authorization is checked both before and after prepared-state staging.
+    # Case 3 removes both checks; single post-stage removal has its own test.
+    count = 2 if index == 3 else 1
+    if source.count(old) != count:
+        return f"{index}: anchor count {source.count(old)} (expected {count}) FAIL", False
     with tempfile.TemporaryDirectory(prefix="luma-runtime-control-mutant-") as directory:
         temp = Path(directory)
         for path in (ROOT / "firmware/main").glob("*.hpp"):
             (temp / path.name).write_bytes(path.read_bytes())
         (temp / header).parent.mkdir(parents=True,exist_ok=True)
-        (temp / header).write_text(source.replace(old, new, 1))
+        (temp / header).write_text(source.replace(old, new, count))
         binary = temp / "test"
         cmd = [CXX, "-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wextra",
                "-Wconversion", "-Wsign-conversion", "-Werror", "-fsanitize=undefined",

@@ -17,6 +17,7 @@ struct LightIntentSnapshot {
     contracts::Rgb8 color;
     bool protection_latched;
     bool terminal_fault;
+    contracts::EffectSelection effect{};
 };
 
 // Single task only. A narrow pure owner increment: caller is trusted local
@@ -49,6 +50,7 @@ public:
         auto next = state_;
         if (patch.brightness && *patch.brightness != 0) next.preferred_brightness = *patch.brightness;
         if (patch.color) next.color = *patch.color;
+        if (patch.effect) next.effect = *patch.effect;
         const bool off = patch.power == contracts::PowerIntent::off || patch.brightness == 0;
         if (off) next.requested_on = false;
         else if (patch.power == contracts::PowerIntent::on) next.requested_on = true;
@@ -78,7 +80,7 @@ public:
 private:
     [[nodiscard]] Status publish(LightIntentSnapshot next, bool advance_fence) noexcept {
         const bool changed = next.requested_on != state_.requested_on ||
-            next.preferred_brightness != state_.preferred_brightness || next.color != state_.color ||
+            next.preferred_brightness != state_.preferred_brightness || next.color != state_.color || next.effect != state_.effect ||
             next.protection_latched != state_.protection_latched;
         constexpr auto max = std::numeric_limits<Counter>::max();
         // Reserve max as a terminal sentinel, never used by a normal commit.

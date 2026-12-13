@@ -15,6 +15,7 @@ def main():
         ("brightness cap bypass", "effective > intent.preferred_brightness || ", "", 1),
         ("same-stamp color mismatch bypass", "current.color != old.color || ", "", 6),
         ("old fence render bypass", "current.stamp.off_fence != committed_->request_stamp.off_fence ||", "", 14),
+        ("same-stamp effect mismatch bypass", "current.effect != old.effect || ", "", 25),
     )
     with tempfile.TemporaryDirectory(prefix="luma-scene-mutants-") as temp:
         work = pathlib.Path(temp)

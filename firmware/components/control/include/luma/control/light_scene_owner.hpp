@@ -12,6 +12,7 @@ struct AppliedLightScene {
     std::uint8_t effective_brightness;
     contracts::Rgb8 color;
     std::uint64_t applied_revision;
+    contracts::EffectSelection effect{};
 };
 
 // Prepared value owns no leases or pixels. Resource preparation is external.
@@ -35,6 +36,7 @@ constexpr auto PreparedLightScene::prepare(LightIntentSnapshot intent, std::uint
     if (intent.stamp.epoch == 0 || intent.preferred_brightness == 0 ||
         (intent.protection_latched && intent.requested_on)) return R::failure(Status::invalid);
     if (intent.terminal_fault) return R::failure(Status::driver_fault);
+    if (auto s=contracts::validate_effect(intent.effect);s!=Status::ok) return R::failure(s);
     if (effective > intent.preferred_brightness || (!intent.requested_on && effective != 0))
         return R::failure(Status::invalid);
     return R::success(PreparedLightScene(intent, effective));
@@ -65,21 +67,21 @@ public:
         if (fresh != Status::ok) return fresh;
         // Reject inconsistent trusted snapshots even if their stamps match.
         if (current.requested_on != old.requested_on || current.preferred_brightness != old.preferred_brightness ||
-            current.color != old.color || current.protection_latched != old.protection_latched)
+            current.color != old.color || current.effect != old.effect || current.protection_latched != old.protection_latched)
             return Status::conflict;
         if (committed_ && (current.stamp.revision < committed_->request_stamp.revision ||
                            current.stamp.off_fence < committed_->request_stamp.off_fence))
             return Status::conflict;
         if (committed_ && current.stamp.revision == committed_->request_stamp.revision &&
             current.stamp.off_fence == committed_->request_stamp.off_fence &&
-            prepared.effective_ == committed_->effective_brightness && current.color == committed_->color)
+            prepared.effective_ == committed_->effective_brightness && current.color == committed_->color && current.effect == committed_->effect)
             return Status::ok;
         if (applied_revision_ == std::numeric_limits<Counter>::max()) {
             exhausted_ = true;
             return Status::resource_limit;
         }
         ++applied_revision_;
-        committed_ = AppliedLightScene{current.stamp, prepared.effective_, current.color, applied_revision_};
+        committed_ = AppliedLightScene{current.stamp, prepared.effective_, current.color, applied_revision_, current.effect};
         return Status::ok;
     }
 

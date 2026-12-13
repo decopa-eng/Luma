@@ -256,3 +256,11 @@ target_include_directories(generated_render_test PRIVATE ../../firmware/componen
 add_test(NAME generated_render_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_generated_render_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Versioned effect selection, prepared-state transaction and real portable wire fixture.
+luma_contract_test(effect_scene_transaction_test ../../firmware/main/tests/effect_scene_transaction_test.cpp)
+target_include_directories(effect_scene_transaction_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
+target_link_libraries(effect_scene_transaction_test PRIVATE Threads::Threads)
+add_test(NAME effect_scene_transaction_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_effect_scene_transaction_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

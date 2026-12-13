@@ -32,7 +32,8 @@ public:
         if (auto s=contracts::check_expectation(live.stamp,expected);s!=Status::ok) return s;
         if ((!c.patch.power || live.requested_on) &&
             (!c.patch.brightness || *c.patch.brightness==live.preferred_brightness) &&
-            (!c.patch.color || *c.patch.color==live.color)) return owner_.apply(c.patch,expected);
+            (!c.patch.color || *c.patch.color==live.color) &&
+            (!c.patch.effect || *c.patch.effect==live.effect)) return owner_.apply(c.patch,expected);
         if (!cost_.bytes || !cost_.cycles) return Status::resource_limit;
         auto staged=ledger_.reserve(cost_,now,c.expires_us);
         if (!staged.ok()) return staged.status();

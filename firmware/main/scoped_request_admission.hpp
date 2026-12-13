@@ -42,9 +42,11 @@ public:
         if (!native) return {gateway_.submit(c,now)};
         const bool mute=c.operation==CommandOperation::mic_mute;
         if (mute) {
-            if (c.patch.power || c.patch.brightness || c.patch.color) return {Status::invalid};
-        } else if (c.operation!=CommandOperation::light || !c.revision ||
-                   contracts::validate_light_patch(c.patch)!=Status::ok) return {Status::invalid};
+            if (c.patch.power || c.patch.brightness || c.patch.color || c.patch.effect) return {Status::invalid};
+        } else {
+            if (c.operation!=CommandOperation::light || !c.revision) return {Status::invalid};
+            if (auto s=contracts::validate_light_patch(c.patch);s!=Status::ok) return {s};
+        }
         const bool safe=mute || c.patch.power==contracts::PowerIntent::off || c.patch.brightness==0;
         // Search BOTH lanes so changed payload cannot evade dedup by changing
         // an ON into OFF (or vice versa) under the same still-live request ID.
@@ -88,7 +90,7 @@ private:
     [[nodiscard]] static AdmissionReceipt replay(const Record& r,const OwnerCommand& c) noexcept {
         const auto& old=r.command;
         if (old.operation!=c.operation || old.expires_us!=c.expires_us || old.revision!=c.revision ||
-            old.patch.power!=c.patch.power || old.patch.brightness!=c.patch.brightness || old.patch.color!=c.patch.color)
+            old.patch.power!=c.patch.power || old.patch.brightness!=c.patch.brightness || old.patch.color!=c.patch.color || old.patch.effect!=c.patch.effect)
             return {Status::conflict};
         return {r.result,true,true};
     }

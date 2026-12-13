@@ -77,5 +77,11 @@ int main() {
     if (narrow.apply({{}, 102, {}}, small_expected()) != Status::resource_limit ||
         narrow_scene.eligible_lit_scene() || narrow_scene.commit_at_boundary(*small.get()) != Status::driver_fault) return 24;
     static_assert(!std::is_constructible_v<LightSceneOwner<>, LightIntentOwner<>&&>);
-    std::printf("light scene owner: %u preparation combinations + 23 assertion groups PASS\n", combinations);
+    LightIntentOwner typed(8,100,{});LightSceneOwner typed_scene(typed);
+    auto st=typed.snapshot();auto wrong_effect=st;wrong_effect.effect={EffectId::gradient,1,{0,0,255}};
+    auto forged=PreparedLightScene::prepare(wrong_effect,0);
+    if (!forged.ok() || typed_scene.commit_at_boundary(*forged.get())!=Status::conflict) return 25;
+    wrong_effect.effect.schema=2;
+    if (PreparedLightScene::prepare(wrong_effect,0).status()!=Status::unsupported) return 26;
+    std::printf("light scene owner: %u preparation combinations + 25 assertion groups PASS\n", combinations);
 }

@@ -49,7 +49,7 @@ public:
         if (!clock(now)) return Status::conflict;
         if (!max_ttl_ || c.expires_us<=now || c.expires_us-now>max_ttl_) return Status::timeout;
         if (c.operation==CommandOperation::mic_mute) {
-            if (c.patch.power || c.patch.brightness || c.patch.color) return Status::invalid;
+            if (c.patch.power || c.patch.brightness || c.patch.color || c.patch.effect) return Status::invalid;
             return mute_local();
         }
         if (c.operation!=CommandOperation::light) return Status::invalid;

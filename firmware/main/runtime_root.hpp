@@ -86,6 +86,11 @@ private:
         std::optional<LocalConsentScope> capture;
         std::optional<Consumer> consumer;
         std::optional<render::OutputAdmission> consumer_scene;
+        // Two small prepared metadata slots, never two pixel buffers. Both
+        // are resident in the Graph envelope, with old/new logical credits.
+        std::array<std::optional<effects::PreparedBasicEffect>,2> effects;
+        std::size_t active_effect{};
+        std::optional<render::FrameSceneKey> effect_key;
         std::uint64_t retire_deadline{},retire_observed{};
         bool pending_startable{};
         Graph(const Config& c,std::uint64_t e,std::uint64_t now,Native& n,Verifier& v) noexcept
@@ -230,30 +235,41 @@ public:
         return g.control->step();
     }
     [[nodiscard]] Status dispatch() noexcept {return healthy()?graph_->control->dispatch():Status::conflict;}
-    [[nodiscard]] Status commit_scene(std::uint8_t effective) noexcept {return healthy()?graph_->control->commit_scene(effective):Status::conflict;}
+    [[nodiscard]] Status commit_scene(std::uint8_t effective) noexcept {
+        if (!healthy()) return Status::conflict;
+        auto& g=*graph_;const auto next=1U-g.active_effect;
+        static_assert(Pixels>0 && Pixels<=UINT32_MAX);
+        constexpr auto mapping=domain::StripMapping::create(contracts::Geometry::strip,static_cast<std::uint32_t>(Pixels),0,static_cast<std::uint32_t>(Pixels),1,false,false);
+        static_assert(mapping.ok());
+        const auto r=g.control->commit_scene_with(effective,[&](control::LightIntentSnapshot s) noexcept {
+            auto p=effects::PreparedBasicEffect::prepare_selection(s.effect,*mapping.get(),s.color);
+            if (!p.ok()) return p.status();
+            g.effects[next].emplace(std::move(*p.get()));return Status::ok;
+        },[&](control::AppliedLightScene s) noexcept {
+            g.effects[g.active_effect].reset();g.active_effect=next;
+            g.effect_key=render::FrameSceneKey{s.request_stamp,s.applied_revision};
+        },[&]() noexcept {g.effects[next].reset();});
+        return r;
+    }
     [[nodiscard]] auto intent() const noexcept {
         using S=control::LightIntentSnapshot;
         return graph_?std::optional<S>{graph_->control->intent()}:std::optional<S>{};
     }
     [[nodiscard]] auto live() const noexcept {return graph_?graph_->control->live():std::optional<render::OutputAdmission>{};}
     // Render only the historical scene matching the current live admission,
-    // not the newest pending intent. Candidate Solid is the only scene schema
-    // currently wired; no unapproved persistent effect ID is introduced.
+    // not the newest pending intent. Prepared state is owned by the graph.
     [[nodiscard]] Status render_frame() noexcept {
         if (!healthy()) return Status::conflict;
         auto& g=*graph_;auto& c=*g.control;
         const auto live=c.live();const auto scene=c.last_scene();
         if (!live || !scene || live->scene!=render::FrameSceneKey{scene->request_stamp,scene->applied_revision}) return Status::conflict;
         if (g.output->phase()!=contracts::TxPhase::free || g.output->driver_phase()!=contracts::TxPhase::free) return Status::busy;
-        static_assert(Pixels>0 && Pixels<=UINT32_MAX);
-        constexpr auto mapping=domain::StripMapping::create(contracts::Geometry::strip,static_cast<std::uint32_t>(Pixels),0,static_cast<std::uint32_t>(Pixels),1,false,false);
-        static_assert(mapping.ok());
-        auto effect=effects::PreparedBasicEffect::prepare("candidate-solid",1,*mapping.get(),domain::decode_srgb(scene->color));
-        if (!effect.ok()) return effect.status();
+        const auto& effect=g.effects[g.active_effect];
+        if (!effect || g.effect_key!=live->scene) return Status::conflict;
         const auto weight=static_cast<std::uint16_t>(std::uint32_t{scene->effective_brightness}*257U);
         auto t=c.poll();if (!t.ok()) return t.status();
         return c.prepare_generated(*t.get(),*live,[&](std::span<contracts::FinalRgb8> out) noexcept {
-            return effect.get()->render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 p) noexcept {
+            return effect->render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 p) noexcept {
                 const auto scaled=domain::scale(p,weight);
                 out[i]={domain::quantize_linear(scaled.r),domain::quantize_linear(scaled.g),domain::quantize_linear(scaled.b)};
             });

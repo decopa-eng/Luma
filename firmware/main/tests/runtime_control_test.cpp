@@ -269,5 +269,32 @@ int main() {
     auto staged=closing.reserve({20,20},0,10);CHECK(staged.ok(),95);
     CHECK(primary.seal()==ok && closing.reserve({1,1},0,10).status()==Status::busy && closing.commit(*staged.get(),0)==Status::conflict && closing.used()==(ResourceCredits{20,20}),96);
     CHECK(closing.cancel(*staged.get())==ok && closing.used()==ResourceCredits{} && primary.quiescent(),97);
-    std::printf("97 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes, shared issuer=%zu bytes, ledger=%zu bytes\n",sizeof(Control),sizeof(Scheduler),sizeof(Issuer),sizeof(Ledger));
+    // A pure prepared-state hook observes held old+new scene credits and
+    // destroys staged state before cancellation; publication precedes old release.
+    constexpr EffectSelection gradient{EffectId::gradient,1,{0,0,255}};
+    constexpr LightPatch select{{},{},{},gradient};
+    Fixture effect;CHECK(effect.start() && effect.turn_on(),98);
+    const auto old_scene=effect.control.last_scene();const auto old_live=effect.control.live();
+    CHECK(effect.control.submit(effect.cmd(ha,select),0).status==ok && effect.control.dispatch()==ok && effect.control.intent().effect==gradient,99);
+    bool staged_state=false,published=false,discard_held=false,prepare_held=false;
+    auto prepare=[&](luma::control::LightIntentSnapshot state) noexcept {
+        prepare_held=state.effect==gradient && effect.ledger.used()==effect.base({100,25});
+        staged_state=true;return Status::invalid;
+    };
+    auto publish=[&](luma::control::AppliedLightScene) noexcept {published=true;};
+    auto discard=[&]() noexcept {discard_held=staged_state && effect.ledger.used()==effect.base({100,25});staged_state=false;};
+    CHECK(effect.control.commit_scene_with(100,prepare,publish,discard)==Status::invalid && prepare_held && discard_held && !staged_state && !published && effect.ledger.used()==effect.base({60,15}) && effect.control.live()==old_live,100);
+    CHECK(effect.control.last_scene()->effect==old_scene->effect && effect.control.last_scene()->applied_revision==old_scene->applied_revision,101);
+    CHECK(effect.control.submit(effect.cmd(ha,select),0).status==ok && effect.control.dispatch()==ok,102);
+    auto revoke_after_prepare=[&](luma::control::LightIntentSnapshot) noexcept {staged_state=true;effect.auth.live=false;return ok;};
+    discard_held=false;CHECK(effect.control.commit_scene_with(100,revoke_after_prepare,publish,discard)==Status::unauthorized && discard_held && !published && !staged_state && effect.control.live()==old_live,103);
+    effect.auth.live=true;CHECK(effect.control.submit(effect.cmd(ha,select),0).status==ok && effect.control.dispatch()==ok,104);
+    auto staged_ok=[&](luma::control::LightIntentSnapshot) noexcept {staged_state=true;return ok;};
+    auto publish_ok=[&](luma::control::AppliedLightScene scene) noexcept {
+        published=staged_state && scene.effect==gradient && effect.ledger.used()==effect.base({100,25});staged_state=false;
+    };
+    CHECK(effect.control.commit_scene_with(100,staged_ok,publish_ok,discard)==ok && published && !staged_state && effect.control.last_scene()->effect==gradient && effect.ledger.used()==effect.base({60,15}),105);
+    Fixture constrained({65,16});CHECK(constrained.start() && constrained.turn_on(),106);
+    CHECK(constrained.control.submit(constrained.cmd(ha,select),0).status==ok && constrained.control.dispatch()==Status::resource_limit && constrained.control.intent().effect==EffectSelection{} && constrained.control.live(),107);
+    std::printf("107 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes, shared issuer=%zu bytes, ledger=%zu bytes\n",sizeof(Control),sizeof(Scheduler),sizeof(Issuer),sizeof(Ledger));
 }
