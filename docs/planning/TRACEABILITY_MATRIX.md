@@ -163,3 +163,5 @@
 F12 preset/segment/palette WP06 + WP08; F49 supply-chain WP02 + WP12; A14 independent physical safety WP06 + WP05/04; A22 P0 geometry rejection WP03/06 even though P2 graph owner WP15; A18 P0 safe data import/undo under A09, optional WLED import WP14. R assignments are planning lead disciplines, not named owners or closure. Cross-effects follow reverse dependency and resource analysis. A20/A27/A28 and all applicable P0 tests not deferred. P0 full coverage does not mean implementation complete.
 
 51 F, 30 A, 38 R checked for unique main package. P0/P1/P2/P3/X counts from repository, not guessed. [Plan evidence](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-020 partial implementation evidence for F03/F12 and applicable E01/E02/E04: candidate Solid/Gradient, palette, typed preparation and deterministic golden/oracle host tests. No change to task ownership/IDs, feature phase or gate criteria. See [evidence index](../validation/EVIDENCE_INDEX.md); target, UI/HA/schema parity, calibration/power and physical acceptance remain open.
