@@ -15,8 +15,8 @@ GEN_TEST = 'tests/unit/generated_render_test.cpp'
 CASES = [
     (R, 'const auto& effect=g.effects[g.active_effect];',
      'const auto effect=[&]() noexcept -> std::optional<effects::PreparedBasicEffect> { '
-     'auto m=domain::StripMapping::create(contracts::Geometry::strip,static_cast<std::uint32_t>(Pixels),0,static_cast<std::uint32_t>(Pixels),1,false,false); '
-     'auto p=effects::PreparedBasicEffect::prepare_selection(c.intent().effect,*m.get(),c.intent().color); '
+     ''
+     'auto p=effects::PreparedBasicEffect::prepare_scene(c.intent().effect,static_cast<std::uint32_t>(Pixels),c.intent().color); '
      'return p.ok()?std::optional<effects::PreparedBasicEffect>{*p.get()}:std::nullopt; }();', ROOT_TEST, 100),
     (R, 'domain::scale(p,weight)', '(static_cast<void>(weight),p)', ROOT_TEST, 12),
     (R, 'return g.control->step_modulated(*g.consumer);', 'return g.control->step();', ROOT_TEST, 87),

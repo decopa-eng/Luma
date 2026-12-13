@@ -31,7 +31,27 @@ static_assert([] {
             if (basic_definitions[i].selection==basic_definitions[j].selection) return false;
     return true;
 }());
-struct AnimatedInput { contracts::EffectSelection selection; domain::LinearRgb16 primary; };
+// Only the animation parameters are resident here: layout and palette are
+// validated at preparation, and are not duplicated in the animation variant.
+struct AnimatedInput {
+    struct Parameters {
+        contracts::EffectId id;
+        std::uint8_t schema;
+        contracts::Rgb8 end_color;
+        std::uint16_t period_ms;
+        std::uint32_t seed;
+    };
+    constexpr AnimatedInput(const contracts::EffectSelection& s,domain::LinearRgb16 color) noexcept
+        : selection{s.id,s.schema,s.end_color,s.period_ms,s.seed},primary(color),validation_(contracts::validate_effect(s)) {}
+    Parameters selection;
+    domain::LinearRgb16 primary;
+    [[nodiscard]] constexpr contracts::Status validate() const noexcept {
+        if (validation_!=contracts::Status::ok) return validation_;
+        return contracts::validate_effect({selection.id,selection.schema,selection.end_color,selection.period_ms,selection.seed});
+    }
+private:
+    contracts::Status validation_;
+};
 using BasicInput = std::variant<domain::LinearRgb16,domain::Palette,AnimatedInput>;
 
 // Unsigned modular avalanche, not cryptography. Include both halves of the
@@ -49,8 +69,9 @@ class PreparedBasicEffect final {
 public:
     [[nodiscard]] static constexpr auto prepare(std::string_view id,std::uint32_t schema,
         domain::StripMapping mapping,const BasicInput& input) noexcept;
-    [[nodiscard]] static constexpr auto prepare_selection(contracts::EffectSelection selection,
+    [[nodiscard]] static constexpr auto prepare_selection(const contracts::EffectSelection& selection,
         domain::StripMapping mapping,contracts::Rgb8 primary) noexcept;
+    [[nodiscard]] static constexpr auto prepare_scene(const contracts::EffectSelection& selection,std::uint32_t capacity,contracts::Rgb8 primary) noexcept;
     [[nodiscard]] constexpr contracts::Status render(std::span<domain::LinearRgb16> out) const noexcept {
         return render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 pixel) noexcept {out[i]=pixel;});
     }
@@ -60,6 +81,31 @@ public:
         using contracts::Status;
         static_assert(noexcept(sink(std::size_t{},domain::LinearRgb16{})));
         if (size!=mapping_.physical_count()) return Status::invalid;
+        return render_mapping(mapping_,size,sink,elapsed_us);
+    }
+    // Only a prepared whole-scene value may emit a full physical frame.
+    // Both ranges share one owned input; gaps are explicitly black.
+    template<class Sink>
+    [[nodiscard]] constexpr contracts::Status render_scene(std::size_t size,Sink&& sink,std::uint64_t elapsed_us=0) const noexcept {
+        using contracts::Status;
+        static_assert(noexcept(sink(std::size_t{},domain::LinearRgb16{})));
+        if (!capacity_ || size!=capacity_) return Status::invalid;
+        std::size_t cursor=0;
+        const auto emit=[&](const domain::StripMapping& map) noexcept {
+            const auto start=map.physical_start();
+            for (;cursor<start;++cursor) sink(cursor,domain::LinearRgb16{});
+            const auto s=render_mapping(map,map.physical_count(),[&](std::size_t i,domain::LinearRgb16 c) noexcept {sink(start+i,c);},elapsed_us);
+            cursor=std::size_t{start}+map.physical_count();return s;
+        };
+        if (auto s=emit(mapping_);s!=Status::ok) return s;
+        if (second_) {if (auto s=emit(*second_);s!=Status::ok) return s;}
+        for (;cursor<size;++cursor) sink(cursor,domain::LinearRgb16{});
+        return Status::ok;
+    }
+private:
+    template<class Sink>
+    [[nodiscard]] constexpr contracts::Status render_mapping(const domain::StripMapping& mapping,std::size_t size,Sink&& sink,std::uint64_t elapsed_us) const noexcept {
+        using contracts::Status;
         if (const auto* color=std::get_if<domain::LinearRgb16>(&input_)) {
             for (std::size_t i=0;i<size;++i) sink(i,*color);
             return Status::ok;
@@ -79,8 +125,8 @@ public:
             // Noise interpolates adjacent keyframe weights for each logical
             // pixel. tick+1 cannot overflow: validated period >=100000 us.
             const auto blend=static_cast<std::uint16_t>((std::uint64_t{rem}*65535U)/period);
-            for (std::uint32_t i=0;i<mapping_.physical_count();++i) {
-                const auto index=mapping_.logical_at(mapping_.physical_start()+i);
+            for (std::uint32_t i=0;i<mapping.physical_count();++i) {
+                const auto index=mapping.logical_at(mapping.physical_start()+i);
                 const auto w=domain::mix_channel(noise_weight(a->selection.seed,*index.get(),tick),
                     noise_weight(a->selection.seed,*index.get(),tick+1U),blend);
                 sink(i,domain::mix(a->primary,secondary,w));
@@ -89,9 +135,9 @@ public:
         }
         const auto* palette=std::get_if<domain::Palette>(&input_);
         if (!palette) return Status::invalid;
-        const auto count=mapping_.logical_count();
-        for (std::uint32_t i=0;i<mapping_.physical_count();++i) {
-            const auto index=mapping_.logical_at(mapping_.physical_start()+i);
+        const auto count=mapping.logical_count();
+        for (std::uint32_t i=0;i<mapping.physical_count();++i) {
+            const auto index=mapping.logical_at(mapping.physical_start()+i);
             const auto position=count==1 ? std::uint16_t{0} : static_cast<std::uint16_t>(
                 (std::uint64_t{*index.get()}*65535U+(count-1U)/2U)/(count-1U));
             sink(i,palette->sample(position));
@@ -103,6 +149,8 @@ private:
         : mapping_(mapping),input_(input) {}
     domain::StripMapping mapping_;
     BasicInput input_;
+    std::optional<domain::StripMapping> second_;
+    std::uint32_t capacity_{};
 };
 constexpr auto PreparedBasicEffect::prepare(std::string_view id,std::uint32_t schema,
         domain::StripMapping mapping,const BasicInput& input) noexcept {
@@ -117,14 +165,14 @@ constexpr auto PreparedBasicEffect::prepare(std::string_view id,std::uint32_t sc
         (kind==BasicKind::gradient && !std::holds_alternative<domain::Palette>(input)) ||
         ((kind==BasicKind::pulse || kind==BasicKind::noise) &&
             (!animated || animated->selection.id!=basic_definitions[static_cast<std::size_t>(descriptor-basic_catalog.data())].selection ||
-                contracts::validate_effect(animated->selection)!=Status::ok)))
+                animated->validate()!=Status::ok)))
         return R::failure(Status::invalid);
     return R::success(PreparedBasicEffect(mapping,input));
 }
 
 // Translate the versioned internal command using the same static definitions
 // as the string registry. The prepared value owns both gradient endpoints.
-constexpr auto PreparedBasicEffect::prepare_selection(contracts::EffectSelection selection,
+constexpr auto PreparedBasicEffect::prepare_selection(const contracts::EffectSelection& selection,
         domain::StripMapping mapping,contracts::Rgb8 primary) noexcept {
     using R=contracts::Result<PreparedBasicEffect>;
     if (auto s=contracts::validate_effect(selection);s!=contracts::Status::ok) return R::failure(s);
@@ -134,12 +182,41 @@ constexpr auto PreparedBasicEffect::prepare_selection(contracts::EffectSelection
         if (entry.kind==BasicKind::solid) return prepare(entry.descriptor.id,selection.schema,mapping,color);
         if (entry.kind==BasicKind::pulse || entry.kind==BasicKind::noise)
             return prepare(entry.descriptor.id,selection.schema,mapping,AnimatedInput{selection,color});
+        if (selection.palette.size) {
+            std::array<domain::PaletteStop,4> stops{};
+            for (std::size_t i=0;i<selection.palette.size;++i) {
+                const auto& p=selection.palette.stops[i];
+                stops[i]={p.position,domain::decode_srgb(p.color)};
+            }
+            auto palette=domain::Palette::create(std::span<const domain::PaletteStop>(stops).first(selection.palette.size));
+            if (!palette.ok()) return R::failure(palette.status());
+            return prepare(entry.descriptor.id,selection.schema,mapping,*palette.get());
+        }
         const std::array stops{domain::PaletteStop{0,color},domain::PaletteStop{65535,domain::decode_srgb(selection.end_color)}};
         auto palette=domain::Palette::create(stops);
         if (!palette.ok()) return R::failure(palette.status());
         return prepare(entry.descriptor.id,selection.schema,mapping,*palette.get());
     }
     return R::failure(contracts::Status::unsupported);
+}
+
+constexpr auto PreparedBasicEffect::prepare_scene(const contracts::EffectSelection& selection,std::uint32_t capacity,contracts::Rgb8 primary) noexcept {
+    using R=contracts::Result<PreparedBasicEffect>;
+    if (auto s=contracts::validate_effect(selection,capacity);s!=contracts::Status::ok) return R::failure(s);
+    const auto make=[&](contracts::SegmentRange r) constexpr noexcept {
+        return domain::StripMapping::create(selection.layout.geometry,capacity,r.start,r.count,r.group,r.reverse,r.mirror);
+    };
+    auto first=make(selection.layout.size?selection.layout.ranges[0]:contracts::SegmentRange{0,capacity,1,false,false});
+    if (!first.ok()) return R::failure(first.status());
+    auto prepared=prepare_selection(selection,*first.get(),primary);
+    if (!prepared.ok()) return R::failure(prepared.status());
+    if (selection.layout.size==2) {
+        auto second=make(selection.layout.ranges[1]);
+        if (!second.ok()) return R::failure(second.status());
+        prepared.get()->second_.emplace(*second.get());
+    }
+    prepared.get()->capacity_=capacity;
+    return prepared;
 }
 
 } // namespace luma::effects

@@ -240,13 +240,11 @@ public:
         if (!healthy()) return Status::conflict;
         auto& g=*graph_;const auto next=1U-g.active_effect;
         static_assert(Pixels>0 && Pixels<=UINT32_MAX);
-        constexpr auto mapping=domain::StripMapping::create(contracts::Geometry::strip,static_cast<std::uint32_t>(Pixels),0,static_cast<std::uint32_t>(Pixels),1,false,false);
-        static_assert(mapping.ok());
-        const auto r=g.control->commit_scene_with(effective,[&](control::LightIntentSnapshot s) noexcept {
-            auto p=effects::PreparedBasicEffect::prepare_selection(s.effect,*mapping.get(),s.color);
+        const auto r=g.control->commit_scene_with(effective,[&](const control::LightIntentSnapshot& s) noexcept {
+            auto p=effects::PreparedBasicEffect::prepare_scene(s.effect,static_cast<std::uint32_t>(Pixels),s.color);
             if (!p.ok()) return p.status();
             g.effects[next].emplace(std::move(*p.get()));return Status::ok;
-        },[&](control::AppliedLightScene s,std::uint64_t committed_at) noexcept {
+        },[&](const control::AppliedLightScene& s,std::uint64_t committed_at) noexcept {
             g.effects[g.active_effect].reset();g.active_effect=next;
             const render::FrameSceneKey key{s.request_stamp,s.applied_revision};
             if (g.effect_key!=key) g.effect_origin_us=committed_at;
@@ -273,7 +271,7 @@ public:
         auto t=c.poll();if (!t.ok()) return t.status();
         const auto elapsed=t.get()->start_us>=g.effect_origin_us?t.get()->start_us-g.effect_origin_us:0;
         return c.prepare_generated(*t.get(),*live,[&](std::span<contracts::FinalRgb8> out) noexcept {
-            return effect->render_each(out.size(),[&](std::size_t i,domain::LinearRgb16 p) noexcept {
+            return effect->render_scene(out.size(),[&](std::size_t i,domain::LinearRgb16 p) noexcept {
                 const auto scaled=domain::scale(p,weight);
                 out[i]={domain::quantize_linear(scaled.r),domain::quantize_linear(scaled.g),domain::quantize_linear(scaled.b)};
             },elapsed);

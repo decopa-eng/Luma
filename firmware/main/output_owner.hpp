@@ -33,6 +33,7 @@ public:
     }
     OutputOwner(const OutputOwner&)=delete;
     OutputOwner& operator=(const OutputOwner&)=delete;
+    static constexpr std::uint32_t pixel_capacity() noexcept {static_assert(Pixels>0 && Pixels<=UINT32_MAX);return static_cast<std::uint32_t>(Pixels);}
     static constexpr std::size_t storage_bytes() noexcept { return sizeof(OutputOwner); }
     [[nodiscard]] bool matches(const Port& port,std::uint64_t epoch,std::uint64_t generation) const noexcept {
         return &port_==&port && idle_token_.epoch==epoch && generation_==generation;

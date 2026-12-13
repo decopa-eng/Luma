@@ -31,17 +31,20 @@ class LightIntentOwner final {
     using Status = contracts::Status;
 public:
     LightIntentOwner(std::uint64_t epoch, std::uint8_t initial_brightness,
-                     contracts::Rgb8 initial_color) noexcept
+                     contracts::Rgb8 initial_color,std::uint32_t capacity=std::numeric_limits<std::uint32_t>::max()) noexcept
         : state_{{epoch, 0, 0}, false, initial_brightness, initial_color,
-                 epoch == 0 || initial_brightness == 0, epoch == 0 || initial_brightness == 0} {}
+                 epoch == 0 || initial_brightness == 0, epoch == 0 || initial_brightness == 0},capacity_(capacity) {}
     LightIntentOwner(const LightIntentOwner&) = delete;
     LightIntentOwner& operator=(const LightIntentOwner&) = delete;
     [[nodiscard]] LightIntentSnapshot snapshot() const noexcept { return state_; }
 
+    [[nodiscard]] Status validate_patch(const contracts::LightPatch& patch) const noexcept {
+        return contracts::validate_light_patch(patch,capacity_);
+    }
     [[nodiscard]] Status apply(const contracts::LightPatch& patch,
                                contracts::CommandExpectation expected) noexcept {
         if (state_.terminal_fault) return Status::driver_fault;
-        const auto validation = contracts::validate_light_patch(patch);
+        const auto validation = validate_patch(patch);
         if (validation != Status::ok) return validation;
         const auto freshness = contracts::check_expectation(state_.stamp, expected);
         if (freshness != Status::ok) return freshness;
@@ -101,6 +104,7 @@ private:
         return Status::ok;
     }
     LightIntentSnapshot state_;
+    const std::uint32_t capacity_;
 };
 
 } // namespace luma::control

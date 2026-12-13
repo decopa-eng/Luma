@@ -271,3 +271,10 @@ target_include_directories(animated_effects_test PRIVATE ../../firmware/componen
 add_test(NAME animated_effects_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_animated_effects_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Bounded segment mapping, owned palette and exact scene/admission probes.
+luma_contract_test(segmented_effects_test segmented_effects_test.cpp)
+target_include_directories(segmented_effects_test PRIVATE ../../firmware/components/domain/include ../../firmware/components/effects/include)
+add_test(NAME segmented_effects_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_segmented_effects_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

@@ -53,7 +53,7 @@ public:
             return mute_local();
         }
         if (c.operation!=CommandOperation::light) return Status::invalid;
-        if (auto s=contracts::validate_light_patch(c.patch);s!=Status::ok) return s;
+        if (auto s=owner_.validate_patch(c.patch);s!=Status::ok) return s;
         if (native(c.peer) && !c.revision) return Status::invalid;
         const contracts::CommandExpectation e{c.epoch,live.stamp.off_fence,c.revision};
         if (auto s=contracts::check_expectation(live.stamp,e);s!=Status::ok) return s;
