@@ -26,7 +26,7 @@ namespace luma::app {
 // One capture lifetime. One serialized capture-task producer, one owner
 // consumer; ISR only notifies native adapter. No PCM pointer escapes.
 // The backing object survives ALL producer invocations until native detach.
-template<std::uint32_t Capacity>
+template<std::uint32_t Capacity,class Analysis=audio_dsp::StreamWindow>
 requires (Capacity>=1 && Capacity<=8)
 class AudioIngress final {
     using Status=contracts::Status;
@@ -120,7 +120,7 @@ private:
     std::atomic<std::uint32_t> head_{0},tail_{0};
     std::uint64_t next_{},last_end_{}; // producer only
     Features latest_{}; // consumer only
-    audio_dsp::StreamWindow window_;
+    Analysis window_;
     AudioFeatureMailbox mailbox_;
 };
 

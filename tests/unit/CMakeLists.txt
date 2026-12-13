@@ -186,3 +186,10 @@ target_link_libraries(audio_stream_test PRIVATE Threads::Threads)
 add_test(NAME audio_stream_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_audio_stream_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only fixed-point spectral reference and independent Float64 DFT oracle.
+luma_contract_test(audio_spectral_test ../../firmware/main/tests/audio_spectral_test.cpp)
+target_include_directories(audio_spectral_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include)
+add_test(NAME audio_spectral_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_audio_spectral_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

@@ -46,6 +46,12 @@ public:
     StreamWindow(const StreamWindow&)=delete;
     StreamWindow& operator=(const StreamWindow&)=delete;
     [[nodiscard]] R push(const contracts::AudioBlock& b) noexcept {
+        return push_with(b,[](std::size_t,std::int16_t) noexcept {});
+    }
+    // Trusted synchronous scalar sink; no pointer/view of retained PCM.
+    template<class Sink>
+    [[nodiscard]] R push_with(const contracts::AudioBlock& b,Sink&& sink) noexcept {
+        static_assert(noexcept(sink(std::size_t{},std::int16_t{})));
         if (closed_) return R::failure(Status::conflict);
         if (!b.stamp.epoch || !b.stamp.end_us || b.stamp.first_sample>std::numeric_limits<std::uint64_t>::max()-contracts::audio_hop ||
             (!ready_ && b.stamp.first_sample!=0) || (ready_ && (b.stamp.epoch!=stamp_.epoch ||
@@ -64,6 +70,7 @@ public:
         std::uint16_t peak=0;
         for (std::size_t i=0;i<window_size;++i) {
             const auto x=static_cast<std::int32_t>(window_sample(sample(b,i),dc,i));
+            sink(i,static_cast<std::int16_t>(x));
             const auto magnitude=static_cast<std::uint16_t>(x<0?-x:x);
             if (magnitude>peak) peak=magnitude;
             power+=std::uint64_t{magnitude}*magnitude;
