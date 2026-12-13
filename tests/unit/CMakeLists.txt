@@ -125,3 +125,9 @@ target_include_directories(ws2812_wire_test PRIVATE ../../firmware/components/pl
 add_test(NAME ws2812_wire_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_ws2812_wire_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+luma_contract_test(output_driver_test output_driver_test.cpp)
+target_include_directories(output_driver_test PRIVATE ../../firmware/components/platform/include ../../firmware/components/render/include)
+add_test(NAME output_wire_driver_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_output_wire_driver_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

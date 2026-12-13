@@ -1,13 +1,14 @@
 #pragma once
 
 #include "luma/contracts/tx_lease.hpp"
+#include "luma/contracts/final_rgb8.hpp"
 #include <array>
 #include <cstdint>
 #include <span>
 
 namespace luma::platform {
 
-struct WireRgb8 { std::uint8_t r, g, b; };
+using WireRgb8 = contracts::FinalRgb8;
 // Portable explicit word format, not a native driver struct or ABI cast.
 using WireSymbol = std::uint32_t;
 struct WireTiming { WireSymbol zero, one, reset; };

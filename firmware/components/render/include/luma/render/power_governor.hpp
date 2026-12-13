@@ -2,6 +2,7 @@
 
 #include "luma/contracts/checked_arithmetic.hpp"
 #include "luma/contracts/result.hpp"
+#include "luma/contracts/final_rgb8.hpp"
 #include <array>
 #include <cstdint>
 #include <span>
@@ -9,10 +10,7 @@
 namespace luma::render {
 
 // Final PWM code, not user sRGB input. No channel-order or TX authority.
-struct DutyRgb8 {
-    std::uint8_t r, g, b;
-    constexpr bool operator==(const DutyRgb8&) const noexcept = default;
-};
+using DutyRgb8 = contracts::FinalRgb8;
 // Explicit model inputs in microamperes, not measured device values. Ports
 // partition the physical frame in order; shared load is charged once to total.
 struct PortBudget {
