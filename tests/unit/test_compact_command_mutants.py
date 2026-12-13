@@ -27,6 +27,20 @@ CASES = [
     (Q, 'command.epoch,entries_[head_].off_fence,command.revision', 'command.epoch,owner_.snapshot().stamp.off_fence,command.revision', S, 32),
     (Q, 'const auto command=entries_[head_].command.expand();', 'auto command=entries_[head_].command.expand();if(now>=command.expires_us) command.expires_us=now+1;', S, 81),
     (A, ' || old.patch.effect!=c.patch.effect', '', 'firmware/main/tests/effect_scene_transaction_test.cpp', 10),
+    (P, 'seed(s.seed)', 'seed{}', T, 1),
+    (P, 'period(s.period_ms)', 'period{}', T, 1),
+    (P, 'primary(s.primary)', 'primary{}', T, 1),
+    (P, 'end(s.end_color)', 'end{}', T, 1),
+    (P, 'id(s.id)', 'id{}', T, 1),
+    (P, 'schema(s.schema)', 'schema{}', T, 1),
+    (P, 'stop_count(s.palette.size)', 'stop_count{}', T, 1),
+    (P, 'positions[i]=s.palette.stops[i].position;', 'positions[i]=0;', T, 1),
+    (P, 'colors[i]=s.palette.stops[i].color;', 'colors[i]={};', T, 1),
+    (P, 'e.second_style=second_.expand();', 'e.second_style=SegmentStyle{};', T, 1),
+    (Q, 'principal(c.peer.principal)', 'principal{}', T, 2),
+    (Q, 'session(c.peer.session)', 'session{}', T, 2),
+    (Q, 'transport(c.peer.transport)', 'transport{}', T, 2),
+    (Q, 'operation(c.operation)', 'operation{}', T, 2),
 ]
 selected = CASES[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else CASES
 for path, old, new, test, expected in selected:

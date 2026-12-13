@@ -17,7 +17,9 @@ def main():
     owner = 'owner_command_admission.hpp'
     scoped = 'scoped_request_admission.hpp'
     cases = [
-        ('drop-owned-reference', owner, 'preset(c.preset)', 'preset{}', 1),
+        ('drop-owned-reference', owner, 'preset_id(c.preset.id)', 'preset_id{}', 1),
+        ('drop-owned-epoch', owner, 'catalog_epoch(c.preset.catalog_epoch)', 'catalog_epoch{}', 1),
+        ('drop-owned-generation', owner, 'catalog_generation(c.preset.generation)', 'catalog_generation{}', 1),
         ('missing-epoch', owner, 'return c.preset.catalog_epoch && c.preset.generation', 'return c.preset.generation', 2),
         ('missing-generation', owner, ' && c.preset.generation && c.preset.id', ' && c.preset.id', 3),
         ('missing-id', owner, ' && c.preset.id &&', ' &&', 4),

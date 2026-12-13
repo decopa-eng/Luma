@@ -17,3 +17,5 @@ Rejected inferring identity from equal payload, using admission as applied publi
 ## Open integration
 
 Full root source closure was not reconstructed in this environment. Actual RuntimeRoot/TransportEndpoint and PresetCatalogAccess integration, commit-time live authorization and catalog generation/ID checks, atomic selected identity/Manual reconciliation, delete/replace and stale catalog semantics at publication, true applied scene tests and all transitive root/effect/control/consent regressions remain open. Do not set supports_preset_reference on the real path until these are implemented and tested. Native maintenance/authority, durable lineage/floor, protected OTA selector/undo, full checkout/CI/target builds and hardware/resource gates remain open. Reversible candidate: remove internal reference/opt-in and associated tests without changing persisted scenes or existing endpoints.
+
+2026-12-14 follow-up: [ADR 0013](0013-aligned-compact-command-storage.md) refines the internal owned storage layout and supersedes the earlier host size observations, without changing reference semantics or the fail-closed capability rule.

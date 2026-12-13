@@ -56,18 +56,29 @@ template<class Commit,class Auth>
 // Independently owned queue/replay/pending value; held in private slots.
 // Expand before authorization or equality; never compare object bytes.
 struct StoredOwnerCommand {
-    CommandPeer peer{};
-    std::uint64_t epoch{},expires_us{},revision_value{};
-    PresetReference preset{};
+    // Group the preset ID and small command fields with peer identity. This
+    // uses ordinary aligned typed fields, not packed structs or object padding.
+    struct StoredPeer {
+        std::uint64_t principal{},session{};
+        std::uint32_t preset_id{};
+        ControlTransport transport{};
+        CommandOperation operation{};
+        bool has_revision{};
+        constexpr StoredPeer() noexcept = default;
+        explicit constexpr StoredPeer(const OwnerCommand& c) noexcept
+            : principal(c.peer.principal),session(c.peer.session),preset_id(c.preset.id),
+              transport(c.peer.transport),operation(c.operation),has_revision(c.revision.has_value()) {}
+    } peer{};
+    std::uint64_t epoch{},expires_us{},revision_value{},catalog_epoch{},catalog_generation{};
     contracts::CompactLightPatch patch{};
-    CommandOperation operation{};
-    bool has_revision{};
     constexpr StoredOwnerCommand() noexcept = default;
     explicit constexpr StoredOwnerCommand(const OwnerCommand& c) noexcept
-        : peer(c.peer),epoch(c.epoch),expires_us(c.expires_us),revision_value(c.revision.value_or(0)),
-          preset(c.preset),patch(c.patch),operation(c.operation),has_revision(c.revision.has_value()) {}
+        : peer(c),epoch(c.epoch),expires_us(c.expires_us),revision_value(c.revision.value_or(0)),
+          catalog_epoch(c.preset.catalog_epoch),catalog_generation(c.preset.generation),patch(c.patch) {}
     [[nodiscard]] constexpr OwnerCommand expand() const noexcept {
-        return {peer,operation,epoch,expires_us,has_revision?std::optional<std::uint64_t>{revision_value}:std::nullopt,patch.expand(),preset};
+        return {{peer.transport,peer.principal,peer.session},peer.operation,epoch,expires_us,
+            peer.has_revision?std::optional<std::uint64_t>{revision_value}:std::nullopt,patch.expand(),
+            {catalog_epoch,catalog_generation,peer.preset_id}};
     }
 };
 

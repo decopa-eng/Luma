@@ -10,6 +10,31 @@ namespace luma::contracts {
 class CompactLightPatch final {
     // Evolving the internal scene schema requires reviewing this codec.
     static_assert(SegmentLayout{}.ranges.size()==2 && PaletteSelection{}.stops.size()==4);
+    // Group equally aligned fields instead of storing four padded palette
+    // points and the padded SegmentStyle aggregate. Preserve all typed values.
+    struct StoredStyle {
+        std::uint32_t seed{};
+        std::array<std::uint16_t,4> positions{};
+        std::uint16_t period{};
+        std::array<Rgb8,4> colors{};
+        Rgb8 primary{},end{};
+        EffectId id{EffectId::solid};
+        std::uint8_t schema{1},stop_count{};
+        constexpr StoredStyle() noexcept = default;
+        explicit constexpr StoredStyle(const SegmentStyle& s) noexcept
+            : seed(s.seed),period(s.period_ms),primary(s.primary),end(s.end_color),
+              id(s.id),schema(s.schema),stop_count(s.palette.size) {
+            for (std::size_t i=0;i<positions.size();++i) {
+                positions[i]=s.palette.stops[i].position;colors[i]=s.palette.stops[i].color;
+            }
+        }
+        [[nodiscard]] constexpr SegmentStyle expand() const noexcept {
+            SegmentStyle s{id,schema,primary,end,seed,period,{}};
+            s.palette.size=stop_count;
+            for (std::size_t i=0;i<positions.size();++i) s.palette.stops[i]={positions[i],colors[i]};
+            return s;
+        }
+    };
 public:
     constexpr CompactLightPatch() noexcept = default;
     explicit constexpr CompactLightPatch(const LightPatch& p) noexcept {
@@ -19,7 +44,7 @@ public:
         if (!p.effect) return;
         present_|=8U;
         const auto& e=*p.effect;
-        if (e.second_style) {present_|=16U;second_=*e.second_style;}
+        if (e.second_style) {present_|=16U;second_=StoredStyle(*e.second_style);}
         id_=e.id;schema_=e.schema;end_=e.end_color;period_=e.period_ms;seed_=e.seed;
         geometry_=e.layout.geometry;range_count_=e.layout.size;stop_count_=e.palette.size;
         for (std::size_t i=0;i<2;++i) {
@@ -40,13 +65,13 @@ public:
             for (std::size_t i=0;i<2;++i)
                 e.layout.ranges[i]={starts_[i],counts_[i],groups_[i],(mapping_&(1U<<(2U*i)))!=0,(mapping_&(2U<<(2U*i)))!=0};
             for (std::size_t i=0;i<4;++i) e.palette.stops[i]={positions_[i],colors_[i]};
-            if (present_&16U) e.second_style=second_;
+            if (present_&16U) e.second_style=second_.expand();
             p.effect=e;
         }
         return p;
     }
 private:
-    SegmentStyle second_{};
+    StoredStyle second_{};
     std::array<std::uint32_t,2> starts_{},counts_{},groups_{};
     std::uint32_t seed_{};
     std::array<std::uint16_t,4> positions_{};
