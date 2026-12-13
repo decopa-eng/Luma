@@ -733,3 +733,28 @@ OutputCoordinator<Pixels,Ports> stores one fixed duty buffer plus owned fixed po
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host21 ZIP 90 entries, 73 source entries, 125200 bytes, SHA256 c71a39144ab3f9ae71a1de7e78ce8aac3d0f6ecfbdb5c95b16d3a238f79ff77d; archive and entry bytes verified locally.
 HOST_EXECUTION partial; no product gate closure.
+
+
+## EV-HOST-024 — Bounded portable WS2812B wire encoder (WP06.01/.04/.17 and WP03.15 partial)
+Input parent `5248ff6e04b73f2ebc52f135c86e667ea4c642fb`, tested source commit `e350a1b20357586573e7302da386c70606c7b4c0`. Linux x86_64 GCC 14.2.0, Clang 17.0.0, Node v22.16.0. Partial local snapshot from pinned GitHub blobs (not full checkout). Exact contract blobs checked_arithmetic 154e2b78384bab56958b0353d93b00b7ab5b94aa, Result 9f49cf39b339c8a5619c70e9ab16ff29b3680f09, TxLease 73b903fe2123da11c364241018ff8722a29b6291. Exact existing test blobs checked arithmetic d0ffcb5e3770c3c36d58693a07906b9bdac60364, Result 84156e0f1cb57e47c53a2a0109e8c646b2ccdb14, TxLease 86c6aab0fae14a9d37dcbf266b669a2881fc2ac5 and operational Node b9b56ad30b50131b605d7c3b4e6f32d6ee073538 verified locally.
+Commands from snapshot root, for each c=g++ and clang++:
+```sh
+$c -std=c++20 -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -I firmware/components/contracts/include -I firmware/components/platform/include tests/unit/ws2812_wire_test.cpp -o /tmp/luma24-${c}
+/tmp/luma24-${c}
+python tests/unit/test_ws2812_wire_mutants.py . "$c"
+# For name=checked_arithmetic,result,tx_lease:
+$c -std=c++20 -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -I firmware/components/contracts/include tests/unit/${name}_test.cpp -o /tmp/luma24-${c}-${name}
+/tmp/luma24-${c}-${name}
+node tests/reference/operational_contract_models.js
+```
+Final exits zero for all listed commands. Each compiler: 41 assertion groups; 460800 data symbols and 64 reset symbols (300px ×64 chunk sizes), additional literal golden (RGB 01/80/A5, wire 80/01/A5), 10103 sampled mathematical resolutions (8990 accepted, 1113 rejected), max and out-of-range clock, empty/oversize/stale chunk, immutable copy, exact token, early completion, failed TX and verified-stop boundary. Oracle independently unpacks duration/level and checks rational datasheet windows plus literal golden words 00138006/000c800d/0dac0dac. Nine strict-flag separately compiled mutants exact exits 16/16/1/6/41/11/16/13/23 on each compiler (channel, bit order, reset, rounding, resolution cap, chunk cap, copy, stale sequence, early completion); mutants not sanitized. Initial test's expected accepted count >9000 was incorrect; computed reference count 8990, corrected assertion. Mutation harness initial rounding expected exit 4 corrected to actual count assertion 6; stale-token string anchor ambiguous, narrowed to refill. Final complete positives and nine mutants rerun. Three unchanged direct dependency regression binaries per compiler: arithmetic 196608 exhaustive +6 boundaries, Result status/move/lifetime, TX lease 16 groups +255 sequence allocations. No sanitizer diagnostics in completed positives. Operational model exact blob ran 42/42 (initial transcription mismatch corrected before final exact-hash run).
+Implementation candidate source [Worldsemi WS2812B-V5/W V6.1 pp.3–4](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf), verified table and bit sequence; host choices 300/950/650/600ns and reset >=350us, 20MHz example 25 ticks per bit; actual lot not known. [ESP32 RMT docs](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-reference/peripherals/rmt.html) and [C3 RMT docs](https://docs.espressif.com/projects/esp-idf/en/v6.1-rc1/esp32c3/api-reference/peripherals/rmt.html) reference encoder/refill semantics; no SDK lock or target qualification. Both non-DMA, distinct native blocks as baseline. Portable source copy and output word semantics only; no native ABI cast, actual driver adapter, actual stop ACK, proof of handoff, ISR/cache-off or cross-task safety. Model/authorization/resource issuer and independent cutoff still mandatory; extra copy must be budgeted. Initial idle/reset and partial handoff are adapter obligations; no physical emission.
+- ws2812_wire.hpp SHA256 0668142dde03b5aae181ca58ff327ffd78c9f619a178a28eede686724c8638ec; blob eeb44870ac97809176b8326bc7a46bd23d35cbc9
+- ws2812_wire_test.cpp SHA256 fa77e367cb4d850b0d44af0687f30710d2f3c39ec23e3f9f28ae13c7bc400f84; blob 8e4e64e7c5ec30ad63660e9ca15e951dbdafa1c6
+- test_ws2812_wire_mutants.py SHA256 c1eefba6c134b3af4aafa8f01f83ef5ed628d68f36f94f321a631f83793e7d4f; blob 4ae704b13ee30270154c5d5e3d480f8d4dc8edbb
+- CMakeLists.txt registration blob 2442fb28da9227ccefca6cae36c8ff17893d26b2 (remote readback, full CMake build/CTest NOT RUN)
+- GCC and Clang positive stdout SHA256 8360bbdb96f900db08dde9c8afb52a19f703c2e9f1c4357bad7af36f00617adf each
+- GCC and Clang mutant stdout SHA256 2a79f8d76259e58e0484fcf1a6180ba871059c6a55334e4e51c3d8eec56e0cb7 each
+- GCC and Clang direct regression stdout SHA256 4c5d2ac84a35b4802a0c501f337abaad03c60ff68f39338acb144ca8db5da7c9 each
+- Node operational stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+HOST_EXECUTION partial only. Direct Git DNS FAIL, no SDK/cross tools on PATH; full regression CTest, source guard, two actual static Node CLI checks, native firmware builds, CI and HIL NOT RUN this increment. No physical actions or gate closure.

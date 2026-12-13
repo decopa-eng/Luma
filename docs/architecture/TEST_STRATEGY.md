@@ -48,3 +48,6 @@ Optional P1 entity-specific tests when shipped. Pin min/current HA and broker ve
 | HA34 | User disables integration, broker offline cleanup/revoke, local core unaffected | P0 |
 
 Design checks vs actual checks: host reference fixtures cannot prove target timing, HA behavior, flash durability or physical safety. Define real test prerequisites and applicable phase; use explicit NOT RUN when unavailable. E11/A27 owner quality gate; G3 no release without applicable P0. Additional HA cases expand original HA01–25; HA24 remains P2.
+
+
+EV-HOST-024 host-only partial F02/A02/T04 coverage: independently unpacked candidate waveform and literal golden GRB frame, 1–64 chunk capacity tests, exact token/early completion/stop quarantine negatives, sanitizer positives and exact-exit mutation variants. Actual target continuous waveform under Wi-Fi/I2S/TLS stress, measured jitter, deadline, idle/reset, native callback/stop ACK and independent cutoff still mandatory on both; host tests do not prove physical acceptance. Full host CTest/source guard NOT RUN in this increment; see evidence index.

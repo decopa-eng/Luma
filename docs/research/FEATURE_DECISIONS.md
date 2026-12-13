@@ -70,3 +70,6 @@ LMA: F21 P0 light/preset; P1 advanced entities; P2 optional native HA. F20 optio
 F21 covers MQTT baseline. Advanced HA entities (P1), native brokerless HA (P2) are sub-scope of F21, not extra mandatory P0. Composer P1 maps F22/F26/F35, Studio P2 F27/F33. P0 bounded basic noise under F03/A21; F26 advanced particle/noise only P1. F51 playlist P1. Feature decision phase counts refer to primary F-IDs, not every subfeature.
 
 [Work package traceability](../planning/TRACEABILITY_MATRIX.md): all 51 F IDs retain priority and owner; 21 P0 mapped, X rejection only.
+
+
+EV-HOST-024: F02 partial portable WS2812B wire encoding and golden waveform tests under WP06.01/.04/.17. Native adapters, pin/lot qualification, physical waveform/blackout/stop and capacity/deadline on both targets pending. F02 remains P0; no release gate or scope change. See [evidence index](../validation/EVIDENCE_INDEX.md).

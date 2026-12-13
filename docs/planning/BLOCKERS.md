@@ -35,3 +35,6 @@ B09 update EV-HOST-004: partial real local host compiler include/flag guard inte
 B03 update EV-HOST-017: executable fail-closed VirtualBoard fixture for both reference profiles now available; no actual C3 PCB/order code/pin/backup or physical qualification obtained. B03 remains open. B02/B07/B09 remain open; remaining two reference CLI runs and actual target/CI verification pending.
 
 EV-REF-005: both pinned static reference scripts re-executed in V8 memory filesystem adapter with expected positive and negative outcomes; real Node CLI/full checkout still pending. Direct Git DNS failure and no SDK/cross compiler on PATH reconfirmed; B02/B07/B09 open. Host guard and registry evidence do not close CI or target requirements.
+
+
+EV-HOST-024: GitHub connector accessible; direct Git DNS FAIL; prior Host21 archive not present in current container or located by available file search, full checkout not reconstructed. GCC14.2/Clang17/Node22.16 available; SDK/cross tools absent on PATH. Actual direct dependency regression and operational Node CLI executed; full CTest/source guard and the two static Node CLI tests NOT RUN this increment. B02/B03/B05/B07/B09 remain open, candidate V5/W timing not actual lot. No paid CI started, no branch gate bypass.

@@ -171,3 +171,6 @@ EV-HOST-021 partial F15/WP06.10 host implementation evidence: final-code PowerGo
 EV-HOST-022 partial WP06.04/.11/.12/.17 host evidence for F02/A02, F15/A14 and related A25/A28: absolute pacing and host composition completion/blackout fixture; no physical LED/target/throughput or acceptance closure. See [evidence index](../validation/EVIDENCE_INDEX.md).
 
 EV-HOST-023 partial WP06.04/.10/.12/.17 evidence for F02/A02 and F15/A14, A25/A28: host OutputCoordinator with fresh admission, final-code guard, correlated TX and priority blackout. No change to scope, phase or gate criteria. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+
+EV-HOST-024 partial WP06.01/.04/.17 and WP03.15 for F02/A02, A25/A28/T04 and R04/R33: bounded portable wire encoding, candidate datasheet timing, golden and mutation tests; real native adapters and qualification not yet implemented/tested. A14 and linked safety risks remain open; no changed gate/phase. See [evidence index](../validation/EVIDENCE_INDEX.md).
