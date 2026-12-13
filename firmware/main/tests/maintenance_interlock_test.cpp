@@ -29,6 +29,7 @@ struct Backend {
     Status verify_unbound(ReservationHandle h,std::uint64_t e) noexcept { return absent&&h.sequence&&e?Status::ok:Status::busy; }
 };
 struct Native {
+    Result<ResourceCredits> minimum_audio_credits() const noexcept { return Result<ResourceCredits>::success(ResourceCredits{1,1}); }
     AudioCaptureToken started{},stop{};
     std::uint64_t epoch{};
     unsigned starts{},stops{},cuts{};

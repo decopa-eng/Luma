@@ -170,3 +170,11 @@ target_link_libraries(maintenance_interlock_test PRIVATE Threads::Threads)
 add_test(NAME maintenance_interlock_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_maintenance_interlock_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only capture ingress with synthetic normalized I2S words.
+luma_contract_test(audio_ingress_test ../../firmware/main/tests/audio_ingress_test.cpp)
+target_include_directories(audio_ingress_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include)
+target_link_libraries(audio_ingress_test PRIVATE Threads::Threads)
+add_test(NAME audio_ingress_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_audio_ingress_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

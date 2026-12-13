@@ -36,6 +36,9 @@ public:
                                      std::uint64_t capture_epoch,bool consent) noexcept {
         if (!consent) return Status::unauthorized;
         if (!activated_ || cutoff_requested_ || capture_epoch<=epoch_ || audio_bound_ || stopping_ || issuer_.sealed() || fault_) return Status::conflict;
+        const auto required=native_.minimum_audio_credits();
+        if (!required.ok()) return required.status();
+        if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;
         if (auto s=issuer_.bind(h,mask,minimum,capture_epoch);s!=Status::ok) return s;
         audio_={epoch_,capture_epoch}; audio_handle_=h; audio_bound_=true;
         const auto s=issuer_.use(h,[this]() noexcept { return native_.start_audio(audio_); });
