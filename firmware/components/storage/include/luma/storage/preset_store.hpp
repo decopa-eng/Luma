@@ -73,14 +73,30 @@ public:
         if (busy_ || !ready_) return Result<CatalogStamp>::failure(Status::busy);
         return Result<CatalogStamp>::success({epoch_,generation_});
     }
+    // Low-level trusted calls retain their original semantics. Application
+    // management uses checked variants to reauthorize after staging, before
+    // a no-op receipt or durable commit. Predicate is synchronous, bounded,
+    // noexcept, non-reentrant, and cannot mutate the staged data.
     [[nodiscard]] Receipt create(CatalogStamp expected,std::span<const std::uint8_t> scene) noexcept {
-        return edit(expected,[&](Bytes& b,bool&) noexcept {return Cat::create(b,scene,capacity_);});
+        return create_checked(expected,scene,allow_trusted);
     }
     [[nodiscard]] Receipt replace(CatalogStamp expected,std::uint32_t id,std::span<const std::uint8_t> scene) noexcept {
-        return edit(expected,[&](Bytes& b,bool& changed) noexcept {return edited(Cat::replace(b,id,scene,capacity_,&changed),id);});
+        return replace_checked(expected,id,scene,allow_trusted);
     }
     [[nodiscard]] Receipt erase(CatalogStamp expected,std::uint32_t id) noexcept {
-        return edit(expected,[&](Bytes& b,bool&) noexcept {return edited(Cat::erase(b,id,capacity_),id);});
+        return erase_checked(expected,id,allow_trusted);
+    }
+    template<class Permit>
+    [[nodiscard]] Receipt create_checked(CatalogStamp expected,std::span<const std::uint8_t> scene,Permit&& permit) noexcept {
+        return edit(expected,[&](Bytes& b,bool&) noexcept {return Cat::create(b,scene,capacity_);},permit);
+    }
+    template<class Permit>
+    [[nodiscard]] Receipt replace_checked(CatalogStamp expected,std::uint32_t id,std::span<const std::uint8_t> scene,Permit&& permit) noexcept {
+        return edit(expected,[&](Bytes& b,bool& changed) noexcept {return edited(Cat::replace(b,id,scene,capacity_,&changed),id);},permit);
+    }
+    template<class Permit>
+    [[nodiscard]] Receipt erase_checked(CatalogStamp expected,std::uint32_t id,Permit&& permit) noexcept {
+        return edit(expected,[&](Bytes& b,bool&) noexcept {return edited(Cat::erase(b,id,capacity_),id);},permit);
     }
     // Explicit selection of owned canonical data only. The caller must still
     // use the normal authorized light-command endpoint; never directly apply.
@@ -109,8 +125,10 @@ private:
     static Result<std::uint32_t> edited(Status s,std::uint32_t id) noexcept {
         return s==Status::ok?Result<std::uint32_t>::success(std::move(id)):Result<std::uint32_t>::failure(s);
     }
-    template<class Edit>
-    [[nodiscard]] Receipt edit(CatalogStamp expected,Edit&& change) noexcept {
+    static constexpr Status allow_trusted() noexcept {return Status::ok;}
+    template<class Edit,class Permit>
+    [[nodiscard]] Receipt edit(CatalogStamp expected,Edit&& change,Permit& permit) noexcept {
+        static_assert(noexcept(permit()));
         if (auto s=check(expected);s!=Status::ok) return Receipt::failure(s);
         Busy guard(busy_);
         if (generation_==UINT64_MAX) return Receipt::failure(Status::resource_limit);
@@ -120,12 +138,17 @@ private:
         auto id=change(data,changed);if (!id.ok()) return Receipt::failure(id.status());
         // An exact, canonical no-op uses the already verified generation.
         // It never calls commit, advances the stamp, or consumes retention space.
-        if (!changed) return Receipt::success({{epoch_,generation_},*id.get()});
+        if (!changed) {
+            if (auto s=permit();s!=Status::ok) return Receipt::failure(s);
+            return Receipt::success({{epoch_,generation_},*id.get()});
+        }
         auto meta=Cat::inspect(data,capacity_);
         if (!meta.ok()) return Receipt::failure(meta.status());
         const auto next=generation_+1U;
         // No successful receipt or further read/write while ACK is ambiguous.
-        pending_crc_=contracts::storage_crc32(data);pending_id_=meta.get()->next_id;
+        const auto crc=contracts::storage_crc32(data);
+        if (auto s=permit();s!=Status::ok) return Receipt::failure(s);
+        pending_crc_=crc;pending_id_=meta.get()->next_id;
         pending_=true;ready_=false;
         if (auto s=port_.commit(this,generation_,data);s!=Status::ok) return Receipt::failure(s);
         if (auto s=port_.matches(this,next,data);s!=Status::ok) return Receipt::failure(s);

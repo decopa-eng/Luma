@@ -314,3 +314,10 @@ target_include_directories(preset_store_test PRIVATE ../../firmware/components/s
 add_test(NAME preset_store_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preset_store_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Authorized cold-path catalog access / real logical command owner fixture.
+luma_contract_test(preset_catalog_access_test ../../firmware/main/tests/preset_catalog_access_test.cpp)
+target_include_directories(preset_catalog_access_test PRIVATE ../../firmware/main ../../firmware/components/storage/include ../../firmware/components/control/include ../../firmware/components/resources/include)
+add_test(NAME preset_catalog_access_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preset_catalog_access_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

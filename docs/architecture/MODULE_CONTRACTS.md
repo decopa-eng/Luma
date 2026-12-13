@@ -211,3 +211,5 @@ EV-HOST-049: ScenePresetCodec owns a bounded typed ScenePreset and canonical V2 
 
 ## Generation-bound preset storage owner (EV-HOST-051)
 [PresetStore](../../firmware/components/storage/include/luma/storage/preset_store.hpp) is the storage-group cold-path candidate. The trusted port contract, ownership/epoch/generation, ACK and recovery invariants are defined in [ADR 0009](../adr/0009-preset-store-owner-port.md); evidence is in EV-HOST-051. No native or external authentication boundary implied.
+
+EV-HOST-053 — [ADR 0011](../adr/0011-authorized-preset-catalog-access.md): app-private PresetCatalogAccess requires trusted peer/action/epoch/TTL and live maintenance readiness for management; checked storage calls reauthorize before no-op receipt or commit. Owned preset selection reauthorizes before delegating to existing endpoint contract; ordinary light admission/dispatch/commit remains authoritative. Endpoint-shaped fixture with real scoped/intent/ledger path, not actual RuntimeRoot integration. Admission is not applied state; selected association/Manual and native maintenance/authority remain open. Evidence and memory estimates in EV-HOST-053.
