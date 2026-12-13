@@ -139,3 +139,10 @@ target_link_libraries(native_output_inbox_test PRIVATE Threads::Threads)
 add_test(NAME native_output_inbox_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_native_output_inbox_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only app-private composition test; never a firmware translation unit.
+luma_contract_test(output_owner_test ../../firmware/main/tests/output_owner_test.cpp)
+target_include_directories(output_owner_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/render/include)
+add_test(NAME output_owner_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_output_owner_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

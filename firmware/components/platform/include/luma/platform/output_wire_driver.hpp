@@ -60,7 +60,9 @@ public:
     }
     // Upstream invokes only inside its synchronous admitted-copy callback.
     // One distinct native token per attempted transaction, no wrap/reuse.
-    [[nodiscard]] Status start(Token upstream,std::span<const contracts::FinalRgb8> codes) noexcept {
+    // A trusted caller veto (allow_start=false) still creates an attempted
+    // token and requires verified stop/absence; true is not authorization.
+    [[nodiscard]] Status start(Token upstream,std::span<const contracts::FinalRgb8> codes,bool allow_start=true) noexcept {
         if (active_) return Status::busy;
         if (!valid_ || upstream.epoch!=native_.epoch || upstream.slot!=upstream_slot_ || upstream.sequence<=last_upstream_sequence_)
             return Status::conflict;
@@ -72,7 +74,7 @@ public:
         final_handed_=false; quarantined_=false; completion_verified_=false; stop_request_status_.reset();
         // A failed second readiness check is conservative: require a trusted
         // stop/absence proof for this attempted token, even before port.start.
-        if (readiness!=Status::ok || codes.size()!=Pixels) return fail(native_);
+        if (!allow_start || readiness!=Status::ok || codes.size()!=Pixels) return fail(native_);
         auto w=wire_.begin(codes,hz_);
         if (!w.ok()) return fail(native_);
         active_->wire=*w.get();
