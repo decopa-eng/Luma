@@ -42,3 +42,5 @@ Geometry, reference Registry, host metadata fixture and mutation harness authore
 EV-HOST-019 linear color, strip mapping and host oracle/mutation fixtures authored from internal color/geometry contracts; sRGB table generated locally using mathematical inverse transfer, no third-party implementation copied or dependency added. Final calibration and production policy remain open.
 
 EV-HOST-020 palette and basic effect algorithms, oracle/golden fixtures and mutation harness authored for Luma from existing internal color/registry/mapping contracts; standard C++/Python, no external implementation or dependency intentionally added.
+
+EV-HOST-021 PowerGovernor and host oracle/mutation fixtures authored for Luma from active internal contracts using standard C++/Python. No third-party implementation or new runtime dependency intentionally introduced. All numeric fixture current coefficients are synthetic and not production hardware profiles.
