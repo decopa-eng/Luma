@@ -154,3 +154,11 @@ target_link_libraries(leased_output_port_test PRIVATE Threads::Threads)
 add_test(NAME leased_output_port_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_leased_output_port_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only runtime/maintenance integration with synthetic native proofs.
+luma_contract_test(runtime_scheduler_test ../../firmware/main/tests/runtime_scheduler_test.cpp)
+target_include_directories(runtime_scheduler_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/render/include ../../firmware/components/resources/include)
+target_link_libraries(runtime_scheduler_test PRIVATE Threads::Threads)
+add_test(NAME runtime_scheduler_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_runtime_scheduler_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
