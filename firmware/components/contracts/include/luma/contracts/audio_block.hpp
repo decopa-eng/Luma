@@ -25,4 +25,13 @@ struct AudioLevelFeatures {
     std::uint16_t rms{}, peak{};
 };
 
+// Partial N512/H256 feature value. Windowed RMS/peak include 1/2 headroom
+// and Hann attenuation; not interchangeable with unwindowed hop levels.
+// clipped counts raw signed Q15 endpoints in the window, not analog clipping.
+struct AudioWindowFeatures {
+    AudioStamp stamp{};
+    std::int16_t dc{};
+    std::uint16_t rms{}, peak{}, clipped{};
+};
+
 } // namespace luma::contracts

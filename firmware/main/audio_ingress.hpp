@@ -1,6 +1,8 @@
 #pragma once
 
 #include "maintenance_interlock.hpp"
+#include "audio_feature_mailbox.hpp"
+#include "luma/audio_dsp/stream_window.hpp"
 #include "luma/platform/callback_fence.hpp"
 #include "luma/audio_dsp/audio_levels.hpp"
 #include "luma/contracts/checked_arithmetic.hpp"
@@ -63,14 +65,18 @@ public:
     }
     // Owner only. At most one hop. Copies only small feature metadata.
     [[nodiscard]] Status service(AudioCaptureToken t) noexcept {
-        if (t!=token_ || !healthy()) return Status::conflict;
+        if (t!=token_) return Status::conflict;
+        if (!healthy()) { invalidate_owner(); return Status::conflict; }
         const auto tail=tail_.load(std::memory_order_relaxed);
         if (tail==head_.load(std::memory_order_acquire)) return Status::busy;
         auto& block=slots_[tail];
         auto result=audio_dsp::levels(block);
+        auto window=window_.push(block);
         block={}; // logical wipe before publishing slot reuse
         tail_.store(advance(tail),std::memory_order_release);
-        if (!result.ok() || !healthy()) { latest_={}; return Status::driver_fault; }
+        if (!result.ok() || !healthy()) { invalidate_owner(); return Status::driver_fault; }
+        if (!window.ok() && window.status()!=Status::busy) { mute(); invalidate_owner(); return Status::driver_fault; }
+        if (window.ok()) (void)mailbox_.publish(*window.get());
         latest_=*result.get(); return Status::ok;
     }
     // Owner-only value snapshot; check consent/lease at actual effect use.
@@ -79,6 +85,19 @@ public:
         if (!max_age || now<latest_.stamp.end_us || now-latest_.stamp.end_us>=max_age) return R::failure(Status::timeout);
         return R::success(Features{latest_});
     }
+    // Cross-task value only. Consumer must independently hold current consent
+    // and lease; recheck at use. No owner-only metadata accessed here.
+    [[nodiscard]] auto stream_snapshot(AudioCaptureToken t,std::uint64_t now,std::uint64_t max_age) noexcept {
+        using W=contracts::Result<contracts::AudioWindowFeatures>;
+        if (t!=token_ || !healthy()) return W::failure(Status::conflict);
+        auto r=mailbox_.read();
+        if (!healthy()) return W::failure(Status::conflict);
+        if (!r.ok()) return r;
+        const auto& stamp=r.get()->stamp;
+        if (stamp.epoch!=t.capture_epoch) return W::failure(Status::conflict);
+        if (!max_age || now<stamp.end_us || max_age<=now-stamp.end_us) return W::failure(Status::timeout);
+        return r;
+    }
     // Trusted native adapter alone supplies actual stop/delete/detach proof.
     // Local drain does not cover rejected or future native invocations.
     template<class Verify>
@@ -86,10 +105,14 @@ public:
         static_assert(noexcept(verify()));
         if (t!=token_ || !fence_.drained()) return Status::busy;
         if (auto s=verify();s!=Status::ok) return s;
+        mailbox_.close();
+        if (mailbox_.clear()!=Status::ok) return Status::busy;
+        window_.close();
         for (auto& b:slots_) b={};
         latest_={}; return Status::ok;
     }
 private:
+    void invalidate_owner() noexcept { window_.close(); mailbox_.close(); latest_={}; }
     static constexpr std::uint32_t advance(std::uint32_t i) noexcept { return i==Capacity?0:i+1; }
     const AudioCaptureToken token_;
     platform::CallbackFence fence_;
@@ -97,6 +120,8 @@ private:
     std::atomic<std::uint32_t> head_{0},tail_{0};
     std::uint64_t next_{},last_end_{}; // producer only
     Features latest_{}; // consumer only
+    audio_dsp::StreamWindow window_;
+    AudioFeatureMailbox mailbox_;
 };
 
 // Audio-specific adapter for MaintenanceInterlock's Native contract. Native
@@ -164,6 +189,14 @@ public:
         using R=contracts::Result<contracts::AudioLevelFeatures>;
         if (t!=active_ || !control.accepts_audio(t)) return R::failure(Status::conflict);
         return ingress_.snapshot(t,now,age);
+    }
+    // Owner-only interlock check. Cross-task consumers use ingress values
+    // with independent live authorization, never read the issuer concurrently.
+    template<class Interlock>
+    [[nodiscard]] auto stream_snapshot(const Interlock& control,AudioCaptureToken t,std::uint64_t now,std::uint64_t age) noexcept {
+        using R=contracts::Result<contracts::AudioWindowFeatures>;
+        if (t!=active_ || !control.accepts_audio(t)) return R::failure(Status::conflict);
+        return ingress_.stream_snapshot(t,now,age);
     }
     [[nodiscard]] Status request_cutoff(std::uint64_t e) noexcept { return native_.request_cutoff(e); }
     [[nodiscard]] Status verify_cutoff(std::uint64_t e) noexcept { return native_.verify_cutoff(e); }

@@ -178,3 +178,11 @@ target_link_libraries(audio_ingress_test PRIVATE Threads::Threads)
 add_test(NAME audio_ingress_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_audio_ingress_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only streaming DSP preparation, Float64 oracle and feature mailbox.
+luma_contract_test(audio_stream_test ../../firmware/main/tests/audio_stream_test.cpp)
+target_include_directories(audio_stream_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include)
+target_link_libraries(audio_stream_test PRIVATE Threads::Threads)
+add_test(NAME audio_stream_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_audio_stream_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

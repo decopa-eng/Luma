@@ -96,9 +96,14 @@ int main() {
     words.fill(0x10000000U);
     CHECK(in.publish(token,0,100,words)==Status::ok && port.service(safety,token)==Status::ok,37);
     auto level=port.snapshot(safety,token,100,100); CHECK(level.ok() && level.get()->peak==4096,38);
+    CHECK(port.stream_snapshot(safety,token,100,100).status()==Status::conflict,64);
+    CHECK(in.publish(token,256,200,words)==Status::ok && port.service(safety,token)==Status::ok,65);
+    auto window=port.stream_snapshot(safety,token,200,100);
+    CHECK(window.ok() && window.get()->dc==4096 && window.get()->peak==0,66);
     CHECK(port.verify_audio_released({7,0})==Status::conflict,39);
     CHECK(safety.request_audio_stop(7)==Status::ok && !in.healthy() && !safety.accepts_audio(token) && native.stop==token,40);
     CHECK(port.snapshot(safety,token,100,100).status()==Status::conflict && port.service(safety,token)==Status::conflict,41);
+    CHECK(port.stream_snapshot(safety,token,200,100).status()==Status::conflict,67);
     native.stopped=true; CHECK(safety.verify_audio_stopped(7)==Status::busy && issuer.used()==credits,42);
     native.released=true; CHECK(safety.verify_audio_stopped(7)==Status::ok && issuer.used()==ResourceCredits{},43);
     CHECK(safety.start_audio(*lease.get(),2,credits,9,true)==Status::conflict && native.starts==1,44);
@@ -128,5 +133,5 @@ int main() {
         CHECK(race.service(token)==Status::conflict && race.snapshot(token,100,100).status()==Status::conflict,62);
         CHECK(race.purge(token,[]() noexcept {return Status::ok;})==Status::ok,63);
     }
-    std::puts("63 assertion groups; 65536 Q15 codes; 10000 threaded hops PASS");
+    std::puts("67 assertion groups; 65536 Q15 codes; 10000 threaded hops PASS");
 }
