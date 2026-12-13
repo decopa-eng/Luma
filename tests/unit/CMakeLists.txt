@@ -233,3 +233,11 @@ target_include_directories(scoped_transaction_test PRIVATE ../../firmware/main .
 add_test(NAME scoped_transaction_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_scoped_transaction_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only integrated runtime control and TX-free logical scene transaction.
+luma_contract_test(runtime_control_test ../../firmware/main/tests/runtime_control_test.cpp)
+target_include_directories(runtime_control_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include)
+target_link_libraries(runtime_control_test PRIVATE Threads::Threads)
+add_test(NAME runtime_control_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_runtime_control_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

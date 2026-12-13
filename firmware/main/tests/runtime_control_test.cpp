@@ -1,0 +1,236 @@
+#include "runtime_control.hpp"
+#include "runtime_scheduler.hpp"
+#include "local_consent_authority.hpp"
+#include "audio_feature_consumer.hpp"
+#include "restartable_audio_port.hpp"
+#include "local_consent_fixture.hpp"
+#include <thread>
+#include <cstdio>
+
+using namespace luma::app;
+using namespace luma::contracts;
+using namespace luma::platform;
+using namespace luma::render;
+using namespace luma::resources;
+#define CHECK(c,n) do { if (!(c)) {std::fprintf(stderr,"assertion %d\n",n);return n;} } while(false)
+constexpr auto ok=Status::ok;
+constexpr AudioCaptureToken token{7,8};
+using Ingress=AudioIngress<2>;
+struct Native {
+    Ingress* context{};
+    AudioCaptureToken current{};
+    bool fail{},absence{};
+    void (*during_start)(void*) noexcept {}; void* arg{};
+    AudioCaptureToken stop{};
+    unsigned starts{},stops{};
+    bool stopped{},released{},readers_detached{},cutoff{},quiet{};
+    Status start_audio(AudioCaptureToken t,Ingress& i) noexcept {
+        current=t;context=&i;++starts;stopped=released=readers_detached=false;
+        if (during_start) during_start(arg);
+        return fail?Status::driver_fault:ok;
+    }
+    Status request_audio_stop(AudioCaptureToken t) noexcept {stop=t;++stops;return ok;}
+    Status verify_audio_stopped(AudioCaptureToken t) noexcept {return t==stop&&stopped?ok:Status::busy;}
+    Status verify_audio_released(AudioCaptureToken t) noexcept {return t==stop&&released?ok:Status::busy;}
+    Status verify_audio_readers_detached(AudioCaptureToken t) noexcept {
+        if(t!=stop || !readers_detached) return Status::busy;
+        context=nullptr;return ok;
+    }
+    Status verify_audio_unbound(ReservationHandle,AudioCaptureToken t) noexcept {
+        return absence && t!=current?ok:Status::busy;
+    }
+    Status request_cutoff(std::uint64_t) noexcept {cutoff=true;return ok;}
+    Status verify_cutoff(std::uint64_t) noexcept {return cutoff?ok:Status::busy;}
+    Status verify_quiescent(std::uint64_t) noexcept {return quiet?ok:Status::busy;}
+    Status verify_worker_idle(std::uint64_t) noexcept {return ok;}
+};
+struct Backend {
+    TxToken tx{},stop{};
+    std::uint64_t now{};
+    unsigned starts{},stops{},detaches{};
+    std::uint32_t grb{};
+    bool final{},ack{},stopped{},detached{},released{};
+    Status register_callbacks(std::uint64_t) noexcept {return ok;}
+    bool resources_ready() const noexcept {return true;}
+    std::uint64_t now_us() const noexcept {return now;}
+    std::uint64_t idle_low_us() const noexcept {return 350;}
+    std::uint32_t resolution_hz() const noexcept {return 20000000;}
+    Status start(TxToken t) noexcept {tx=t;++starts;final=ack=false;grb=0;return ok;}
+    ChunkHandoff push(TxToken t,std::span<const WireSymbol> words,bool last) noexcept {
+        if(t!=tx || words.size()!=25 || !last) return {Status::invalid,0};
+        const auto timing=ws2812_v5_timing(20000000);
+        for(std::size_t i=0;i<24;++i) grb=(grb<<1)|(words[i]==timing.get()->one?1U:0U);
+        final=last;return {ok,words.size()};
+    }
+    Status request_stop(TxToken t) noexcept {stop=t;++stops;return ok;}
+    Status verify_stop(TxToken t) noexcept {return t==stop&&stopped?ok:Status::busy;}
+    Status verify_completion(TxToken t) noexcept {return t==tx&&final&&ack?ok:Status::busy;}
+    Status request_detach(std::uint64_t) noexcept {++detaches;return ok;}
+    Status verify_detached(std::uint64_t) noexcept {return detached?ok:Status::busy;}
+    Status verify_unbound(ReservationHandle,std::uint64_t) noexcept {return Status::busy;}
+    Status verify_released(std::uint64_t) noexcept {return released?ok:Status::busy;}
+};
+using Issuer=ExclusiveLeaseTable<2>;
+using AudioPort=RestartableAudioPort<Ingress,Native>;
+using Authority=test::Authority;
+using Interlock=MaintenanceInterlock<Issuer,AudioPort,Authority>;
+using Port=LeasedOutputPort<Issuer,Backend>;
+using Output=OutputOwner<1,1,48,4,2,Port>;
+using Scheduler=RuntimeScheduler<Output,Port,Interlock>;
+using Consumer=AudioFeatureConsumer<AudioPort,Interlock>;
+using Ledger=ReservationLedger<6>;
+struct Auth {
+    bool live{true};
+    bool permits(const OwnerCommand& c) noexcept {return live && c.peer.principal==1 && c.peer.session==10;}
+};
+using Control=RuntimeControl<2,4,2,Output,Port,Interlock,Authority,Auth,Ledger>;
+constexpr ResourceCredits intent_cost{20,5}, scene_cost{40,10};
+constexpr auto rest=ControlTransport::rest, ws=ControlTransport::websocket, mqtt=ControlTransport::mqtt, ha=ControlTransport::home_assistant;
+constexpr LightPatch on{PowerIntent::on,{},{}}, off{PowerIntent::off,{},{}}, blue{{},{},Rgb8{0,0,255}}, dim{{},40,{}};
+constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(Interlock)+sizeof(Authority)+sizeof(test::Verifier)+sizeof(Control)+sizeof(Ledger)+sizeof(Auth);
+struct Fixture {
+    Issuer issuer{7,{30000,300},3}; Backend b; Native n; AudioPort audio{n,7,{100,20}};
+    test::Verifier verifier; Authority authority{verifier,7,100000,0}; Interlock safety{issuer,audio,7,authority};
+    Auth auth; Ledger ledger; ResourceCredits cost; ReservationHandle led; Port port; Output output; Scheduler scheduler; Control control;
+    ResourceCredits audio_cost; ReservationHandle mic;
+    static ResourceCredits credit() noexcept {auto r=Scheduler::credits(external,20);return *r.get();}
+    static ReservationHandle claim(Issuer& i,std::uint32_t mask,ResourceCredits c) noexcept {auto r=i.claim(mask,c,0,1);return *r.get();}
+    static ResourceCredits audio_credit(const AudioPort& p) noexcept {auto r=p.minimum_audio_credits();return *r.get();}
+    explicit Fixture(ResourceCredits cap={140,35},std::uint64_t scene_ttl=100000) noexcept
+        : ledger(7,cap),cost(credit()),led(claim(issuer,1,cost)),port(issuer,b,led,7,3),
+          output(port,7,1,2,3,0,20000000,led.sequence,Output::storage_bytes()),scheduler(output,port,safety,7,0,200000,1000),
+          control(output,port,safety,authority,scheduler,auth,ledger,7,0,100000,scene_ttl,1,intent_cost,scene_cost,100,{100,200,255}),
+          audio_cost(audio_credit(audio)),mic(claim(issuer,2,audio_cost)) {}
+    bool start() noexcept {
+        constexpr std::array<PortBudget,1> model{{{1,1,255,255,255,1000}}};
+        return control.bound() && scheduler.activate(1,external,20)==ok && scheduler.install_model(1,model,{0,1000})==ok && control.step()==ok && finish();
+    }
+    OwnerCommand cmd(ControlTransport t,LightPatch p,std::optional<std::uint64_t> rev={},std::uint64_t expires=90000) const noexcept {
+        return {{t,1,10},CommandOperation::light,7,expires,rev,p};
+    }
+    LocalConsentScope grant(std::uint64_t e,std::uint64_t event,ReservationHandle h) const noexcept {
+        return {1,event,authority.generation(),{7,e},h,2,audio_cost,b.now+100000};
+    }
+    Status send(NativeOutputEvent e) noexcept {return port.deliver(e,[&](NativeOutputEvent v) noexcept {return output.publish(v);});}
+    bool finish() noexcept {
+        if(send({b.tx,NativeEventKind::refill,48})!=ok || control.step()!=ok) return false;
+        b.ack=true;return send({b.tx,NativeEventKind::completion,0})==ok && control.step()==ok;
+    }
+    Status prepare(FinalRgb8 code={100,200,255}) noexcept {
+        auto live=control.live();if (!live) return Status::conflict;
+        auto t=control.poll();if (!t.ok()) return t.status();
+        const std::array<FinalRgb8,1> codes{{code}};
+        return control.prepare(*t.get(),*live,codes);
+    }
+    bool turn_on() noexcept {
+        auto c=cmd(rest,on,control.intent().stamp.revision);
+        return control.submit(c,1).status==ok && control.dispatch()==ok && control.commit_scene(100)==ok;
+    }
+};
+int main() {
+    Fixture f;
+    CHECK(f.control.bound() && !f.control.intent().requested_on && f.control.submit(f.cmd(rest,on,0),1).status==Status::conflict,1);
+    CHECK(f.start() && !f.output.armed() && f.b.grb==0 && !f.control.live(),2);
+    Control second(f.output,f.port,f.safety,f.authority,f.scheduler,f.auth,f.ledger,7,0,100000,100000,1,intent_cost,scene_cost,100,{});
+    CHECK(!second.bound() && second.poll().status()==Status::conflict && second.step()==Status::conflict && second.mute_local()==Status::conflict,3);
+    for (const auto t:{rest,ws,mqtt,ha}) {
+        auto enable=f.cmd(t,{});enable.operation=CommandOperation::mic_enable;
+        CHECK(f.control.submit(enable,t==rest||t==ws?1:0).status==Status::unauthorized && f.n.starts==0,4);
+    }
+    auto c=f.cmd(rest,on,0);CHECK(f.control.submit(c,1).recorded && f.control.queued()==1 && !f.control.intent().requested_on,5);
+    c.peer.transport=ws;CHECK(f.control.submit(c,1).duplicate && f.control.queued()==1,6);
+    f.auth.live=false;CHECK(f.control.submit(c,1).status==Status::unauthorized && f.control.dispatch()==Status::unauthorized && !f.control.intent().requested_on,7);
+    f.auth.live=true;CHECK(f.control.submit(c,2).status==ok && f.control.dispatch()==ok && f.control.intent().requested_on && !f.output.armed() && f.ledger.used()==intent_cost,8);
+    CHECK(f.control.commit_scene(100)==ok && f.output.armed() && f.control.live() && f.ledger.used()==(ResourceCredits{60,15}),9);
+    const auto first=*f.control.live();
+    f.b.now=3;CHECK(f.prepare()==ok && f.control.step()==ok && f.output.phase()==TxPhase::in_flight,10);
+    CHECK(f.control.submit(f.cmd(ha,blue),0).status==ok && f.control.dispatch()==ok && f.control.intent().color==Rgb8(0,0,255),11);
+    CHECK(f.control.commit_scene(100)==Status::busy && f.control.live()==first && f.ledger.used()==(ResourceCredits{60,15}),12);
+    CHECK(f.finish() && f.b.grb==0xc864ffU && f.output.phase()==TxPhase::free,13);
+    // Failed old+new scene peak leaves the prior admitted scene and credits.
+    auto held=f.ledger.reserve({81,1},3,90000);CHECK(!held.ok(),14);
+    auto blocker=f.ledger.reserve({41,1},3,90000);CHECK(blocker.ok() && f.ledger.commit(*blocker.get(),3)==ok,15);
+    CHECK(f.control.commit_scene(100)==Status::resource_limit && f.control.live()==first && f.control.last_scene()->color==Rgb8(100,200,255) && f.ledger.used()==(ResourceCredits{101,16}),16);
+    CHECK(f.ledger.release(*blocker.get())==ok && f.control.commit_scene(100)==Status::busy,17);
+    CHECK(f.control.submit(f.cmd(ha,blue),0).status==ok && f.control.dispatch()==ok && f.control.commit_scene(100)==ok,18);
+    CHECK(f.control.live()!=first && f.control.last_scene()->color==Rgb8(0,0,255) && f.ledger.used()==(ResourceCredits{60,15}),19);
+    // Auth is checked at scene commit as well as queue admission/dispatch.
+    CHECK(f.control.submit(f.cmd(mqtt,dim),0).status==ok && f.control.dispatch()==ok,20);
+    const auto second_scene=*f.control.live();f.auth.live=false;
+    CHECK(f.control.commit_scene(40)==Status::unauthorized && f.control.live()==second_scene && f.ledger.used()==(ResourceCredits{60,15}),21);
+    f.auth.live=true;CHECK(f.control.submit(f.cmd(ha,dim),0).status==ok && f.control.dispatch()==ok && f.control.commit_scene(40)==ok,22);
+    CHECK(f.control.last_scene()->effective_brightness==40,23);
+    // Mic capture authorized independently of renderer, exact proof only.
+    const auto grant=f.grant(8,1,f.mic);
+    CHECK(f.control.start_local(test::Proof{grant,false},grant)==Status::unauthorized && f.n.starts==0,24);
+    CHECK(f.control.start_local(test::Proof{grant,true},grant)==ok && f.n.starts==1 && f.safety.accepts_audio(token),25);
+    std::array<std::uint32_t,256> words{};
+    CHECK(f.n.context->publish(token,0,1,words)==ok && f.control.step()==ok && f.n.context->publish(token,256,2,words)==ok && f.control.step()==ok,26);
+    Consumer consumer(f.audio,f.safety,token,f.mic,*f.control.live(),{AudioChannel::peak,256,0,32768,100,100},50000);
+    auto decision=consumer.select(f.control.live(),true,true,3);CHECK(decision.ok() && decision.get()->modulation.active,27);
+    // Queue full must not block OFF or mute. OFF must retain old scene
+    // credits across the current in-flight TX and the subsequent blackout.
+    f.b.now=16667;CHECK(f.prepare({0,0,40})==ok && f.control.step_modulated(consumer)==ok && f.output.phase()==TxPhase::in_flight,28);
+    CHECK(f.finish() && f.b.grb==0,56); // actual modulated wire fixture
+    f.b.now=33334;CHECK(f.prepare({0,0,40})==ok && f.control.step_modulated(consumer)==ok && f.output.phase()==TxPhase::in_flight,57);
+    CHECK(f.control.submit(f.cmd(mqtt,on),0).status==ok && f.control.submit(f.cmd(ha,dim),0).status==ok && f.control.queued()==2,29);
+    auto mute=f.cmd(ws,{});mute.operation=CommandOperation::mic_mute;
+    CHECK(f.control.submit(mute,3).status==ok && f.n.stops==1 && !f.safety.accepts_audio(token) && !consumer.verify(*decision.get(),f.control.live(),true,true,33334),30);
+    CHECK(f.control.submit(f.cmd(rest,off,f.control.intent().stamp.revision),4).status==ok && !f.control.intent().requested_on && !f.output.armed() && !f.control.live(),31);
+    CHECK(f.ledger.used()==(ResourceCredits{60,15}) && f.control.commit_scene(0)==Status::busy && f.control.dispatch()==Status::conflict && f.control.dispatch()==Status::conflict,32);
+    f.n.stopped=f.n.released=true;CHECK(f.finish() && f.output.blackout_pending() && f.output.phase()==TxPhase::in_flight && f.n.context!=nullptr && f.ledger.used()==(ResourceCredits{60,15}),33);
+    CHECK(f.finish() && f.b.grb==0 && !f.output.blackout_pending() && f.ledger.used()==intent_cost && f.n.context!=nullptr,34);
+    f.n.readers_detached=true;CHECK(f.control.step()==ok && !f.n.context && f.issuer.used()==f.cost && f.n.starts==1,35);
+    CHECK(f.control.submit(f.cmd(ha,blue),0).status==ok && f.control.dispatch()==ok && f.control.commit_scene(0)==ok && !f.output.armed(),36);
+    CHECK(f.control.step()==ok && f.ledger.used()==intent_cost && f.n.starts==1,37);
+    // Scene expiry advances the fence before processing a new normal command.
+    Fixture expired({140,35},100);CHECK(expired.start() && expired.turn_on(),38);
+    const auto fence=expired.control.intent().stamp.off_fence;
+    CHECK(expired.control.submit(expired.cmd(ha,on),0).status==ok,39);
+    expired.b.now=100;CHECK(expired.control.dispatch()==Status::conflict && !expired.control.intent().requested_on && expired.control.intent().stamp.off_fence==fence+1 && !expired.output.armed(),40);
+    CHECK(expired.control.step()==ok && expired.finish() && expired.b.grb==0,41);
+    CHECK(expired.control.submit(expired.cmd(ha,blue),0).status==ok && expired.control.dispatch()==ok && expired.control.commit_scene(0)==ok && !expired.output.armed(),42);
+    // A scene whose pending command expired cannot arm even after credits
+    // become available; another explicit ON is required.
+    Fixture deadline;CHECK(deadline.start(),43);
+    CHECK(deadline.control.submit(deadline.cmd(rest,on,0,10),1).status==ok && deadline.control.dispatch()==ok,44);
+    deadline.b.now=10;CHECK(deadline.control.commit_scene(100)==Status::timeout && !deadline.output.armed() && deadline.ledger.used()==intent_cost,45);
+    CHECK(deadline.control.submit(deadline.cmd(ha,blue),0).status==ok && deadline.control.dispatch()==ok && deadline.control.commit_scene(100)==Status::conflict && !deadline.output.armed(),46);
+    CHECK(deadline.control.submit(deadline.cmd(rest,on,deadline.control.intent().stamp.revision),2).status==ok && deadline.control.dispatch()==ok && deadline.control.commit_scene(100)==ok,47);
+    // Protection closes intent and queue and requests native cutoff; no
+    // command resurrects a faulted runtime or starts a mic remotely.
+    CHECK(deadline.control.submit(deadline.cmd(mqtt,dim),0).status==ok,48);
+    std::thread signal([&]{deadline.scheduler.signal_protection();});signal.join();CHECK(deadline.control.dispatch()==Status::conflict && deadline.n.cutoff && deadline.control.intent().protection_latched && !deadline.control.intent().requested_on && deadline.control.queued()==0,49);
+    CHECK(deadline.control.submit(deadline.cmd(ha,on),0).status==Status::conflict && !deadline.control.live(),50);
+    CHECK(deadline.control.mute_local()==ok && deadline.n.starts==0,51);
+    Fixture revoke;CHECK(revoke.start(),52);
+    const auto local=revoke.grant(8,1,revoke.mic);
+    CHECK(revoke.control.start_local(test::Proof{local,true},local)==ok && !revoke.output.armed(),53);
+    revoke.verifier.live=false;CHECK(revoke.control.step()==ok && revoke.n.stops==1 && !revoke.safety.accepts_audio(token),54);
+    revoke.verifier.live=true;CHECK(revoke.control.step()==ok && revoke.n.starts==1 && !revoke.safety.accepts_audio(token),55);
+    Fixture stale;CHECK(stale.start() && stale.turn_on(),58);
+    stale.b.now=3;CHECK(stale.prepare()==ok && stale.output.phase()==TxPhase::ready,59);
+    CHECK(stale.control.submit(stale.cmd(rest,off,stale.control.intent().stamp.revision),2).status==ok && stale.output.phase()==TxPhase::free,60);
+    CHECK(stale.control.step()==ok && stale.finish() && stale.b.grb==0 && stale.b.starts==2 && stale.ledger.used()==intent_cost,61);
+    // Wrong runtime/authority/owner composition cannot mutate an unrelated output.
+    Control wrong(stale.output,revoke.port,revoke.safety,revoke.authority,revoke.scheduler,revoke.auth,revoke.ledger,7,0,100000,100000,1,intent_cost,scene_cost,100,{});
+    CHECK(!wrong.bound() && wrong.submit(revoke.cmd(ha,off),0).status==Status::conflict && wrong.start_local(test::Proof{local,true},local)==Status::conflict,62);
+    // Local mute remains available after owner clock failure; no renderer required.
+    Fixture clock;CHECK(clock.start(),63);
+    const auto clock_grant=clock.grant(8,1,clock.mic);
+    CHECK(clock.control.start_local(test::Proof{clock_grant,true},clock_grant)==ok,64);
+    clock.b.now=5;CHECK(clock.control.step()==ok,65);
+    clock.b.now=4;CHECK(clock.control.mute_local()==ok && clock.n.stops==1 && !clock.safety.accepts_audio(token),66);
+    CHECK(clock.control.step()==Status::timeout && clock.control.intent().protection_latched && clock.n.cutoff,67);
+    Fixture retire;CHECK(retire.start() && retire.turn_on(),68);
+    CHECK(retire.control.retire_after_runtime()==Status::busy && retire.ledger.used()==(ResourceCredits{60,15}),69);
+    retire.n.absence=true;const auto unused=retire.grant(8,1,retire.mic);
+    CHECK(retire.safety.rollback_audio_claim({unused.token,unused.lease,0,unused.expires_us})==ok,70);
+    CHECK(retire.scheduler.request_maintenance(100000,true)==ok && retire.control.step()==Status::busy && retire.control.intent().protection_latched,71);
+    CHECK(retire.control.retire_after_runtime()==Status::busy && retire.ledger.used()==(ResourceCredits{60,15}),72);
+    retire.b.detached=retire.b.released=retire.n.stopped=retire.n.released=retire.n.readers_detached=retire.n.quiet=true;
+    CHECK(retire.control.step()==Status::busy && retire.scheduler.enter_maintenance()==ok && retire.control.retire_after_runtime()==Status::busy,73);
+    CHECK(retire.scheduler.retire()==ok && retire.control.retire_after_runtime()==ok && retire.ledger.used()==ResourceCredits{},74);
+    CHECK(retire.control.retire_after_runtime()==ok && retire.control.submit(retire.cmd(ha,on),0).status==Status::conflict && !retire.control.live(),75);
+    std::printf("75 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes\n",sizeof(Control),sizeof(Scheduler));
+}

@@ -35,7 +35,8 @@ mutants = [
     (dsp, 'luma/audio_dsp/filter_candidate.hpp', consumer, 'wrong DC pole', '1069533518', '1069533517', 38),
     (dsp, 'luma/audio_dsp/filter_candidate.hpp', consumer, 'periodic window', '32768-cosine(i)+1', '32768-cosine(i+1)+1', 39),
 ]
-for base, relative, target, name, old, new, expected in mutants:
+selected=mutants[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else mutants
+for base, relative, target, name, old, new, expected in selected:
     original = (base / relative).read_text()
     assert original.count(old) == 1, name
     with tempfile.TemporaryDirectory() as temp:

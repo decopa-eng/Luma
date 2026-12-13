@@ -68,6 +68,14 @@ public:
     [[nodiscard]] RuntimePhase phase() const noexcept { return phase_; }
     [[nodiscard]] bool faulted() const noexcept { return fault_; }
     [[nodiscard]] bool released() const noexcept { return released_; }
+    // Trusted application composition identity and live owner admission.
+    [[nodiscard]] bool bind_control(const void* audience,const Owner& owner,const Port& port,const Safety& safety,
+                                    std::uint64_t epoch) noexcept {
+        if (control_binding_ || !audience || &owner_!=&owner || &port_!=&port || &safety_!=&safety ||
+            epoch!=epoch_ || !composition_matches()) return false;
+        control_binding_=audience;return true;
+    }
+    [[nodiscard]] bool control_ready() noexcept { return normal(); }
     // Cross-task sticky notification only. Producer lifetime must be fenced
     // before destruction. Physical protection is independent of this bit.
     void signal_protection() noexcept { protection_.store(1,std::memory_order_release); }
@@ -286,6 +294,7 @@ private:
     RuntimePhase phase_{RuntimePhase::dormant};
     static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
     std::atomic<std::uint32_t> protection_{0};
+    const void* control_binding_{};
     bool wanted_{},fault_{},detached_{},released_{};
 };
 

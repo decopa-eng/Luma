@@ -42,6 +42,7 @@ public:
     ReservationLedger(const ReservationLedger&) = delete;
     ReservationLedger& operator=(const ReservationLedger&) = delete;
     [[nodiscard]] ResourceCredits used() const noexcept { return used_; }
+    [[nodiscard]] std::uint64_t incarnation() const noexcept { return incarnation_; }
     [[nodiscard]] contracts::Result<ReservationHandle> reserve(ResourceCredits request,
             std::uint64_t now, std::uint64_t expires) noexcept {
         using contracts::Status;
