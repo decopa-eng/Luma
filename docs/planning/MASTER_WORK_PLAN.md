@@ -1,6 +1,6 @@
 # LUMA — Ana iş planı ve geliştirme yol haritası
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 ## Amaç ve karar otoritesi
 Araştırmadan kanıta dayalı geliştirmeye geçiş için G0–G5 altında iş paketleri. [AGENTS](../../AGENTS.md), [karar otoritesi](../architecture/DECISION_AUTHORITY.md), [mimari anayasa](../architecture/ARCHITECTURE_CONSTITUTION.md), [teknoloji](../architecture/TECHNOLOGY_STACK.md), [SDK yeterliliği](../architecture/TOOLCHAIN_QUALIFICATION.md), [çift platform baseline](../research/DUAL_PLATFORM_BASELINE.md), [bütçe](../research/DUAL_RESOURCE_BUDGET.md), [roadmap](../research/DEVELOPMENT_ROADMAP.md) ve [DoD](../architecture/DEFINITION_OF_DONE.md) bağlayıcıdır. Plan onların yerine geçmez. 92 araştırma, F01–51, A01–30, E01–11, HA01–34, C01–06, T01–08, R01–38 ve uzman H/V/N/UX/G vb. kapıları korunur.

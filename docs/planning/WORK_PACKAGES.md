@@ -1,6 +1,6 @@
 # LUMA — İş paketleri ve ayrıntılı görevler
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 [Makine planı](work-packages.json) görev kimlikleri/bağımlılık/owner otoritesidir; bu belge aynı kayıttan üretilmiştir. [İlerleme](PROGRESS.md) durum kaynağı. Tüm görevler planlanmış olup uygulama/cihaz kanıtı yok; WP01 plan kayıtları teslim, kalan WP01 görevleri açık. Görev ID değişikliği etkisi incelenmeden tekrar kullanılmaz.
 

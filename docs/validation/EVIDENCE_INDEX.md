@@ -1,6 +1,6 @@
 # LUMA — Test ve doğrulama kanıt indeksi
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 Kanıt seviyesi: DOCUMENT / HOST_MODEL / HOST_EXECUTION / TARGET_COMPILE_LINK / DEVICE_HIL / RELEASE_QUALIFICATION. PASS yalnız ilgili seviyeye aittir. Gerçek test kaydı: evidence ID, gate/subtest/task, target/board/profile/lot, input commit + SDK/component/toolchain/config/build+asset hash, exact command, fixture/seed/environment, timestamp, threshold before test, actual value and units, raw artifact SHA256 (restricted local location if secret/sensitive), result PASS/FAIL/NOT RUN/NA reason, reviewer/residual risk. Host reference ile gerçek ürün kapısı kapanmaz. Raw PCM/secrets/flash dump/keys Git'e girmez.
 
@@ -255,3 +255,13 @@ Input HEAD `456f977122183552313b084ad9d254dee555b64a`. Both static reference che
   }
 ]
 ```
+
+
+## EV-REF-004 — Operational model Node CLI and OTA selector regression
+Input HEAD `6de9bc26249087ed6a2efaa5030afcb8416efc07`, operational model baseline Git blob `e5c608425d8647419345127248435f7a056ea58b` verified by local git hash-object. Updated local Git blob `b9b56ad30b50131b605d7c3b4e6f32d6ee073538`. Linux x86_64, Node 22.16.0. Command from reconstructed subset root: `node tests/reference/operational_contract_models.js`. Baseline 24 command + 6 OTA = 30 PASS, updated 24 command + 18 OTA = 42 PASS. Threshold: all predicates exit 0. Selector-bypass mutant (replace conditional return by unconditional new-ready) rejected with exit 1 at OTA abstract state true,true,true,old. HOST_MODEL only, not actual flash recovery. See operational contracts OTA section; no new semantics or gate changes.
+- Baseline source SHA256: 1db544079351e4411a3b4f38af9a7c7ae5e5ad6927cc6f01a21ed9c9424a0553
+- Updated source SHA256: d3dbe8666b613109a73bd5e4715c474b196962e3d3a9a51202781cca33fddbe4
+- Baseline stdout SHA256: 7012f5ef2276f28b8089404631e3aac9e42a0fb48220db52c9ab2b02f68a9ad4
+- Updated stdout SHA256: fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Normalized mutant outcome SHA256: 22913cd9672dce196f2d6ecfea0edb4efc9256b41537f09360c870e740f308ae
+Environment evidence: Git 2.47.3, Node 22.16.0, CMake 3.31.6, Ninja 1.12.1, GCC 14.2.0, Clang 17.0.0; direct git ls-remote DNS FAIL, IDF/cross compilers not on PATH. Environment log SHA256 9ce1fa76b3fb453246c93a0a8b8e8742c4f8d96f233872a0cf317aa60ced3f1f. Local subset only, other Node CLI checks NOT RUN. No target build or HIL.

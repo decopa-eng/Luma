@@ -1,6 +1,6 @@
 # LUMA — Açık engeller ve kararlar
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 Plan kaydı engelleri kapatmaz. Risk asıl kaydı [R01–38](../research/RISK_REGISTER.md); burada iş akışını etkileyen aksiyonlar bulunur. Her kapanış gerçek evidence/karar ve varsa kullanıcı izni gerektirir. İzin yokluğu genel araştırma/planlamayı engellemez.
 

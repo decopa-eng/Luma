@@ -1,6 +1,6 @@
 # LUMA — Gereksinim, görev, risk ve test izlenebilirliği
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 [Features](../research/FEATURE_DECISIONS.md), [acceptance](../research/ACCEPTANCE_CRITERIA.md), [risk register](../research/RISK_REGISTER.md), [effect gates](../research/LUMA_EFFECT_ENGINE_VISION.md), [HA tests](../architecture/TEST_STRATEGY.md), [C tests](../architecture/TECHNOLOGY_STACK.md), [T tests](../architecture/TOOLCHAIN_QUALIFICATION.md), [HW tests](../research/DUAL_PLATFORM_TEST_PLAN.md). [WP görevleri](WORK_PACKAGES.md). Bir ana sorumlu, ortak/yardımcı testleri dışlamaz. Kapı tanımları bu matriste yeniden yazılmaz. Tüm gerçek testler NOT RUN.
 

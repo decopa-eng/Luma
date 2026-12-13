@@ -1,6 +1,6 @@
 # LUMA — Güncel ilerleme kaydı
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.json) statik kapsam ve bağımlılık, [kanıt indeksi](../validation/EVIDENCE_INDEX.md) test sonucu otoritesi. Her yetkili görevde güncel HEAD kontrol edilip bu kayıtta yalnız kanıtlanan durum değiştirilir. Takvim veya yüzdelik ilerleme yok. Durumlar: BACKLOG, READY, IN_PROGRESS, REVIEW, TESTING, BLOCKED, DONE, DEFERRED; ayrı evidence PASS/FAIL/NOT RUN/NA gerekçesi. DONE ilgili DoD şartlarının tümü karşılandı demek; implementation done ile release qualification ayrı. Sürekli WP16 increment bazında takip, paket DONE olmaz.
 
@@ -39,7 +39,7 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | WP01.11 | IN_PROGRESS | İş akışı tanımlı, gerçek repo rule/CI doğrulaması yok |
 | WP01.12 | DONE (politika) | [Engeller](BLOCKERS.md) ve AGENTS; izin verilmiş sayılmaz |
 
-Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum değişikliği ID, kapsam, commit, evidence ID ve açıklamayla eklenir. G0 belgeler mevcut; G1–G3 çıkış koşulları açık; G4/G5 deferred. Sonraki bağımsız planlama görevi WP01.07 ortam ve erişim envanteri; WP01.08 lisans hak sahibi kararı ve üretim/build yetkisi ayrı. Bu kayıt plan kaydıdır; CI, gerçek C++ kaynak, board build/flash/HA/HIL yok.
+Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum değişikliği ID, kapsam, commit, evidence ID ve açıklamayla eklenir. G0 belgeler mevcut; G1–G3 çıkış koşulları açık; G4/G5 deferred. Sonraki bağımsız planlama görevi WP01.07 ortam ve erişim envanteri; WP01.08 lisans hak sahibi kararı ayrı; üretim/build yetkisi B01 ile verilmiştir. Bu kayıt plan kaydıdır; CI, gerçek C++ kaynak, board build/flash/HA/HIL yok.
 
 ## Güncelleme biçimi
 Görev ID / iş durumu / uygulama durumu / test sonucu ve evidence ID / girdi HEAD ve değişiklik commit / engel ID / sonraki hazır görev. Değişiklikler aynı yetkili commit/PR ile ilgili sözleşme/test/risk/index kayıtlarına bağlanır. Birden fazla sohbet aynı paket üzerinde çalışıyorsa görev sahipliği/branch notunu koordine et; stale update yok.
@@ -50,3 +50,6 @@ Owner explicitly authorized production source development, accessible builds, te
 
 
 WP01.07 / EV-REF-003: three pinned reference scripts executed in V8 with in-memory filesystem adapter; two static checkers hardened and rerun. Node CLI and SHA256 evidence remain pending. No task DONE or gate promotion.
+
+
+WP01.07 / EV-REF-004: exact Git blob transferred for operational model; Node CLI baseline 30/30 and updated 42/42 model predicates PASS; selector-bypass mutant rejected. Other two Node CLI scripts and full checkout remain pending. WP01.07 remains IN_PROGRESS; B02/B09 open.
