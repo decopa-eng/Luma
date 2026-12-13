@@ -20,3 +20,5 @@ VirtualClock, integration tests and host simulator boundary extensions authored 
 LightPatch, LightIntentOwner and host tests authored for Luma from existing operational/runtime contracts; no intentional external source copy or new dependency. Local counter sentinel decision is reversible before wire schema freeze; no scope or quality gate changes.
 
 TxLease/DriverCompletion metadata and tests authored for Luma from active ownership and runtime contracts; standard C++ only, no new dependency or external source intentionally copied.
+
+VirtualLed, owned-buffer/fault tests and Python mutation harness authored for Luma from active TX/runtime/Virtual Device contracts; C++/Python standard libraries only, no external implementation intentionally copied. No firmware dependency or third-party code added.

@@ -26,6 +26,8 @@ target_include_directories(virtual_clock_test PRIVATE ../../simulator/include ..
 luma_contract_test(light_intent_owner_test light_intent_owner_test.cpp)
 target_include_directories(light_intent_owner_test PRIVATE ../../firmware/components/control/include)
 luma_contract_test(tx_lease_test tx_lease_test.cpp)
+luma_contract_test(virtual_led_test virtual_led_test.cpp)
+target_include_directories(virtual_led_test PRIVATE ../../simulator/include)
 
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -36,4 +38,7 @@ add_test(NAME host_include_guard COMMAND "${Python3_EXECUTABLE}"
     --compiler "${CMAKE_CXX_COMPILER}")
 add_test(NAME host_include_guard_fixtures COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tools/architecture_guard/test_host_includes.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+add_test(NAME virtual_led_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_virtual_led_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

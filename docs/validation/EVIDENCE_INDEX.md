@@ -393,3 +393,26 @@ Parent `965c5f68691504a95fa138cac51ca7482a0ebd87`. Same Linux x86_64 GCC/Clang/C
 - Clang final log SHA256 41088efd556b56ba5ac77444050ea1e7440133f1923089a000039774dca1f699
 - TX mutant normalized log SHA256 edd566bf233f407f2c4463753c1ce9b588f801cd5e67b745f21d5dc0ce5d9b19
 Host07 evidence ZIP (local source subset, raw logs, compile_commands and SHA256SUMS, 36 entries) SHA256 3fc9616ce5412991e4528529b027ca430459d2f5f5fee6c126b17ec6f95397de; attached in conversation, not committed as binary. Archive integrity and individual entry hashes verified locally. HOST_EXECUTION only; target compile/link, CI and HIL NOT RUN.
+
+
+## EV-HOST-010 — Virtual LED owned-buffer adapter and repeatable fault tests (WP03.11/.05/.15 partial)
+Input parent `c870425d629ffdb9a4f86932c1478fbd5db1960b`; 24 preexisting local source/test/policy files checked against GitHub blob identities (24/24). Environment Linux x86_64, GCC 14.2.0, Clang 17.0.0, CMake 3.31.6, Ninja, Python 3.13.5, Node 22.16.0. Final evidence captured 2026-12-13 UTC. Commands from pinned local source subset:
+```sh
+cmake -S tests/unit -B build08-gcc -G Ninja -DCMAKE_CXX_COMPILER=g++
+cmake -S tests/unit -B build08-clang -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DLUMA_HOST_SANITIZERS=ON
+cmake --build build08-gcc
+ctest --test-dir build08-gcc -V
+cmake --build build08-clang
+ctest --test-dir build08-clang -V
+node tests/reference/operational_contract_models.js
+```
+Threshold: all 13 CTest groups pass per compiler, 15 VirtualLed assertion groups and 4 scale checks (30/150/300/1000 pixels, total 1480) with exact copied pixel values, all 4 isolated mutants compile and fail at expected test exit (lost copy 6, deadline equality bypass 8, drop accepted 11, stale token bypass 7); no ASan/UBSan diagnostics in instrumented positive tests. Mutation CTest uses each actual compiler, strict C++20 flags, temporary include overlay and timeout; mutants not production files and not sanitizer-instrumented. Observed PASS 13/13 each, guard 10 TUs/21 observed edges and 14 fixtures each, Node 42/42 HOST_MODEL PASS. Deadline equality and delayed polling fail closed; host adapter uses same TxLease, one owned staging array and separate historical record; caller memory can change after submit without changing completed record. Fault/drop/late token/overflow/invalid input/capacity/explicit simulated recovery tested. Historical last success is not current physical state. One instance per unique epoch, clock must outlive adapter; no async worker or real DMA. No full checkout or remaining two static Node CLI runs; target SDK/compilers absent from PATH; HIL/CI/physical ACK NOT RUN.
+- virtual_led.hpp SHA256 800902ff29af8c2e1f334bf32e0a256b38e55c183e4b3c81aa648e2d462edc7b; local Git blob 3118a644c72902816ca27810d576053bf959a949
+- virtual_led_test.cpp SHA256 0fc1ca4445c217d2f2320a4a8c52da642a3f57adf829850b0d7f05abedf6ab60; local Git blob 4c70a50309b2442422082a5b8f7a0993503c50bc
+- test_virtual_led_mutants.py SHA256 56eae24ea7d875c62ac3d282a088729826657f6dea67b1389df09e4f9c43f1f6; local Git blob f6e1487f8688bd8c256e482f879149fac258b3fa
+- CMakeLists.txt SHA256 4d6eed5d97708d885cdfa9bd31443d7c60cf5815390c912fb2207f7efdb7a25f; local Git blob 9e85c913e9789dfaf01c448e91329ea728b81451
+- GCC final log SHA256 d560a17aa7b459a01abe594973064d93154afcc51375dcdfc62e84763e71cce7
+- Clang final log SHA256 b4fee7d9982aebfaa6ce8fbce72e5af60598c7634afa61990baf7c3373101fa6
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host08 evidence ZIP (35 entries, source subset, raw terminal logs, compile commands, SHA256 manifest) SHA256 e9d8452e73ac6ce6e06a024771c57782530cc3656e1f5f9c41c4515f305fa76b; attached in conversation, integrity and individual file hashes verified locally.
+HOST_EXECUTION partial; A02/A25/A28, C03, actual resource measurement and both targets remain open.
