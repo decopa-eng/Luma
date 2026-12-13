@@ -85,3 +85,6 @@ EV-HOST-027: F02 remains P0 partial; actual reusable app output owner binds coor
 
 
 EV-HOST-028: F02 P0 remains partial; resource lease and callback lifecycle composition tested with synthetic backend; no feature or phase changes, native/physical qualification open.
+
+
+EV-HOST-029: portable runtime/maintenance lifecycle and host proof-sequencing tests added under existing WP03/WP06/WP08/WP12; no new product feature or phase changes. Native/physical, storage/OTA operation and product acceptance still open.

@@ -112,3 +112,6 @@ EV-HOST-027: R04/R09/R10/R32/R33 remain open (R33 Critical). Reusable host owner
 
 
 EV-HOST-028: R04/R09/R10/R32/R33 remain open (R33 Critical). Host actual logical exclusive lease, monotonic binding epoch, same-owner check/use, retained revoke, callback overlap/drain and exact transaction stop/absence with physical-release proof boundary tested, including real host threads and GCC TSan. No native callback unregister proof, physical allocator, independent cutoff execution, target atomic codegen, native check/use interlock or measured bounded service latency. Generic trusted proof/credit inputs still require actual issuer/profile and backend qualification. A02/A14/A25/A28/T04 remain open.
+
+
+EV-HOST-029: R04/R09/R10/R32/R33 remain open (R33 Critical). Bounded runtime service and one-way maintenance entry verified with real portable owner/port/issuer and synthetic Safety/backend observations. Deadline equality, loss/revoke, clock regression, protection notification, under-budget rejection, missing cutoff/audio/global quiescence, release/retire ordering tested. Real held global admission barrier, actual I2S/DMA/native stop/detach, independent physical cutoff, authorization, epoch identity across reset, worker IO lifetime, target scheduling/codegen/measurement remain mandatory. A02/A04/A10/A14/A25/A28/T04 open; no gate closure.

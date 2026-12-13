@@ -90,3 +90,6 @@ EV-HOST-027 host-only object size: integrated 300-pixel owner including coordina
 
 
 EV-HOST-028 host-only metadata observation: CallbackFence=4 B, two-slot exclusive issuer with uint8 sequence fixture=200 B, LeasedOutputPort=88 B including fence; no third full-frame buffer. Target default sequence type/layout, actual native backend, board resources, stack, IRQ codegen and scheduler latency remain unmeasured. Credits/mask are logical accounting, not measured available heap. No numerical threshold or non-DMA topology change.
+
+
+EV-HOST-029 host metadata only: scheduler=88 B and EpochIssuer=8 B on both x86_64 compilers, no new frame. Whole runtime object minimum checked against logical credits; external allocation/stack/native/safety/issuer costs and peak measured resources still required. No target RAM or scheduler latency result, no threshold change.

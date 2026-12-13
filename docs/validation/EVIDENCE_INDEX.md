@@ -898,3 +898,33 @@ HOST_EXECUTION partial only. Direct Git DNS FAIL; SDK/cross tools absent on PATH
 
 ## EV-REF-010 — Post-EV-HOST-028 static document regression
 Input commit 0e547487c40a9815976c14b47eb12524eca270d1. Both unchanged exact scripts executed with 12 pinned remote documents in V8 read-only in-memory fs/path adapter. Positive decision and work plan PASS; 8+10 negative fixtures rejected for expected reasons. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. See decision check ledger. HOST_MODEL only; actual static Node CLI/full checkout NOT RUN. No gate promotion.
+
+
+## EV-HOST-029 — Bounded runtime scheduler and one-way maintenance barrier (partial)
+Input parent 4cab744aedb74147043ddefdeb0527af736b2299; tested source commit 262c1e576a07882ed8342ff23e30f55a97bc9056. Prior EV-HOST-028 ZIP SHA256 a51e60c4ee03427cf976bc2cf113cddeec043dfeeb2e3f1ff5bf805c80abf37f and file manifest verified; 39 local Git input hashes all matched tested remote source tree, 36 unchanged and 3 new. Linux x86_64 GCC14.2.0/Clang17.0.0, Node22.16.0, CMake3.31.6/Ninja1.12.1. Evidence-only partial snapshot; commands from snapshot root:
+```sh
+# for c=g++ and clang++:
+cmake -S snapshot-build -B /tmp/luma29-build-$c -G Ninja -DCMAKE_CXX_COMPILER=$c
+cmake --build /tmp/luma29-build-$c -j 4
+ctest --test-dir /tmp/luma29-build-$c -V -j 4 -E mutants
+python tests/unit/test_runtime_scheduler_mutants.py . "$c"
+python tests/unit/test_leased_output_port_mutants.py . "$c"
+python tests/unit/test_output_owner_mutants.py . "$c"
+python tests/unit/test_native_output_inbox_mutants.py . "$c"
+python tests/unit/test_ws2812_wire_mutants.py . "$c"
+python snapshot-build/run_driver_mutant_slice.py . "$c" 0 4
+python snapshot-build/run_driver_mutant_slice.py . "$c" 4 8
+python snapshot-build/run_driver_mutant_slice.py . "$c" 8 13
+node tests/reference/operational_contract_models.js
+g++ -std=c++20 -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pthread -fsanitize=thread -I firmware/main -I firmware/components/contracts/include -I firmware/components/platform/include -I firmware/components/render/include -I firmware/components/resources/include firmware/main/tests/runtime_scheduler_test.cpp -o /tmp/luma29-tsan
+/tmp/luma29-tsan
+```
+Initial combined build tool call interrupted after GCC success; Clang incremental build exit 0. Final uninterrupted positive CTest 12/12 each compiler (10 ASan/UBSan binaries, 10 TUs/45 observed cross-module/public test include edges, 14 guard fixtures; no observed sanitizer diagnostics). Direct initial 44 groups passed, expanded fixture initially failed assertion 48 (model replacement veto requires fresh black ACK); corrected test order by installing model before initial black TX, 62 groups passed, added independent audio-proof negative, final 63 groups PASS. GCC TSan final scheduler test exit 0, no observed diagnostic, real thread posts sticky protection then joins; not all interleavings or ISR proof; Clang TSan NOT RUN. New 11 isolated mutation exact exits 4/37/6/16/20/63/19/25/55/51/58 each compiler. Prior 49 isolated mutation scenarios per compiler (lease 11, owner 9, inbox 7, encoder 9, driver 13) rerun using unchanged harness bodies; driver sliced by selection only; all expected rejection lines observed, recorded exits for owner/inbox/encoder/driver slices; lease harness complete output each. Total 60 mutants per compiler; direct Python regressions not counted as completed CTest invocations. Node operational CLI 42/42. Full repo CTest, two static Node CLI NOT RUN.
+RuntimeScheduler with actual existing owner/leased port/issuer, synthetic backend and Safety. One bounded service plus at most one dispatch, gap separate from normal method clock sampling, sticky protection, explicit arm and no auto ON, terminal drain, exact stop/absence/detach/release via existing components. Request cutoff first, then block leases/audio stop, request all even on failure; no release without cutoff proof, no logical entry without all fresh proofs and deadline. Fault/timeout permits bounded cleanup only. Tested independent missing proofs, revoke/overflow, authorization, resource overflow/under-credit, service gap and normal-call masking, clock regression, proof loss during maintenance/retire, posted protection before entry, no old runtime restart. EpochIssuer monotonic no wrap but trusted seed/identity composition external. Actual global held admission/worker interlock, native backend/stop/physical cutoff, I2S capture/epoch, source/authorization issuer and producer lifetime remain mandatory. No automatic physical resource rollback for unbound attach failure; trusted issuer separate proof cleanup. Host sizeof scheduler88/epoch8/one-pixel owner1160/port88 B, fixture 1436 B with arbitrary external100, no target measurements. No additional RGB buffer.
+- runtime_scheduler.hpp SHA256 f20b7b6ae3cc6f9b580d4049864e39ee7752eb19ba225180abcfbbf8e6223a3e; blob 72f9cdda6dd8a8f050f1cf2e95fbc49efe76b912
+- runtime_scheduler_test.cpp SHA256 9a26cc503abbce31689cf2221cf1f907a2587fe8084a7764f5af1dec925c2654; blob f6c347185ac4d5a321cec677c832f6e91af68689
+- test_runtime_scheduler_mutants.py SHA256 375fc75fc74e83c68e1d6dc8fad619226f50be82bcedae591dc1093d48c2bdc3; blob 9cc7cb00f98d579fa3693a5b5cdc35b09a0cc0f1
+- Repository CMake registration blob 88e76bff3720acb702f84db72a8260df63acc784 (full repo registration NOT RUN); local partial CMake SHA256 8f591d4e73d95b8e7ce5b4a5c5ad2520953b0c5e4254089d5f7025a71c030533.
+- GCC/Clang final positive logs SHA256 d2aa9bb2e0529ef554a69e727cceb266acdae866fad9509471ea18335d89b65d / 1d67b65e274cc32b9821c9182db0298a0ca7376b2d73968c8786eb6f9e210921; new mutant logs both eb846ead1e43ff53b0d63a92e3dc5661cced1fd8782b5619b55a43ba4d433799; GCC TSan e5443ec3b3c2b84912d87ca1aa4a06023fc4a79e11fe1863db8e7675476b1d0c; Node fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2. Other hashes in archive manifest.
+- Luma_EV-HOST-029_partial_snapshot.zip: 88 entries, 39 exact Git inputs, 90252 bytes, SHA256 e595cdd4cd7690288d70ba38c2a683e551b47eb5ec354f8c64d873297a6690e3; reopened and compared every archived entry's bytes. Includes local evidence-only runner/probe and current logs.
+HOST_EXECUTION partial only. Direct Git DNS FAIL, SDK tools absent on PATH. Full checkout, full CTest/source guard, actual two static Node CLI, two target firmware builds, CI and HIL NOT RUN. B02/B03/B05/B07/B09 open. No physical action, flash/erase, scope/threshold/gate change or merge.

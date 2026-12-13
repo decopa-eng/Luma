@@ -50,3 +50,6 @@ EV-HOST-027: recovered EV-HOST-026 partial archive, verified its hash and 26 Git
 
 
 EV-HOST-028: recovered EV-HOST-027 archive, verified its SHA256 and 29 Git inputs; 36 final test inputs matched remote source tree. Direct Git DNS FAIL, SDK/cross tools not on PATH; connector file reads available, no full repo checkout obtained. Real partial CMake/CTest/guard, all mutation regressions, GCC TSan and operational Node CLI executed. Two static Node CLI, full repo CTest/guard, native builds and HIL NOT RUN. B02/B03/B05/B07/B09 open; no hosted/paid execution or merge.
+
+
+EV-HOST-029: recovered EV-HOST-028 archive and verified SHA256/manifest; 39 final test inputs matched remote source tree. Direct Git DNS FAIL, idf.py and both cross compilers not on PATH; no full checkout. Partial CMake/CTest/guard, all mutation regressions, GCC scheduler TSan and Node operational CLI executed. Two static Node CLI/full repo CTest/guard, native builds and HIL NOT RUN. Actual global Safety backend/held barrier and worker IO lifetime not implemented. B02/B03/B05/B07/B09 open, no paid CI or merge.
