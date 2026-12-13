@@ -114,3 +114,7 @@ Input commit 7e4e7536014ac683d03c00de589fcafd84d1062e. Exact unchanged decision_
 
 ### EV-REF-015 — Post-EV-HOST-033 remote document regression
 Input commit 088acecc62491612b221e0e263c2a90da0658175. Exact unchanged decision_consistency.js (9c39fb5f2448efd8e2c52b0403e060467c14191d) and work_plan_consistency.js (4622bc3c60cbed266e9614ab0d431be6eff13213) executed in V8 read-only in-memory fs/path adapter with 12 pinned remote input paths. Positive decision/plan PASS; 8/8 and 10/10 negative fixtures rejected at expected reasons. 92 research, 51 features, 30 acceptance, 38 risks, 11 effect, 34 HA, 123 explicit refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. Actual two static Node CLI commands NOT RUN; HOST_MODEL only. Operational Node CLI42/42 separately EV-HOST-033. No product qualification.
+
+
+### EV-REF-016 — Post-EV-HOST-034 reconciled document regression
+Input commit 90928209e7141f47bf737f4abb612faad5187fb6. Exact unchanged decision_consistency.js (9c39fb5f2448efd8e2c52b0403e060467c14191d) and work_plan_consistency.js (4622bc3c60cbed266e9614ab0d431be6eff13213) executed in V8 read-only in-memory fs/path adapter with 12 pinned remote documents. Both positives PASS; 8/8 and 10/10 negative fixtures rejected at expected reasons. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. HOST_MODEL only; actual two static Node CLI/full checkout NOT RUN. Operational Node CLI42/42 under EV-HOST-034. No gate promotion.
