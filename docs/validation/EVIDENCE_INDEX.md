@@ -302,3 +302,13 @@ Parent HEAD `e8ea57d91fdb38f9640967797109b9c3be64657a`. Based on MODULE_CONTRACT
 
 ### Host04 raw evidence retention
 Selected original terminal logs and Node stdout retained under [evidence/host04](evidence/host04/). Mutant outcomes are normalized logs as specified above. Full local evidence ZIP (source subset, logs, compile commands and SHA256SUMS) SHA256 a4e4c981b4e46c76b43efeb07334ef7adbe40138d4da824f886ca4cd9cc2b527, provided in conversation; ZIP not stored in Git. No executable/secret/device dump committed.
+
+
+## EV-HOST-003 — DeviceCapabilities (WP03.02 partial, A01/C03 partial)
+Input parent `8631277b779074a747623b825ad82b3b1c9c6d2a`. Linux x86_64; GCC 14.2.0, Clang 17.0.0, existing CMake/Ninja build-gcc and build-clang configurations (EV-HOST-001/002). Checked previous local source blobs against recorded remote IDs. Commands: `cmake --build build-gcc; ctest --test-dir build-gcc -V; cmake --build build-clang; ctest --test-dir build-clang -V`. Acceptance: all three tests exit zero for each compiler, 270 capability cases (256 underlying target values plus 14 observation cases), no sanitizer diagnostics in Clang ASan/UBSan. Actual 3/3 each PASS. Initial compilation FAIL on both compilers (incomplete DeviceCapabilities used in constrained Result); fixed by deduced-return declarations and definitions after complete class, retained Result constraints. Actual observations in tests are synthetic, not physical heap measurements. Both reference targets have no qualified pin map. No actual GPIO, SDK or HIL operation. Operational Node CLI rerun 42/42 HOST_MODEL PASS; two remaining full-input static Node CLI checks NOT RUN.
+- device_capabilities.hpp SHA256 00f45fffc6dfa76ae58b64e8a252ca78b45bf13c76d207f4497a4cba295f04df, local Git blob 9e225e39b63400197f8a2d00a6b62e1f9bb6d4e9
+- device_capabilities_test.cpp SHA256 0d47a2f0eefa53772f6fd083ab8bf4207c97ee36ab25731dfe582f2b80c5f795, local Git blob 65742eaa072c837e1a1e8718ec5e1c71f5c2954a
+- tests/unit/CMakeLists.txt SHA256 b6fcb605307f9fe6ef82e39db4bf60be5adfac729f9bf5076946d90a2a425b30, local Git blob 859d63b5d9afda0e1277add5ffac21e76ca6375f
+- local initial failure log SHA256 96a8fe8e0600da29af5009c7b6db32123dd1740e108c58a4972daf94bc4f3544
+- local regression log SHA256 38caafc627aa83da83e6c2a7b90cc62914505c0e3596813550e212f39cbdd18c
+HOST_EXECUTION only; A01, C03, C01/C02 and product gates not closed.

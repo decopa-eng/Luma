@@ -8,7 +8,7 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 |---|---|---|---|---|
 | WP01 | IN_PROGRESS | Plan kayıtları teslim; kalan hazırlık açık | NOT RUN | G1 kapısı açık |
 | WP02 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP03 | IN_PROGRESS | WP03.02 checked arithmetic host increment | NOT RUN | WP02 target skeleton / full guard pending |
+| WP03 | IN_PROGRESS | WP03.02 portable contracts host increment | NOT RUN | WP02 target skeleton / full guard pending |
 | WP04 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
 | WP05 | BACKLOG | NOT STARTED | NOT RUN | Kart/izin/araç koşulları |
 | WP06 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
@@ -39,7 +39,7 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | WP01.11 | IN_PROGRESS | İş akışı tanımlı, gerçek repo rule/CI doğrulaması yok |
 | WP01.12 | DONE (politika) | [Engeller](BLOCKERS.md) ve AGENTS; izin verilmiş sayılmaz |
 
-Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum değişikliği ID, kapsam, commit, evidence ID ve açıklamayla eklenir. G0 belgeler mevcut; G1–G3 çıkış koşulları açık; G4/G5 deferred. Sonraki bağımsız planlama görevi WP01.07 ortam ve erişim envanteri; WP01.08 lisans hak sahibi kararı ayrı; üretim/build yetkisi B01 ile verilmiştir. Bu kayıt plan kaydıdır; CI, gerçek C++ kaynak, board build/flash/HA/HIL yok.
+Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum değişikliği ID, kapsam, commit, evidence ID ve açıklamayla eklenir. G0 belgeler mevcut; G1–G3 çıkış koşulları açık; G4/G5 deferred. Sonraki bağımsız planlama görevi WP01.07 ortam ve erişim envanteri; WP01.08 lisans hak sahibi kararı ayrı; üretim/build yetkisi B01 ile verilmiştir. Host implementation increments are recorded below; actual CI and board build/flash/HA/HIL remain pending.
 
 ## Güncelleme biçimi
 Görev ID / iş durumu / uygulama durumu / test sonucu ve evidence ID / girdi HEAD ve değişiklik commit / engel ID / sonraki hazır görev. Değişiklikler aynı yetkili commit/PR ile ilgili sözleşme/test/risk/index kayıtlarına bağlanır. Birden fazla sohbet aynı paket üzerinde çalışıyorsa görev sahipliği/branch notunu koordine et; stale update yok.
@@ -58,3 +58,6 @@ WP01.07 / EV-REF-004: exact Git blob transferred for operational model; Node CLI
 WP03.02 / IN_PROGRESS / EV-HOST-001: portable checked unsigned arithmetic implementation and real host tests (GCC, Clang ASan/UBSan); Result/Status and DeviceCapabilities not yet implemented. WP02.04/.05 host-only evidence partial; actual ESP32/ESP32-C3 flags and C ABI NOT RUN. R09/R10/R32/R33 remain open; no gate closure. B02/B09 remain open. Isolated contract increment, no SDK dependencies or board operations.
 
 WP03.02 / IN_PROGRESS / EV-HOST-002: Result/Status and arithmetic contracts implemented and host-tested; DeviceCapabilities pending. WP01.11 / IN_PROGRESS: private repo and PR/CI status inspected; no hosted run initiated without verified free allowance. Local host checks are reproducible via tests/unit CMake. B09 remains open; no merge or branch policy bypass.
+
+
+WP03.02 / IN_PROGRESS / EV-HOST-003: DeviceCapabilities reference inventory, fail-closed pins and separate heap observation implemented; 270 host cases on each compiler, prior contracts regressions pass. WP05 qualified profile factory, target builds and actual admission remain pending. R09/R10/R32/R33 remain open; B02/B03/B05/B09 remain open. No gate closure.
