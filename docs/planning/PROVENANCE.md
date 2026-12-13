@@ -24,3 +24,5 @@ TxLease/DriverCompletion metadata and tests authored for Luma from active owners
 VirtualLed, owned-buffer/fault tests and Python mutation harness authored for Luma from active TX/runtime/Virtual Device contracts; C++/Python standard libraries only, no external implementation intentionally copied. No firmware dependency or third-party code added.
 
 PreparedLightScene, LightSceneOwner, tests and mutation harness authored for Luma using existing internal contracts and standard C++/Python; no new third-party code or runtime dependency intentionally introduced.
+
+StorageRecord, VirtualStorage, tests and mutation harness authored for Luma with standard C++/Python and existing internal contracts; no new external implementation or runtime dependency intentionally introduced.

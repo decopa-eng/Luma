@@ -439,3 +439,27 @@ Observed final PASS 15/15 CTest each, scene preparation oracle 130560 combinatio
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host09 evidence ZIP (46 entries, source subset, raw logs, compile commands, SHA256SUMS) SHA256 d8435d54e6c1f1614c2ec46d718739a892acff3b3845d644962b5929d7e0d07b; archive integrity and entry hashes verified locally; attached in conversation.
 Direct Git DNS FAIL; ESP-IDF and cross compilers not found on PATH; remaining two static Node CLI checks NOT RUN. HOST_EXECUTION partial; no target/product qualification.
+
+
+## EV-HOST-012 — Storage record codec and virtual byte-write interruption (WP03.05/.13/.15 partial)
+Input parent `a31c6d918c13659469f8241c7419c919c20f26de`; local pre-change CMake Git blob cd2e95fba945b857ece347424c3b0afdf1788d6f matches remote; reused host source subset, not full clone. Linux x86_64, GCC 14.2.0, Clang 17.0.0, Node 22.16.0, existing strict C++20 CMake/Ninja configs (Clang ASan/UBSan). Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 2
+ctest --test-dir build09-clang -V -j 2
+node tests/reference/operational_contract_models.js
+```
+Observed 17/17 CTest each; 55 interruption boundaries on 32-byte payload capacity (54 writes incl marker invalidate and final commit), 416 single-bit corruptions in header/padded payload/CRC, known CRC32 vector compile-time 0xcbf43926, invalid capacity and schema, duplicate generation, empty recovery, exhaustion, staged corruption and deterministic retry. Four isolated compiler-built mutants reject at exact codes 18/9/11/13 on both compilers; initial early-marker mutant rejected later at exit 7 rather than predicted 5, added specific marker probe assertion 18 and reran both. Threshold all tests and exact mutant exits PASS; no sanitizer diagnostics in instrumented positives. Node 42/42 HOST_MODEL, architecture guard 12 TUs/28 observed edges, 14 guard fixtures. Host byte writes assumed individually atomic; zero marker treated inactive (multi-bit corruption to zero can look inactive), CRC not authentication, no erase/sector/cache-off/NVS/LittleFS/real reboot guarantee. No OTA selector/image validity, migration, protected-generation reclamation or actual hardware operations. Caller must authorize inactive-slot recycling; encode requires nonaliasing output/payload. Reference envelope is not frozen production schema. Target builds/CI/HIL and remaining two static Node CLI checks NOT RUN; direct Git DNS FAIL.
+- storage_record.hpp SHA256 b403ed2b07eaf9c1230dc4fa0af377318e2820fb70091337a7a2c82e9f6067b9; Git blob e43c08c8c232ee9b3ba0adacbfa5183cbda2144c
+- virtual_storage.hpp SHA256 f6b3c6cffd99d55e30dca283d8eb1bca7bd46e983e6b549ceb1c8b2b96c8b42d; Git blob d3ba742ca84dbb4854212b75687d5a1eea17fffc
+- virtual_storage_test.cpp SHA256 c021e7e5ace3d6f0a263f0999a78acb960f3a264b38529cb64a83e05558eee6f; Git blob 74d573bb3dc07d9890fbcf1dbb3cbc8742f3769c
+- test_virtual_storage_mutants.py SHA256 f6c512355993bdf37174babfd965f70c5c85931074fc91456605b6bcde135924; Git blob 701cfbd06b9aa7d80af700dfab4e1d823be9d2ad
+- CMakeLists.txt SHA256 2a81238a2174595fc78e1e75d0e6e74ad3b36ec20d3410ba70bc380cf5ec3f99; Git blob 081559485dd762a7deb8fb3de60944e95e3c789a
+- GCC build log SHA256 b43a75f0b32121a9a2717fbbe1f86e61529f34a462d847cd442a4eec7a7aacdb
+- Clang build log SHA256 bd3a1028bdfcb41f155e10e5ef60a5afcf04f0a40c470ce898c8bdeee9605e22
+- GCC test log SHA256 a2c370e3ccd9d6ca4aba5aa45a9254e12bf4732f9aed81acf3be741a95f8ce56
+- Clang test log SHA256 e0dce40ccd2ca88cf69f24edd0c2c3f532db2587b3dc87d9916cbf196196f6d9
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host10 ZIP 42 entries, SHA256 c2c9b58fcc36373a7cce88a4e74a7186bcfb910261a6c20c47548cf113dc6c09; source subset/logs/compile commands/SHA256SUMS; archive and manifest verified locally.
+HOST_EXECUTION partial only, no product qualification.
