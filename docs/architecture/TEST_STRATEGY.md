@@ -57,3 +57,6 @@ EV-HOST-025 partial host-only F02/A02/T04 regression: actual coordinator + reusa
 
 
 EV-HOST-026: SPSC inbox host positives, exact-exit mutations, threaded publication and GCC TSan are partial evidence for R04/R09/R32/R33. Explicit loss, stale/malformed event and notice-vs-ACK tests with real portable adapter; test thread handshake avoids intentional overflow in concurrent loop, sequential overflow tested separately. Target callback lifetime, producer serialization, IRQ/IRAM/DRAM/atomic codegen, refill continuity under mixed load, actual stop/idle/reset and independent cutoff still mandatory. No host sanitizer or queue test substitutes for target/HIL.
+
+
+EV-HOST-027 partial host owner tests: bounded budget with stale event, literal black/color waveform, historical completion after OFF, partial handoff, deadline equality, early/fault event, sticky idle/active loss, resource generation and size veto, clock regression, exact attempted native token when admission revoked before start and verified absence before detach. 52 assertion groups, nine exact-exit mutants both compilers, direct previous regression and partial guard. Host Port observations synthetic, actual native atomic lease, proof lifetime/deregistration, non-DMA refill continuity under load, independent cutoff and target timing remain required. No host result substitutes for HIL.

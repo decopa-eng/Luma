@@ -106,3 +106,6 @@ EV-HOST-025 increment: R04/R33 remain open (R33 Critical). Host adapter tests ex
 
 
 EV-HOST-026: R04/R09/R10/R32/R33 remain open (R33 Critical). Host SPSC event order/wrap, stale token rejection, malformed event/overflow sticky loss and actual portable adapter quarantine/verified-stop separation tested. Host ASan/UBSan and GCC ThreadSanitizer run, not target ISR/task proof. Single serialized producer, callback lifetime, measured queue capacity/refill deadline, independent loss observation, resource/authorization issuer and physical cutoff/ACK remain mandatory. A02/A14/A25/A28/T04 open. See evidence index.
+
+
+EV-HOST-027: R04/R09/R10/R32/R33 remain open (R33 Critical). Reusable host owner bounded service, sticky loss even idle, deadline, correlated dual quarantine, generation veto before native start with attempted-token absence path, and one-way callback detach gate exercised with synthetic observations. Real atomic native resource acquisition, callback lifetime/producer serialization, hardware stop/absence, independent cutoff, ISR/cache-off, target latency and model/authorization issuer remain unproven. A02/A14/A25/A28/T04 open.

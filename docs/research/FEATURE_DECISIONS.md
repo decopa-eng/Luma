@@ -79,3 +79,6 @@ EV-HOST-025: F02 partial implementation advanced by portable OutputWireDriver an
 
 
 EV-HOST-026: F02 remains P0 and partial; portable native-event inbox and host adapter notice/loss fixtures added under WP06.01/.04/.17, no new product feature, no target adapter or physical acceptance closure.
+
+
+EV-HOST-027: F02 remains P0 partial; actual reusable app output owner binds coordinator/driver/inbox and attempted-token veto with host regression. No native firmware/physical qualification or new feature scope.

@@ -84,3 +84,6 @@ EV-HOST-025: FinalRgb8 alias removes intermediate conversion array; existing coo
 
 
 EV-HOST-026 host-only size observation: event=32 B and inbox with 8 usable slots=304 B on x86_64 both compilers, plus existing OutputCoordinator/OutputWireDriver, Port and all native resources. A 64-slot host inbox=2096 B; no capacity locked for either target. Actual target sizeof, internal/IRAM/DRAM placement, refill deadline, queue burst, atomic lock-free codegen and mixed workload must be measured. No budget threshold changed.
+
+
+EV-HOST-027 host-only object size: integrated 300-pixel owner including coordinator, driver and 8-event inbox=3080 B (48 chunk) /3144 B (64 chunk) on both x86_64 compilers; external Port, render input, RMT memory, RTOS/ISR stacks and real target peak still extra. No third frame; no measured target admission/deadline or approved queue/budget size. Maintain both non-DMA profiles and all thresholds.
