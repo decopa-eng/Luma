@@ -20,7 +20,7 @@ template<std::size_t Queue,std::size_t Normal,std::size_t Safety,class Owner,cla
 requires (Queue>0 && Normal>0 && Safety>0)
 class ScopedRequestAdmission final {
     using Status=contracts::Status;
-    struct Record { OwnerCommand command{}; std::uint64_t id{}; Status result{Status::invalid}; };
+    struct Record { StoredOwnerCommand command{}; std::uint64_t id{}; Status result{Status::invalid}; };
 public:
     ScopedRequestAdmission(Owner& owner,Auth& auth,Commit& commit,Mute& mute,std::uint64_t origin,
                            std::uint64_t max_ttl) noexcept
@@ -64,7 +64,7 @@ public:
             return {result};
         }
         if (result==Status::ok || safe) {
-            *slot={c,id,result};return {result,false,true};
+            *slot={StoredOwnerCommand(c),id,result};return {result,false,true};
         }
         return {result}; // rejected normal admission may be retried
     }
@@ -88,7 +88,7 @@ private:
         return nullptr;
     }
     [[nodiscard]] static AdmissionReceipt replay(const Record& r,const OwnerCommand& c) noexcept {
-        const auto& old=r.command;
+        const auto old=r.command.expand();
         if (old.operation!=c.operation || old.expires_us!=c.expires_us || old.revision!=c.revision ||
             old.patch.power!=c.patch.power || old.patch.brightness!=c.patch.brightness || old.patch.color!=c.patch.color || old.patch.effect!=c.patch.effect)
             return {Status::conflict};

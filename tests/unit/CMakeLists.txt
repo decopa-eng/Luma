@@ -278,3 +278,10 @@ target_include_directories(segmented_effects_test PRIVATE ../../firmware/compone
 add_test(NAME segmented_effects_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_segmented_effects_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Compact owned command storage; app-private test stays in app test tree.
+luma_contract_test(compact_command_test ../../firmware/main/tests/compact_command_test.cpp)
+target_include_directories(compact_command_test PRIVATE ../../firmware/main)
+add_test(NAME compact_command_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_compact_command_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

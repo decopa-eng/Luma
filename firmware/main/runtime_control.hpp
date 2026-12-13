@@ -21,6 +21,7 @@ class RuntimeControl final {
     using Handle=resources::ReservationHandle;
     using Live=std::optional<render::OutputAdmission>;
     struct Pending {OwnerCommand command; contracts::ControlStamp stamp;};
+    struct StoredPending {StoredOwnerCommand command; contracts::ControlStamp stamp;};
     struct Commit {
         RuntimeControl& self;
         [[nodiscard]] Status apply(Intent& owner,const OwnerCommand& c,contracts::CommandExpectation e,
@@ -29,7 +30,7 @@ class RuntimeControl final {
             if (!self.auth_.permits(c)) return Status::unauthorized;
             if (!self.ready()) return Status::conflict;
             const auto s=self.logical_.apply(owner,c,e,self.port_.now_us());
-            if (s==Status::ok) self.pending_=Pending{c,owner.snapshot().stamp};
+            if (s==Status::ok) self.pending_=StoredPending{StoredOwnerCommand(c),owner.snapshot().stamp};
             return s;
         }
     };
@@ -116,7 +117,7 @@ public:
         } else {static_assert(noexcept(publish(control::AppliedLightScene{})));}
         if (!ready()) return Status::conflict;
         if (!pending_) return Status::busy;
-        const auto p=*pending_;
+        const Pending p{pending_->command.expand(),pending_->stamp};
         const auto s=intent_.snapshot();
         const auto now=port_.now_us();
         if (now>=p.command.expires_us) {pending_.reset();return Status::timeout;}
@@ -244,7 +245,7 @@ private:
     const resources::ResourceCredits scene_cost_;
     const std::uint64_t scene_ttl_,model_generation_;
     const bool bound_;
-    std::optional<Pending> pending_;
+    std::optional<StoredPending> pending_;
     Live live_;
     std::optional<Handle> scene_credit_,quarantine_;
     bool closed_{};

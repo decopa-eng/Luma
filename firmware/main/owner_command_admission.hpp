@@ -1,7 +1,7 @@
 #pragma once
 
 #include "luma/contracts/control_stamp.hpp"
-#include "luma/contracts/light_patch.hpp"
+#include "luma/contracts/compact_light_patch.hpp"
 #include <array>
 #include <limits>
 
@@ -23,6 +23,23 @@ struct OwnerCommand {
     contracts::LightPatch patch;
 };
 
+// Independently owned queue/replay/pending value; held in private slots.
+// Expand before authorization or equality; never compare object bytes.
+struct StoredOwnerCommand {
+    CommandPeer peer{};
+    std::uint64_t epoch{},expires_us{},revision_value{};
+    contracts::CompactLightPatch patch{};
+    CommandOperation operation{};
+    bool has_revision{};
+    constexpr StoredOwnerCommand() noexcept = default;
+    explicit constexpr StoredOwnerCommand(const OwnerCommand& c) noexcept
+        : peer(c.peer),epoch(c.epoch),expires_us(c.expires_us),revision_value(c.revision.value_or(0)),
+          patch(c.patch),operation(c.operation),has_revision(c.revision.has_value()) {}
+    [[nodiscard]] constexpr OwnerCommand expand() const noexcept {
+        return {peer,operation,epoch,expires_us,has_revision?std::optional<std::uint64_t>{revision_value}:std::nullopt,patch.expand()};
+    }
+};
+
 // Owner-only common manual command boundary. No network callbacks enter this
 // object directly; trusted adapters serialize validated values to the owner.
 // Commit must perform resource reserve/revalidation/atomic logical mutation or
@@ -32,7 +49,8 @@ template<std::size_t Capacity,class Owner,class Auth,class Commit,class Mute>
 requires (Capacity>0)
 class OwnerCommandAdmission final {
     using Status=contracts::Status;
-    struct Entry { OwnerCommand command; contracts::CommandExpectation expected; std::uint64_t sequence; };
+    struct Entry { OwnerCommand command; contracts::CommandExpectation expected; };
+    struct StoredEntry {StoredOwnerCommand command; std::uint64_t off_fence;};
 public:
     OwnerCommandAdmission(Owner& owner,Auth& auth,Commit& commit,Mute& mute,std::uint64_t origin,
                           std::uint64_t max_ttl,std::uint64_t sequence=0) noexcept
@@ -65,16 +83,17 @@ public:
         if (live.protection_latched || live.terminal_fault) return Status::conflict;
         if (size_==Capacity) return Status::busy;
         if (sequence_==std::numeric_limits<std::uint64_t>::max()) { seal();return Status::resource_limit; }
-        entries_[tail_]={c,e,++sequence_}; tail_=advance(tail_); ++size_;
+        entries_[tail_]={StoredOwnerCommand(c),e.off_fence}; ++sequence_; tail_=advance(tail_); ++size_;
         return Status::ok;
     }
     // One entry per pump, removed even on failure; never replay it automatically.
     [[nodiscard]] Status dispatch(std::uint64_t now) noexcept {
-        if constexpr (!requires { commit_.apply(owner_,entries_[0].command,entries_[0].expected,now); })
-            static_assert(noexcept(commit_.apply(owner_,entries_[0].command,entries_[0].expected)));
+        if constexpr (!requires { commit_.apply(owner_,OwnerCommand{},contracts::CommandExpectation{},now); })
+            static_assert(noexcept(commit_.apply(owner_,OwnerCommand{},contracts::CommandExpectation{})));
         if (!clock(now) || sealed_) return Status::conflict;
         if (!size_) return Status::busy;
-        const auto entry=entries_[head_]; entries_[head_]={}; head_=advance(head_); --size_;
+        const auto command=entries_[head_].command.expand();
+        const Entry entry{command,{command.epoch,entries_[head_].off_fence,command.revision}}; entries_[head_]={}; head_=advance(head_); --size_;
         if (!auth_.permits(entry.command)) return Status::unauthorized;
         if (now>=entry.command.expires_us) return Status::timeout;
         const auto live=owner_.snapshot();
@@ -116,7 +135,7 @@ private:
     std::uint64_t last_;
     const std::uint64_t max_ttl_;
     std::uint64_t sequence_;
-    std::array<Entry,Capacity> entries_{};
+    std::array<StoredEntry,Capacity> entries_{};
     std::size_t head_{},tail_{},size_{};
     bool sealed_{};
 };

@@ -124,5 +124,33 @@ int main() {
     ScopedRequestAdmission<2,1,1,Owner,Auth,Commit,Mute> g7(o7,auth,k7,mute,0,100);
     CHECK(g7.submit(cmd(rest,on),1,0).recorded&&g7.dispatch(0)==ok,69);
     CHECK(g7.submit(cmd(rest,dim,1),2,0).status==busy&&g7.size()==0,70);
-    std::printf("70 assertion groups; scoped gate=%zu transaction=%zu bytes\n",sizeof(gate),sizeof(commit));
+    // Full replay cache and distinct standard queue values must coexist.
+    // Expired receipt reuse must not change the queued historical command.
+    Owner o8(7,100,{},8);Ledger l8(7,{120,40});Commit k8(o8,l8,cost);Gate g8(o8,auth,k8,mute,0,100);
+    EffectSelection one{EffectId::gradient,1,{0,0,255}},two{EffectId::pulse,1,{0,255,0},100,0};
+    one.layout={Geometry::strip,1,{{{0,3,1,true,false},{}}}};
+    const LightPatch p1{{},{},{},one},p2{{},{},{},two};
+    auto first8=cmd(rest,p1,0,10);CHECK(g8.submit(first8,1,0).recorded && g8.dispatch(0)==ok,71);
+    auto second8=cmd(rest,p2,1,100);CHECK(g8.submit(second8,2,0).recorded && g8.dispatch(0)==ok,72);
+    CHECK(o8.snapshot().effect==two && !o8.snapshot().requested_on,73);
+    auto safe8=cmd(rest,{PowerIntent::off,{},{},EffectSelection{}},2,100);
+    CHECK(g8.submit(safe8,3,0).recorded,74);
+    EffectSelection three{EffectId::noise,1,{255,0,0},100,7},four{EffectId::gradient,1,{255,255,0}};
+    auto q1=cmd(ha,{{},{},{},three},{},100),q2=cmd(mqtt,{{},{},{},four},{},100);
+    CHECK(g8.submit(q1,0,0).status==ok && g8.submit(q2,0,0).status==ok && g8.size()==2,75);
+    q1.patch.effect->seed=9;q2.patch.effect->end_color={};
+    CHECK(g8.submit(second8,2,1).duplicate && g8.submit(safe8,3,1).duplicate,76);
+    CHECK(g8.dispatch(1)==ok && o8.snapshot().effect==three,77);
+    CHECK(g8.dispatch(1)==ok && o8.snapshot().effect==four,78);
+    // Expired native record may be replaced even while its expired queue
+    // entry is still waiting. The old entry must time out, not apply new data.
+    auto old8=cmd(rest,p1,o8.snapshot().stamp.revision,20);
+    CHECK(g8.submit(old8,1,10).recorded,79);
+    auto fresh8=cmd(rest,p2,o8.snapshot().stamp.revision,40);
+    CHECK(g8.submit(fresh8,1,20).recorded && g8.size()==2,80);
+    CHECK(g8.dispatch(20)==Status::timeout && o8.snapshot().effect==four,81);
+    CHECK(g8.dispatch(20)==ok && o8.snapshot().effect==two,82);
+    CHECK(g8.submit(fresh8,1,20).duplicate && g8.size()==0,83);
+    g8.close_normal_admission();CHECK(g8.size()==0 && k8.retire()==ok && l8.used()==ResourceCredits{},84);
+    std::printf("84 assertion groups; scoped gate=%zu transaction=%zu bytes\n",sizeof(gate),sizeof(commit));
 }
