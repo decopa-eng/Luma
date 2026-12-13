@@ -30,3 +30,5 @@ StorageRecord, VirtualStorage, tests and mutation harness authored for Luma with
 AudioBlock, integer level calculation, VirtualMicrophone, tests and mutation harness authored for Luma using standard C++/Python; no new external implementation or dependency intentionally introduced.
 
 VirtualNetwork, integration test and mutation harness authored for Luma from active contracts using standard C++/Python; no external implementation intentionally copied or new runtime dependency introduced.
+
+FixedBytePool, AllocationFault and their tests authored for Luma using existing internal ReservationLedger and standard C++/Python; no external implementation intentionally copied or dependency introduced.

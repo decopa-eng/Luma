@@ -507,3 +507,24 @@ Initial new GCC test PASS; final both 21/21 CTest, 17 assertion groups plus 1000
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host12 ZIP 51 entries, SHA256 7f59cbb992fe4f4a19ffc0dec4760359e409672e5c14cf2dfe2de9965ed26560; source subset, compile commands, logs and manifest; archive and entry hashes verified locally.
 HOST_EXECUTION partial; R07/R09/R10/R29/R32 remain open.
+
+
+## EV-HOST-015 — Fixed aligned byte pool and deterministic allocation checkpoints (WP03.04/.07/.12/.15 partial)
+Parent `89caf14f8207b6d50bb50b2b07454e7aebbaa6d5`. Linux x86_64, reused strict C++20 host CMake/Ninja configuration, GCC 14.2.0, Clang 17.0.0 with LUMA_HOST_SANITIZERS=ON. Pre-change CMake, ReservationLedger, VirtualNetwork, dependency-policy Git blobs matched previously verified identities. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 2
+ctest --test-dir build09-clang -V -j 2
+node tests/reference/operational_contract_models.js
+```
+Final actual 23/23 CTest each, no sanitizer diagnostics in instrumented positive tests. 24 assertion groups, 255 uint8 sequence allocations and exhaustion, 72 explicitly instrumented preparation checkpoints (8 actual one-shot failures, one for each N=1..8; N=0 disabled). Old committed value and credits preserved with simultaneous old/new reservation; rollback explicit after synthetic failure. Fixed 5-byte payload block has sizeof 8 and alignof 4 in host fixture; charge actual aligned block size, not metadata or total static object footprint. Five isolated compiler-built mutants require exits 1/2/7/24/23 (unaligned credit, staged read, lost copy, stale read, missing fault). All exact exits PASS on both compilers, mutants not sanitizer instrumented. Guard 15 TUs/43 observed edges per compiler and existing 14 fixtures; Node HOST_MODEL 42/42. Initial GCC pool test passed; additional input-copy and stale-read assertions added then full regressions. No raw borrow escapes. Explicit expiry retains credits until cancel; no async driver ownership or physical quiescence claim. Copy-only pool is not DMA allocator, zeroization guarantee, measured target resource admission or a general fail-nth-malloc interceptor. Pool incarnation/monotonic time supplied by trusted caller; global uniqueness and scheduler integration pending. SDK absent from PATH, full checkout and other two static Node CLI tests, target builds/CI/HIL NOT RUN.
+- fixed_byte_pool.hpp SHA256 f7527b8f70d872e6ad6ebe6267a40b1e0e3bae2e08cc44771deaa952b0d7d5a1; blob 07e01013ff7b663fdf9a8581c2d7cbb616a444c7
+- allocation_fault.hpp SHA256 0c3cb5a01f315ced4f3d34da6eaa6fe718d3191cc9a9948af768dde5a7df4a06; blob cc14ac44fbcb2c9ee08c06e99364f0aee0c57ee8
+- fixed_byte_pool_test.cpp SHA256 8cd9741121d385fff00992b609e87ae6d2e4a8f90f48723ac8ad369a9563419d; blob d259b2d822efca281f3189d66f19c6f05a5cfa50
+- test_fixed_byte_pool_mutants.py SHA256 2b31a9bad17385b69e095e8412acebdcf1a33af1214ef4bf3bf74c5a9c91d2df; blob e521d21c5cbf81cfe506be58bcdb0a14266b114d
+- CMakeLists.txt SHA256 cc81047b40a1edeb95214d267ae9cfac5de94d9bd655274c9f5b6cf5dff1ab6f; blob bf590e24a59e7c2015f79413cf2020ffa7a30961
+- GCC build/test SHA256 e3db6076190f3131a2ec013c2b6dae1069a3646fd8c3be70b44a830a5bb690d1 / 1043ea34d63782761a06244210db4120de03103d00d6984dd76902c8ca64c89b
+- Clang build/test SHA256 92a76a7a420c2fb34076076f664905f64eaf3787442b8696f161a89e31c4a2b8 / cb71f646409cba1d4f187dd4de58b7be12ae082893c61d87ff5ef96f2537db87
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+HOST_EXECUTION partial; no product gate closure.
