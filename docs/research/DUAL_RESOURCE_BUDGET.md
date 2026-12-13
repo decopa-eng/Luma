@@ -102,3 +102,6 @@ EV-HOST-031 host-only audio object costs: AudioBlock 536 B, feature value 32 B, 
 
 
 EV-HOST-032 host-only metadata: window544 B, mailbox40 B (includes feature32 B), half-table512 B separately; ingress1/2/4/8=1736/2272/3344/5488 B both compilers, two-hop ingress+port=2320 B excluding table/native/stack/FFT. No full second window allocation. At 24 kHz N512 spans 21.33 ms, H256 10.67 ms, not measured end-to-end latency. Preserve 31752 B planning reserve and all numerical gates; real target linker placement, CPU/heap/DMA/stack measurements mandatory.
+
+
+EV-HOST-033 host-only reference FFT: owned complex workspace2048 B, spectral analysis2600 B, two-hop opt-in ingress4368 B versus default2312 B, feature72 B including spectrum40 B, cosine table258 B and existing Hann table512 B separately. 2304 radix2 butterflies and 257 one-sided bins are algorithmic counts, not CPU/cycle measurements. Existing credit minimum includes selected ingress object. Symmetric Hann/mean DC from EV-HOST-032 retained for reversible reference comparison; periodic Hann/15 Hz DC blocker candidates above remain unresolved until numerical/backend qualification. No change to 31752 B audio planning reserve, p99 DSP or p95 audio-light gates; no actual target linker/heap/stack/DMA/CPU evidence.

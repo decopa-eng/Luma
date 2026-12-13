@@ -198,3 +198,6 @@ EV-HOST-031 partial WP03.05/.07/.12/.15, WP07.01/.03/.04/.06/.13/.14/.16, WP12.0
 
 
 EV-HOST-032 partial WP03.05/.07/.12/.15, WP07.05/.06/.08/.13/.14/.16 and WP12.05/.06: actual streaming N512/H256 preparation, integer mean/Hann/half-scale, Float64 oracle, clipping/gap and value mailbox, interlock checked snapshot and cleanup. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. WP07.07/.09 actual FFT/bands not yet implemented. No ownership/phase/gate changes.
+
+
+EV-HOST-033 partial WP03.05/.07/.12/.15, WP07.07/.08/.09/.13/.14/.16 and WP12.05/.06: real reference FFT and bounded spectral workspace, normalized fractional bands, independent DFT oracle, opt-in feature validity and capture/interlock integration. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. WP07.07 actual ESP-DSP target implementation/qualification not completed; WP07.17/.18 measured target timing not run. No status promotion or changed gates.

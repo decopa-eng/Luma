@@ -97,3 +97,6 @@ EV-HOST-031: F04/F06 existing local capture/privacy scope only; reusable bounded
 
 
 EV-HOST-032: existing F04/F06 and audio-reactive preparation only, portable streaming window and partial feature value publication. No FFT/band/beat implementation, new feature phase, schema, tier or target acceptance. Native and actual audio modulation remain open.
+
+
+EV-HOST-033: F04/F06 existing audio scope only. Opt-in portable spectral reference, candidate broad bass/mid/treble/total energy and value validity added; default capture path still no spectral result. No qualified production ESP-DSP backend, calibrated perceptual mapping, beat detection, product phase/tier or feature schema change.

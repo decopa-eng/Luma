@@ -124,3 +124,6 @@ EV-HOST-031: R05/R06 remain open (R06 Critical), R09/R10/R32/R33 open. Actual po
 
 
 EV-HOST-032: R05/R06 remain open (R06 Critical), R09/R10/R32/R33 open. Portable contiguous overlap/mean DC/Hann half-scale and clipping count verified against host Float64 oracle; value-only mailbox with bounded contention, mute/freshness veto, reader clear and existing interlock path tested. No qualified ESP-DSP FFT/band/gain/calibration, target atomic codegen/timing, physical privacy or native stop/delete, actual trusted consumer revalidation/all-reader lifetime fence or same-composition restart. A04/A05/A06/A25/A28/T04/T06 open.
+
+
+EV-HOST-033: R05/R06 (R06 Critical), R09/R10/R32/R33 remain open. Actual portable reference FFT scaling/sign/order, saturation, fractional bands and normalized energy tested against independent Float64 DFT and integrated opt-in capture/lease/mute/release. Actual ESP-DSP library path, symmetric versus periodic Hann and mean versus 15 Hz DC filter, target timing/stack/codegen, native I2S/physical privacy, trusted consumer/reader lifetime and authorized restart remain unqualified. No calibrated gain/bands/beat claim or gate closure; A04/A05/A06/A25/A28/T04/T06 open.
