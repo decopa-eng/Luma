@@ -793,3 +793,33 @@ HOST_EXECUTION partial only. B02/B03/B05/B07/B09 and R04/R33 remain open; full C
 
 ## EV-REF-007 — Post EV-HOST-025 static document regression
 Input commit `3351c680237d2851487453a66ac01d06ddeaf7ca`, unchanged exact decision/work-plan scripts and 12 pinned input docs, V8 read-only in-memory fs/path adapter. Positive decision and plan validations PASS, all 8+10 negative fixtures rejected for expected reasons. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. See [decision check ledger](../architecture/DECISION_CHECK_RESULTS.md). HOST_MODEL only; actual two static Node CLI commands NOT RUN. No product qualification.
+
+
+## EV-HOST-026 — Bounded SPSC native output event inbox (WP06.01/.04/.17, WP03.15 partial)
+User-supplied prior HEAD b864f37da21a6c21942a66c4e0784da3e7f59934 was three commits behind actual branch 21667933b7e62482e7d519e135eec16f686a1749 (EV-HOST-025/EV-REF-007); preserved concurrent history. Tested source commit 835f0fdcb0a8edfaa62d8e382665ef22a6f45027. Prior EV-HOST-025 archive available; all 23 manifest Git input hashes checked locally and matched current remote source tree; 3 new tested source/test blobs also matched, 26/26 total inputs. Local evidence-only partial snapshot CMake, Linux x86_64 GCC14.2/Clang17, Node22.16. Commands from snapshot root:
+```sh
+# For each c=g++ and clang++:
+cmake -S snapshot-build -B /tmp/luma26-build-$c -G Ninja -DCMAKE_CXX_COMPILER=$c
+cmake --build /tmp/luma26-build-$c -j 4
+ctest --test-dir /tmp/luma26-build-$c -V -j 4 -E 'mutants'
+# Clang positive call interrupted by tool timeout after seven PASS; finish:
+ctest --test-dir /tmp/luma26-build-clang++ -V -R '^host_include_guard$'
+# Both mutation calls interrupted by tool timeout after two completed PASS:
+ctest --test-dir /tmp/luma26-build-$c -V -j 3 -R 'mutants'
+# Completed remaining mutation group separately for both:
+ctest --test-dir /tmp/luma26-build-$c -V -R '^output_wire_driver_mutants$'
+node tests/reference/operational_contract_models.js
+g++ -std=c++20 -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pthread -fsanitize=thread -I firmware/components/contracts/include -I firmware/components/platform/include tests/unit/native_output_inbox_test.cpp -o /tmp/luma26-tsan
+/tmp/luma26-tsan
+```
+Both compilers built successfully. Partial CTest 11 distinct names each: GCC 8 positives +2 completed mutation groups in interrupted call +1 completed driver mutation; Clang 7 completed positives +1 completed guard +2 completed mutation groups in interrupted call +1 completed driver mutation. Individual test PASS lines preserved; interrupted calls not described as successful total runs. Six positive executables strict C++20, -Os, exceptions/RTTI off, warnings as errors, ASan/UBSan no observed diagnostics; direct inbox positives also passed both. GCC separate TSan test exit 0, no reported race, Clang TSan NOT RUN. Host include guard 6 TUs/16 observed edges, 14 fixture PASS each. Actual Node operational CLI 42/42. Both static Node CLI checks/full repo CMake/CTest and full guard NOT RUN.
+New 28 numbered assertion groups: exact stale token, invalid active token, FIFO, 10000 cycles x3 events (30000), full capacity and permanent loss blocking queued success, six malformed events, actual OutputWireDriver refill and synthetic completion/stop observations, overflow-triggered quarantine and stop proof still required, 50000 two-thread publications with changing 64-bit token values and test-only acknowledgement each event (not uncontrolled stress or proof of all memory-order schedules). Seven isolated strict mutants exact exits 5/11/12/13/13/13/13 each compiler; existing encoder nine and output driver thirteen exact-exit mutants each rerun PASS. No production event pump, actual callback/ISR binding, native hardware, proof of all concurrent interleavings or actual target lock-free codegen. Inbox loss is sticky and cannot be cleared by queue consumption; owner must observe independently, veto and quarantine both leases, independent port stop verification and cutoff, producer quiescence before destruction/replacement. Successful dequeue is not atomic with later fault; native proof/live authorization/lease/deadline required. No change to OutputWireDriver/OutputCoordinator/Ws2812Wire, no new dependency edge. Host size probe: event=32 B, inbox1=80, inbox3=144, inbox8=304, inbox64=2096 B both compilers; no target measurement/approved capacity.
+- native_output_inbox.hpp SHA256 0473f7845f79703ea2761da2ba26cd3fb20064508c5d5bcb9b1d07734b5a9c0f; blob 688afa7f3d25924128f2215eae47daaae647d73a
+- native_output_inbox_test.cpp SHA256 0da16088689445320d8fbaaf73d29b486cc6508f93abbe05ae817f4d7abe2d9c; blob 0f63cbd2a835afa5ff19d5519cc4efbdebe912ef
+- test_native_output_inbox_mutants.py SHA256 6043b48a652a52105d5508e3e55bc45266a244196687f0dcd21a23ee97eda9be; blob 74707a093a5a83f80b53085bb4385a017ad616c9
+- Repository CMake registration blob 2be58229fb1da6288cc2678a829569888eb9c4bd (full registration not executed); local snapshot-build/CMakeLists.txt SHA256 60778c992a75619129802863635c46e25e423257e6ec21b4b9c9f19b23179aad
+- GCC build/positive/partially completed mutants/driver mutant log SHA256 99d963ebb5724c7b8467ac222a2c57d348b14d18e558b5e7d73c2d57edaf904f / 54184b652e5d64fb56e65e195791c3f69c1f9dc49a1724a83bc69e2b0bd75727 / 7ae47e5bbaaf7d4e8622302469deca5f71a36144b3d0ae55e57ff5cf7e36ea80 / 0b134944113bb258884a40b98ac18c403e62be279346fe87fc0cf2ccfc1fd7ac
+- Clang build/interrupted positive/guard/partially completed mutants/driver mutant SHA256 fd2d9bb7520deee7037f9162c6a672fc09efa11bca1e104522790c075648eec2 / 73eaaf0077e80864e1477268f6290bbfb10a15decb551465604cbaa9e3b618c4 / 4c96cd3ccfa386af9b1aeb356d0539a983fb214aa26daf01532ad48332609254 / f0e8ad2f2de8945a8070e54746c3781e177d20408df5d40b590a8cfbf3e22e38 / f6bac3dd0fc6e546268a37d6142bcb29c8eb6748bfd1ed0a0d7e20f403fc5771
+- Direct positive both 409a4f758f5d7e207bedabf28537f0f35e1f9a4383a31b4eed8cb8a005a0b763; GCC TSan c2e6fd7832ffdf655b5097ec7753364c8ef79a47c078569a88766cf44d233b99; size logs both 66e68979df2cfe87d0034db25d0e4bf6901e5e106c79ab045016201ebd1ae442; Node fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2.
+- Partial snapshot ZIP 46 entries, 26 exact repository inputs, 56893 bytes, SHA256 a6fa62be49443706d3ae64e636c3e4dfbcee7be8463e1b840196c02fb318a2bd; reopened ZIP and compared every entry's bytes.
+HOST_EXECUTION partial. Direct Git DNS FAIL, SDK/cross tools not on PATH; target firmware, HIL, CI, full host regression and two actual static Node CLI runs NOT RUN. B02/B03/B05/B07/B09 open. No physical action, scope/budget/gate change or merge.

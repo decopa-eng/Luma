@@ -177,3 +177,6 @@ EV-HOST-024 partial WP06.01/.04/.17 and WP03.15 for F02/A02, A25/A28/T04 and R04
 
 
 EV-HOST-025 partial WP06.01/.04/.17 and WP03.15 evidence for F02/A02, F15/A14, A25/A28/T04, R04/R33 and linked safety/resource risks: reusable platform adapter, triple token and exact handoff, synthetic idle/completion/stop, actual coordinator host integration. Common FinalRgb8 avoids third conversion buffer. No native adapter, physical or gate closure; see evidence index.
+
+
+EV-HOST-026 partial WP06.01/.04/.17, WP03.15 for F02/A02, A25/A28/T04 and R04/R09/R10/R32/R33: bounded native event publication and sticky loss with exact token. Actual callback/ISR integration, measured target queue/refill, safety and resource admission open. No changed ownership, phase or gate criteria.

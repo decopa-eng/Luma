@@ -103,3 +103,6 @@ EV-HOST-024 increment: R04/R33 remain open (R33 Critical); portable GRB/MSB-firs
 
 
 EV-HOST-025 increment: R04/R33 remain open (R33 Critical). Host adapter tests exact upstream/wire/native token correlation, full handoff count, early/unverified TX, partial/error handoff, simulated starvation, resource/clock loss, stop-request failure and fresh simulated stop, OFF then separate blackout. No actual native driver, ISR/prefill/continuity, actual physical stop/cutoff or target mixed-load qualification. R02/R03/R09/R10/R24/R32 remain open; actual issuer, authorization and cross-task ownership not proven. A02/A14/A25/A28/T04 open. See evidence index.
+
+
+EV-HOST-026: R04/R09/R10/R32/R33 remain open (R33 Critical). Host SPSC event order/wrap, stale token rejection, malformed event/overflow sticky loss and actual portable adapter quarantine/verified-stop separation tested. Host ASan/UBSan and GCC ThreadSanitizer run, not target ISR/task proof. Single serialized producer, callback lifetime, measured queue capacity/refill deadline, independent loss observation, resource/authorization issuer and physical cutoff/ACK remain mandatory. A02/A14/A25/A28/T04 open. See evidence index.

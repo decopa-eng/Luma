@@ -81,3 +81,6 @@ EV-HOST-024 analytical delta only: 300 pixels ×24 + one reset = 7201 portable w
 
 
 EV-HOST-025: FinalRgb8 alias removes intermediate conversion array; existing coordinator + wire source copies remain, fixed 48/64 word chunk =192/256 B. Host x86_64 sizeof probe both compilers: FinalRgb8 3 B; OutputCoordinator<300,1> 1368 B; OutputWireDriver<300,48/64> 1344/1408 B; separate object sum 2712/2776 B, not total product RAM or target measurement. Actual native RMT buffers, Port state, task/ISR stack, render input/other allocations and measured peak still required; candidate 128/96 native block comparison unchanged. Real target deadline and capacity gates open.
+
+
+EV-HOST-026 host-only size observation: event=32 B and inbox with 8 usable slots=304 B on x86_64 both compilers, plus existing OutputCoordinator/OutputWireDriver, Port and all native resources. A 64-slot host inbox=2096 B; no capacity locked for either target. Actual target sizeof, internal/IRAM/DRAM placement, refill deadline, queue burst, atomic lock-free codegen and mixed workload must be measured. No budget threshold changed.

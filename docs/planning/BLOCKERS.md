@@ -41,3 +41,6 @@ EV-HOST-024: GitHub connector accessible; direct Git DNS FAIL; prior Host21 arch
 
 
 EV-HOST-025: direct Git DNS still FAIL; previous EV-HOST-024 partial archive recovered and additional exact source blobs transferred, not full checkout. GCC/Clang/CMake/Ninja/Node available; idf.py/cross tools not on PATH. Local partial CMake/Ninja/CTest 9/9 distinct groups per compiler and exact host include guard on 5 TUs/12 observed edges, 14 fixtures each; full repo CMake/CTest and full guard still NOT RUN. Operational Node CLI 42/42; two static Node CLI inputs not fully materialized, those commands NOT RUN. B02/B03/B05/B07/B09 remain open; no native ACK/CI/release promotion.
+
+
+EV-HOST-026: recovered previous EV-HOST-025 partial archive and 23 exact unchanged Git inputs; direct Git DNS still FAIL and SDK tools absent on PATH. Real partial CMake/CTest/guard and operational Node CLI executed; no full checkout, full host guard or two static Node CLI runs. Host atomics/TSan evidence not target ISR qualification. B02/B03/B05/B07/B09 open; no paid CI or merge.

@@ -76,3 +76,6 @@ EV-HOST-024: F02 partial portable WS2812B wire encoding and golden waveform test
 
 
 EV-HOST-025: F02 partial implementation advanced by portable OutputWireDriver and host integration with existing coordinator, common FinalRgb8 and bounded native-port handoff. No real RMT adapter, pin/lot or measured waveform/stop/throughput proof. F02 remains P0; independent physical cutoff and A02/A14/A25/A28/T04 unchanged.
+
+
+EV-HOST-026: F02 remains P0 and partial; portable native-event inbox and host adapter notice/loss fixtures added under WP06.01/.04/.17, no new product feature, no target adapter or physical acceptance closure.

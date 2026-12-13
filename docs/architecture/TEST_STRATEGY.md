@@ -54,3 +54,6 @@ EV-HOST-024 host-only partial F02/A02/T04 coverage: independently unpacked candi
 
 
 EV-HOST-025 partial host-only F02/A02/T04 regression: actual coordinator + reusable portable platform adapter with synthetic native port. Independent 300px black/color waveform oracle at 48/64 chunk capacities (28,800 data words, four resets), strict partial/error/early/stale/timeout/starvation/stop negatives and 13 exact-exit mutants, ASan/UBSan on positive host binaries. Exact host include guard executed on 5 local TUs, 14 guard fixtures; full host suite and native target builds/physical continuous waveform, actual ACK, IRAM, mixed load and all product gates still NOT RUN. No gate change.
+
+
+EV-HOST-026: SPSC inbox host positives, exact-exit mutations, threaded publication and GCC TSan are partial evidence for R04/R09/R32/R33. Explicit loss, stale/malformed event and notice-vs-ACK tests with real portable adapter; test thread handshake avoids intentional overflow in concurrent loop, sequential overflow tested separately. Target callback lifetime, producer serialization, IRQ/IRAM/DRAM/atomic codegen, refill continuity under mixed load, actual stop/idle/reset and independent cutoff still mandatory. No host sanitizer or queue test substitutes for target/HIL.
