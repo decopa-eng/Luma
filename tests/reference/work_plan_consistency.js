@@ -36,6 +36,7 @@ function negativePlan(m,f,a,r){
  ["duplicate task",x=>x.packages[0].tasks.push(x.packages[0].tasks[0])],
  ["physical gate bypass",x=>x.packages[12].depends_on=x.packages[12].depends_on.filter(k=>k!=="WP05")]
  ];
- return variants.map(([name,mutate])=>{const x=JSON.parse(JSON.stringify(m));mutate(x);try{validatePlan(x,f,a,r)}catch(e){return {name,rejected:true,reason:e.message}}throw Error("accepted invalid fixture "+name)});
+ const expected=["cycle WP01","unknown dependency WP99","unassigned feature F21","duplicate owner F21","P0 deferred F21","scope rejection F28","unassigned gate A28","unassigned risk R37","invalid/duplicate task WP01.01","physical qualification bypass"];
+ return variants.map(([name,mutate],i)=>{const x=JSON.parse(JSON.stringify(m));mutate(x);if(JSON.stringify(x)===JSON.stringify(m))throw Error("fixture unchanged "+name);try{validatePlan(x,f,a,r)}catch(e){if(e.message!==expected[i])throw Error("unexpected rejection "+name+": "+e.message);return {name,rejected:true,reason:e.message}}throw Error("accepted invalid fixture "+name)});
 }
 const fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'../..');const read=p=>fs.readFileSync(path.join(root,p),'utf8');const m=JSON.parse(read('docs/planning/work-packages.json'));const f=read('docs/research/FEATURE_DECISIONS.md'),a=read('docs/research/ACCEPTANCE_CRITERIA.md'),r=read('docs/research/RISK_REGISTER.md');console.log(JSON.stringify({result:validatePlan(m,f,a,r),negative:negativePlan(m,f,a,r)},null,2));

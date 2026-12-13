@@ -36,7 +36,8 @@ function negativeFixtures(f){
  ["cycle",x=>{const p=JSON.parse(x[A+"dependency-policy.json"]);p.dependencies.domain=["effects"];x[A+"dependency-policy.json"]=JSON.stringify(p)}],
  ["risk missing gate",x=>x[R+"RISK_REGISTER.md"]=x[R+"RISK_REGISTER.md"].replace("| A20,A25,HA21 |","| A99 |")]
  ];
- return fixtures.map(([name,mutate])=>{const x={...f};mutate(x);try{checkDesign(x)}catch(e){return {name,rejected:true,reason:e.message}}throw Error("negative fixture accepted "+name)});
+ const expected=[" count/duplicate","phase P0","score F01","unknown C3 pins","partition ota_1","light example","dependency DAG","risk gate A99"];
+ return fixtures.map(([name,mutate],i)=>{const x={...f};mutate(x);if(JSON.stringify(x)===JSON.stringify(f))throw Error("fixture unchanged "+name);try{checkDesign(x)}catch(e){if(e.message!==expected[i])throw Error("unexpected rejection "+name+": "+e.message);return {name,rejected:true,reason:e.message}}throw Error("negative fixture accepted "+name)});
 }
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');

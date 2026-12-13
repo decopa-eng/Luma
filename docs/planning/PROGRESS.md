@@ -47,3 +47,6 @@ Görev ID / iş durumu / uygulama durumu / test sonucu ve evidence ID / girdi HE
 
 ## 2026-12-13 execution authorization
 Owner explicitly authorized production source development, accessible builds, tests and scoped GitHub changes under the existing work plan. B01 authorization resolved; no flash/erase/eFuse, provisioning, energization, license selection, spending, scope change or release authorization. Existing quality and dependency gates unchanged. WP01.07 remains in progress; see EV-ENV-001. Historical planning-only statements describe the initial plan, not the current authorization.
+
+
+WP01.07 / EV-REF-003: three pinned reference scripts executed in V8 with in-memory filesystem adapter; two static checkers hardened and rerun. Node CLI and SHA256 evidence remain pending. No task DONE or gate promotion.
