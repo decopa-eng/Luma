@@ -11,6 +11,8 @@ class StripMapping final {
 public:
     [[nodiscard]] static constexpr auto create(contracts::Geometry geometry, std::uint32_t capacity,
         std::uint32_t start, std::uint32_t count, std::uint32_t group, bool reverse, bool mirror) noexcept;
+    [[nodiscard]] constexpr std::uint32_t physical_start() const noexcept { return start_; }
+    [[nodiscard]] constexpr std::uint32_t physical_count() const noexcept { return count_; }
     [[nodiscard]] constexpr std::uint32_t logical_count() const noexcept {
         return mirror_ ? groups_ / 2U + groups_ % 2U : groups_;
     }
