@@ -21,7 +21,7 @@ mutants = [
     (header, 'purge without drain', ' || !fence_.drained()', '', 22),
     (header, 'purge without native proof', 'if (auto s=verify();s!=Status::ok) return s;', '(void)verify;', 23),
     (header, 'mute not latched', 'void mute() noexcept { fence_.close(); }', 'void mute() noexcept {}', 24),
-    ('maintenance_interlock.hpp', 'minimum credits', 'if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles)', 'if (false)', 53),
+    ('maintenance_interlock.hpp', 'minimum credits', 'if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;\n        if (auto s=issuer_.bind(h', 'if (false) return Status::resource_limit;\n        if (auto s=issuer_.bind(h', 53),
     (header, 'release proof', 'if (auto s=native_.verify_audio_released(t);s!=Status::ok) return s;', '', 42),
     (header, 'revoke stop', 'ingress_.mute(); (void)control.request_audio_stop(t.runtime_epoch); return Status::conflict;', 'return Status::conflict;', 55),
 ]

@@ -19,6 +19,7 @@ mutants = [
     ('runtime_scheduler.hpp', 'resident storage', 'constexpr auto resident=Safety::resident_audio_bytes();', 'constexpr auto resident=std::size_t{0};', 1),
     ('runtime_scheduler.hpp', 'expired during start', 's==Status::ok && last_>=grant.expires_us', 'false', 52),
     ('maintenance_interlock.hpp', 'start mute ignored', 'if (!native_.capture_healthy())', 'if (false)', 55),
+    ('maintenance_interlock.hpp', 'restart minimum credits', 'if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;\n        if (auto s=issuer_.bind(g.lease', 'if (false) return Status::resource_limit;\n        if (auto s=issuer_.bind(g.lease', 38),
     ('maintenance_interlock.hpp', 'cutoff veto', '!fault_ && !cutoff_requested_ && token==audio_', '!fault_ && token==audio_', 58),
 ]
 for relative, name, old, new, expected in mutants:
