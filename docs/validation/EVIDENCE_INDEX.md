@@ -550,3 +550,27 @@ node tests/reference/operational_contract_models.js
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host14 ZIP 60 entries, SHA256 f0e7f91bcdc92205522868859c3c41bee251ce11e2cf3e5a83e944b75ff76cc5; source subset, commands, raw logs and SHA256 manifest; archive and entry bytes verified locally.
 HOST_EXECUTION partial; no gate closure.
+
+
+## EV-HOST-017 — Synthetic reference board identity and observation freshness (WP03.02/.15 partial)
+Parent `67e1d980f81d3a4abe92fd24b26eabf9bec054d5`. Previous Host14 ZIP SHA256 and manifest verified; 49 local source entries byte-identical to that archive, baseline CMake blob 073eb9be2c6253889e4a2c978905caacee7837c3 and DeviceCapabilities blob 9e225e39b63400197f8a2d00a6b62e1f9bb6d4e9. Hardware inventory source REFERENCE_HARDWARE.json blob 86cb98e1a02d54fb883c6b6fbc3f623b2f28d067. Reused strict C++20 host CMake configurations GCC 14.2.0 and Clang 17.0.0 ASan/UBSan. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 3
+ctest --test-dir build09-clang -V -j 3
+# Full runs launched concurrently; tool timeout interrupted before final group.
+ctest --test-dir build09-gcc -V -R '^virtual_board_mutants$'
+ctest --test-dir build09-clang -V -R '^virtual_board_mutants$'
+node tests/reference/operational_contract_models.js
+```
+Each full run recorded 26 unique PASS entries before interruption, missing only virtual_board_mutants; separate CTest invocations returned 0 and 1/1 PASS on each compiler (4.84s/5.14s), giving 27/27 distinct groups across runs, not an uninterrupted full-run PASS. No sanitizer diagnostics in completed instrumented positive tests; mutants strict flags but not instrumented. 33 assertion groups, 512 tested uint8 GPIO request values across two profiles, six isolated mutants exact exits 2/4/7/9/10/12 (wrong target, revision, epoch reuse, GPIO veto, expired observation, invalid observation retains old). First mutant harness anchor had extra trailing space and failed before compilation; corrected anchor and verified all six. Guard 17 TUs/51 observed edges and 14 fixtures; Node HOST_MODEL 42/42. Exact synthetic revision 3.1/1.1 and 4MiB/profile/target match; no hardware identity or OTA manifest attestation. Every attempted probe invalidates old caps/sample; newer failed epoch consumed, same-object epoch nonwrapping and owner supplied; structural observation validation via DeviceCapabilities, receipt timestamp from VirtualClock, caller supplies maximum age, invalid sample clears old observation. No true sample provenance or real heap allocation/admission. Both profiles intentionally never authorize GPIO; tests do not imply physical pins exist or are electrically safe. B03 and WP05 physical evidence remain open, no new pin mapping or target profile qualification. Both targets/CI/HIL and remaining two static Node CLI checks NOT RUN; SDK not found on PATH.
+- virtual_board.hpp SHA256 517f159f77714b01d54cb411af11ac4327cd07f4fcd375f895dcc98971a0324f; Git blob dc2dc5b40a1fe686616db7a3755129813a7b593e
+- virtual_board_test.cpp SHA256 3a1838da4f4f1227e59f0a3b295b97404425a9e285a749ed4d1fb149ee3b67c5; Git blob 9e21459d861707ca7ab6b30fbce1f186ce7aec9e
+- test_virtual_board_mutants.py SHA256 2dd05e1ef64ce9dd3d86853511aa8c9df9e9413cc18770bb71b559358ba3a86b; Git blob 4f50b1fb280ea2a0757d5871e9ddd080b6a4c75b
+- CMakeLists.txt SHA256 fcc9aba8f78cdaa17f59cc5ba196624210db83b454640f93fbb2b09267405ea2; Git blob c040093e810e3fe4fa6e413071330cefe56ae9b6
+- GCC build/interrupted regression/missing group SHA256 58288b9f43b7e32f473ae30ad5d7c2eb85e52bb9f634c95c9efc7656830a5fa7 / e8a815b9e33c0d427c7e5ce3b49aaf45f4928b1de355df0b287fa02940a03152 / 8bfa94d130a42eaa9da09329d1e943e0f0eca2afe6c1f9840a4d0720ba61391e
+- Clang build/interrupted regression/missing group SHA256 aedd93316863461c693d921e7f7674a33f963ec55afb5b26a1fe57b8bf2ae66f / d1f1814f165cd254703c965e0e2e91e50305d6eaa00c249dcf49928e915e2fcf / 1d41186181207e1de479c67c554375de8897e51b82912b1eb4d4db1f7fb833c8
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host15 ZIP 65 entries, SHA256 a5c3b24ab81143a5b04a2b4bd0948a37cda531bcc55261fa94f30358b345db75; archive and entry hashes verified locally.
+HOST_EXECUTION partial; no acceptance gate closure.

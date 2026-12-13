@@ -34,3 +34,5 @@ VirtualNetwork, integration test and mutation harness authored for Luma from act
 FixedBytePool, AllocationFault and their tests authored for Luma using existing internal ReservationLedger and standard C++/Python; no external implementation intentionally copied or dependency introduced.
 
 FrameSlot, independent applied revision refinement, integration test and mutation harness authored for Luma from existing internal contracts; standard C++/Python only, no external implementation or dependency added.
+
+VirtualBoard, synthetic probe/observation fixtures and mutation harness authored for Luma using existing internal contracts and standard C++/Python. No external implementation or new dependency intentionally introduced.

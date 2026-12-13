@@ -31,3 +31,5 @@ Owner explicitly authorized production source development, accessible builds, te
 B09 update: private repo, no combined status/workflow run/review at inspected PR head; free Actions allowance/billing and required branch rules not verified. Do not trigger paid cloud execution or bypass merge conditions. Local real host tests available; two full-checkout Node CLI checks remain pending. B07: initial [provenance inventory](PROVENANCE.md) only; rights holder license and full SBOM/advisory audit remain open.
 
 B09 update EV-HOST-004: partial real local host compiler include/flag guard integrated with CTest; required remote CI/rulesets, target guard/link and paid-execution eligibility unverified. No hosted execution started or merge bypassed.
+
+B03 update EV-HOST-017: executable fail-closed VirtualBoard fixture for both reference profiles now available; no actual C3 PCB/order code/pin/backup or physical qualification obtained. B03 remains open. B02/B07/B09 remain open; remaining two reference CLI runs and actual target/CI verification pending.
