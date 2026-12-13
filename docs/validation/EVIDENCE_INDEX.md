@@ -312,3 +312,12 @@ Input parent `8631277b779074a747623b825ad82b3b1c9c6d2a`. Linux x86_64; GCC 14.2.
 - local initial failure log SHA256 96a8fe8e0600da29af5009c7b6db32123dd1740e108c58a4972daf94bc4f3544
 - local regression log SHA256 38caafc627aa83da83e6c2a7b90cc62914505c0e3596813550e212f39cbdd18c
 HOST_EXECUTION only; A01, C03, C01/C02 and product gates not closed.
+
+
+## EV-HOST-004 — Active host include/flag guard (WP03.09 partial, C01/C02 partial)
+Input parent `0cbe9375f6e7bf0f6eb67fae7055ec75d071254e`. Policy Git blob locally verified 164dbb9901df754bc155ee8a8dda5e15382ff5d0. Linux x86_64, Python 3.13.5, GCC 14.2.0 and Clang 17.0.0 (existing sanitizer build), CMake/Ninja as EV-HOST-001. Commands: `cmake -S tests/unit -B build-guard-fresh -G Ninja -DCMAKE_CXX_COMPILER=g++; cmake --build build-guard-fresh; ctest --test-dir build-guard-fresh -V`; then `cmake --build build-gcc; ctest --test-dir build-gcc -V; cmake --build build-clang; ctest --test-dir build-clang -V`. Acceptance: 5/5 CTest groups, actual 3 translation units with 3 observed public test edges, all 9 real compiler fixtures including 7 exact expected rejection prefixes and 2 accepted; no sanitizer findings in Clang. All three configurations PASS. Host guard replays trusted local compile database commands using -H -fsyntax-only, no shell, compiler identity and narrow language/flag checks. Does not establish full graph/CI enforcement. Inactive branches, repeated guard-skipped includes, external headers, CMake link graph, target C/SDK flags, macros/ISR/RT allocation, ELF/MAP and branch protections not covered.
+- host_includes.py SHA256 7df54307c7576a13594d258122adb573f47ec45d794bbcdd2cde6e8f4bac9d80, local blob e2c4490779076510f7f14d0492d927414690f663
+- test_host_includes.py SHA256 ba2544943c9b35dc54b12769bccbb3e1149faf0defbba65c15f806384f129156, local blob 2c9bf3181e3d3f3cde132b5e9ecb8d6d154d34cc
+- tests/unit/CMakeLists.txt SHA256 6ebc1e409b74819d9a0efdfadf9b74a7987bd118f3c23c8f8c14649d81f7f00e, local blob 164a8cced37ce62d77484fe714df6cebc2b97f60
+- local regression log SHA256 a3b8913c06b44d637c38eb23c98beb9c3855dd443b702f8dc5912bb9265fc26e
+HOST_EXECUTION partial; full WP03.09/C01/C02, target builds, CI and HIL NOT RUN.

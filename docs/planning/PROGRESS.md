@@ -61,3 +61,5 @@ WP03.02 / IN_PROGRESS / EV-HOST-002: Result/Status and arithmetic contracts impl
 
 
 WP03.02 / IN_PROGRESS / EV-HOST-003: DeviceCapabilities reference inventory, fail-closed pins and separate heap observation implemented; 270 host cases on each compiler, prior contracts regressions pass. WP05 qualified profile factory, target builds and actual admission remain pending. R09/R10/R32/R33 remain open; B02/B03/B05/B09 remain open. No gate closure.
+
+WP03.09 / IN_PROGRESS / EV-HOST-004: first partial real host include/flag guard runs as CTest using generated compile_commands.json, GCC/Clang include traces, canonical paths and active dependency policy; 9 fixtures (2 allowed, 7 rejected) pass on each compiler. Fresh GCC configuration also passes. Not a full source or target link/SDK/CI guard; R32/R33 and B09 remain open. WP03.03/.04/.11 not started in this increment.

@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(luma_host_contract_tests LANGUAGES CXX)
 include(CTest)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(LUMA_HOST_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 function(luma_contract_test target source)
     add_executable(${target} ${source})
@@ -16,3 +17,14 @@ endfunction()
 luma_contract_test(checked_arithmetic_test checked_arithmetic_test.cpp)
 luma_contract_test(result_test result_test.cpp)
 luma_contract_test(device_capabilities_test device_capabilities_test.cpp)
+
+# Host-only architecture guard, backed by the actual generated compile database.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+get_filename_component(LUMA_ROOT ../.. ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME host_include_guard COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tools/architecture_guard/host_includes.py"
+    --root "${LUMA_ROOT}" --database "${CMAKE_BINARY_DIR}/compile_commands.json"
+    --compiler "${CMAKE_CXX_COMPILER}")
+add_test(NAME host_include_guard_fixtures COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tools/architecture_guard/test_host_includes.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
