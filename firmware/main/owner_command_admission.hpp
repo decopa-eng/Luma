@@ -15,28 +15,59 @@ struct CommandPeer {
     ControlTransport transport;
     std::uint64_t principal{}, session{};
 };
+// Internal selection provenance, never an adapter-supplied authentication token.
+// All-zero means an ordinary command; partial identities are invalid.
+struct PresetReference {
+    std::uint64_t catalog_epoch{}, generation{};
+    std::uint32_t id{};
+    constexpr bool operator==(const PresetReference&) const noexcept = default;
+    [[nodiscard]] constexpr bool empty() const noexcept {return !catalog_epoch && !generation && !id;}
+};
 struct OwnerCommand {
     CommandPeer peer;
     CommandOperation operation;
     std::uint64_t epoch{}, expires_us{};
     std::optional<std::uint64_t> revision;
     contracts::LightPatch patch;
+    PresetReference preset{};
 };
+
+[[nodiscard]] constexpr bool valid_preset_reference(const OwnerCommand& c) noexcept {
+    if (c.preset.empty()) return true;
+    return c.preset.catalog_epoch && c.preset.generation && c.preset.id &&
+        c.preset.id!=std::numeric_limits<std::uint32_t>::max() && c.operation==CommandOperation::light &&
+        !c.patch.power && c.patch.brightness && *c.patch.brightness!=0 && c.patch.color && c.patch.effect;
+}
+
+// Tagged commands are disabled unless the live authority explicitly supports
+// selection provenance and the commit implementation opts in. This is an
+// in-memory policy check: no storage/IO. Do not opt in until scene publication
+// and commit-time revalidation support the tag.
+template<class Commit,class Auth>
+[[nodiscard]] bool permits_preset_reference(Auth& auth,const OwnerCommand& c) noexcept {
+    if (c.preset.empty()) return true;
+    if constexpr (requires { Commit::supports_preset_reference; auth.permits_preset(c); }) {
+        static_assert(noexcept(auth.permits_preset(c)));
+        if constexpr (Commit::supports_preset_reference) return auth.permits_preset(c);
+    }
+    return false;
+}
 
 // Independently owned queue/replay/pending value; held in private slots.
 // Expand before authorization or equality; never compare object bytes.
 struct StoredOwnerCommand {
     CommandPeer peer{};
     std::uint64_t epoch{},expires_us{},revision_value{};
+    PresetReference preset{};
     contracts::CompactLightPatch patch{};
     CommandOperation operation{};
     bool has_revision{};
     constexpr StoredOwnerCommand() noexcept = default;
     explicit constexpr StoredOwnerCommand(const OwnerCommand& c) noexcept
         : peer(c.peer),epoch(c.epoch),expires_us(c.expires_us),revision_value(c.revision.value_or(0)),
-          patch(c.patch),operation(c.operation),has_revision(c.revision.has_value()) {}
+          preset(c.preset),patch(c.patch),operation(c.operation),has_revision(c.revision.has_value()) {}
     [[nodiscard]] constexpr OwnerCommand expand() const noexcept {
-        return {peer,operation,epoch,expires_us,has_revision?std::optional<std::uint64_t>{revision_value}:std::nullopt,patch.expand()};
+        return {peer,operation,epoch,expires_us,has_revision?std::optional<std::uint64_t>{revision_value}:std::nullopt,patch.expand(),preset};
     }
 };
 
@@ -62,6 +93,8 @@ public:
         static_assert(noexcept(auth_.permits(c)));
         if (!known(c.peer) || !auth_.permits(c)) return Status::unauthorized;
         if (c.operation==CommandOperation::mic_enable) return Status::unauthorized;
+        if (!valid_preset_reference(c)) return Status::invalid;
+        if (!permits_preset_reference<Commit>(auth_,c)) return Status::unauthorized;
         const auto live=owner_.snapshot();
         if (!c.epoch || c.epoch!=live.stamp.epoch) return Status::conflict;
         if (!clock(now)) return Status::conflict;
@@ -95,6 +128,7 @@ public:
         const auto command=entries_[head_].command.expand();
         const Entry entry{command,{command.epoch,entries_[head_].off_fence,command.revision}}; entries_[head_]={}; head_=advance(head_); --size_;
         if (!auth_.permits(entry.command)) return Status::unauthorized;
+        if (!permits_preset_reference<Commit>(auth_,entry.command)) return Status::unauthorized;
         if (now>=entry.command.expires_us) return Status::timeout;
         const auto live=owner_.snapshot();
         if (live.protection_latched || live.terminal_fault) return Status::conflict;

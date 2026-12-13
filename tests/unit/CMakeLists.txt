@@ -321,3 +321,10 @@ target_include_directories(preset_catalog_access_test PRIVATE ../../firmware/mai
 add_test(NAME preset_catalog_access_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preset_catalog_access_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Exact owned preset reference and fail-closed command capability candidate.
+luma_contract_test(preset_reference_test ../../firmware/main/tests/preset_reference_test.cpp)
+target_include_directories(preset_reference_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/resources/include)
+add_test(NAME preset_reference_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preset_reference_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

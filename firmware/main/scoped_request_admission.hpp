@@ -35,6 +35,8 @@ public:
         if ((!native && t!=ControlTransport::mqtt && t!=ControlTransport::home_assistant) ||
             !c.peer.principal || !c.peer.session || !auth_.permits(c)) return {Status::unauthorized};
         if (c.operation==CommandOperation::mic_enable) return {Status::unauthorized};
+        if (!valid_preset_reference(c)) return {Status::invalid};
+        if (!permits_preset_reference<Commit>(auth_,c)) return {Status::unauthorized};
         if (!clock(now)) return {Status::conflict};
         if (!c.epoch || c.epoch!=owner_.snapshot().stamp.epoch) return {Status::conflict};
         if (!max_ttl_ || now>=c.expires_us || c.expires_us-now>max_ttl_) return {Status::timeout};
@@ -89,6 +91,7 @@ private:
     }
     [[nodiscard]] static AdmissionReceipt replay(const Record& r,const OwnerCommand& c) noexcept {
         const auto old=r.command.expand();
+        if (old.preset!=c.preset) return {Status::conflict};
         if (old.operation!=c.operation || old.expires_us!=c.expires_us || old.revision!=c.revision ||
             old.patch.power!=c.patch.power || old.patch.brightness!=c.patch.brightness || old.patch.color!=c.patch.color || old.patch.effect!=c.patch.effect)
             return {Status::conflict};
