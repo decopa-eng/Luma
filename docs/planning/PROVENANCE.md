@@ -28,3 +28,5 @@ PreparedLightScene, LightSceneOwner, tests and mutation harness authored for Lum
 StorageRecord, VirtualStorage, tests and mutation harness authored for Luma with standard C++/Python and existing internal contracts; no new external implementation or runtime dependency intentionally introduced.
 
 AudioBlock, integer level calculation, VirtualMicrophone, tests and mutation harness authored for Luma using standard C++/Python; no new external implementation or dependency intentionally introduced.
+
+VirtualNetwork, integration test and mutation harness authored for Luma from active contracts using standard C++/Python; no external implementation intentionally copied or new runtime dependency introduced.

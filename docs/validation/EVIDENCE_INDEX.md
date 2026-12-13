@@ -486,3 +486,24 @@ Initial GCC 18/18. Strengthened live eligibility to expire at next hop even with
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host11 ZIP (47 entries source subset, logs, compile commands, SHA256SUMS) SHA256 3a8ccbb97629a31094706e6659fc79ebe4af66b7f43b05f4999648d6341c6ea8; archive and exact entry bytes verified locally.
 HOST_EXECUTION partial, no product qualification or gate closure.
+
+
+## EV-HOST-014 — Bounded synthetic network delivery (WP03.13/.15 partial)
+Parent `95d08940574f5bcc94514af32bc56356225c2933`. Reused local source subset; pre-change CMake Git blob 869b1e9461fff1d384805b23832e65fe60c5e0d5 matches pinned remote; local intent owner, VirtualClock, dependency policy and operational-model blobs match previous recorded identities. Linux x86_64, GCC 14.2.0, Clang 17.0.0, CMake 3.31.6, Ninja 1.12.1, Python 3.13.5, Node 22.16.0, Git 2.47.3. Existing strict C++20 CMake builds with Clang ASan/UBSan enabled. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 2
+ctest --test-dir build09-clang -V -j 2
+node tests/reference/operational_contract_models.js
+```
+Initial new GCC test PASS; final both 21/21 CTest, 17 assertion groups plus 10000 flood cycles (capacity 2, payload bound 4 in fixture), six isolated compiler-built mutants exact exits 3/4/6/9/10/12 (readiness, retained, queue full, TTL equality, dropped packet, epoch reuse). No ASan/UBSan diagnostics in instrumented positive tests; mutants strict flags without sanitizers. Guard 14 TUs/39 observed edges + 14 fixtures each; Node 42/42 HOST_MODEL. Local delay/TTL monotonic checked addition, copied owned payload, FIFO head-of-line behavior, expiry/drop consumes only head, failure preserves caller output, disconnect clears pending messages, old connection epoch rejected. Synthetic readiness bits are not actual SUBACK/PUBACK; local TTL not proof of wire-age, visible retain flag only, duplicate metadata not authentication/dedup. Fixture exercises real LightIntentOwner A/B/A and old OFF fence after protection; test harness is not production gateway. No sockets, secrets, PCM streaming, real broker/HA/TLS/ACL, fragmentation, outbox or production scheduler. Host-only storage size not a firmware budget. Direct Git DNS FAIL and SDK/cross tools not on PATH; other two static Node CLI tests, both targets/CI/HIL NOT RUN. Threshold all groups and exact mutation exits pass; no gate closure.
+- virtual_network.hpp SHA256 5a963e9f02ee6ebc6801f0e4953384bc7754d27002e75f02190788879d7b0821; blob 44e993e4eecaf45c59ef64cd0f0b5ad113943b14
+- virtual_network_test.cpp SHA256 e6de427acbf6e227c32fcb8b5d8f641f1b943e17ed015ae182d13bc75a764560; blob e6c92074b8fdc917d74d2d1ca8474323030f34ee
+- test_virtual_network_mutants.py SHA256 265d1573f018201f3928460317b97f8999dcb7fa76a4e2a84c62cf3f4cdbc2ab; blob eb309671c07df3990f7427e9db7185093904876f
+- CMakeLists.txt SHA256 407e8f6f6da3509f4ade3369747c2378e53ee4a3aa6dd9db160e835d686f546c; blob 4471e497b4107c33d93367f4ce7069a5d702863c
+- GCC build/test SHA256 afdc09cf5a386d571166cea8d89b998a5cb5e209ddab1b944450f11204018a76 / d40ea0bba18d3f1e6379c4c41ac332aa771ad54e6cbe363c265bd938b97c6ba9
+- Clang build/test SHA256 a088d92b2fde06529cd6d5763294ebf1223efbe341d2ac87c8727601d4a4f9ae / 8c04ad56ad186619385066b6d166c893b8994467b539eb973166c9c37fc85243
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host12 ZIP 51 entries, SHA256 7f59cbb992fe4f4a19ffc0dec4760359e409672e5c14cf2dfe2de9965ed26560; source subset, compile commands, logs and manifest; archive and entry hashes verified locally.
+HOST_EXECUTION partial; R07/R09/R10/R29/R32 remain open.
