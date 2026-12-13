@@ -1,21 +1,9 @@
 #pragma once
 
+#include "audio_start_grant.hpp"
 #include "luma/resources/exclusive_lease.hpp"
 
 namespace luma::app {
-
-struct AudioCaptureToken {
-    std::uint64_t runtime_epoch{}, capture_epoch{};
-    constexpr bool operator==(const AudioCaptureToken&) const noexcept = default;
-};
-
-// Trusted local consent issuer binds one grant to the exact capture/lease.
-// This value is not a public credential; only the serialized owner submits it.
-struct AudioStartGrant {
-    AudioCaptureToken token;
-    resources::ReservationHandle lease;
-    std::uint64_t consent_generation{}, expires_us{};
-};
 
 // Owner-task only. Native must independently hold cutoff, stop/delete DMA,
 // unregister all producers, and verify external resource/worker quiescence.

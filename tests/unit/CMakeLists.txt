@@ -219,3 +219,10 @@ target_link_libraries(audio_restart_test PRIVATE Threads::Threads)
 add_test(NAME audio_restart_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_audio_restart_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only trusted consent and bounded owner command admission.
+luma_contract_test(consent_admission_test ../../firmware/main/tests/consent_admission_test.cpp)
+target_include_directories(consent_admission_test PRIVATE ../../firmware/main ../../firmware/components/resources/include ../../firmware/components/control/include)
+add_test(NAME consent_admission_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_consent_admission_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

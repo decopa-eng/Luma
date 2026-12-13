@@ -1,0 +1,116 @@
+#pragma once
+
+#include "luma/contracts/control_stamp.hpp"
+#include "luma/contracts/light_patch.hpp"
+#include <array>
+#include <limits>
+
+namespace luma::app {
+
+// Identity comes from the trusted adapter, not JSON/MQTT fields. The verifier
+// must check transport identity, live session/ACL/expiry and exact operation.
+enum class ControlTransport : std::uint8_t { rest, websocket, mqtt, home_assistant };
+enum class CommandOperation : std::uint8_t { light, mic_enable, mic_mute };
+struct CommandPeer {
+    ControlTransport transport;
+    std::uint64_t principal{}, session{};
+};
+struct OwnerCommand {
+    CommandPeer peer;
+    CommandOperation operation;
+    std::uint64_t epoch{}, expires_us{};
+    std::optional<std::uint64_t> revision;
+    contracts::LightPatch patch;
+};
+
+// Owner-only common manual command boundary. No network callbacks enter this
+// object directly; trusted adapters serialize validated values to the owner.
+// Commit must perform resource reserve/revalidation/atomic logical mutation or
+// leave old state intact. Mute and OFF are separate bounded safety lanes.
+// No request-ID dedup or arbitrary standard MQTT/HA replay guarantee yet.
+template<std::size_t Capacity,class Owner,class Auth,class Commit,class Mute>
+requires (Capacity>0)
+class OwnerCommandAdmission final {
+    using Status=contracts::Status;
+    struct Entry { OwnerCommand command; contracts::CommandExpectation expected; std::uint64_t sequence; };
+public:
+    OwnerCommandAdmission(Owner& owner,Auth& auth,Commit& commit,Mute& mute,std::uint64_t origin,
+                          std::uint64_t max_ttl,std::uint64_t sequence=0) noexcept
+        : owner_(owner),auth_(auth),commit_(commit),mute_(mute),last_(origin),max_ttl_(max_ttl),sequence_(sequence) {}
+    OwnerCommandAdmission(const OwnerCommandAdmission&)=delete;
+    OwnerCommandAdmission& operator=(const OwnerCommandAdmission&)=delete;
+    [[nodiscard]] std::size_t size() const noexcept { return size_; }
+    [[nodiscard]] Status submit(OwnerCommand c,std::uint64_t now) noexcept {
+        static_assert(noexcept(auth_.permits(c)));
+        if (!known(c.peer) || !auth_.permits(c)) return Status::unauthorized;
+        if (c.operation==CommandOperation::mic_enable) return Status::unauthorized;
+        const auto live=owner_.snapshot();
+        if (!c.epoch || c.epoch!=live.stamp.epoch) return Status::conflict;
+        if (!clock(now)) return Status::conflict;
+        if (!max_ttl_ || c.expires_us<=now || c.expires_us-now>max_ttl_) return Status::timeout;
+        if (c.operation==CommandOperation::mic_mute) {
+            if (c.patch.power || c.patch.brightness || c.patch.color) return Status::invalid;
+            return mute_local();
+        }
+        if (c.operation!=CommandOperation::light) return Status::invalid;
+        if (auto s=contracts::validate_light_patch(c.patch);s!=Status::ok) return s;
+        if (native(c.peer) && !c.revision) return Status::invalid;
+        const contracts::CommandExpectation e{c.epoch,live.stamp.off_fence,c.revision};
+        if (auto s=contracts::check_expectation(live.stamp,e);s!=Status::ok) return s;
+        // OFF (including zero brightness) is a fixed-size intent mutation,
+        // not queued or dependent on new scene credits. Physical cutoff is separate.
+        const bool off=c.patch.power==contracts::PowerIntent::off || c.patch.brightness==0;
+        if (off) return owner_.apply(c.patch,e);
+        if (sealed_) return Status::conflict;
+        if (live.protection_latched || live.terminal_fault) return Status::conflict;
+        if (size_==Capacity) return Status::busy;
+        if (sequence_==std::numeric_limits<std::uint64_t>::max()) { seal();return Status::resource_limit; }
+        entries_[tail_]={c,e,++sequence_}; tail_=advance(tail_); ++size_;
+        return Status::ok;
+    }
+    // One entry per pump, removed even on failure; never replay it automatically.
+    [[nodiscard]] Status dispatch(std::uint64_t now) noexcept {
+        static_assert(noexcept(commit_.apply(owner_,entries_[0].command,entries_[0].expected)));
+        if (!clock(now) || sealed_) return Status::conflict;
+        if (!size_) return Status::busy;
+        const auto entry=entries_[head_]; entries_[head_]={}; head_=advance(head_); --size_;
+        if (!auth_.permits(entry.command)) return Status::unauthorized;
+        if (now>=entry.command.expires_us) return Status::timeout;
+        const auto live=owner_.snapshot();
+        if (live.protection_latched || live.terminal_fault) return Status::conflict;
+        if (auto s=contracts::check_expectation(live.stamp,entry.expected);s!=Status::ok) return s;
+        return commit_.apply(owner_,entry.command,entry.expected);
+    }
+    // Trusted local mute is valid even if the renderer, queue or clock fails.
+    [[nodiscard]] Status mute_local() noexcept {
+        static_assert(noexcept(mute_.mute()));
+        return mute_.mute();
+    }
+private:
+    [[nodiscard]] static bool known(CommandPeer p) noexcept {
+        return p.principal && p.session && (p.transport==ControlTransport::rest || p.transport==ControlTransport::websocket ||
+            p.transport==ControlTransport::mqtt || p.transport==ControlTransport::home_assistant);
+    }
+    [[nodiscard]] static bool native(CommandPeer p) noexcept {
+        return p.transport==ControlTransport::rest || p.transport==ControlTransport::websocket;
+    }
+    [[nodiscard]] static constexpr std::size_t advance(std::size_t i) noexcept { return i==Capacity-1?0:i+1; }
+    [[nodiscard]] bool clock(std::uint64_t now) noexcept {
+        if (now<last_) { seal();return false; }
+        last_=now;return true;
+    }
+    void seal() noexcept {
+        sealed_=true;
+        for (auto& entry:entries_) entry={};
+        head_=tail_=size_=0;
+    }
+    Owner& owner_; Auth& auth_; Commit& commit_; Mute& mute_;
+    std::uint64_t last_;
+    const std::uint64_t max_ttl_;
+    std::uint64_t sequence_;
+    std::array<Entry,Capacity> entries_{};
+    std::size_t head_{},tail_{},size_{};
+    bool sealed_{};
+};
+
+} // namespace luma::app
