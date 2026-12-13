@@ -32,3 +32,5 @@ AudioBlock, integer level calculation, VirtualMicrophone, tests and mutation har
 VirtualNetwork, integration test and mutation harness authored for Luma from active contracts using standard C++/Python; no external implementation intentionally copied or new runtime dependency introduced.
 
 FixedBytePool, AllocationFault and their tests authored for Luma using existing internal ReservationLedger and standard C++/Python; no external implementation intentionally copied or dependency introduced.
+
+FrameSlot, independent applied revision refinement, integration test and mutation harness authored for Luma from existing internal contracts; standard C++/Python only, no external implementation or dependency added.

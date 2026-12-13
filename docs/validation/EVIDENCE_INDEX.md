@@ -528,3 +528,25 @@ Final actual 23/23 CTest each, no sanitizer diagnostics in instrumented positive
 - Clang build/test SHA256 92a76a7a420c2fb34076076f664905f64eaf3787442b8696f161a89e31c4a2b8 / cb71f646409cba1d4f187dd4de58b7be12ae082893c61d87ff5ef96f2537db87
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 HOST_EXECUTION partial; no product gate closure.
+
+
+## EV-HOST-016 — Applied revision and copied frame/TX correlation (WP03.05/.06/.15, WP06.04 partial)
+Parent `943a475864866c7dd55a453cf2f557c8d8ff7a2d`. Linux x86_64, GCC 14.2.0, Clang 17.0.0, reused strict C++20 host CMake/Ninja builds with LUMA_HOST_SANITIZERS=ON in Clang. Previous archive manifest and 46 local source entries matched; pre-change CMake Git blob bf590e24a59e7c2015f79413cf2020ffa7a30961. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 2
+ctest --test-dir build09-clang -V -j 2
+node tests/reference/operational_contract_models.js
+```
+25/25 CTest on each compiler, 18 assertion groups and 255 uint8 applied revisions plus exhaustion, five isolated compiler-built mutants exact exits 3/18/5/8/17 (applied revision equality, OFF fence equality, pixel copy, in-flight evidence, exhaustion veto). No sanitizer diagnostics in instrumented positives; mutation binaries strict flags without instrumentation. Guard 16 TUs/48 observed edges; Node HOST_MODEL 42/42. Initial GCC frame test passed, additional direct OFF fence equality fixture added and full regressions passed. Same request stamp with changed effective brightness receives new applied revision; identical commit no-op; exhaustion rejects and latches scene eligibility veto, not proof of physical OFF. FrameSlot owns bounded RGB8 copy, never exports a borrowed pointer, exact supplied live key required for copy/submit/query; completion remains historical even after veto, timeout or failure quarantines until trusted external quiescence. Scheduler must provide fresh eligible key and independently revalidate authorization, power and resource lease; no real driver, DMA, concurrency, blackout, optical, durable or real-time evidence. Separate applied revision is local to unique scene owner/runtime epoch; no wire schema frozen. Previously prepared values can still be submitted to logical scene owner only with required external fresh resource/power admission, not proof by request stamp. Direct Git DNS FAIL; other two static Node CLI and both target/CI/HIL NOT RUN.
+- light_scene_owner.hpp SHA256 6bbbb11d834efc099f72eb056fc9d50910ebc5858658536976c8ec81b2b6c896; blob 4c6ce5b8bb376025abb197a84564864bb3b36ed2
+- frame_slot.hpp SHA256 f9e6f32232c5ddf0cb6217be9726cb708cd661ae27f510313a46ddebf972f4f5; blob 13c7f423243981ac9e979f882508982e80fc7dcd
+- frame_slot_test.cpp SHA256 407a1b316db566fea28f30b1aeb9cd39cd439252605ce4258654c87aab1c6505; blob 3ea4025138ebf3eab044f36a9c108572ec9fdd29
+- test_frame_slot_mutants.py SHA256 8d44f7604ce69f91df8d92eeb87e948439f7c77de07f16305e38e78c0ff16ae1; blob 3a6e1408cafa1f578c144c6b9c8614cb9ada5a7f
+- CMakeLists.txt SHA256 081cc707e4f8f1c36df9a756c0e1346861e283d2b9a47ac2bd64f6fcf72aa3de; blob 073eb9be2c6253889e4a2c978905caacee7837c3
+- GCC build/test SHA256 2b3446d889d6a9c1740357afcd20d6a488e8556cbab40ff73ea6846a49458932 / 5d8df3b8df037ae576473538859c1708b2b2e1c9702a99d7a4fc03573e6c61cb
+- Clang build/test SHA256 11bb6f9454882be774a63b758f7539c49f7dab2cb8f545bcc9d9c358cf75eded / 29ad62156b2500ac96bdd89431df5665fdc05a0dbbfbfd105bdfd660f0b8232b
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host14 ZIP 60 entries, SHA256 f0e7f91bcdc92205522868859c3c41bee251ce11e2cf3e5a83e944b75ff76cc5; source subset, commands, raw logs and SHA256 manifest; archive and entry bytes verified locally.
+HOST_EXECUTION partial; no gate closure.

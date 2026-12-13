@@ -6,11 +6,12 @@
 namespace luma::control {
 
 // Logical configuration only, not a frame, durable generation or TX evidence.
-// request_stamp identifies the source intent, not a new applied revision.
+// request_stamp identifies source intent; applied_revision identifies this commit.
 struct AppliedLightScene {
     contracts::ControlStamp request_stamp;
     std::uint8_t effective_brightness;
     contracts::Rgb8 color;
+    std::uint64_t applied_revision;
 };
 
 // Prepared value owns no leases or pixels. Resource preparation is external.
@@ -58,7 +59,7 @@ public:
         using contracts::Status;
         const auto& old = prepared.intent_;
         if (current.stamp.epoch == 0) return Status::invalid;
-        if (current.terminal_fault) return Status::driver_fault;
+        if (current.terminal_fault || exhausted_) return Status::driver_fault;
         const auto fresh = contracts::check_expectation(current.stamp,
             {old.stamp.epoch, old.stamp.off_fence, old.stamp.revision});
         if (fresh != Status::ok) return fresh;
@@ -69,7 +70,16 @@ public:
         if (committed_ && (current.stamp.revision < committed_->request_stamp.revision ||
                            current.stamp.off_fence < committed_->request_stamp.off_fence))
             return Status::conflict;
-        committed_ = AppliedLightScene{current.stamp, prepared.effective_, current.color};
+        if (committed_ && current.stamp.revision == committed_->request_stamp.revision &&
+            current.stamp.off_fence == committed_->request_stamp.off_fence &&
+            prepared.effective_ == committed_->effective_brightness && current.color == committed_->color)
+            return Status::ok;
+        if (applied_revision_ == std::numeric_limits<Counter>::max()) {
+            exhausted_ = true;
+            return Status::resource_limit;
+        }
+        ++applied_revision_;
+        committed_ = AppliedLightScene{current.stamp, prepared.effective_, current.color, applied_revision_};
         return Status::ok;
     }
 
@@ -81,7 +91,7 @@ public:
     // result requires blackout handling by the output owner, not physical OFF.
     [[nodiscard]] std::optional<AppliedLightScene> eligible_lit_scene() const noexcept {
         const auto current = intent_.snapshot();
-        if (!committed_ || current.stamp.epoch != committed_->request_stamp.epoch || current.stamp.epoch == 0 ||
+        if (exhausted_ || !committed_ || current.stamp.epoch != committed_->request_stamp.epoch || current.stamp.epoch == 0 ||
             !current.requested_on || current.protection_latched || current.terminal_fault ||
             current.stamp.off_fence != committed_->request_stamp.off_fence ||
             current.stamp.revision < committed_->request_stamp.revision ||
@@ -91,6 +101,8 @@ public:
 private:
     const LightIntentOwner<Counter>& intent_;
     std::optional<AppliedLightScene> committed_;
+    Counter applied_revision_{};
+    bool exhausted_{};
 };
 
 } // namespace luma::control
