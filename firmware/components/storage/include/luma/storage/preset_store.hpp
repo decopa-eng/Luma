@@ -1,0 +1,143 @@
+#pragma once
+
+#include "luma/contracts/preset_catalog.hpp"
+#include "luma/contracts/storage_record.hpp"
+
+namespace luma::storage {
+
+// Trusted, serialized cold-path port contract: claim/release bind an exclusive
+// owner for its lifetime. read copies a complete committed generation; commit
+// compares expected generation, preserves protected generations, and reports
+// success only after durable ACK. matches verifies exact committed readback.
+// Calls are synchronous, bounded, noexcept, and retain no caller references.
+// The composition must supply unique epochs and a trusted recovery floor.
+// No external authorization, flash maintenance, or OTA selector is implied.
+struct CatalogStamp {
+    std::uint64_t epoch{}, generation{};
+    constexpr bool operator==(const CatalogStamp&) const noexcept = default;
+};
+struct CatalogReceipt { CatalogStamp stamp; std::uint32_t id; };
+
+template<std::size_t Slots, class Port>
+class PresetStore final {
+    using Cat=contracts::PresetCatalog<Slots>;
+    using Bytes=typename Cat::Bytes;
+    using Status=contracts::Status;
+    template<class T> using Result=contracts::Result<T>;
+    using Receipt=Result<CatalogReceipt>;
+    using Codec=contracts::ScenePresetCodec;
+    struct Busy {
+        bool& flag;
+        explicit Busy(bool& b) noexcept : flag(b) {flag=true;}
+        ~Busy() {flag=false;}
+        Busy(const Busy&)=delete;
+        Busy& operator=(const Busy&)=delete;
+    };
+public:
+    PresetStore(Port& port,std::uint64_t epoch,std::uint32_t capacity,
+                std::uint64_t minimum_generation) noexcept
+        : port_(port),epoch_(epoch),floor_(minimum_generation),capacity_(capacity) {
+        if (epoch_ && capacity_) claimed_=port_.claim(this);
+    }
+    ~PresetStore() {if (claimed_) port_.release(this);}
+    PresetStore(const PresetStore&)=delete;
+    PresetStore& operator=(const PresetStore&)=delete;
+    PresetStore(PresetStore&&)=delete;
+    PresetStore& operator=(PresetStore&&)=delete;
+
+    [[nodiscard]] Status recover() noexcept {
+        if (!claimed_) return Status::unauthorized;
+        if (busy_) return Status::busy;
+        if (ready_) return Status::conflict;
+        Busy guard(busy_);
+        Bytes data{};std::uint64_t g{};
+        if (auto s=port_.read(this,data,g);s!=Status::ok) return s;
+        auto meta=Cat::inspect(data,capacity_);
+        if (!meta.ok()) return meta.status();
+        if (!g || g<floor_ || meta.get()->next_id<next_id_) return Status::conflict;
+        // Once mounted, only this owner's unacknowledged next generation may
+        // be discovered; an unrelated writer is not a recovery mechanism.
+        const auto crc=contracts::storage_crc32(data);
+        if (generation_) {
+            if (g==generation_) {
+                if (crc!=current_crc_ || meta.get()->next_id!=next_id_) return Status::conflict;
+            } else if (!pending_ || generation_==UINT64_MAX || g!=generation_+1U ||
+                       crc!=pending_crc_ || meta.get()->next_id!=pending_id_) return Status::conflict;
+        }
+        current_crc_=crc;
+        generation_=g;floor_=g;next_id_=meta.get()->next_id;
+        pending_=false;ready_=true;return Status::ok;
+    }
+    [[nodiscard]] Result<CatalogStamp> stamp() const noexcept {
+        if (!claimed_) return Result<CatalogStamp>::failure(Status::unauthorized);
+        if (busy_ || !ready_) return Result<CatalogStamp>::failure(Status::busy);
+        return Result<CatalogStamp>::success({epoch_,generation_});
+    }
+    [[nodiscard]] Receipt create(CatalogStamp expected,std::span<const std::uint8_t> scene) noexcept {
+        return edit(expected,[&](Bytes& b) noexcept {return Cat::create(b,scene,capacity_);});
+    }
+    [[nodiscard]] Receipt replace(CatalogStamp expected,std::uint32_t id,std::span<const std::uint8_t> scene) noexcept {
+        return edit(expected,[&](Bytes& b) noexcept {return edited(Cat::replace(b,id,scene,capacity_),id);});
+    }
+    [[nodiscard]] Receipt erase(CatalogStamp expected,std::uint32_t id) noexcept {
+        return edit(expected,[&](Bytes& b) noexcept {return edited(Cat::erase(b,id,capacity_),id);});
+    }
+    // Explicit selection of owned canonical data only. The caller must still
+    // use the normal authorized light-command endpoint; never directly apply.
+    [[nodiscard]] Result<Codec::Bytes> resolve(CatalogStamp expected,std::uint32_t id) noexcept {
+        using R=Result<Codec::Bytes>;
+        if (auto s=check(expected);s!=Status::ok) return R::failure(s);
+        Busy guard(busy_);Bytes data{};
+        if (auto s=load(data);s!=Status::ok) return R::failure(s);
+        auto scene=Cat::lookup(data,id,capacity_);
+        if (!scene.ok()) return R::failure(scene.status());
+        return Codec::encode(*scene.get(),capacity_);
+    }
+private:
+    [[nodiscard]] Status check(CatalogStamp expected) const noexcept {
+        if (!claimed_) return Status::unauthorized;
+        if (busy_ || !ready_) return Status::busy;
+        if (expected!=CatalogStamp{epoch_,generation_}) return Status::conflict;
+        return Status::ok;
+    }
+    [[nodiscard]] Status load(Bytes& data) noexcept {
+        std::uint64_t g{};
+        if (auto s=port_.read(this,data,g);s!=Status::ok) {ready_=false;return s;}
+        auto m=Cat::inspect(data,capacity_);
+        if (!m.ok()) {ready_=false;return m.status();}
+        if (g!=generation_ || m.get()->next_id!=next_id_ || contracts::storage_crc32(data)!=current_crc_) {ready_=false;return Status::conflict;}
+        return Status::ok;
+    }
+    static Result<std::uint32_t> edited(Status s,std::uint32_t id) noexcept {
+        return s==Status::ok?Result<std::uint32_t>::success(std::move(id)):Result<std::uint32_t>::failure(s);
+    }
+    template<class Edit>
+    [[nodiscard]] Receipt edit(CatalogStamp expected,Edit&& change) noexcept {
+        if (auto s=check(expected);s!=Status::ok) return Receipt::failure(s);
+        Busy guard(busy_);
+        if (generation_==UINT64_MAX) return Receipt::failure(Status::resource_limit);
+        Bytes data{};
+        if (auto s=load(data);s!=Status::ok) return Receipt::failure(s);
+        auto id=change(data);if (!id.ok()) return Receipt::failure(id.status());
+        auto meta=Cat::inspect(data,capacity_);
+        if (!meta.ok()) return Receipt::failure(meta.status());
+        const auto next=generation_+1U;
+        // No successful receipt or further read/write while ACK is ambiguous.
+        pending_crc_=contracts::storage_crc32(data);pending_id_=meta.get()->next_id;
+        pending_=true;ready_=false;
+        if (auto s=port_.commit(this,generation_,data);s!=Status::ok) return Receipt::failure(s);
+        if (auto s=port_.matches(this,next,data);s!=Status::ok) return Receipt::failure(s);
+        generation_=next;floor_=next;next_id_=pending_id_;current_crc_=pending_crc_;
+        pending_=false;ready_=true;
+        return Receipt::success({{epoch_,generation_},*id.get()});
+    }
+    Port& port_;
+    const std::uint64_t epoch_;
+    std::uint64_t floor_,generation_{};
+    const std::uint32_t capacity_;
+    // CRC is a diagnostic for accidental generation substitution, not authentication.
+    std::uint32_t next_id_{},current_crc_{},pending_crc_{},pending_id_{};
+    bool claimed_{},ready_{},pending_{},busy_{};
+};
+
+} // namespace luma::storage
