@@ -109,3 +109,6 @@ EV-HOST-026: R04/R09/R10/R32/R33 remain open (R33 Critical). Host SPSC event ord
 
 
 EV-HOST-027: R04/R09/R10/R32/R33 remain open (R33 Critical). Reusable host owner bounded service, sticky loss even idle, deadline, correlated dual quarantine, generation veto before native start with attempted-token absence path, and one-way callback detach gate exercised with synthetic observations. Real atomic native resource acquisition, callback lifetime/producer serialization, hardware stop/absence, independent cutoff, ISR/cache-off, target latency and model/authorization issuer remain unproven. A02/A14/A25/A28/T04 open.
+
+
+EV-HOST-028: R04/R09/R10/R32/R33 remain open (R33 Critical). Host actual logical exclusive lease, monotonic binding epoch, same-owner check/use, retained revoke, callback overlap/drain and exact transaction stop/absence with physical-release proof boundary tested, including real host threads and GCC TSan. No native callback unregister proof, physical allocator, independent cutoff execution, target atomic codegen, native check/use interlock or measured bounded service latency. Generic trusted proof/credit inputs still require actual issuer/profile and backend qualification. A02/A14/A25/A28/T04 remain open.

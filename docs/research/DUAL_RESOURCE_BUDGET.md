@@ -87,3 +87,6 @@ EV-HOST-026 host-only size observation: event=32 B and inbox with 8 usable slots
 
 
 EV-HOST-027 host-only object size: integrated 300-pixel owner including coordinator, driver and 8-event inbox=3080 B (48 chunk) /3144 B (64 chunk) on both x86_64 compilers; external Port, render input, RMT memory, RTOS/ISR stacks and real target peak still extra. No third frame; no measured target admission/deadline or approved queue/budget size. Maintain both non-DMA profiles and all thresholds.
+
+
+EV-HOST-028 host-only metadata observation: CallbackFence=4 B, two-slot exclusive issuer with uint8 sequence fixture=200 B, LeasedOutputPort=88 B including fence; no third full-frame buffer. Target default sequence type/layout, actual native backend, board resources, stack, IRQ codegen and scheduler latency remain unmeasured. Credits/mask are logical accounting, not measured available heap. No numerical threshold or non-DMA topology change.

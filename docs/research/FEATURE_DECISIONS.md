@@ -82,3 +82,6 @@ EV-HOST-026: F02 remains P0 and partial; portable native-event inbox and host ad
 
 
 EV-HOST-027: F02 remains P0 partial; actual reusable app output owner binds coordinator/driver/inbox and attempted-token veto with host regression. No native firmware/physical qualification or new feature scope.
+
+
+EV-HOST-028: F02 P0 remains partial; resource lease and callback lifecycle composition tested with synthetic backend; no feature or phase changes, native/physical qualification open.

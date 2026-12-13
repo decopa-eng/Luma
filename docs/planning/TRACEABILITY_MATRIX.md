@@ -183,3 +183,6 @@ EV-HOST-026 partial WP06.01/.04/.17, WP03.15 for F02/A02, A25/A28/T04 and R04/R0
 
 
 EV-HOST-027 partial WP06.01/.04/.12/.17 and WP03.15 for F02/A02, A25/A28/T04, R04/R09/R10/R32/R33: private app owner composition, bounded event pump, attempted-start token/dual quarantine and detach proof boundary. Actual native port, callback deregistration, resource issuer, independent cutoff and target gates open; no ownership/phase changes.
+
+
+EV-HOST-028 partial WP03.04/.07/.08/.15 and WP06.01/.04/.12/.17 evidence for F02/A02, A14/A25/A28/T04 and R04/R09/R10/R32/R33: real portable exclusive resource claim and callback lifetime fence, app port binding with exact stop/absence and detach/release proof boundary. Actual native acquisition, board mask, physical proof, scheduling/ISR and gates remain open; no ownership/phase changes.

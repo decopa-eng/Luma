@@ -47,3 +47,6 @@ EV-HOST-026: recovered previous EV-HOST-025 partial archive and 23 exact unchang
 
 
 EV-HOST-027: recovered EV-HOST-026 partial archive, verified its hash and 26 Git inputs; 29 final test inputs matched exact remote source tree. Direct Git DNS FAIL, SDK/cross tools not on PATH. Actual partial CMake/CTest/guard, split driver mutants, GCC inbox TSan and operational Node CLI ran. Full repo checkout, static Node CLI pair, target builds and HIL NOT RUN. B02/B03/B05/B07/B09 open, no paid CI or merge.
+
+
+EV-HOST-028: recovered EV-HOST-027 archive, verified its SHA256 and 29 Git inputs; 36 final test inputs matched remote source tree. Direct Git DNS FAIL, SDK/cross tools not on PATH; connector file reads available, no full repo checkout obtained. Real partial CMake/CTest/guard, all mutation regressions, GCC TSan and operational Node CLI executed. Two static Node CLI, full repo CTest/guard, native builds and HIL NOT RUN. B02/B03/B05/B07/B09 open; no hosted/paid execution or merge.
