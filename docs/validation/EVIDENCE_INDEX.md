@@ -861,3 +861,7 @@ Tests use real coordinator/driver/inbox owner with synthetic Port, black/color l
 - GCC inbox TSan final stdout SHA256 409a4f758f5d7e207bedabf28537f0f35e1f9a4383a31b4eed8cb8a005a0b763; Node operational stdout fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Luma_EV-HOST-027_partial_snapshot.zip: 83 entries, 29 repository inputs, 74858 bytes, SHA256 7407cf70ba2b20feb9b5534eb4900f26fba598b7e04f8967fd3b923128cde8de; ZIP reopened and all entry bytes compared, Git and SHA256 manifests, initial/interrupted/final logs, split runner and size probe included.
 HOST_EXECUTION partial only. Direct Git DNS FAIL, SDK/cross tools absent on PATH; full checkout, full CTest/source guard, two actual static Node CLI, both target firmware builds, HIL/CI NOT RUN. B02/B03/B05/B07/B09 open. No scope/gate/budget changes, physical action or merge.
+
+
+## EV-REF-009 — Post-EV-HOST-027 static document regression
+Input commit e8940effddf7901d9ea1f14f9331691daf4ebc0d. Both unchanged pinned scripts executed against 12 exact remote documents in V8 read-only in-memory fs/path adapter. Positive decision and work plan PASS; 8+10 negatives rejected with exact expected reasons. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges. See decision check ledger. HOST_MODEL only; actual static Node CLI/full checkout NOT RUN. No gate promotion.
