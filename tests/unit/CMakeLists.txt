@@ -211,3 +211,11 @@ target_include_directories(audio_modulation_timing_test PRIVATE ../../firmware/c
 add_test(NAME audio_modulation_timing_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_audio_modulation_timing_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only same-runtime capture restart and native proof lifetime.
+luma_contract_test(audio_restart_test ../../firmware/main/tests/audio_restart_test.cpp)
+target_include_directories(audio_restart_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include)
+target_link_libraries(audio_restart_test PRIVATE Threads::Threads)
+add_test(NAME audio_restart_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_audio_restart_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

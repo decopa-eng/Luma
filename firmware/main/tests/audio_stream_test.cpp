@@ -84,16 +84,28 @@ int main() {
     AudioIngress<1> fresh({7,9}); CHECK(fresh.open(token,true)==Status::conflict && fresh.open({7,9},false)==Status::unauthorized && fresh.open({7,9},true)==ok,26);
     CHECK(fresh.publish(token,0,100,words)==Status::conflict && fresh.stream_snapshot({7,9},100,100).status()==Status::conflict,27);
     // Contended mailbox: no partial value can be observed; close is sticky.
-    AudioFeatureMailbox mailbox; std::atomic<bool> done{false},failed{false}; std::atomic<unsigned> reads{0};
+    AudioFeatureMailbox mailbox; std::atomic<bool> done{false},failed{false},resume{false}; std::atomic<unsigned> reads{0};
     CHECK(mailbox.publish({{8,1,1},0,1,1,0})==ok,30);
-    std::thread reader([&]{while(!done.load(std::memory_order_acquire)) {
-        auto r=mailbox.read(); if(r.ok()) {const auto& v=*r.get(); if(v.stamp.epoch!=8 || v.stamp.first_sample!=v.stamp.end_us || v.peak!=v.rms) failed.store(true); ++reads;}
-    }});
-    while(!reads.load(std::memory_order_acquire)) std::this_thread::yield();
-    unsigned writes=0;
-    for(unsigned i=1;i<=20000;++i) if(mailbox.publish({{8,i,i},0,static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(i),0})==ok) ++writes;
+    std::thread reader([&]{
+        auto first=mailbox.read();
+        if(!first.ok() || first.get()->stamp.first_sample!=1) failed.store(true);
+        reads.store(1,std::memory_order_release);
+        while(!resume.load(std::memory_order_acquire)) std::this_thread::yield();
+        auto second=mailbox.read();
+        if(!second.ok() || second.get()->stamp.first_sample!=2) failed.store(true);
+        reads.store(2,std::memory_order_release);
+        while(!done.load(std::memory_order_acquire)) {
+            auto r=mailbox.read(); if(r.ok()) {const auto& v=*r.get(); if(v.stamp.epoch!=8 || v.stamp.first_sample!=v.stamp.end_us || v.peak!=v.rms) failed.store(true); ++reads;}
+        }
+    });
+    while(reads.load(std::memory_order_acquire)<1) std::this_thread::yield();
+    const auto handoff=mailbox.publish({{8,2,2},0,2,2,0});
+    resume.store(true,std::memory_order_release);
+    while(reads.load(std::memory_order_acquire)<2) std::this_thread::yield();
+    unsigned writes=handoff==ok?1U:0U;
+    for(unsigned i=3;i<=20002;++i) if(mailbox.publish({{8,i,i},0,static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(i),0})==ok) ++writes;
     mailbox.close(); done.store(true,std::memory_order_release); reader.join();
-    CHECK(!failed.load() && reads.load()>0 && writes>0 && mailbox.read().status()==Status::busy && mailbox.clear()==ok,28);
+    CHECK(!failed.load() && reads.load()>=2 && handoff==ok && writes>0 && mailbox.read().status()==Status::busy && mailbox.clear()==ok,28);
     CHECK(mailbox.publish({{8,1,1},0,0,0,0})==Status::busy,29);
     std::printf("31 assertion groups; 65536 Float64 sample comparisons; max errors %.6f/%.6f/%.6f; mailbox reads %u writes %u\n",max_sample,max_rms,max_peak,reads.load(),writes);
 }

@@ -9,6 +9,14 @@ struct AudioCaptureToken {
     constexpr bool operator==(const AudioCaptureToken&) const noexcept = default;
 };
 
+// Trusted local consent issuer binds one grant to the exact capture/lease.
+// This value is not a public credential; only the serialized owner submits it.
+struct AudioStartGrant {
+    AudioCaptureToken token;
+    resources::ReservationHandle lease;
+    std::uint64_t consent_generation{}, expires_us{};
+};
+
 // Owner-task only. Native must independently hold cutoff, stop/delete DMA,
 // unregister all producers, and verify external resource/worker quiescence.
 // This is a logical interlock, not authorization for physical flash or IO.
@@ -30,10 +38,19 @@ public:
         if (!valid(epoch) || activated_ || !healthy() || cutoff_requested_) return Status::conflict;
         activated_=true; return Status::ok;
     }
+    static constexpr bool restartable=[]() constexpr {
+        if constexpr (requires { Native::restartable_audio; }) return Native::restartable_audio;
+        else return false;
+    }();
+    [[nodiscard]] static constexpr std::size_t resident_audio_bytes() noexcept {
+        if constexpr (restartable) return Native::resident_audio_bytes();
+        else return 0;
+    }
     // One capture lifetime per maintenance composition. A distinct fresh
     // binding epoch is supplied by the trusted epoch issuer. No PCM stored.
     [[nodiscard]] Status start_audio(Handle h,std::uint32_t mask,resources::ResourceCredits minimum,
                                      std::uint64_t capture_epoch,bool consent) noexcept {
+        if constexpr (restartable) return Status::unsupported;
         if (!consent) return Status::unauthorized;
         if (!activated_ || cutoff_requested_ || capture_epoch<=epoch_ || audio_bound_ || stopping_ || issuer_.sealed() || fault_) return Status::conflict;
         const auto required=native_.minimum_audio_credits();
@@ -45,8 +62,41 @@ public:
         if (s!=Status::ok) { fault_=true; (void)request_audio_stop(epoch_); }
         return s;
     }
+    // Opt-in stable port only. A consumed grant cannot be retried, even if
+    // binding failed. The caller owns any unbound claim until absence rollback.
+    [[nodiscard]] Status start_authorized_audio(AudioStartGrant g,std::uint32_t mask,
+            resources::ResourceCredits minimum,std::uint64_t now,bool consent) noexcept requires (restartable) {
+        if (!consent || !g.consent_generation || now>=g.expires_us) return Status::unauthorized;
+        if (!activated_ || !healthy() || cutoff_requested_ || audio_bound_ || g.token.runtime_epoch!=epoch_ ||
+            g.token.capture_epoch<=epoch_ || g.token.capture_epoch<=audio_.capture_epoch ||
+            g.consent_generation<=last_consent_) return Status::conflict;
+        last_consent_=g.consent_generation;
+        if (stopping_ && verify_audio_stopped(epoch_)!=Status::ok) return Status::busy;
+        const auto required=native_.minimum_audio_credits();
+        if (!required.ok()) return required.status();
+        if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;
+        if (auto s=issuer_.bind(g.lease,mask,minimum,g.token.capture_epoch);s!=Status::ok) return s;
+        audio_=g.token; audio_handle_=g.lease; audio_bound_=true; stopping_=false;
+        const auto s=issuer_.use(g.lease,[this]() noexcept {return native_.start_audio(audio_);});
+        if (s!=Status::ok) {fault_=true;(void)request_audio_stop(epoch_);return s;}
+        if (!native_.capture_healthy()) { (void)request_audio_stop(epoch_);return Status::conflict; }
+        return Status::ok;
+    }
+    [[nodiscard]] Status rollback_audio_claim(AudioStartGrant g) noexcept requires (restartable) {
+        if (g.token.runtime_epoch!=epoch_ || g.token.capture_epoch<=epoch_) return Status::conflict;
+        return issuer_.rollback_unbound(g.lease,[&]() noexcept {return native_.verify_audio_unbound(g.lease,g.token);});
+    }
+    [[nodiscard]] Status stop_authorized_audio(AudioCaptureToken token) noexcept requires (restartable) {
+        if (!audio_bound_ || token!=audio_) return Status::conflict;
+        return request_audio_stop(epoch_);
+    }
+    // One hop or one proof poll; no loop or wait in the runtime scheduler.
+    void service_audio() noexcept requires (restartable) {
+        if (stopping_) { if (audio_bound_) (void)verify_audio_stopped(epoch_);return; }
+        if (audio_bound_) (void)native_.service(*this,audio_);
+    }
     [[nodiscard]] bool accepts_audio(AudioCaptureToken token) const noexcept {
-        return audio_bound_ && !stopping_ && !fault_ && token==audio_ && issuer_.usable(audio_handle_);
+        return audio_bound_ && !stopping_ && !fault_ && !cutoff_requested_ && token==audio_ && issuer_.usable(audio_handle_);
     }
     // Serialized owner check for a specific consumer binding, not a token alone.
     [[nodiscard]] bool audio_binding_matches(AudioCaptureToken token,Handle lease,const Native& port) const noexcept {
@@ -125,6 +175,7 @@ private:
     const std::uint64_t epoch_;
     AudioCaptureToken audio_;
     Handle audio_handle_{};
+    std::uint64_t last_consent_{};
     Status stop_status_{Status::invalid};
     bool activated_{},audio_bound_{},stopping_{},cutoff_requested_{},fault_{},opened_{},active_{},finished_{};
 };

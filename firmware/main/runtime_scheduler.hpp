@@ -55,6 +55,13 @@ public:
     RuntimeScheduler(const RuntimeScheduler&)=delete;
     RuntimeScheduler& operator=(const RuntimeScheduler&)=delete;
     [[nodiscard]] static constexpr auto credits(std::uint32_t external,std::uint32_t cycles) noexcept {
+        if (!external || !cycles) return contracts::Result<resources::ResourceCredits>::failure(Status::resource_limit);
+        if constexpr (requires { Safety::resident_audio_bytes(); }) {
+            constexpr auto resident=Safety::resident_audio_bytes();
+            if (resident>std::numeric_limits<std::uint32_t>::max() ||
+                !contracts::checked_add(external,static_cast<std::uint32_t>(resident),external))
+                return contracts::Result<resources::ResourceCredits>::failure(Status::resource_limit);
+        }
         return runtime_credits<Owner,Port,RuntimeScheduler>(external,cycles);
     }
     [[nodiscard]] RuntimePhase phase() const noexcept { return phase_; }
@@ -119,6 +126,27 @@ public:
         if (!composition_matches()) { phase_=RuntimePhase::retired; return; }
         drain();
     }
+    // Trusted owner only. Physical protection remains independent; check
+    // before and after synchronous capture start (including its duration).
+    template<class Grant>
+    [[nodiscard]] Status start_capture(Grant grant,std::uint32_t mask,
+            resources::ResourceCredits minimum,bool consent) noexcept
+        requires requires(Safety& s) { s.start_authorized_audio(grant,mask,minimum,std::uint64_t{},consent); } {
+        if (!normal()) return Status::conflict;
+        const auto s=safety_.start_authorized_audio(grant,mask,minimum,last_,consent);
+        if (!safety_.healthy() || !clock(true)) {protect();return Status::driver_fault;}
+        if (observe_protection()) return Status::driver_fault;
+        if (s==Status::ok && last_>=grant.expires_us) {
+            if (safety_.request_audio_stop(epoch_)!=Status::ok) {protect();return Status::driver_fault;}
+            return Status::timeout;
+        }
+        return s;
+    }
+    template<class Token>
+    [[nodiscard]] Status stop_capture(Token token) noexcept
+        requires requires(Safety& s) { s.stop_authorized_audio(token); } {
+        return safety_.stop_authorized_audio(token);
+    }
     [[nodiscard]] Status step(Live live) noexcept {
         return step_with(live,[&]() noexcept {return owner_.dispatch(live,tx_timeout_);});
     }
@@ -142,6 +170,11 @@ private:
         if (phase_==RuntimePhase::running) {
             if (!safety_.healthy()) { protect(); return Status::driver_fault; }
             if (!clock(true)) { protect(); return Status::timeout; }
+            if constexpr (requires { safety_.service_audio(); }) {
+                safety_.service_audio();
+                if (!safety_.healthy() || !clock(true)) {protect();return Status::driver_fault;}
+                if (observe_protection()) return Status::driver_fault;
+            }
             const auto s=owner_.service(live);
             if (s!=Status::ok) { protect(); return s; }
             if (!clock(true)) { protect(); return Status::timeout; }
