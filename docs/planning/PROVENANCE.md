@@ -38,3 +38,5 @@ FrameSlot, independent applied revision refinement, integration test and mutatio
 VirtualBoard, synthetic probe/observation fixtures and mutation harness authored for Luma using existing internal contracts and standard C++/Python. No external implementation or new dependency intentionally introduced.
 
 Geometry, reference Registry, host metadata fixture and mutation harness authored for Luma using standard C++/Python and internal Result/Status. No third-party implementation or dependency introduced; fixture IDs are not production effects.
+
+EV-HOST-019 linear color, strip mapping and host oracle/mutation fixtures authored from internal color/geometry contracts; sRGB table generated locally using mathematical inverse transfer, no third-party implementation copied or dependency added. Final calibration and production policy remain open.
