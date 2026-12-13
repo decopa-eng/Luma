@@ -204,3 +204,10 @@ target_link_libraries(audio_dispatch_test PRIVATE Threads::Threads)
 add_test(NAME audio_consumer_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_audio_consumer_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only modulation cadence invariance and repeated feature stamp checks.
+luma_contract_test(audio_modulation_timing_test audio_modulation_timing_test.cpp)
+target_include_directories(audio_modulation_timing_test PRIVATE ../../firmware/components/render/include)
+add_test(NAME audio_modulation_timing_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_audio_modulation_timing_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

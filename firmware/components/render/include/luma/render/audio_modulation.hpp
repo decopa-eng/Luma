@@ -39,7 +39,7 @@ public:
     // Neutral immediately, not a decay of stale/private input. Keep replay
     // high-water mark and monotonic clock across temporary loss.
     [[nodiscard]] AudioModulation neutral(std::uint64_t now) noexcept {
-        (void)time_ok(now); envelope_=32768; engaged_=false; return {};
+        (void)time_ok(now); envelope_=32768; fraction_=0; engaged_=false; return {};
     }
     [[nodiscard]] AudioModulation update(const contracts::AudioWindowFeatures& f,std::uint64_t epoch,
                                           std::uint64_t now,std::uint64_t age) noexcept {
@@ -61,18 +61,28 @@ public:
             amplitude=root(power); break;
         }
         }
+        // A repeated immutable stamp cannot change the selected amplitude.
+        if (seen_stamp_ && f.stamp.first_sample==stamp_.first_sample && amplitude!=last_amplitude_) return neutral(now);
         const auto delta=seen_time_?now-last_now_:0;
-        (void)time_ok(now); stamp_=f.stamp; seen_stamp_=true;
+        (void)time_ok(now); stamp_=f.stamp; last_amplitude_=amplitude; seen_stamp_=true;
         const auto above=amplitude>config_.floor_q15?amplitude-config_.floor_q15:0U;
         const auto gained=above*config_.gain_q8/256U;
         const auto target=gained>32768?32768U:gained;
-        if (engaged_) {
-            const auto duration=target>envelope_?config_.attack_us:config_.release_us;
+        if (engaged_ && target!=envelope_) {
+            const bool rising=target>envelope_;
+            const auto duration=rising?config_.attack_us:config_.release_us;
             const auto bounded=delta>duration?duration:delta;
-            const auto step=static_cast<std::uint32_t>(bounded*32768U/duration);
-            if (target>envelope_) envelope_+=step>target-envelope_?target-envelope_:step;
+            if (rising!=rising_) fraction_=0;
+            rising_=rising;
+            // Carry sub-LSB progress across updates; partitioning a constant
+            // target interval must not change the envelope. At most 1e6 us.
+            const auto numerator=bounded*32768U+fraction_;
+            const auto step=static_cast<std::uint32_t>(numerator/duration);
+            fraction_=static_cast<std::uint32_t>(numerator%duration);
+            if (rising) envelope_+=step>target-envelope_?target-envelope_:step;
             else envelope_-=step>envelope_-target?envelope_-target:step;
-        }
+            if (envelope_==target) fraction_=0;
+        } else fraction_=0;
         engaged_=true;
         const auto factor=32768U-config_.depth_q15+std::uint32_t{config_.depth_q15}*envelope_/32768U;
         return {static_cast<std::uint16_t>(factor),true};
@@ -90,8 +100,8 @@ private:
     const AudioModulationConfig config_;
     contracts::AudioStamp stamp_{};
     std::uint64_t last_now_{};
-    std::uint32_t envelope_{32768};
-    bool seen_time_{},seen_stamp_{},engaged_{},clock_fault_{};
+    std::uint32_t envelope_{32768},fraction_{},last_amplitude_{};
+    bool seen_time_{},seen_stamp_{},engaged_{},clock_fault_{},rising_{};
 };
 
 } // namespace luma::render

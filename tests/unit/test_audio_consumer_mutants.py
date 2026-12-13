@@ -18,7 +18,7 @@ mutants = [
     (render, mod, consumer, 'stale equality', 'now-f.stamp.end_us>=age', 'now-f.stamp.end_us>age', 5),
     (render, mod, consumer, 'sample replay', 'f.stamp.first_sample<stamp_.first_sample', 'false', 10),
     (render, mod, consumer, 'spectral validity', '!s.valid ||', 'false ||', 13),
-    (render, mod, consumer, 'release duration', 'target>envelope_?config_.attack_us:config_.release_us', 'config_.attack_us', 2),
+    (render, mod, consumer, 'release duration', 'rising?config_.attack_us:config_.release_us', 'config_.attack_us', 2),
     (render, mod, consumer, 'gain clamp', 'gained>32768?32768U:gained', 'gained', 45),
     (render, mod, consumer, 'inactive neutral', 'm.active && m.factor<=32768', 'm.factor<=32768', 7),
     (app, 'maintenance_interlock.hpp', consumer, 'lease generation', 'lease.sequence==audio_handle_.sequence &&', 'true &&', 27),
