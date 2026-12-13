@@ -823,3 +823,7 @@ New 28 numbered assertion groups: exact stale token, invalid active token, FIFO,
 - Direct positive both 409a4f758f5d7e207bedabf28537f0f35e1f9a4383a31b4eed8cb8a005a0b763; GCC TSan c2e6fd7832ffdf655b5097ec7753364c8ef79a47c078569a88766cf44d233b99; size logs both 66e68979df2cfe87d0034db25d0e4bf6901e5e106c79ab045016201ebd1ae442; Node fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2.
 - Partial snapshot ZIP 46 entries, 26 exact repository inputs, 56893 bytes, SHA256 a6fa62be49443706d3ae64e636c3e4dfbcee7be8463e1b840196c02fb318a2bd; reopened ZIP and compared every entry's bytes.
 HOST_EXECUTION partial. Direct Git DNS FAIL, SDK/cross tools not on PATH; target firmware, HIL, CI, full host regression and two actual static Node CLI runs NOT RUN. B02/B03/B05/B07/B09 open. No physical action, scope/budget/gate change or merge.
+
+
+## EV-REF-008 — Post-EV-HOST-026 static document regression
+Input commit 168a5f793276c27ba37f251f1fbdcc7e1480be01. Both unchanged pinned decision/work-plan scripts executed with 12 exact remote input docs in V8 read-only in-memory fs/path adapter. Positive decision and plan validations PASS; eight and ten exact-reason negative fixtures rejected. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. See [decision check ledger](../architecture/DECISION_CHECK_RESULTS.md). HOST_MODEL only; actual static Node CLI/full checkout NOT RUN. No acceptance promotion.
