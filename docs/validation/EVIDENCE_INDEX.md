@@ -367,3 +367,18 @@ Parent `28002cd0b8b5b1e6b9a4c817a3f38e763f03cc46`. Same actual host compiler/fla
 - GCC regression log SHA256 70f46c1f4a831ab7df01b45478d881f910a2c45477e7ae59374a9d102f3d58b2
 - Clang regression log SHA256 0b2843792bcb55aca69f075d3717acd35b9b380154bad6b50b08980f464384fd
 Host06 evidence ZIP (local source subset, raw logs, compile_commands and SHA256SUMS, 28 entries) SHA256 c63cbdfddcc79e634e8791c71779908c0058d802511c224cae7409043458c94d, attached in conversation, not uploaded to Git. HOST_EXECUTION partial, target compile/link and HIL NOT RUN, no product timing or gate closure.
+
+
+## EV-HOST-008 — Light patch and requested-intent owner (WP03.03/.06 partial)
+Input parent `cfc423abb9771fa4b5e4dfaed0a2d8badf314c66`. Linux x86_64, GCC 14.2.0, Clang 17.0.0, Node 22.16.0, same CMake/Ninja strict flags as EV-HOST-006. Commands from existing local subset: `cmake -S tests/unit -B build07-gcc -G Ninja -DCMAKE_CXX_COMPILER=g++ -DLUMA_HOST_SANITIZERS=OFF; cmake -S tests/unit -B build07-clang -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DLUMA_HOST_SANITIZERS=ON; cmake --build build07-gcc; ctest --test-dir build07-gcc -V; cmake --build build07-clang; ctest --test-dir build07-clang -V; node tests/reference/operational_contract_models.js`. Acceptance: all 10 CTest groups each compiler, 27 assertion groups including 508 narrow-counter advances and 256 underlying power enum values, all 14 guard fixtures, no sanitizer diagnostics. Final actual PASS 10/10 per compiler; active guard 8 TUs/17 edges; operational HOST_MODEL 42/42. Initial version passed 10/10 too; counter review replaced reused saturated revision on terminal fault with reserved max sentinel, retested all. Four isolated source mutations compiled with g++ -std=c++20 -Os -fno-exceptions -fno-rtti, mutant include directory first: bypass freshness (expected/actual exit 3), bypass latch (13), remove zero-brightness OFF dominance (6), permit normal max fence (21). No mutants in production tree. Test with a full independent normal FIFO exercises a direct protect_off call, not actual queue scheduling or ISR priority. Power enum and RGB8 are internal subset, range validation before narrowing required. Logical requested state only; no actual authentication, resource/lease revalidation, frame-boundary or durable/TX/optical proof. No physical permission. Counter sentinel is internal implementation decision not wire schema; trusted unique epoch/owner construction required. R09/R10/R32/R33 not closed.
+- light_patch.hpp SHA256 80915fe47a7067179d252d3650fe001ef7fd720ede2e5579f1dbc419c203f6d1; local blob d940d92ef10894ef3d7177cf54628a037421357d
+- light_intent_owner.hpp SHA256 fd9d4b80c977fd2800978a9d74c26958ea55c1724c7beb779690f6b440f0e371; local blob b820641504fe1609086b93e33ee32e91b0fd591c
+- light_intent_owner_test.cpp SHA256 6ac60cc379f9d229c6e1bfb414dfc39dbec0e0405326cf6a69b619e3c1ad33e2; local blob e9328436db416f6b5f7044665577a65c5f87da83
+- CMakeLists.txt SHA256 9a659887b33b2cd68058852698f202a06459c0e0cfb28b7f82fbdef013aff8ea; local blob c0ea16a1bfbbe7d9f3648879477b2723bd934e95
+- GCC final log SHA256 adcb68dd1227b3ca057165f1cdd2626dba468434cc0a91a833be6bd7a451af17
+- Clang final log SHA256 41c70083b3c5dfb5767ff05b8e56497639154875fc269ac8fac998238123ce19
+- initial GCC log SHA256 a61c54415b876989feb7eb25e4e2d322ea7f70983145733872b8fc2e3a70abf0
+- initial Clang log SHA256 b89a08e63b8a7cfbc7ca6a6216ae04bfd7c4b50db26aed9ef6512ca533149fae
+- mutants normalized outcomes SHA256 9ef19f40e4b69e3a0b15aee38ef58ab661fe61224429873c00200488978a498f
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+HOST_EXECUTION partial, remaining two static Node CLI checks NOT RUN, full target/CI/HIL and product qualification NOT RUN.

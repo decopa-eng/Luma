@@ -16,3 +16,5 @@ Control freshness stamp and tests authored for Luma from current operational con
 BoundedQueue, logical ReservationLedger and host tests authored from Luma's active contracts; ISO C++ standard library only; std::deque used only as host oracle. No new external source or dependency intentionally introduced.
 
 VirtualClock, integration tests and host simulator boundary extensions authored for Luma using standard C++ and existing contract primitives; no new external dependency intentionally introduced.
+
+LightPatch, LightIntentOwner and host tests authored for Luma from existing operational/runtime contracts; no intentional external source copy or new dependency. Local counter sentinel decision is reversible before wire schema freeze; no scope or quality gate changes.

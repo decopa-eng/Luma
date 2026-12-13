@@ -23,6 +23,8 @@ luma_contract_test(reservation_ledger_test reservation_ledger_test.cpp)
 target_include_directories(reservation_ledger_test PRIVATE ../../firmware/components/resources/include)
 luma_contract_test(virtual_clock_test virtual_clock_test.cpp)
 target_include_directories(virtual_clock_test PRIVATE ../../simulator/include ../../firmware/components/resources/include)
+luma_contract_test(light_intent_owner_test light_intent_owner_test.cpp)
+target_include_directories(light_intent_owner_test PRIVATE ../../firmware/components/control/include)
 
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
