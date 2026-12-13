@@ -16,3 +16,5 @@ EV-HOST-049: [ADR 0007](../adr/0007-scene-preset-codec-candidate.md) specifies t
 EV-HOST-050: [ADR 0008](../adr/0008-preset-catalog-candidate.md) specifies the bounded data-only catalog staging candidate and committed-lineage stable IDs. The ordinary host generation composition does not implement a trusted storage port, cross-lineage restore/undo/OTA ID retention or real durability. No format or capacity lock.
 
 EV-HOST-051: [ADR 0009](../adr/0009-preset-store-owner-port.md) defines the portable generation-bound owner/port and ambiguity recovery candidate. Host protected-generation refusal is not native durable retention or OTA selection. No cross-lineage ID/floor, app authorization or durability qualification.
+
+EV-HOST-052: [ADR 0010](../adr/0010-preset-noop-and-encoded-lookup.md) defines exact canonical same-content replacement without a new generation/write, and validated owned encoded lookup; physical flash wear, durability and target stack remain unqualified.

@@ -60,6 +60,18 @@ public:
         if (i==Slots) return R::failure(Status::invalid);
         return ScenePresetCodec::decode(payload(b,i),capacity);
     }
+    // Full validation precedes copying the exact canonical LP V2 bytes.
+    // Return an owned value, never a view into the caller's catalog.
+    [[nodiscard]] static constexpr Result<ScenePresetCodec::Bytes> lookup_encoded(const Bytes& b,
+            std::uint32_t id,std::uint32_t capacity) noexcept {
+        using R=Result<ScenePresetCodec::Bytes>;
+        auto m=inspect(b,capacity);if (!m.ok()) return R::failure(m.status());
+        const auto i=find(b,m.get()->count,id);
+        if (i==Slots) return R::failure(Status::invalid);
+        ScenePresetCodec::Bytes out{};const auto data=payload(b,i);
+        for (std::size_t k=0;k<out.size();++k) out[k]=data[k];
+        return R::success(std::move(out));
+    }
     // All failure checks precede mutation; a returned ID is provisional until
     // the external storage owner acknowledges the entire catalog generation.
     [[nodiscard]] static constexpr Result<std::uint32_t> create(Bytes& b,std::span<const std::uint8_t> scene,
@@ -73,11 +85,17 @@ public:
         put_id(b,4,id+1U);b[3]=static_cast<std::uint8_t>(count+1U);
         return R::success(std::move(id));
     }
+    // Optional change report is written only on success and must not alias b or scene.
     [[nodiscard]] static constexpr Status replace(Bytes& b,std::uint32_t id,std::span<const std::uint8_t> scene,
-            std::uint32_t capacity) noexcept {
+            std::uint32_t capacity,bool* changed=nullptr) noexcept {
         auto m=inspect(b,capacity);if (!m.ok()) return m.status();
         const auto i=find(b,m.get()->count,id);if (i==Slots) return Status::invalid;
         auto staged=ScenePresetCodec::canonicalize(scene,capacity);if (!staged.ok()) return staged.status();
+        const auto previous=payload(b,i);bool differs=false;
+        for (std::size_t k=0;k<previous.size();++k)
+            if (previous[k]!=(*staged.get())[k]) {differs=true;break;}
+        if (changed) *changed=differs;
+        if (!differs) return Status::ok;
         write_payload(b,i,*staged.get());return Status::ok;
     }
     [[nodiscard]] static constexpr Status erase(Bytes& b,std::uint32_t id,std::uint32_t capacity) noexcept {

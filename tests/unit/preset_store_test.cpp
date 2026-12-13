@@ -119,5 +119,35 @@ int main(){
     auto other=Cat::empty();auto other_id=Cat::create(other,*scene2.get(),300);CHECK(other_id.ok(),64);
     CHECK(Rec::encode(wrong.medium[1],2,1,other)==ok,65);wrong.medium[1][Rec::marker_offset]=Rec::committed;
     CHECK(wrong_owner.recover()==Status::conflict && wrong_owner.stamp().status()==Status::busy,66);
-    std::printf("preset store: 66 groups, %zu write cuts, owner=%zu B, stamp=%zu B, receipt=%zu B\n",V::write_count,sizeof(Store),sizeof(CatalogStamp),sizeof(CatalogReceipt));
+    // Equal canonical content must not consume a generation or protected slot.
+    Port wear;CHECK(wear.seed(1),67);Store wear_owner(wear,91,300,1);CHECK(wear_owner.recover()==ok,68);
+    auto wear_stamp=wear_owner.stamp();CHECK(wear_stamp.ok(),69);
+    auto initial=wear_owner.create(*wear_stamp.get(),*scene.get());CHECK(initial.ok(),70);
+    const auto version=initial.get()->stamp;const auto saved_medium=wear.medium;const auto writes=wear.writes;
+    wear.protected_generation=1;wear.lost_ack=true;wear.bad_readback=true;
+    auto identical=wear_owner.replace(version,1,*scene.get());
+    CHECK(identical.ok() && identical.get()->id==1 && identical.get()->stamp==version && wear.writes==writes && wear.medium==saved_medium,71);
+    auto legacy=*scene.get();legacy[2]=1;legacy[3]=68;
+    auto same_v1=wear_owner.replace(version,1,std::span<const std::uint8_t>(legacy).first(68));
+    CHECK(same_v1.ok() && same_v1.get()->stamp==version && wear.writes==writes && wear.medium==saved_medium,72);
+    auto resolved=wear_owner.resolve(version,1);CHECK(resolved.ok() && *resolved.get()==*scene.get(),73);
+    CHECK(wear_owner.replace(*wear_stamp.get(),1,*scene.get()).status()==Status::conflict && wear.writes==writes,74);
+    CHECK(wear_owner.replace(version,2,*scene.get()).status()==Status::invalid && wear.writes==writes,75);
+    CHECK(wear_owner.replace(version,1,bad).status()==Status::invalid && wear.writes==writes,76);
+    CHECK(wear_owner.replace(version,1,*scene2.get()).status()==Status::busy && wear_owner.stamp().status()==Status::busy,77);
+    CHECK(wear_owner.replace(version,1,*scene.get()).status()==Status::busy,78);
+    wear.protected_generation=0;wear.lost_ack=false;wear.bad_readback=false;
+    CHECK(wear_owner.recover()==ok,79);
+    for (unsigned n=0;n<1024;++n) {
+        auto repeat=wear_owner.replace(version,1,*scene.get());
+        CHECK(repeat.ok() && repeat.get()->stamp==version && wear.writes==writes && wear.medium==saved_medium,80);
+    }
+    auto actual=wear_owner.replace(version,1,*scene2.get());
+    CHECK(actual.ok() && actual.get()->stamp.generation==version.generation+1 && wear.writes==writes+1,81);
+    auto after_change=wear_owner.resolve(actual.get()->stamp,1);CHECK(after_change.ok() && *after_change.get()==*scene2.get(),82);
+    // At terminal generation even a no-op edit remains conservatively refused.
+    Port exhausted;CHECK(exhausted.seed(UINT64_MAX-1),83);Store ex(exhausted,1,300,0);CHECK(ex.recover()==ok,84);
+    auto ex_stamp=ex.stamp();CHECK(ex_stamp.ok(),85);auto ex_create=ex.create(*ex_stamp.get(),*scene.get());CHECK(ex_create.ok(),86);
+    CHECK(ex.replace(ex_create.get()->stamp,1,*scene.get()).status()==Status::resource_limit && exhausted.writes==1,87);
+    std::printf("preset store: 87 groups, %zu write cuts, 1024 repeated no-op saves, owner=%zu B, stamp=%zu B, receipt=%zu B\n",V::write_count,sizeof(Store),sizeof(CatalogStamp),sizeof(CatalogReceipt));
 }

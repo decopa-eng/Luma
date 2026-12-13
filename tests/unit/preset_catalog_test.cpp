@@ -73,5 +73,33 @@ int main() {
         auto fuzz=stable;fuzz[j]=static_cast<std::uint8_t>(val);auto meta=Cat::inspect(fuzz,300);
         if(meta.ok()) for(std::size_t k=0;k<meta.get()->count;++k){auto id=Cat::id_at(fuzz,k,300);CHECK(id.ok(),41);auto value=Cat::lookup(fuzz,*id.get(),300);CHECK(value.ok() && !value.get()->patch().power,42);}
     }
-    std::printf("preset catalog: 42 groups, %zu write cuts, %zu truncations, %zu byte substitutions; catalog=%zu medium=%zu\n",3*Store::write_count,stable.size(),256*stable.size(),sizeof(Cat::Bytes),sizeof(Store::Medium));
+    // Exact encoded lookup owns the bytes and still validates every entry.
+    auto encoded=Cat::lookup_encoded(stable,1,300);CHECK(encoded.ok() && *encoded.get()==*e2.get(),43);
+    auto tampered=stable;tampered[Cat::header_size+Cat::entry_size+8]=0;
+    CHECK(!Cat::lookup_encoded(tampered,1,300).ok(),44);
+    CHECK(!Cat::lookup_encoded(stable,2,300).ok(),45);
+    auto copy=stable;bool did_change=true;
+    CHECK(Cat::replace(copy,1,*e2.get(),300,&did_change)==ok && !did_change && copy==stable,46);
+    auto old_format=*e2.get();old_format[2]=1;old_format[3]=68;did_change=true;
+    CHECK(Cat::replace(copy,1,std::span<const std::uint8_t>(old_format).first(68),300,&did_change)==ok && !did_change && copy==stable,47);
+    did_change=false;CHECK(Cat::replace(copy,1,invalid,300,&did_change)==Status::invalid && !did_change && copy==stable,48);
+    CHECK(Cat::replace(copy,1,*e.get(),300,&did_change)==ok && did_change && copy!=stable,49);
+    auto independent=Cat::lookup_encoded(copy,1,300);CHECK(independent.ok() && *independent.get()==*e.get() && *encoded.get()==*e2.get(),50);
+    // Differential exact-change oracle across the entire V2 payload.
+    ScenePreset mixed=p;mixed.effect.layout={Geometry::strip,2,{{{0,10,1,false,false},{20,10,1,false,false}}}};
+    mixed.effect.second_style=SegmentStyle{EffectId::gradient,1,{},{},0,0,{4,{{{0,{1,2,3}},{1,{4,5,6}},{65534,{7,8,9}},{65535,{10,11,12}}}}}};
+    auto mixed_bytes=ScenePresetCodec::encode(mixed,300);CHECK(mixed_bytes.ok(),51);
+    auto model=Cat::empty();auto model_id=Cat::create(model,*mixed_bytes.get(),300);CHECK(model_id.ok(),52);
+    unsigned accepted_changes=0;
+    for (std::size_t pos=0;pos<mixed_bytes.get()->size();++pos) for (unsigned val=0;val<256;++val) {
+        auto trial=*mixed_bytes.get();trial[pos]=static_cast<std::uint8_t>(val);
+        auto expected=ScenePresetCodec::canonicalize(trial,300);auto staging=model;bool report=true;
+        const auto status=Cat::replace(staging,1,trial,300,&report);
+        if (!expected.ok()) {CHECK(status==expected.status() && report && staging==model,53);continue;}
+        CHECK(status==ok && report==(*expected.get()!=*mixed_bytes.get()),54);
+        auto bytes=Cat::lookup_encoded(staging,1,300);CHECK(bytes.ok() && *bytes.get()==*expected.get(),55);
+        if (report) ++accepted_changes;
+    }
+    std::printf("exact-change oracle: 26624 substitutions, %u accepted different canonical scenes\n",accepted_changes);
+    std::printf("preset catalog: 55 groups, %zu write cuts, %zu truncations, %zu byte substitutions; catalog=%zu medium=%zu\n",3*Store::write_count,stable.size(),256*stable.size(),sizeof(Cat::Bytes),sizeof(Store::Medium));
 }

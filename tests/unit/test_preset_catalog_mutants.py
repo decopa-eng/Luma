@@ -21,6 +21,10 @@ def main():
         ('no-id-exhaustion', ' || id==std::numeric_limits<std::uint32_t>::max()', '', 22),
         ('ignore-invalid-unused', 'if (byte) return R::failure(Status::invalid);', 'if (byte==255) return R::failure(Status::invalid);', 24),
         ('skip-replacement', 'write_payload(b,i,*staged.get());return Status::ok;', 'return Status::ok;', 14),
+        ('wrong-change-report', 'if (changed) *changed=differs;', 'if (changed) *changed=true;', 46),
+        ('false-noop-report', 'if (changed) *changed=differs;', 'if (changed) *changed=false;', 49),
+        ('ignore-last-byte', 'k<previous.size();++k', 'k+1U<previous.size();++k', 54),
+        ('ignore-encoded-corruption', 'auto m=inspect(b,capacity);if (!m.ok()) return R::failure(m.status());\n        const auto i=find(b,m.get()->count,id);\n        if (i==Slots) return R::failure(Status::invalid);\n        ScenePresetCodec::Bytes out{};', 'auto m=inspect(b,capacity);if (!m.ok()) return R::success(ScenePresetCodec::Bytes{});\n        const auto i=find(b,m.get()->count,id);\n        if (i==Slots) return R::failure(Status::invalid);\n        ScenePresetCodec::Bytes out{};', 44),
     ]
     for name, old, new, code in mutations:
         if source.count(old) != 1:

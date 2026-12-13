@@ -74,13 +74,13 @@ public:
         return Result<CatalogStamp>::success({epoch_,generation_});
     }
     [[nodiscard]] Receipt create(CatalogStamp expected,std::span<const std::uint8_t> scene) noexcept {
-        return edit(expected,[&](Bytes& b) noexcept {return Cat::create(b,scene,capacity_);});
+        return edit(expected,[&](Bytes& b,bool&) noexcept {return Cat::create(b,scene,capacity_);});
     }
     [[nodiscard]] Receipt replace(CatalogStamp expected,std::uint32_t id,std::span<const std::uint8_t> scene) noexcept {
-        return edit(expected,[&](Bytes& b) noexcept {return edited(Cat::replace(b,id,scene,capacity_),id);});
+        return edit(expected,[&](Bytes& b,bool& changed) noexcept {return edited(Cat::replace(b,id,scene,capacity_,&changed),id);});
     }
     [[nodiscard]] Receipt erase(CatalogStamp expected,std::uint32_t id) noexcept {
-        return edit(expected,[&](Bytes& b) noexcept {return edited(Cat::erase(b,id,capacity_),id);});
+        return edit(expected,[&](Bytes& b,bool&) noexcept {return edited(Cat::erase(b,id,capacity_),id);});
     }
     // Explicit selection of owned canonical data only. The caller must still
     // use the normal authorized light-command endpoint; never directly apply.
@@ -89,9 +89,7 @@ public:
         if (auto s=check(expected);s!=Status::ok) return R::failure(s);
         Busy guard(busy_);Bytes data{};
         if (auto s=load(data);s!=Status::ok) return R::failure(s);
-        auto scene=Cat::lookup(data,id,capacity_);
-        if (!scene.ok()) return R::failure(scene.status());
-        return Codec::encode(*scene.get(),capacity_);
+        return Cat::lookup_encoded(data,id,capacity_);
     }
 private:
     [[nodiscard]] Status check(CatalogStamp expected) const noexcept {
@@ -118,7 +116,11 @@ private:
         if (generation_==UINT64_MAX) return Receipt::failure(Status::resource_limit);
         Bytes data{};
         if (auto s=load(data);s!=Status::ok) return Receipt::failure(s);
-        auto id=change(data);if (!id.ok()) return Receipt::failure(id.status());
+        bool changed=true;
+        auto id=change(data,changed);if (!id.ok()) return Receipt::failure(id.status());
+        // An exact, canonical no-op uses the already verified generation.
+        // It never calls commit, advances the stamp, or consumes retention space.
+        if (!changed) return Receipt::success({{epoch_,generation_},*id.get()});
         auto meta=Cat::inspect(data,capacity_);
         if (!meta.ok()) return Receipt::failure(meta.status());
         const auto next=generation_+1U;

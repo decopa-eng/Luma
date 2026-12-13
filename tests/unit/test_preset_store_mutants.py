@@ -21,6 +21,7 @@ def main():
         ('no-ambiguity-lock', 'pending_=true;ready_=false;', 'pending_=true;', 15),
         ('ignore-current-crc', ' || contracts::storage_crc32(data)!=current_crc_', '', 55),
         ('ignore-pending-crc', 'crc!=pending_crc_ || ', '', 66),
+        ('skip-noop-return', 'if (!changed) return Receipt::success({{epoch_,generation_},*id.get()});', '', 71),
     ]
     for name, old, new, code in mutations:
         if source.count(old) != 1:
