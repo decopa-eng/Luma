@@ -996,3 +996,7 @@ AudioIngress supports 1..8 usable copied Q15 hops plus sentinel, exact runtime/c
 - GCC/Clang final positives SHA256 a6797553553e477ecdcac40c9b9a398e202015fe17ccdfa24d2bc0a8420c1304 / 821bae321ad3ed43157c098fa0b3b9028e785abae3372ca20e2a63cac1411c90; GCC TSan 4dc0f1dbe1341c5fdf752a062bec903f87b5ea3922f6ceba8dd68e36c8c4cf5a; other logs hashed in manifest.
 - Luma_EV-HOST-031_partial_snapshot.zip: 77 entries, 47 exact Git inputs, 102830 bytes, SHA256 17eb058abedd8a558148b80c1bfec6a016126833b95a74de764ff242493884b3. Reopened and compared all entry bytes.
 HOST_EXECUTION partial. Direct Git DNS FAIL; idf.py and cross compilers absent. Full checkout/CMake/CTest/guard, actual two static Node CLI, both firmware builds, CI and HIL NOT RUN. B02/B03/B05/B07/B09 open. No scope/budget/gate change, physical operation, flash/erase/provisioning, paid action or merge.
+
+
+## EV-REF-013 — Post-EV-HOST-031 static document regression
+Input commit c3b163a8fd236b02f6fd00e9d3181c64f76cc7dc. Both exact unchanged static scripts executed with 12 pinned remote documents in V8 read-only in-memory fs/path adapter. Positive decision and work plan PASS; 8+10 negative fixtures rejected at expected reasons. Existing IDs and DAG counts unchanged (92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges). See decision check ledger. HOST_MODEL only; actual static Node CLI/full checkout NOT RUN. No gate promotion.
