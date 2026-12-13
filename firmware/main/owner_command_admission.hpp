@@ -70,7 +70,8 @@ public:
     }
     // One entry per pump, removed even on failure; never replay it automatically.
     [[nodiscard]] Status dispatch(std::uint64_t now) noexcept {
-        static_assert(noexcept(commit_.apply(owner_,entries_[0].command,entries_[0].expected)));
+        if constexpr (!requires { commit_.apply(owner_,entries_[0].command,entries_[0].expected,now); })
+            static_assert(noexcept(commit_.apply(owner_,entries_[0].command,entries_[0].expected)));
         if (!clock(now) || sealed_) return Status::conflict;
         if (!size_) return Status::busy;
         const auto entry=entries_[head_]; entries_[head_]={}; head_=advance(head_); --size_;
@@ -79,8 +80,15 @@ public:
         const auto live=owner_.snapshot();
         if (live.protection_latched || live.terminal_fault) return Status::conflict;
         if (auto s=contracts::check_expectation(live.stamp,entry.expected);s!=Status::ok) return s;
-        return commit_.apply(owner_,entry.command,entry.expected);
+        if constexpr (requires { commit_.apply(owner_,entry.command,entry.expected,now); }) {
+            static_assert(noexcept(commit_.apply(owner_,entry.command,entry.expected,now)));
+            return commit_.apply(owner_,entry.command,entry.expected,now);
+        } else {
+            return commit_.apply(owner_,entry.command,entry.expected);
+        }
     }
+    // Trusted owner closes normal admission permanently for this lifetime.
+    void close_normal_admission() noexcept { seal(); }
     // Trusted local mute is valid even if the renderer, queue or clock fails.
     [[nodiscard]] Status mute_local() noexcept {
         static_assert(noexcept(mute_.mute()));

@@ -226,3 +226,10 @@ target_include_directories(consent_admission_test PRIVATE ../../firmware/main ..
 add_test(NAME consent_admission_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_consent_admission_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Host-only scoped request admission and real logical intent ledger transaction.
+luma_contract_test(scoped_transaction_test ../../firmware/main/tests/scoped_transaction_test.cpp)
+target_include_directories(scoped_transaction_test PRIVATE ../../firmware/main ../../firmware/components/resources/include ../../firmware/components/control/include)
+add_test(NAME scoped_transaction_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_scoped_transaction_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
