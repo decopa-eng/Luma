@@ -27,18 +27,26 @@ CASES = [
     (H, "return bound_?authority_.mute(safety_):Status::conflict;", "return bound_?Status::ok:Status::conflict;", 30),
     (H, "const auto s=scheduler_.step_modulated(live(),consumer,true);", "(void)consumer;const auto s=scheduler_.step(live());", 56),
     (H, "if (scheduler_.phase()!=RuntimePhase::retired || !scheduler_.released() ||", "if (false ||", 69),
+    ("luma/resources/reservation_ledger.hpp", "if (!incarnation_ || exclusive_bound_) return false;", "if (!incarnation_) return false;", 76),
+    ("luma/resources/reservation_ledger.hpp", "&& e.exclusive==exclusive", "&& (static_cast<void>(exclusive),true)", 79),
+    (H, " && safety.matches_ledger(ledger)", "", 88),
+    ("luma/resources/reservation_ledger.hpp", "next.bytes > limit_.bytes || next.cycles > limit_.cycles", "false", 14),
+    ("luma/resources/exclusive_lease.hpp", "if constexpr (Shared) ledger_.seal_shared();", "", 96),
+    ("luma/resources/reservation_ledger.hpp", " || sealed_) return Status::conflict;", ") return Status::conflict;", 96),
+
 ]
 
 
 def check(item):
     index, (header, old, new, expected) = item
-    source = (ROOT / "firmware/main" / header).read_text()
+    source = (ROOT / ("firmware/components/resources/include" if header.startswith("luma/") else "firmware/main") / header).read_text()
     if source.count(old) != 1:
         return f"{index}: anchor count {source.count(old)} FAIL", False
     with tempfile.TemporaryDirectory(prefix="luma-runtime-control-mutant-") as directory:
         temp = Path(directory)
         for path in (ROOT / "firmware/main").glob("*.hpp"):
             (temp / path.name).write_bytes(path.read_bytes())
+        (temp / header).parent.mkdir(parents=True,exist_ok=True)
         (temp / header).write_text(source.replace(old, new, 1))
         binary = temp / "test"
         cmd = [CXX, "-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wextra",

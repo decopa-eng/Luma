@@ -43,7 +43,7 @@ public:
         : output_(output),port_(port),safety_(safety),authority_(authority),scheduler_(scheduler),auth_(auth),ledger_(ledger),
           intent_(epoch,brightness,color),scene_(intent_),logical_(intent_,ledger,intent_cost),commit_{*this},mute_{*this},
           gateway_(intent_,auth,commit_,mute_,origin,command_ttl),scene_cost_(scene_cost),scene_ttl_(scene_ttl),
-          model_generation_(model_generation),bound_(ledger.incarnation()==epoch && scheduler.matches_consent(authority) && scheduler.bind_control(this,output,port,safety,epoch)) {}
+          model_generation_(model_generation),bound_(ledger.incarnation()==epoch && safety.matches_ledger(ledger) && scheduler.matches_consent(authority) && scheduler.bind_control(this,output,port,safety,epoch)) {}
     RuntimeControl(const RuntimeControl&)=delete;
     RuntimeControl& operator=(const RuntimeControl&)=delete;
     [[nodiscard]] bool bound() const noexcept {return bound_;}

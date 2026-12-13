@@ -30,6 +30,8 @@ public:
     [[nodiscard]] bool matches(std::uint64_t epoch,const Port& port) const noexcept {
         return epoch && epoch==epoch_ && port.matches(issuer_,epoch);
     }
+    template<class L>
+    [[nodiscard]] bool matches_ledger(const L& ledger) const noexcept {return issuer_.matches_ledger(ledger);}
     [[nodiscard]] bool healthy() const noexcept { return !fault_ && !issuer_.sealed() && consent_bound_; }
     [[nodiscard]] Status activate_scope(std::uint64_t epoch) noexcept {
         if (!valid(epoch) || activated_ || !healthy() || cutoff_requested_) return Status::conflict;

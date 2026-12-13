@@ -70,7 +70,7 @@ struct Backend {
     Status verify_unbound(ReservationHandle,std::uint64_t) noexcept {return Status::busy;}
     Status verify_released(std::uint64_t) noexcept {return released?ok:Status::busy;}
 };
-using Issuer=ExclusiveLeaseTable<2>;
+using Issuer=ExclusiveLeaseTable<6,std::uint64_t,true>;
 using AudioPort=RestartableAudioPort<Ingress,Native>;
 using Authority=test::Authority;
 using Interlock=MaintenanceInterlock<Issuer,AudioPort,Authority>;
@@ -87,17 +87,20 @@ using Control=RuntimeControl<2,4,2,Output,Port,Interlock,Authority,Auth,Ledger>;
 constexpr ResourceCredits intent_cost{20,5}, scene_cost{40,10};
 constexpr auto rest=ControlTransport::rest, ws=ControlTransport::websocket, mqtt=ControlTransport::mqtt, ha=ControlTransport::home_assistant;
 constexpr LightPatch on{PowerIntent::on,{},{}}, off{PowerIntent::off,{},{}}, blue{{},{},Rgb8{0,0,255}}, dim{{},40,{}};
-constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(Interlock)+sizeof(Authority)+sizeof(test::Verifier)+sizeof(Control)+sizeof(Ledger)+sizeof(Auth);
+constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(Interlock)+sizeof(Authority)+sizeof(test::Verifier)+sizeof(Control)+sizeof(Ledger)+sizeof(Issuer)+sizeof(Auth);
 struct Fixture {
-    Issuer issuer{7,{30000,300},3}; Backend b; Native n; AudioPort audio{n,7,{100,20}};
+    Ledger ledger; Issuer issuer{ledger,3}; Backend b; Native n; AudioPort audio{n,7,{100,20}};
     test::Verifier verifier; Authority authority{verifier,7,100000,0}; Interlock safety{issuer,audio,7,authority};
-    Auth auth; Ledger ledger; ResourceCredits cost; ReservationHandle led; Port port; Output output; Scheduler scheduler; Control control;
+    Auth auth; ResourceCredits cost; ReservationHandle led; Port port; Output output; Scheduler scheduler; Control control;
     ResourceCredits audio_cost; ReservationHandle mic;
     static ResourceCredits credit() noexcept {auto r=Scheduler::credits(external,20);return *r.get();}
     static ReservationHandle claim(Issuer& i,std::uint32_t mask,ResourceCredits c) noexcept {auto r=i.claim(mask,c,0,1);return *r.get();}
+    static constexpr ResourceCredits capture_cost{100,20};
+    static ResourceCredits total(ResourceCredits a,ResourceCredits b) noexcept {return {a.bytes+b.bytes,a.cycles+b.cycles};}
+    ResourceCredits base(ResourceCredits metadata={},bool mic_held=true) const noexcept {return total(total(cost,mic_held?audio_cost:ResourceCredits{}),metadata);}
     static ResourceCredits audio_credit(const AudioPort& p) noexcept {auto r=p.minimum_audio_credits();return *r.get();}
     explicit Fixture(ResourceCredits cap={140,35},std::uint64_t scene_ttl=100000) noexcept
-        : ledger(7,cap),cost(credit()),led(claim(issuer,1,cost)),port(issuer,b,led,7,3),
+        : ledger(7,total(total(credit(),capture_cost),cap)),cost(credit()),led(claim(issuer,1,cost)),port(issuer,b,led,7,3),
           output(port,7,1,2,3,0,20000000,led.sequence,Output::storage_bytes()),scheduler(output,port,safety,7,0,200000,1000),
           control(output,port,safety,authority,scheduler,auth,ledger,7,0,100000,scene_ttl,1,intent_cost,scene_cost,100,{100,200,255}),
           audio_cost(audio_credit(audio)),mic(claim(issuer,2,audio_cost)) {}
@@ -140,24 +143,24 @@ int main() {
     auto c=f.cmd(rest,on,0);CHECK(f.control.submit(c,1).recorded && f.control.queued()==1 && !f.control.intent().requested_on,5);
     c.peer.transport=ws;CHECK(f.control.submit(c,1).duplicate && f.control.queued()==1,6);
     f.auth.live=false;CHECK(f.control.submit(c,1).status==Status::unauthorized && f.control.dispatch()==Status::unauthorized && !f.control.intent().requested_on,7);
-    f.auth.live=true;CHECK(f.control.submit(c,2).status==ok && f.control.dispatch()==ok && f.control.intent().requested_on && !f.output.armed() && f.ledger.used()==intent_cost,8);
-    CHECK(f.control.commit_scene(100)==ok && f.output.armed() && f.control.live() && f.ledger.used()==(ResourceCredits{60,15}),9);
+    f.auth.live=true;CHECK(f.control.submit(c,2).status==ok && f.control.dispatch()==ok && f.control.intent().requested_on && !f.output.armed() && f.ledger.used()==f.base(intent_cost),8);
+    CHECK(f.control.commit_scene(100)==ok && f.output.armed() && f.control.live() && f.ledger.used()==f.base({60,15}),9);
     const auto first=*f.control.live();
     f.b.now=3;CHECK(f.prepare()==ok && f.control.step()==ok && f.output.phase()==TxPhase::in_flight,10);
     CHECK(f.control.submit(f.cmd(ha,blue),0).status==ok && f.control.dispatch()==ok && f.control.intent().color==Rgb8(0,0,255),11);
-    CHECK(f.control.commit_scene(100)==Status::busy && f.control.live()==first && f.ledger.used()==(ResourceCredits{60,15}),12);
+    CHECK(f.control.commit_scene(100)==Status::busy && f.control.live()==first && f.ledger.used()==f.base({60,15}),12);
     CHECK(f.finish() && f.b.grb==0xc864ffU && f.output.phase()==TxPhase::free,13);
     // Failed old+new scene peak leaves the prior admitted scene and credits.
     auto held=f.ledger.reserve({81,1},3,90000);CHECK(!held.ok(),14);
     auto blocker=f.ledger.reserve({41,1},3,90000);CHECK(blocker.ok() && f.ledger.commit(*blocker.get(),3)==ok,15);
-    CHECK(f.control.commit_scene(100)==Status::resource_limit && f.control.live()==first && f.control.last_scene()->color==Rgb8(100,200,255) && f.ledger.used()==(ResourceCredits{101,16}),16);
+    CHECK(f.control.commit_scene(100)==Status::resource_limit && f.control.live()==first && f.control.last_scene()->color==Rgb8(100,200,255) && f.ledger.used()==f.base({101,16}),16);
     CHECK(f.ledger.release(*blocker.get())==ok && f.control.commit_scene(100)==Status::busy,17);
     CHECK(f.control.submit(f.cmd(ha,blue),0).status==ok && f.control.dispatch()==ok && f.control.commit_scene(100)==ok,18);
-    CHECK(f.control.live()!=first && f.control.last_scene()->color==Rgb8(0,0,255) && f.ledger.used()==(ResourceCredits{60,15}),19);
+    CHECK(f.control.live()!=first && f.control.last_scene()->color==Rgb8(0,0,255) && f.ledger.used()==f.base({60,15}),19);
     // Auth is checked at scene commit as well as queue admission/dispatch.
     CHECK(f.control.submit(f.cmd(mqtt,dim),0).status==ok && f.control.dispatch()==ok,20);
     const auto second_scene=*f.control.live();f.auth.live=false;
-    CHECK(f.control.commit_scene(40)==Status::unauthorized && f.control.live()==second_scene && f.ledger.used()==(ResourceCredits{60,15}),21);
+    CHECK(f.control.commit_scene(40)==Status::unauthorized && f.control.live()==second_scene && f.ledger.used()==f.base({60,15}),21);
     f.auth.live=true;CHECK(f.control.submit(f.cmd(ha,dim),0).status==ok && f.control.dispatch()==ok && f.control.commit_scene(40)==ok,22);
     CHECK(f.control.last_scene()->effective_brightness==40,23);
     // Mic capture authorized independently of renderer, exact proof only.
@@ -177,12 +180,12 @@ int main() {
     auto mute=f.cmd(ws,{});mute.operation=CommandOperation::mic_mute;
     CHECK(f.control.submit(mute,3).status==ok && f.n.stops==1 && !f.safety.accepts_audio(token) && !consumer.verify(*decision.get(),f.control.live(),true,true,33334),30);
     CHECK(f.control.submit(f.cmd(rest,off,f.control.intent().stamp.revision),4).status==ok && !f.control.intent().requested_on && !f.output.armed() && !f.control.live(),31);
-    CHECK(f.ledger.used()==(ResourceCredits{60,15}) && f.control.commit_scene(0)==Status::busy && f.control.dispatch()==Status::conflict && f.control.dispatch()==Status::conflict,32);
-    f.n.stopped=f.n.released=true;CHECK(f.finish() && f.output.blackout_pending() && f.output.phase()==TxPhase::in_flight && f.n.context!=nullptr && f.ledger.used()==(ResourceCredits{60,15}),33);
-    CHECK(f.finish() && f.b.grb==0 && !f.output.blackout_pending() && f.ledger.used()==intent_cost && f.n.context!=nullptr,34);
-    f.n.readers_detached=true;CHECK(f.control.step()==ok && !f.n.context && f.issuer.used()==f.cost && f.n.starts==1,35);
+    CHECK(f.ledger.used()==f.base({60,15}) && f.control.commit_scene(0)==Status::busy && f.control.dispatch()==Status::conflict && f.control.dispatch()==Status::conflict,32);
+    f.n.stopped=f.n.released=true;CHECK(f.finish() && f.output.blackout_pending() && f.output.phase()==TxPhase::in_flight && f.n.context!=nullptr && f.ledger.used()==f.base({60,15}),33);
+    CHECK(f.finish() && f.b.grb==0 && !f.output.blackout_pending() && f.ledger.used()==f.base(intent_cost) && f.n.context!=nullptr,34);
+    f.n.readers_detached=true;CHECK(f.control.step()==ok && !f.n.context && f.issuer.used()==f.base(intent_cost,false) && f.n.starts==1,35);
     CHECK(f.control.submit(f.cmd(ha,blue),0).status==ok && f.control.dispatch()==ok && f.control.commit_scene(0)==ok && !f.output.armed(),36);
-    CHECK(f.control.step()==ok && f.ledger.used()==intent_cost && f.n.starts==1,37);
+    CHECK(f.control.step()==ok && f.ledger.used()==f.base(intent_cost,false) && f.n.starts==1,37);
     // Scene expiry advances the fence before processing a new normal command.
     Fixture expired({140,35},100);CHECK(expired.start() && expired.turn_on(),38);
     const auto fence=expired.control.intent().stamp.off_fence;
@@ -194,7 +197,7 @@ int main() {
     // become available; another explicit ON is required.
     Fixture deadline;CHECK(deadline.start(),43);
     CHECK(deadline.control.submit(deadline.cmd(rest,on,0,10),1).status==ok && deadline.control.dispatch()==ok,44);
-    deadline.b.now=10;CHECK(deadline.control.commit_scene(100)==Status::timeout && !deadline.output.armed() && deadline.ledger.used()==intent_cost,45);
+    deadline.b.now=10;CHECK(deadline.control.commit_scene(100)==Status::timeout && !deadline.output.armed() && deadline.ledger.used()==deadline.base(intent_cost),45);
     CHECK(deadline.control.submit(deadline.cmd(ha,blue),0).status==ok && deadline.control.dispatch()==ok && deadline.control.commit_scene(100)==Status::conflict && !deadline.output.armed(),46);
     CHECK(deadline.control.submit(deadline.cmd(rest,on,deadline.control.intent().stamp.revision),2).status==ok && deadline.control.dispatch()==ok && deadline.control.commit_scene(100)==ok,47);
     // Protection closes intent and queue and requests native cutoff; no
@@ -211,7 +214,7 @@ int main() {
     Fixture stale;CHECK(stale.start() && stale.turn_on(),58);
     stale.b.now=3;CHECK(stale.prepare()==ok && stale.output.phase()==TxPhase::ready,59);
     CHECK(stale.control.submit(stale.cmd(rest,off,stale.control.intent().stamp.revision),2).status==ok && stale.output.phase()==TxPhase::free,60);
-    CHECK(stale.control.step()==ok && stale.finish() && stale.b.grb==0 && stale.b.starts==2 && stale.ledger.used()==intent_cost,61);
+    CHECK(stale.control.step()==ok && stale.finish() && stale.b.grb==0 && stale.b.starts==2 && stale.ledger.used()==stale.base(intent_cost),61);
     // Wrong runtime/authority/owner composition cannot mutate an unrelated output.
     Control wrong(stale.output,revoke.port,revoke.safety,revoke.authority,revoke.scheduler,revoke.auth,revoke.ledger,7,0,100000,100000,1,intent_cost,scene_cost,100,{});
     CHECK(!wrong.bound() && wrong.submit(revoke.cmd(ha,off),0).status==Status::conflict && wrong.start_local(test::Proof{local,true},local)==Status::conflict,62);
@@ -223,14 +226,48 @@ int main() {
     clock.b.now=4;CHECK(clock.control.mute_local()==ok && clock.n.stops==1 && !clock.safety.accepts_audio(token),66);
     CHECK(clock.control.step()==Status::timeout && clock.control.intent().protection_latched && clock.n.cutoff,67);
     Fixture retire;CHECK(retire.start() && retire.turn_on(),68);
-    CHECK(retire.control.retire_after_runtime()==Status::busy && retire.ledger.used()==(ResourceCredits{60,15}),69);
+    CHECK(retire.control.retire_after_runtime()==Status::busy && retire.ledger.used()==retire.base({60,15}),69);
     retire.n.absence=true;const auto unused=retire.grant(8,1,retire.mic);
     CHECK(retire.safety.rollback_audio_claim({unused.token,unused.lease,0,unused.expires_us})==ok,70);
     CHECK(retire.scheduler.request_maintenance(100000,true)==ok && retire.control.step()==Status::busy && retire.control.intent().protection_latched,71);
-    CHECK(retire.control.retire_after_runtime()==Status::busy && retire.ledger.used()==(ResourceCredits{60,15}),72);
+    CHECK(retire.control.retire_after_runtime()==Status::busy && retire.ledger.used()==retire.base({60,15},false),72);
     retire.b.detached=retire.b.released=retire.n.stopped=retire.n.released=retire.n.readers_detached=retire.n.quiet=true;
     CHECK(retire.control.step()==Status::busy && retire.scheduler.enter_maintenance()==ok && retire.control.retire_after_runtime()==Status::busy,73);
     CHECK(retire.scheduler.retire()==ok && retire.control.retire_after_runtime()==ok && retire.ledger.used()==ResourceCredits{},74);
     CHECK(retire.control.retire_after_runtime()==ok && retire.control.submit(retire.cmd(ha,on),0).status==Status::conflict && !retire.control.live(),75);
-    std::printf("75 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes\n",sizeof(Control),sizeof(Scheduler));
+    // Shared ledger identity, single issuer and domain isolation.
+    Ledger budget(12,{100,100}); Issuer main_issuer(budget,3), duplicate(budget,3);
+    CHECK(main_issuer.matches_ledger(budget) && !duplicate.matches_ledger(budget) && duplicate.sealed() && duplicate.claim(1,{1,1},0,1).status()==Status::conflict,76);
+    auto metadata=budget.reserve({30,30},0,1);CHECK(metadata.ok() && budget.commit(*metadata.get(),0)==ok,77);
+    auto native=main_issuer.claim(1,{60,60},0,1);CHECK(native.ok() && native.get()->slot!=metadata.get()->slot && budget.used()==(ResourceCredits{90,90}),78);
+    CHECK(budget.release(*native.get())==Status::conflict && budget.cancel(*native.get())==Status::conflict && budget.commit(*native.get(),0)==Status::conflict && budget.used()==(ResourceCredits{90,90}),79);
+    CHECK(main_issuer.revoke(*metadata.get())==Status::conflict && main_issuer.rollback_unbound(*metadata.get(),[]() noexcept {return ok;})==Status::conflict,80);
+    CHECK(main_issuer.claim(2,{11,1},0,1).status()==Status::resource_limit && budget.reserve({1,11},0,1).status()==Status::resource_limit,81);
+    CHECK(main_issuer.bind(*native.get(),1,{60,60},12)==ok && main_issuer.revoke(*native.get())==ok && main_issuer.release(*native.get(),[]() noexcept {return Status::busy;})==Status::busy && budget.used()==(ResourceCredits{90,90}),82);
+    CHECK(main_issuer.release(*native.get(),[]() noexcept {return ok;})==ok && budget.used()==(ResourceCredits{30,30}),83);
+    auto replacement=main_issuer.claim(1,{70,70},1,2);CHECK(replacement.ok() && replacement.get()->slot==native.get()->slot && replacement.get()->sequence!=native.get()->sequence && !main_issuer.usable(*native.get()) && budget.used()==(ResourceCredits{100,100}),84);
+    CHECK(main_issuer.seal()==ok && main_issuer.rollback_unbound(*replacement.get(),[]() noexcept {return Status::busy;})==Status::busy && !main_issuer.quiescent(),85);
+    CHECK(main_issuer.rollback_unbound(*replacement.get(),[]() noexcept {return ok;})==ok && main_issuer.quiescent() && budget.used()==(ResourceCredits{30,30}) && budget.release(*metadata.get())==ok,86);
+    Issuer again(budget,3);CHECK(!again.matches_ledger(budget) && again.claim(1,{1,1},0,1).status()==Status::conflict,87);
+    // Same numeric runtime epoch is not the same ledger object. Use a fresh
+    // scheduler so the existing one-facade rule cannot hide the wrong-budget veto.
+    Fixture isolated; Ledger foreign(7,{30000,300});
+    Scheduler fresh(isolated.output,isolated.port,isolated.safety,7,0,200000,1000);
+    Control bad(isolated.output,isolated.port,isolated.safety,isolated.authority,fresh,isolated.auth,foreign,7,0,100000,100000,1,intent_cost,scene_cost,100,{});
+    CHECK(!bad.bound() && bad.submit(isolated.cmd(ha,on),0).status==Status::conflict && foreign.used()==ResourceCredits{},88);
+    // Competing mic and scene claims draw from the same available headroom.
+    Fixture peak({65,16});CHECK(peak.start() && peak.turn_on(),89);
+    CHECK(peak.control.submit(peak.cmd(ha,blue),0).status==ok && peak.control.dispatch()==Status::resource_limit && peak.control.live() && peak.ledger.used()==peak.base({60,15}),90);
+    peak.n.absence=true;const auto unused_peak=peak.grant(8,1,peak.mic);
+    CHECK(peak.safety.rollback_audio_claim({unused_peak.token,unused_peak.lease,0,unused_peak.expires_us})==ok && peak.ledger.used()==peak.base({60,15},false),91);
+    CHECK(peak.control.submit(peak.cmd(ha,blue),0).status==ok && peak.control.dispatch()==ok && peak.control.commit_scene(100)==ok && peak.ledger.used()==peak.base({60,15},false),92);
+    CHECK(peak.issuer.claim(2,peak.audio_cost,0,1).ok() && peak.ledger.used()==peak.base({60,15}),93);
+    // Maintenance seals both domains, including already reserved metadata;
+    // cancel/release remain legal. A rejected second issuer cannot seal it.
+    Ledger closing(14,{100,100}); Issuer primary(closing,3), rejected(closing,3);
+    CHECK(rejected.seal()==Status::conflict && !primary.sealed(),94);
+    auto staged=closing.reserve({20,20},0,10);CHECK(staged.ok(),95);
+    CHECK(primary.seal()==ok && closing.reserve({1,1},0,10).status()==Status::busy && closing.commit(*staged.get(),0)==Status::conflict && closing.used()==(ResourceCredits{20,20}),96);
+    CHECK(closing.cancel(*staged.get())==ok && closing.used()==ResourceCredits{} && primary.quiescent(),97);
+    std::printf("97 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes, shared issuer=%zu bytes, ledger=%zu bytes\n",sizeof(Control),sizeof(Scheduler),sizeof(Issuer),sizeof(Ledger));
 }
