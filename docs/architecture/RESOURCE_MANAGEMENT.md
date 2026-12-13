@@ -49,3 +49,6 @@ EV-HOST-032: StreamWindow retains one previous H256 PCM array (512 B) and stamp/
 
 
 EV-HOST-033 host x86_64 GCC/Clang sizes: FftWorkspace=2048 B, AudioSpectrum=40 B, AudioWindowFeatures=72 B, SpectralWindow<ReferenceFft512>=2600 B (includes window and workspace), AudioIngress<2,SpectralWindow<ReferenceFft512>>=4368 B, default AudioIngress<2>=2312 B. Default increases by 40 B value metadata; reference opt-in adds 2056 B versus current default. Existing checked port credit minimum includes actual selected ingress and port plus externally charged costs. Quarter cosine table 258 B separately (Hann table 512 B unchanged), target placement and native backend/scratch/stack/alignment costs not measured. No full additional time-domain window, no extra RGB frame, task or per-hop heap. Preserve existing reserve and all numerical gates.
+
+
+EV-HOST-034: reconciled consumer fixture explicitly charges sizeof(Consumer) in external runtime credits; actual host x86_64 GCC/Clang sizeof AudioModulator=72 B, consumer=200 B including modulator. New fractional progress and last amplitude metadata, no PCM/RGB buffers, tasks or per-frame heap. Actual target stack, codegen and peak budget not measured; external bytes/cycles still trusted accounting. No numerical threshold change.

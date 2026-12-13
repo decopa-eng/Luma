@@ -105,3 +105,6 @@ EV-HOST-032 host-only metadata: window544 B, mailbox40 B (includes feature32 B),
 
 
 EV-HOST-033 host-only reference FFT: owned complex workspace2048 B, spectral analysis2600 B, two-hop opt-in ingress4368 B versus default2312 B, feature72 B including spectrum40 B, cosine table258 B and existing Hann table512 B separately. 2304 radix2 butterflies and 257 one-sided bins are algorithmic counts, not CPU/cycle measurements. Existing credit minimum includes selected ingress object. Symmetric Hann/mean DC from EV-HOST-032 retained for reversible reference comparison; periodic Hann/15 Hz DC blocker candidates above remain unresolved until numerical/backend qualification. No change to 31752 B audio planning reserve, p99 DSP or p95 audio-light gates; no actual target linker/heap/stack/DMA/CPU evidence.
+
+
+EV-HOST-034 host-only: AudioModulator72 B, AudioFeatureConsumer200 B including modulator, fixture charges consumer in runtime external credits. No new frame or PCM buffer. Fractional numerator uses bounded uint64 arithmetic and remainder, target cycles unmeasured. Periodic Hann/15Hz DC candidate compared numerically to symmetric/mean; 15Hz HP gain0.708443, 1kHz1.001793 in synthetic fixture, no production selection. Existing 31752 B audio reserve and all gates unchanged.

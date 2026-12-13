@@ -127,3 +127,6 @@ EV-HOST-032: R05/R06 remain open (R06 Critical), R09/R10/R32/R33 open. Portable 
 
 
 EV-HOST-033: R05/R06 (R06 Critical), R09/R10/R32/R33 remain open. Actual portable reference FFT scaling/sign/order, saturation, fractional bands and normalized energy tested against independent Float64 DFT and integrated opt-in capture/lease/mute/release. Actual ESP-DSP library path, symmetric versus periodic Hann and mean versus 15 Hz DC filter, target timing/stack/codegen, native I2S/physical privacy, trusted consumer/reader lifetime and authorized restart remain unqualified. No calibrated gain/bands/beat claim or gate closure; A04/A05/A06/A25/A28/T04/T06 open.
+
+
+EV-HOST-034: R05/R06 (R06 Critical), R09/R10/R32/R33 remain open. Reconciled actual consumer/dispatch tests including exact lease/scene, consent/stale/mute/protection, reader detach, fresh separate composition. Reproduced cadence-dependent truncation and corrected fractional carry; rejects changed selected amplitude under same accepted stamp. 65,792 attenuation cases, no amplification, final power verification retained. Native check-to-use interlock, physical capture stop/delete and reader/producer fencing, trusted consent/authorization, actual target DSP/RTOS and same-runtime restart remain unqualified. A04/A05/A06/A25/A28/T04/T06 open.

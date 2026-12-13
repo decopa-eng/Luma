@@ -100,3 +100,6 @@ EV-HOST-032: existing F04/F06 and audio-reactive preparation only, portable stre
 
 
 EV-HOST-033: F04/F06 existing audio scope only. Opt-in portable spectral reference, candidate broad bass/mid/treble/total energy and value validity added; default capture path still no spectral result. No qualified production ESP-DSP backend, calibrated perceptual mapping, beat detection, product phase/tier or feature schema change.
+
+
+EV-HOST-034: F04/F06 existing audio scope only; preserved portable consumer/renderer modulation and comparison candidates, corrected deterministic bounded slew and repeated selected-amplitude stamp. No new phase/schema/tier, automatic sensitivity or product backend promotion; no auto ON. Native capture/actual ESP-DSP and same-runtime authorized restart remain open.
