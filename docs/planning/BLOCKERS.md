@@ -33,3 +33,5 @@ B09 update: private repo, no combined status/workflow run/review at inspected PR
 B09 update EV-HOST-004: partial real local host compiler include/flag guard integrated with CTest; required remote CI/rulesets, target guard/link and paid-execution eligibility unverified. No hosted execution started or merge bypassed.
 
 B03 update EV-HOST-017: executable fail-closed VirtualBoard fixture for both reference profiles now available; no actual C3 PCB/order code/pin/backup or physical qualification obtained. B03 remains open. B02/B07/B09 remain open; remaining two reference CLI runs and actual target/CI verification pending.
+
+EV-REF-005: both pinned static reference scripts re-executed in V8 memory filesystem adapter with expected positive and negative outcomes; real Node CLI/full checkout still pending. Direct Git DNS failure and no SDK/cross compiler on PATH reconfirmed; B02/B07/B09 open. Host guard and registry evidence do not close CI or target requirements.

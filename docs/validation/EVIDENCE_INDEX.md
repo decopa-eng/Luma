@@ -574,3 +574,45 @@ Each full run recorded 26 unique PASS entries before interruption, missing only 
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host15 ZIP 65 entries, SHA256 a5c3b24ab81143a5b04a2b4bd0948a37cda531bcc55261fa94f30358b345db75; archive and entry hashes verified locally.
 HOST_EXECUTION partial; no acceptance gate closure.
+
+
+## EV-HOST-018 — Compile-time reference registry and 1D geometry (WP03.14/.15, WP06.14/.15 partial)
+Parent `8bc3294e0effccb10d4c665390205e099bfb1f61`. Previous Host15 archive SHA256 matched; all 52 prior source entries verified against local bytes (CMake baseline blob c040093e810e3fe4fa6e413071330cefe56ae9b6 verified before editing). Linux x86_64, GCC 14.2.0, Clang 17.0.0 with ASan/UBSan, reused strict C++20 host CMake configs. Commands:
+```sh
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 6
+ctest --test-dir build09-clang -V -j 6
+node tests/reference/operational_contract_models.js
+./build09-gcc/registry_test --metadata
+./build09-clang/registry_test --metadata
+```
+Observed: uninterrupted GCC 29/29 (13.96 s) and Clang 29/29 (16.90 s), actual exit 0, 18 TUs/53 observed edges each, 14 guard fixtures. No sanitizer diagnostic in instrumented positives. Node operational HOST_MODEL 42/42. Registry tests: 41 stepped range cases, 256 geometry enum values (only strip accepted), 14 further assertion groups. Five isolated strict-flag compiler mutants exact exit 3/4/6/7/8; duplicate-ID catalog specifically rejected at required static assertion on both compilers. Metadata emitted twice per compiler and matched parsed golden, GCC/Clang JSON byte-identical. Mutants not sanitizer instrumented. Fixture-only two descriptors, provisional bounds 128 effects/8 int32 parameters/32-character lowercase ASCII tokens, positive versions/minimum pixels and range/step/default validation. Input int64 checked before narrowing, subtraction safe after bounds, request data borrowed only during validation, values returned by copy. Caller must supply fully validated wide wire numbers and actual admitted capacity; no complete JSON parser, typed noninteger schema, effect execution, migration, generated production UI/HA catalog or measured device limits. Resource cost fields declarative, not measured or admitted by validator. No target firmware/HIL, real SDK or CI. Direct Git DNS FAIL, idf.py and cross compilers absent on PATH.
+- geometry.hpp SHA256 17d9610dfdedfe7e31699207787a69f83f80e58ee20c0595c41f04da0c08d1c4; blob 9ead96c9fbafaf09bb4fdeac6f1aae0f7f7e3826
+- registry.hpp SHA256 97cd9bce7a48286ca2aa3bebfc1d2f8fd4b0f75bb44101c79b7f1dade47931f6; blob 58f3f15710c5deb72340c7ef9232d04f6ef5830f
+- registry_test.cpp SHA256 a4ad9eebe65d590168b0f3aeac4d78bb64099fdc88f950a2d466121808784664; blob 4360b049a7da93fa53207e6659088fc72f248349
+- test_registry_fixtures.py SHA256 8d672e38d33944d2322df7f5be929a4cbf77d66f5bd71d04fc17117ad64978a1; blob 1d2b533e9a42062f430428a7096e3461f146d4f4
+- CMakeLists.txt SHA256 d2f372ac29fb37d5f5902fae15033e899cc7c0bd3a1883ae7b85a7a1578d4051; blob f52ca467ed10938869baf980e06e177f627aa695
+- GCC build/full SHA256 50c3e7e0d7c14a450f2cfcdbb9e4933a0c44a3aa58d85cb0dc82534350e4cd0f / 0cace942338cbc2678e4b8637d2e0300dea258e90eb11d7eff3da9f6180eb9e0
+- Clang build/full SHA256 ec8e1243a38b44e9a3a8ed27b819f231ee951f6e0381c66424901ff29d86f02f / 16b7fdb261565e69ee5c3377d203dd56cca15ae3d8c9bde39f0e1e2494512e1a
+- Both metadata SHA256 46fb2a49d8eba950a54cb3087a14d5250661e52fe625e3b7ccde7867c0d72021
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host16 ZIP: 69 entries, 56 source entries, 87002 bytes, SHA256 138325ebf78488f1add7ef6ad59bc0e4b39ed61501fa0f478b23694987f64e7e; archive and exact entries verified locally.
+HOST_EXECUTION partial, no product gate closure.
+
+## EV-REF-005 — Current pinned static reference re-execution
+At parent `8bc3294e0effccb10d4c665390205e099bfb1f61` fetched actual JS source and all required input texts by GitHub connector, executed both scripts in V8 using in-memory node:fs/path shims, capturing JSON stdout. NOT a Node CLI or full checkout. Actual result: Decision Consistency PASS: 92 research, 51 features/scores, phase counts P0 21/P1 12/P2 7/P3 1/X10, 30 acceptance, 38 risk, 11 effect, 34 HA, 123 gate references, 15 dependency groups/32 edges, 3 cycle fixtures, 7 partitions, slot 1835008/signed target 1559756, 2 discovery examples, 8 negative fixtures rejected with expected reasons. Work Plan Consistency PASS: 16 packages, 13 core, 31 core edges/35 total, 225 tasks, all 51 features/30 gates/38 risks, DAG true, all 10 exact negative fixtures rejected. Expected no count change, all negative reasons matched; actual Node CLI for these two remains NOT RUN. No task/gate closed. Input blob identities:
+- tests/reference/decision_consistency.js 9c39fb5f2448efd8e2c52b0403e060467c14191d
+- tests/reference/work_plan_consistency.js 4622bc3c60cbed266e9614ab0d431be6eff13213
+- docs/research/DUAL_RESEARCH_AUDIT.md 111f428507d932c77ca090c57b239cbb087d5fcb
+- docs/research/FEATURE_DECISIONS.md a4a962536f9e02b908a311f5f00f33db295f6829
+- docs/research/ACCEPTANCE_CRITERIA.md 7c73904dedf83c4bec94c7949de8190cb21e3175
+- docs/research/RISK_REGISTER.md 376789afd26b586e3ef0199024c57f6b304cf823
+- docs/research/LUMA_EFFECT_ENGINE_VISION.md 846e82f72effc4534011444dd381603aeab052a0
+- docs/architecture/TEST_STRATEGY.md 587b83a30780434782ae502813ec03834287582e
+- docs/architecture/dependency-policy.json 164dbb9901df754bc155ee8a8dda5e15382ff5d0
+- docs/architecture/DEPENDENCY_MATRIX.md ad7ddd6f52dcffacc2f07cd8306651c3dcdf1392
+- docs/research/REFERENCE_HARDWARE.json 86cb98e1a02d54fb883c6b6fbc3f623b2f28d067
+- docs/research/DUAL_PARTITIONS_CANDIDATE.csv cdce3013cbb2da3cfc0c893bfd1cf51c96458898
+- docs/architecture/MQTT_PROTOCOL.md 95b8a733a7166ed5727b9d592b852f4aec5725e3
+- docs/planning/work-packages.json 951081f5910abecc53012664fb7361da6396f055

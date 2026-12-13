@@ -36,3 +36,5 @@ FixedBytePool, AllocationFault and their tests authored for Luma using existing 
 FrameSlot, independent applied revision refinement, integration test and mutation harness authored for Luma from existing internal contracts; standard C++/Python only, no external implementation or dependency added.
 
 VirtualBoard, synthetic probe/observation fixtures and mutation harness authored for Luma using existing internal contracts and standard C++/Python. No external implementation or new dependency intentionally introduced.
+
+Geometry, reference Registry, host metadata fixture and mutation harness authored for Luma using standard C++/Python and internal Result/Status. No third-party implementation or dependency introduced; fixture IDs are not production effects.

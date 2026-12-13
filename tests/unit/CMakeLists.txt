@@ -49,6 +49,9 @@ target_include_directories(frame_slot_test PRIVATE ../../firmware/components/ren
 luma_contract_test(virtual_board_test virtual_board_test.cpp)
 target_include_directories(virtual_board_test PRIVATE ../../simulator/include)
 
+luma_contract_test(registry_test registry_test.cpp)
+target_include_directories(registry_test PRIVATE ../../firmware/components/effects/include)
+
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 get_filename_component(LUMA_ROOT ../.. ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -83,3 +86,6 @@ add_test(NAME frame_slot_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME virtual_board_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_virtual_board_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+add_test(NAME registry_fixtures COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_registry_fixtures.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}" $<TARGET_FILE:registry_test>)
