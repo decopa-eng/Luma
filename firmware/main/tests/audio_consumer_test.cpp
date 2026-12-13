@@ -1,4 +1,5 @@
 #include "audio_feature_consumer.hpp"
+#include "local_consent_fixture.hpp"
 #include "luma/audio_dsp/filter_candidate.hpp"
 #include <cmath>
 #include <cstdio>
@@ -56,10 +57,13 @@ int main() {
     CHECK(spectral.update(f,8,400,1000).factor==32768,45);
     f.spectrum={UINT64_MAX,0,0,UINT64_MAX,true};CHECK(!spectral.update(f,8,401,1000).active,16);
     AudioModulator invalid({AudioChannel::rms,1025,0,32768,100,100});CHECK(!invalid.configured() && !invalid.update(f,8,301,1000).active,17);
-    using Ingress=AudioIngress<2>; using Port=AudioCapturePort<Ingress,Native>;using Issuer=ExclusiveLeaseTable<2>;using Control=MaintenanceInterlock<Issuer,Port>;
-    Ingress ingress(token);Native native;Port port(ingress,native,{100,10});Issuer issuer(17,{20000,100},3);Control control(issuer,port,7);
+    using Ingress=AudioIngress<2>; using Port=AudioCapturePort<Ingress,Native>;using Issuer=ExclusiveLeaseTable<2>;using Control=MaintenanceInterlock<Issuer,Port,test::Authority>;
+    static_assert(!test::RawBooleanStart<Control> && !test::RawPortStart<Port>);
+    static_assert(!std::is_constructible_v<Control,Issuer&,Port&,std::uint64_t>);
+    Ingress ingress(token);Native native;Port port(ingress,native,{100,10});Issuer issuer(7,{20000,100},3);
+    test::Verifier verifier;test::Authority authority(verifier,7,100000,0);Control control(issuer,port,7,authority);test::Bridge bridge{control,0};
     auto required=port.minimum_audio_credits();CHECK(required.ok(),18);
-    auto h=issuer.claim(1,*required.get(),0,1);CHECK(h.ok() && control.activate_scope(7)==ok && control.start_audio(*h.get(),1,*required.get(),8,true)==ok,19);
+    auto h=issuer.claim(1,*required.get(),0,1);CHECK(h.ok() && control.activate_scope(7)==ok && test::start(authority,bridge,token,*h.get(),1,*required.get(),1,0)==ok,19);
     std::array<std::uint32_t,256> words{};
     CHECK(ingress.publish(token,0,100,words)==ok && port.service(control,token)==ok && ingress.publish(token,256,200,words)==ok && port.service(control,token)==ok,20);
     AudioFeatureConsumer consumer(port,control,token,*h.get(),scene,cfg,500);
@@ -91,7 +95,9 @@ int main() {
     native.stopped=true;CHECK(control.verify_audio_stopped(7)==Status::busy,34);
     native.released=true;CHECK(control.verify_audio_stopped(7)==Status::busy && issuer.used()==*required.get(),43);
     native.readers_detached=true;CHECK(control.verify_audio_stopped(7)==ok && issuer.used()==ResourceCredits{},35);
-    CHECK(control.start_audio(*h.get(),1,*required.get(),9,true)==Status::conflict && native.starts==1,36);
+    auto renewed=issuer.claim(1,*required.get(),702,703);CHECK(renewed.ok(),49);
+    bridge.now=702;CHECK(test::start(authority,bridge,{7,9},*renewed.get(),1,*required.get(),2,702)==Status::conflict && native.starts==1,36);
+    CHECK(issuer.used()==*required.get() && issuer.rollback_unbound(*renewed.get(),[]() noexcept {return ok;})==ok,50);
     CHECK(consumer.render_frame(scene,true,true,10000,draw)==Status::conflict,37);
     // Candidate comparison (synthetic samples only). Float64 independent pole
     // recurrence and periodic/symmetric coefficient oracles, no production lock.
@@ -145,5 +151,5 @@ int main() {
             std::abs(std::sqrt(candidate_power/512)-std::sqrt(candidate_oracle/512))<=2,48);
         std::printf("%u Hz HP gain %.6f, symmetric/mean RMS %u, periodic/HP RMS %.6f\n",freq,response,static_cast<unsigned>(legacy.get()->rms),std::sqrt(candidate_power/512));
     }
-    std::printf("48 assertion groups; 40960 DC samples; max DC error %.6f; periodic/symmetric coefficient errors %.6f/%.6f; modulator=%zu consumer=%zu\n",max_dc,max_periodic,max_symmetric,sizeof(AudioModulator),sizeof(consumer));
+    std::printf("50 assertion groups; 40960 DC samples; max DC error %.6f; periodic/symmetric coefficient errors %.6f/%.6f; modulator=%zu consumer=%zu\n",max_dc,max_periodic,max_symmetric,sizeof(AudioModulator),sizeof(consumer));
 }

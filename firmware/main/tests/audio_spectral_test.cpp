@@ -1,4 +1,5 @@
 #include "audio_ingress.hpp"
+#include "local_consent_fixture.hpp"
 #include "luma/audio_dsp/reference_fft.hpp"
 #include <algorithm>
 #include <cmath>
@@ -130,18 +131,26 @@ int main() {
     using Ingress=AudioIngress<2,SpectralWindow<ReferenceFft512>>;
     using Issuer=luma::resources::ExclusiveLeaseTable<1>;
     using Port=AudioCapturePort<Ingress,Native>;
-    Issuer issuer(17,{20000,100},1); Native native; Ingress owned(token); Port port(owned,native,{100,20});
-    MaintenanceInterlock<Issuer,Port> interlock(issuer,port,7);
+    Issuer issuer(7,{20000,100},1); Native native; Ingress owned(token); Port port(owned,native,{100,20});
+    using Control=MaintenanceInterlock<Issuer,Port,test::Authority>;
+    test::Verifier verifier; test::Authority authority(verifier,7,100000,0);
+    Control interlock(issuer,port,7,authority); test::Bridge bridge{interlock,0};
     auto required=port.minimum_audio_credits();
     CHECK(required.ok() && required.get()->bytes==sizeof(Ingress)+sizeof(Port)+100,32);
     auto h=issuer.claim(1,*required.get(),0,1);CHECK(h.ok() && interlock.activate_scope(7)==ok,33);
-    CHECK(interlock.start_audio(*h.get(),1,{required.get()->bytes-1,20},8,true)==Status::resource_limit,34);
-    CHECK(interlock.start_audio(*h.get(),1,*required.get(),8,true)==ok,35);
+    Issuer short_issuer(7,{20000,100},1); Native short_native; Ingress short_in(token); Port short_port(short_in,short_native,{100,20});
+    test::Verifier short_verifier; test::Authority short_authority(short_verifier,7,100000,0);
+    Control short_safety(short_issuer,short_port,7,short_authority); test::Bridge short_bridge{short_safety,0};
+    auto short_h=short_issuer.claim(1,*required.get(),0,1); CHECK(short_h.ok() && short_safety.activate_scope(7)==ok,42);
+    CHECK(test::start(short_authority,short_bridge,token,*short_h.get(),1,{required.get()->bytes-1,20},1,0)==Status::resource_limit,34);
+    CHECK(test::start(short_authority,short_bridge,token,*short_h.get(),1,*required.get(),2,0)!=ok && short_issuer.used()==*required.get(),43);
+    CHECK(short_issuer.rollback_unbound(*short_h.get(),[]() noexcept {return ok;})==ok && short_issuer.used()==luma::resources::ResourceCredits{},44);
+    CHECK(test::start(authority,bridge,token,*h.get(),1,*required.get(),1,0)==ok,35);
     words.fill(0x10000000U);CHECK(owned.publish(token,0,100,words)==ok && port.service(interlock,token)==ok,36);
     words.fill(0xf0000000U);CHECK(owned.publish(token,256,200,words)==ok && port.service(interlock,token)==ok,37);
     auto spectral=port.stream_snapshot(interlock,token,200,100);CHECK(spectral.ok() && spectral.get()->spectrum.valid,38);
     CHECK(interlock.request_audio_stop(7)==ok && port.stream_snapshot(interlock,token,200,100).status()==Status::conflict,39);
     native.stopped=true;CHECK(interlock.verify_audio_stopped(7)==Status::busy && issuer.used()==*required.get(),40);
     native.released=true;CHECK(interlock.verify_audio_stopped(7)==ok && issuer.used()==luma::resources::ResourceCredits{},41);
-    std::printf("41 assertion groups; %u DFT bins; max component error %.6f; max energy error %.6f; sizes workspace=%zu spectrum=%zu features=%zu spectral=%zu ingress=%zu default=%zu\n",compares,max_bin,max_energy_error,sizeof(FftWorkspace),sizeof(AudioSpectrum),sizeof(AudioWindowFeatures),sizeof(SpectralWindow<ReferenceFft512>),sizeof(ingress),sizeof(AudioIngress<2>));
+    std::printf("44 assertion groups; %u DFT bins; max component error %.6f; max energy error %.6f; sizes workspace=%zu spectrum=%zu features=%zu spectral=%zu ingress=%zu default=%zu\n",compares,max_bin,max_energy_error,sizeof(FftWorkspace),sizeof(AudioSpectrum),sizeof(AudioWindowFeatures),sizeof(SpectralWindow<ReferenceFft512>),sizeof(ingress),sizeof(AudioIngress<2>));
 }

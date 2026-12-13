@@ -2,6 +2,7 @@
 #include "local_consent_authority.hpp"
 #include "audio_feature_consumer.hpp"
 #include "restartable_audio_port.hpp"
+#include "local_consent_fixture.hpp"
 #include <thread>
 #include <cstdio>
 
@@ -137,7 +138,7 @@ int main() {
     CHECK(f.audio_cost==(ResourceCredits{100,20}) && !Scheduler::credits(UINT32_MAX,20).ok(),2);
     CHECK(f.start()==ok && f.scheduler.install_model(1,model,{0,1000})==ok && f.step()==ok && f.finish(),3);
     const auto first=f.grant(8,1,f.mic);
-    CHECK(f.safety.start_audio(f.mic,2,f.audio_cost,8,true)==Status::unsupported && f.n.starts==0,4);
+    CHECK(!f.safety.accepts_audio(token) && f.n.starts==0,4);
     CHECK(f.start_mic(first,false)==Status::unauthorized && f.n.starts==0,5);
     CHECK(f.start_mic(f.grant(8,1,f.mic,0))==Status::invalid,6);
     CHECK(f.start_mic(first)==ok && f.n.starts==1 && !f.owner.armed(),7);
@@ -242,6 +243,7 @@ int main() {
     CHECK(held.scheduler.stop_capture(AudioCaptureToken{7,9})==ok,65);held.proof();CHECK(held.step()==ok,66);
     // Production stable path has no constructible raw-start permission.
     static_assert(!std::is_constructible_v<Safety,Issuer&,AudioPort&,std::uint64_t>);
+    static_assert(!test::RawBooleanStart<Safety> && !test::RawPortStart<AudioPort>);
     static_assert(!std::is_copy_constructible_v<AudioStartPermit> && !std::is_move_constructible_v<AudioStartPermit>);
     Fixture idle;CHECK(idle.start()==ok && idle.scheduler.install_model(1,model,{0,1000})==ok && idle.step()==ok && idle.finish(),67);
     CHECK(idle.start_mic(idle.grant(8,1,idle.mic))==ok && !idle.owner.armed(),68);

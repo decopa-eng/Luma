@@ -150,6 +150,8 @@ public:
     // remain the serialized interlock owner's responsibility.
     void privacy_veto() noexcept { ingress_.mute(); }
     [[nodiscard]] bool capture_healthy() const noexcept { return ingress_.healthy(); }
+private:
+    template<class,class,class> friend class MaintenanceInterlock;
     // Only called by MaintenanceInterlock after consent and lease binding.
     [[nodiscard]] Status start_audio(AudioCaptureToken t) noexcept {
         if (stopping_ || active_.capture_epoch || t!=ingress_.token()) return Status::conflict;
@@ -159,6 +161,7 @@ public:
         if (s!=Status::ok) ingress_.mute();
         return s;
     }
+public:
     [[nodiscard]] Status request_audio_stop(AudioCaptureToken t) noexcept {
         if (t!=active_) return Status::conflict;
         if (stopping_) return stop_status_;

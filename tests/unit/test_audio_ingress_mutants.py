@@ -21,18 +21,19 @@ mutants = [
     (header, 'purge without drain', ' || !fence_.drained()', '', 22),
     (header, 'purge without native proof', 'if (auto s=verify();s!=Status::ok) return s;', '(void)verify;', 23),
     (header, 'mute not latched', 'void mute() noexcept { fence_.close(); }', 'void mute() noexcept {}', 24),
-    ('maintenance_interlock.hpp', 'minimum credits', 'if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;\n        if (auto s=issuer_.bind(h', 'if (false) return Status::resource_limit;\n        if (auto s=issuer_.bind(h', 53),
+    ('maintenance_interlock.hpp', 'minimum credits', 'if (minimum.bytes<required.get()->bytes || minimum.cycles<required.get()->cycles) return Status::resource_limit;\n        if (!authority_', 'if (false) return Status::resource_limit;\n        if (!authority_', 53),
     (header, 'release proof', 'if (auto s=native_.verify_audio_released(t);s!=Status::ok) return s;', '', 42),
     (header, 'revoke stop', 'ingress_.mute(); (void)control.request_audio_stop(t.runtime_epoch); return Status::conflict;', 'return Status::conflict;', 55),
 ]
-for relative, name, old, new, expected in mutants:
+selected=mutants[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else mutants
+for relative, name, old, new, expected in selected:
     original = (app / relative).read_text()
     assert original.count(old) == 1, name
     with tempfile.TemporaryDirectory() as temp:
         tmp = pathlib.Path(temp)
+        for p in app.glob('*.hpp'):
+            (tmp / p.name).write_bytes(p.read_bytes())
         (tmp / relative).write_text(original.replace(old, new, 1))
-        if relative != header:
-            (tmp / header).write_text((app / header).read_text())
         binary = tmp / 'test'
         subprocess.run([compiler, '-std=c++20', '-Os', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Wconversion', '-Wsign-conversion', '-Werror', '-pthread', '-I', str(tmp), '-I', str(app), *[arg for module in ('contracts','platform','audio_dsp','resources') for arg in ('-I',str(root / 'firmware/components' / module / 'include'))], str(app / 'tests/audio_ingress_test.cpp'), '-o', str(binary)], check=True)
         result = subprocess.run([str(binary)], timeout=15)

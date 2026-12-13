@@ -1,5 +1,6 @@
 #include "maintenance_interlock.hpp"
 #include "runtime_scheduler.hpp"
+#include "local_consent_fixture.hpp"
 #include <cstdio>
 #include <thread>
 
@@ -35,6 +36,8 @@ struct Native {
     unsigned starts{},stops{},cuts{};
     bool fail_audio{},cutoff{},audio_stopped{},audio_released{},quiet{},worker_idle{};
     Status start_audio(AudioCaptureToken t) noexcept { started=t; ++starts; return fail_audio?Status::driver_fault:Status::ok; }
+    bool capture_healthy() const noexcept {return !fail_audio;}
+    template<class I> Status service(I&,AudioCaptureToken) noexcept {return Status::ok;}
     Status request_audio_stop(AudioCaptureToken t) noexcept { stop=t; ++stops; return Status::ok; }
     Status verify_audio_stopped(AudioCaptureToken t) noexcept { return audio_stopped&&t==stop?Status::ok:Status::busy; }
     Status verify_audio_released(AudioCaptureToken t) noexcept { return audio_released&&t==stop?Status::ok:Status::busy; }
@@ -46,31 +49,38 @@ struct Native {
 using Issuer=ExclusiveLeaseTable<3>;
 using Port=LeasedOutputPort<Issuer,Backend>;
 using Owner=OutputOwner<1,1,48,4,2,Port>;
-using Safety=MaintenanceInterlock<Issuer,Native>;
+using Safety=MaintenanceInterlock<Issuer,Native,test::Authority>;
+static_assert(!test::RawBooleanStart<Safety>);
 using Scheduler=RuntimeScheduler<Owner,Port,Safety>;
 struct Fixture {
-    Issuer issuer{90,{30000,300},7}; Backend b; Native n;
+    Issuer issuer{7,{30000,300},7}; Backend b; Native n;
+    test::Verifier verifier; test::Authority authority{verifier,7,100000,0};
     ResourceCredits cost; ReservationHandle h; Port port; Owner owner; Safety safety; Scheduler scheduler;
     static ResourceCredits calc() noexcept { auto r=Scheduler::credits(500,20); return *r.get(); }
     static ReservationHandle claim(Issuer& i,ResourceCredits c) noexcept { auto r=i.claim(1,c,0,1); return *r.get(); }
     explicit Fixture(bool short_credit=false,std::uint64_t scheduler_epoch=7,std::uint64_t owner_generation=1) noexcept
         : cost(calc()),h(claim(issuer,short_credit?ResourceCredits{cost.bytes-1,cost.cycles}:cost)),port(issuer,b,h,7,3),
-          owner(port,7,1,2,3,0,20000000,owner_generation,Owner::storage_bytes()),safety(issuer,n,7),scheduler(owner,port,safety,scheduler_epoch,0,50,1000) {}
+          owner(port,7,1,2,3,0,20000000,owner_generation,Owner::storage_bytes()),safety(issuer,n,7,authority),scheduler(owner,port,safety,scheduler_epoch,0,50,1000) {}
     Status start() noexcept { return scheduler.activate(1,500,20); }
+    Status start_mic(ReservationHandle h2,std::uint32_t mask,ResourceCredits c,std::uint64_t cap,bool verified) noexcept {
+        return test::start(authority,scheduler,{7,cap},h2,mask,c,cap,b.now,verified);
+    }
     Status step() noexcept { return scheduler.step(std::nullopt); }
     void proof() noexcept { b.stopped=b.detached=b.released=n.cutoff=n.audio_stopped=n.audio_released=n.quiet=true; }
 };
 int main() {
     constexpr ResourceCredits audio_cost{100,10};
+    Fixture dormant;
+    test::Bridge dormant_bridge{dormant.safety,0};
+    CHECK(test::start(dormant.authority,dormant_bridge,{7,8},dormant.h,1,audio_cost,8,0)==Status::conflict && dormant.n.starts==0,49);
     Fixture f;
-    CHECK(f.safety.start_audio(f.h,1,audio_cost,8,true)==Status::conflict,49);
     CHECK(f.start()==Status::ok,1);
     auto a=f.issuer.claim(2,audio_cost,0,1), extra=f.issuer.claim(4,audio_cost,0,1);
     CHECK(a.ok() && extra.ok(),2);
     const AudioCaptureToken token{7,8};
-    CHECK(f.safety.start_audio(*a.get(),2,audio_cost,8,false)==Status::unauthorized && f.n.starts==0,3);
-    CHECK(f.safety.start_audio(*a.get(),2,audio_cost,7,true)==Status::conflict,4);
-    CHECK(f.safety.start_audio(*a.get(),2,audio_cost,8,true)==Status::ok && f.n.started==token && f.safety.accepts_audio(token),5);
+    CHECK(f.start_mic(*a.get(),2,audio_cost,8,false)==Status::unauthorized && f.n.starts==0,3);
+    CHECK(f.start_mic(*a.get(),2,audio_cost,7,true)==Status::invalid,4);
+    CHECK(f.start_mic(*a.get(),2,audio_cost,8,true)==Status::ok && f.n.started==token && f.safety.accepts_audio(token),5);
     CHECK(!f.safety.accepts_audio({7,9}) && !f.safety.accepts_audio({8,8}),6);
     CHECK(f.issuer.use(*a.get(),[&]() noexcept {return f.issuer.seal();})==Status::busy && !f.issuer.sealed(),7);
     CHECK(f.step()==Status::ok && f.b.starts==1,8);
@@ -110,7 +120,7 @@ int main() {
     Fixture fail; CHECK(fail.start()==Status::ok,30);
     auto fa=fail.issuer.claim(2,audio_cost,0,1); CHECK(fa.ok(),31);
     fail.n.fail_audio=true;
-    CHECK(fail.safety.start_audio(*fa.get(),2,audio_cost,8,true)==Status::driver_fault && fail.n.stops==1 && !fail.safety.accepts_audio(token),32);
+    CHECK(fail.start_mic(*fa.get(),2,audio_cost,8,true)==Status::driver_fault && fail.n.stops==1 && !fail.safety.accepts_audio(token),32);
     CHECK(fail.step()==Status::driver_fault && fail.scheduler.faulted() && fail.issuer.sealed(),33);
     fail.proof(); CHECK(fail.step()==Status::driver_fault && fail.issuer.quiescent() && fail.scheduler.enter_maintenance()==Status::conflict,34);
     Fixture under(true); CHECK(under.start()==Status::resource_limit && under.b.registrations==0 && under.issuer.sealed(),35);
@@ -137,7 +147,8 @@ int main() {
     expiration.proof(); CHECK(expiration.step()==Status::busy && expiration.scheduler.enter_maintenance()==Status::ok,52);
     expiration.b.now=100; CHECK(expiration.step()==Status::driver_fault && expiration.scheduler.faulted(),53);
     Fixture wrong_issuer; Issuer unrelated(91,{30000,300},7); Native native;
-    Safety misbound(unrelated,native,7); Scheduler mismatched(wrong_issuer.owner,wrong_issuer.port,misbound,7,0,50,1000);
+    test::Verifier other_verifier; test::Authority other_authority(other_verifier,7,100000,0);
+    Safety misbound(unrelated,native,7,other_authority); Scheduler mismatched(wrong_issuer.owner,wrong_issuer.port,misbound,7,0,50,1000);
     CHECK(mismatched.activate(1,500,20)==Status::conflict && wrong_issuer.b.registrations==0 && native.cuts==0,54);
     Fixture worker_error; CHECK(worker_error.start()==Status::ok && worker_error.scheduler.request_maintenance(100,true)==Status::ok,55);
     worker_error.proof(); CHECK(worker_error.step()==Status::busy && worker_error.scheduler.enter_maintenance()==Status::ok,56);
@@ -150,5 +161,19 @@ int main() {
     Fixture busy_worker; CHECK(busy_worker.start()==Status::ok && busy_worker.scheduler.request_maintenance(100,true)==Status::ok,61);
     busy_worker.proof(); CHECK(busy_worker.step()==Status::busy && busy_worker.scheduler.enter_maintenance()==Status::ok,62);
     CHECK(busy_worker.scheduler.run_worker([&]() noexcept {++runs; return Status::ok;})==Status::driver_fault && runs==1,63);
-    std::puts("64 assertion groups; held maintenance, audio lease, worker and rollback PASS");
+    Fixture one; CHECK(one.start()==Status::ok,65);
+    auto first=one.issuer.claim(2,audio_cost,0,1); CHECK(first.ok(),66);
+    CHECK(one.start_mic(*first.get(),2,audio_cost,8,true)==Status::ok && one.safety.accepts_audio(token),67);
+    CHECK(one.scheduler.stop_capture(AudioCaptureToken{7,9})==Status::conflict && one.n.stops==0,75);
+    one.verifier.live=false;
+    CHECK(!one.safety.accepts_audio(token),68);
+    one.verifier.live=true;
+    CHECK(!one.safety.accepts_audio(token),69);
+    CHECK(one.step()==Status::ok && one.n.stops==1 && !one.safety.accepts_audio(token) && one.issuer.used().bytes==one.cost.bytes+audio_cost.bytes,70);
+    one.n.audio_stopped=one.n.audio_released=true;
+    CHECK(one.step()==Status::ok && one.issuer.used()==one.cost,71);
+    auto second=one.issuer.claim(2,audio_cost,0,1); CHECK(second.ok(),72);
+    CHECK(one.start_mic(*second.get(),2,audio_cost,9,true)==Status::conflict && one.n.starts==1,73);
+    CHECK(one.issuer.rollback_unbound(*second.get(),[]() noexcept {return Status::ok;})==Status::ok && one.issuer.used()==one.cost,74);
+    std::puts("75 assertion groups; held maintenance, audio lease, worker and rollback PASS");
 }

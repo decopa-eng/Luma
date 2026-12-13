@@ -8,7 +8,6 @@ root = pathlib.Path(sys.argv[1]).resolve()
 compiler = sys.argv[2]
 app = root / 'firmware/main'
 mutants = [
-    ('maintenance_interlock.hpp', 'legacy consent bypass', 'if constexpr (restartable) return Status::unsupported;', '', 4),
     ('maintenance_interlock.hpp', 'held release proof', 'if (stopping_ && verify_audio_stopped(epoch_)!=Status::ok)', 'if (false)', 22),
     ('maintenance_interlock.hpp', 'wrong stop token', 'if (!audio_bound_ || token!=audio_)', 'if (!audio_bound_ || (static_cast<void>(token),false))', 12),
     ('restartable_audio_port.hpp', 'reader detach proof', 'return native_.verify_audio_readers_detached(t);', 'return Status::ok;', 17),
@@ -40,6 +39,7 @@ def run(case):
             raise SystemExit(f'{name}: expected {expected}, got {result.returncode}: {result.stderr}')
         return f'{name}: rejected at {expected}'
 
+selected=mutants[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else mutants
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-    for message in pool.map(run, mutants):
+    for message in pool.map(run, selected):
         print(message, flush=True)

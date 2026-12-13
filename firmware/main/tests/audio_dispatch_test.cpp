@@ -1,5 +1,6 @@
 #include "runtime_scheduler.hpp"
 #include "audio_feature_consumer.hpp"
+#include "local_consent_fixture.hpp"
 #include <cstdio>
 
 using namespace luma::app;
@@ -53,26 +54,30 @@ struct Backend {
 using Issuer=ExclusiveLeaseTable<2>;
 using Ingress=AudioIngress<2>;
 using AudioPort=AudioCapturePort<Ingress,Native>;
-using Safety=MaintenanceInterlock<Issuer,AudioPort>;
+using Safety=MaintenanceInterlock<Issuer,AudioPort,test::Authority>;
+static_assert(!test::RawBooleanStart<Safety> && !test::RawPortStart<AudioPort>);
 using Port=LeasedOutputPort<Issuer,Backend>;
 using Owner=OutputOwner<1,1,48,4,2,Port>;
 using Scheduler=RuntimeScheduler<Owner,Port,Safety>;
 using Consumer=AudioFeatureConsumer<AudioPort,Safety>;
-constexpr std::uint32_t external=100+sizeof(Consumer);
+constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(test::Authority)+sizeof(test::Verifier)+sizeof(Safety);
 struct Fixture {
     Issuer issuer; Backend b; Native n; Ingress ingress;AudioPort audio{ingress,n,{100,20}};
-    Safety safety;ResourceCredits cost;ReservationHandle led;
+    test::Verifier verifier; test::Authority authority; Safety safety;ResourceCredits cost;ReservationHandle led;
     Port port;Owner owner;Scheduler scheduler;ResourceCredits audio_cost;ReservationHandle mic;
     OutputAdmission live;Consumer consumer;
     static ResourceCredits credit() noexcept {auto r=Scheduler::credits(external,20);return *r.get();}
     static ResourceCredits audio_credit(const AudioPort& p) noexcept {auto r=p.minimum_audio_credits();return *r.get();}
     static ReservationHandle claim(Issuer& i,std::uint32_t mask,ResourceCredits c) noexcept {auto r=i.claim(mask,c,0,1);return *r.get();}
-    explicit Fixture(AudioCaptureToken binding=token) noexcept : issuer(binding.runtime_epoch,{30000,300},3),ingress(binding),safety(issuer,audio,binding.runtime_epoch),
+    explicit Fixture(AudioCaptureToken binding=token) noexcept : issuer(binding.runtime_epoch,{30000,300},3),ingress(binding),authority(verifier,binding.runtime_epoch,100000,0),safety(issuer,audio,binding.runtime_epoch,authority),
         cost(credit()),led(claim(issuer,1,cost)),port(issuer,b,led,binding.runtime_epoch,3),
         owner(port,binding.runtime_epoch,1,2,3,0,20000000,led.sequence,Owner::storage_bytes()),scheduler(owner,port,safety,binding.runtime_epoch,0,30000,1000),
         audio_cost(audio_credit(audio)),mic(claim(issuer,2,audio_cost)),live{{{binding.runtime_epoch,1,0},1},1,led.sequence,100000},
         consumer(audio,safety,binding,mic,live,{AudioChannel::peak,256,0,32768,100,100},50000) {}
     Status start() noexcept {return scheduler.activate(1,external,20);}
+    Status start_mic(ReservationHandle h,std::uint32_t mask,ResourceCredits c,std::uint64_t cap,bool verified) noexcept {
+        return test::start(authority,scheduler,{ingress.token().runtime_epoch,cap},h,mask,c,cap,b.now,verified);
+    }
     Status step(bool consent=true) noexcept {return scheduler.step_modulated(live,consumer,consent);}
     Status send(NativeOutputEvent e) noexcept {return port.deliver(e,[&](NativeOutputEvent v) noexcept {return owner.publish(v);});}
     bool finish() noexcept {
@@ -89,7 +94,7 @@ int main() {
     constexpr std::array<PortBudget,1> model{{{1,1,255,255,255,1000}}};
     Fixture f;CHECK(f.start()==ok && f.scheduler.install_model(1,model,{0,1000})==ok,1);
     CHECK(f.step()==ok && f.b.starts==1 && f.finish() && f.b.grb==0 && !f.owner.armed(),2);
-    CHECK(f.safety.start_audio(f.mic,2,f.audio_cost,8,true)==ok && f.n.starts==1,3);
+    CHECK(f.start_mic(f.mic,2,f.audio_cost,8,true)==ok && f.n.starts==1,3);
     std::array<std::uint32_t,256> words{};
     CHECK(f.ingress.publish(token,0,1,words)==ok && f.audio.service(f.safety,token)==ok &&
         f.ingress.publish(token,256,2,words)==ok && f.audio.service(f.safety,token)==ok,4);
@@ -107,7 +112,7 @@ int main() {
     // Recheck a selected feature on each TX boundary. Denial before submit
     // must discard candidate, never send it via ordinary dispatch later.
     Fixture race;CHECK(race.start()==ok && race.scheduler.install_model(1,model,{0,1000})==ok && race.step()==ok && race.finish(),14);
-    CHECK(race.safety.start_audio(race.mic,2,race.audio_cost,8,true)==ok && race.ingress.publish(token,0,1,words)==ok && race.audio.service(race.safety,token)==ok &&
+    CHECK(race.start_mic(race.mic,2,race.audio_cost,8,true)==ok && race.ingress.publish(token,0,1,words)==ok && race.audio.service(race.safety,token)==ok &&
         race.ingress.publish(token,256,2,words)==ok && race.audio.service(race.safety,token)==ok,15);
     race.b.now=3;CHECK(race.scheduler.arm(race.live)==ok && race.prepare()==ok,16);
     unsigned checks=0;
@@ -119,7 +124,7 @@ int main() {
     CHECK(denied.status()==Status::conflict && race.b.starts==1 && race.owner.phase()==TxPhase::free,17);
     CHECK(race.owner.dispatch(race.live,1000).status()==Status::busy && race.b.starts==1,18);
     Fixture late;CHECK(late.start()==ok && late.scheduler.install_model(1,model,{0,1000})==ok && late.step()==ok && late.finish(),19);
-    CHECK(late.safety.start_audio(late.mic,2,late.audio_cost,8,true)==ok && late.ingress.publish(token,0,1,words)==ok && late.audio.service(late.safety,token)==ok &&
+    CHECK(late.start_mic(late.mic,2,late.audio_cost,8,true)==ok && late.ingress.publish(token,0,1,words)==ok && late.audio.service(late.safety,token)==ok &&
         late.ingress.publish(token,256,2,words)==ok && late.audio.service(late.safety,token)==ok,20);
     late.b.now=3;CHECK(late.scheduler.arm(late.live)==ok && late.prepare()==ok,21);
     checks=0;auto blocked=late.owner.dispatch_modulated(late.live,1000,late.consumer,true,[&]() noexcept {
@@ -137,7 +142,7 @@ int main() {
     });
     CHECK(timed.status()==Status::conflict && expiry.b.starts==1 && expiry.owner.phase()==TxPhase::free,26);
     // Consent withdrawal is processed even without a ready LED frame.
-    Fixture consent;CHECK(consent.start()==ok && consent.scheduler.install_model(1,model,{0,1000})==ok && consent.step()==ok && consent.finish() && consent.safety.start_audio(consent.mic,2,consent.audio_cost,8,true)==ok,27);
+    Fixture consent;CHECK(consent.start()==ok && consent.scheduler.install_model(1,model,{0,1000})==ok && consent.step()==ok && consent.finish() && consent.start_mic(consent.mic,2,consent.audio_cost,8,true)==ok,27);
     CHECK(consent.step(false)==ok && consent.n.stops==1 && !consent.ingress.healthy() && !consent.owner.armed(),28);
     CHECK(consent.scheduler.step_modulated(consent.live,race.consumer,false)==ok && race.n.stops==0,30);
     // Inject a protection signal during real selection, after the initial
@@ -157,7 +162,7 @@ int main() {
     CHECK(protected_frame.scheduler.step_modulated(protected_frame.live,probe,true)==Status::driver_fault && protected_frame.b.starts==1 && protected_frame.n.cutoff,33);
     // Fresh composition only after actual old owner retirement and all
     // synthetic native producer/reader/release proofs. No automatic ON.
-    Fixture old;CHECK(old.start()==ok && old.scheduler.install_model(1,model,{0,1000})==ok && old.step()==ok && old.finish() && old.safety.start_audio(old.mic,2,old.audio_cost,8,true)==ok,34);
+    Fixture old;CHECK(old.start()==ok && old.scheduler.install_model(1,model,{0,1000})==ok && old.step()==ok && old.finish() && old.start_mic(old.mic,2,old.audio_cost,8,true)==ok,34);
     CHECK(old.scheduler.request_maintenance(100,true)==ok,35);
     old.b.detached=old.b.released=old.n.stopped=old.n.released=old.n.quiet=true;
     CHECK(old.step()==Status::busy && old.scheduler.enter_maintenance()==Status::busy && old.issuer.used()==old.audio_cost,36);
@@ -165,9 +170,9 @@ int main() {
     EpochIssuer epochs(8);auto re=epochs.next(),ce=epochs.next();CHECK(re.ok() && ce.ok(),38);
     const AudioCaptureToken fresh_token{*re.get(),*ce.get()};Fixture fresh(fresh_token);
     CHECK(fresh.start()==ok && !fresh.owner.armed() && fresh.n.starts==0,39);
-    CHECK(fresh.safety.start_audio(fresh.mic,2,fresh.audio_cost,fresh_token.capture_epoch,false)==Status::unauthorized && fresh.n.starts==0,40);
-    CHECK(fresh.safety.start_audio(old.mic,2,fresh.audio_cost,fresh_token.capture_epoch,true)==Status::conflict,41);
-    CHECK(fresh.safety.start_audio(fresh.mic,2,fresh.audio_cost,fresh_token.capture_epoch,true)==ok && fresh.n.starts==1 && !fresh.owner.armed(),42);
+    CHECK(fresh.start_mic(fresh.mic,2,fresh.audio_cost,fresh_token.capture_epoch,false)==Status::unauthorized && fresh.n.starts==0,40);
+    CHECK(fresh.start_mic(old.mic,2,fresh.audio_cost,fresh_token.capture_epoch,true)==Status::invalid,41);
+    CHECK(fresh.start_mic(fresh.mic,2,fresh.audio_cost,fresh_token.capture_epoch,true)==ok && fresh.n.starts==1 && !fresh.owner.armed(),42);
     CHECK(fresh.ingress.publish(token,0,1,words)==Status::conflict && fresh.ingress.publish(fresh_token,0,1,words)==ok,43);
     std::puts("43 assertion groups; real scheduler/output wire/audio dispatch, mute and protection PASS");
 }
