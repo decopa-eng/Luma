@@ -68,3 +68,6 @@ EV-HOST-033: previous ZIP SHA256/manifest verified; 54 final local Git input IDs
 
 
 EV-HOST-034: recovered EV-HOST-033 ZIP SHA256 and all83 manifest entries; reconstructed concurrent sources and 62 final local Git input IDs match source tree. Direct Git DNS FAIL, idf.py and cross compilers absent on PATH. Partial CMake/Ninja/CTest/guard, 76 affected mutants per compiler, GCC TSan and operational Node CLI run; full repo registration/guard, two actual static Node CLI, ESP-DSP, target build/CI/HIL NOT RUN. Native physical cutoff/stop/delete and actual all-reader/producer lifetimes, trusted consent gateway and same-runtime restart remain open. B02/B03/B05/B07/B09 retained.
+
+
+EV-HOST-035: previous EV-HOST-034 archive SHA256 and all115 manifest inputs verified directly; 65 final local Git input IDs match remote source tree. Direct Git DNS FAIL; idf.py and both cross compilers absent on PATH. Actual partial CMake/Ninja/CTest/guard, 83 mutants each compiler, GCC restart/stream TSan and Node operational CLI executed. Full repo registration/guard, two actual static Node CLI, SDK/ESP-DSP/native target builds/CI/HIL NOT RUN. Same-runtime host lifecycle implemented; actual physical stop/delete and all callback lifetimes, trusted local consent issuer, target timings remain open. B02/B03/B05/B07/B09 retained.

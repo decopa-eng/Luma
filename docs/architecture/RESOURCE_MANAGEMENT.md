@@ -52,3 +52,6 @@ EV-HOST-033 host x86_64 GCC/Clang sizes: FftWorkspace=2048 B, AudioSpectrum=40 B
 
 
 EV-HOST-034: reconciled consumer fixture explicitly charges sizeof(Consumer) in external runtime credits; actual host x86_64 GCC/Clang sizeof AudioModulator=72 B, consumer=200 B including modulator. New fractional progress and last amplitude metadata, no PCM/RGB buffers, tasks or per-frame heap. Actual target stack, codegen and peak budget not measured; external bytes/cycles still trusted accounting. No numerical threshold change.
+
+
+EV-HOST-035 host x86_64 both compilers: two-hop ingress2312 B, stable restartable port2360 B (includes one optional ingress), MaintenanceInterlock88 B in fixture. Checked Scheduler::credits includes entire stable port once for runtime lifetime, even mic disabled; separate capture lease minimum covers nonzero external native/DMA/dynamic bytes/cycles, not resident object. External runtime accounting must include other resident metadata/consumer/safety/issuer, stack/table/backend and peak costs; fixture external credits are synthetic not budget. No second PCM or RGB buffer, no new task or per-hop heap. Target RAM/stack/cycles not measured, no threshold change.

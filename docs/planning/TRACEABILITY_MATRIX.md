@@ -204,3 +204,6 @@ EV-HOST-033 partial WP03.05/.07/.12/.15, WP07.07/.08/.09/.13/.14/.16 and WP12.05
 
 
 EV-HOST-034 partial WP03.05/.07/.12/.15, WP06.17/.18, WP07.05/.08/.10/.12/.13/.14/.15/.16, WP12.05/.06: concurrent 5347b4e source reconciled, consumer/dispatch/reader lifetime and candidate filter evidence, fractional timing and selected-amplitude stamp regression. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No gate or status promotion.
+
+
+EV-HOST-035 partial WP03.05/.07/.12/.15, WP06.17/.18, WP07.01/.03/.13/.14/.15/.16 and WP12.05/.06: actual stable restartable capture composition, fresh consent/epoch/lease, held proof and same-address reuse, resident credit accounting, native-proof/ambiguous attach/absence rollback and scheduler/consumer integration. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No status promotion.

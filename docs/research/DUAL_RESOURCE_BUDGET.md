@@ -108,3 +108,6 @@ EV-HOST-033 host-only reference FFT: owned complex workspace2048 B, spectral ana
 
 
 EV-HOST-034 host-only: AudioModulator72 B, AudioFeatureConsumer200 B including modulator, fixture charges consumer in runtime external credits. No new frame or PCM buffer. Fractional numerator uses bounded uint64 arithmetic and remainder, target cycles unmeasured. Periodic Hann/15Hz DC candidate compared numerically to symmetric/mean; 15Hz HP gain0.708443, 1kHz1.001793 in synthetic fixture, no production selection. Existing 31752 B audio reserve and all gates unchanged.
+
+
+EV-HOST-035 host-only two-hop candidate: AudioIngress2312 B, RestartableAudioPort2360 B resident, interlock88 B. Resident port charged with LED runtime lifetime, dynamic capture lease returned only on verified cleanup; no false reclaim of persistent memory on mute. Native DMA/stack/other peak costs remain external; no second PCM buffer or third RGB frame. Existing 31752 B planning audio reserve and all numerical gates unchanged. Actual target measurements mandatory.

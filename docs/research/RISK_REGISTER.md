@@ -130,3 +130,6 @@ EV-HOST-033: R05/R06 (R06 Critical), R09/R10/R32/R33 remain open. Actual portabl
 
 
 EV-HOST-034: R05/R06 (R06 Critical), R09/R10/R32/R33 remain open. Reconciled actual consumer/dispatch tests including exact lease/scene, consent/stale/mute/protection, reader detach, fresh separate composition. Reproduced cadence-dependent truncation and corrected fractional carry; rejects changed selected amplitude under same accepted stamp. 65,792 attenuation cases, no amplification, final power verification retained. Native check-to-use interlock, physical capture stop/delete and reader/producer fencing, trusted consent/authorization, actual target DSP/RTOS and same-runtime restart remain unqualified. A04/A05/A06/A25/A28/T04/T06 open.
+
+
+EV-HOST-035: R05/R06 (R06 Critical), R09/R10/R32/R33 open. Same-runtime opt-in capture lifecycle with exact fresh grant and held old proof, stable address reuse after logical purge and native proof, actual two-thread borrowed context test and stale owner consumer veto, resident/dynamic credit split, ambiguous attach failure and protection/expiry during start. Native all-callback/reader lifetime, physical privacy and independent cutoff, trusted consent issuer, RTOS deadlines, actual ESP-DSP/target qualification remain unproven. A04/A05/A06/A25/A28/T04/T06 open.

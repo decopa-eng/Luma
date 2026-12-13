@@ -103,3 +103,6 @@ EV-HOST-033: F04/F06 existing audio scope only. Opt-in portable spectral referen
 
 
 EV-HOST-034: F04/F06 existing audio scope only; preserved portable consumer/renderer modulation and comparison candidates, corrected deterministic bounded slew and repeated selected-amplitude stamp. No new phase/schema/tier, automatic sensitivity or product backend promotion; no auto ON. Native capture/actual ESP-DSP and same-runtime authorized restart remain open.
+
+
+EV-HOST-035: F04/F06 existing audio scope only; portable opt-in same-runtime authorized capture restart after old proof, no auto ON or mic restart, stale token/consent veto. Legacy one-shot path preserved. Actual native capture, physical privacy and trusted authorization remain unqualified. No phase/schema/tier or gate change.
