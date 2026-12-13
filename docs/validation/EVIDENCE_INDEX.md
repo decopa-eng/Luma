@@ -298,3 +298,7 @@ Parent HEAD `e8ea57d91fdb38f9640967797109b9c3be64657a`. Based on MODULE_CONTRACT
 - GCC CTest log SHA256 41f2d570bc157f9aa2e772b5052ddd75b8d616fb46233942b3c7c1b37fabc854
 - Clang CTest log SHA256 bbd84ca44300493ca812e9353d2b498c89bb23cad937a269cdfea88475f8e367
 - Negative compile log SHA256 7f28b32a0089f3fcf1ebcfb29a88e6b5a0fe47efaeec81d58f811d9686afb81d
+
+
+### Host04 raw evidence retention
+Selected original terminal logs and Node stdout retained under [evidence/host04](evidence/host04/). Mutant outcomes are normalized logs as specified above. Full local evidence ZIP (source subset, logs, compile commands and SHA256SUMS) SHA256 a4e4c981b4e46c76b43efeb07334ef7adbe40138d4da824f886ca4cd9cc2b527, provided in conversation; ZIP not stored in Git. No executable/secret/device dump committed.
