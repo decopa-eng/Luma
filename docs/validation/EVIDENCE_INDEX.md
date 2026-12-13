@@ -265,3 +265,26 @@ Input HEAD `6de9bc26249087ed6a2efaa5030afcb8416efc07`, operational model baselin
 - Updated stdout SHA256: fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Normalized mutant outcome SHA256: 22913cd9672dce196f2d6ecfea0edb4efc9256b41537f09360c870e740f308ae
 Environment evidence: Git 2.47.3, Node 22.16.0, CMake 3.31.6, Ninja 1.12.1, GCC 14.2.0, Clang 17.0.0; direct git ls-remote DNS FAIL, IDF/cross compilers not on PATH. Environment log SHA256 9ce1fa76b3fb453246c93a0a8b8e8742c4f8d96f233872a0cf317aa60ced3f1f. Local subset only, other Node CLI checks NOT RUN. No target build or HIL.
+
+
+## EV-HOST-001 — Portable checked arithmetic (WP03.02 partial; C03 partial)
+Parent HEAD `308e0fda2348cdd26888a68a1aeceb6aa52f5f05`. New isolated contracts header; no SDK dependencies, no dynamic allocation, no exceptions/RTTI; unsigned integral values only, bool/cv excluded. Failure preserves output. Alignment any nonzero value. No architecture policy changes. Tests exhaustively cover all uint8 pairs for add/mul/align with widened oracle; six uint64 boundary cases including alias. GCC 14.2.0 and Clang 17.0.0 on Linux x86_64, CMake 3.31.6, Ninja 1.12.1. Acceptance: 196608 + 6 checks per executable, exit 0, no sanitizer findings. Both PASS. Negative guard-removal mutation compiled and rejected with exit 1. Actual flags from compile_commands.json: -std=c++20 -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror; Clang additionally -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all.
+Commands:
+```sh
+cmake -S tests/unit -B build-gcc -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build-gcc
+ctest --test-dir build-gcc -V
+cmake -S tests/unit -B build-clang -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DLUMA_HOST_SANITIZERS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build-clang
+ctest --test-dir build-clang -V
+```
+Locally tested file SHA256:
+- checked_arithmetic.hpp 51f21473d920a7ca6e58f20d3d75175f475bd78fa1e7c25d08fca2104589a0f4 (Git blob 154e2b78384bab56958b0353d93b00b7ab5b94aa)
+- checked_arithmetic_test.cpp b2785f66347ea81371e2f8238a087eac818e5f70c42f271e6f8b0373df0dccaf (Git blob d0ffcb5e3770c3c36d58693a07906b9bdac60364)
+- CMakeLists.txt ca05a104576b585c4cdd1a951167c3e3df5c802a983eb15609b3719e572957bb (Git blob fbedb85659555c3c63ea6a5ff1095d0dd6a2d817)
+- GCC CTest log e05c45fd5ac8d460c36b1ceec05a9e571279a7c35615f159dc537637223551bb
+- Clang CTest log 24fa79af790de29a3945b89ad1755c86c94305f7d116b703351ae4c549b50da9
+- GCC executable 2394d1d41bc959f0cb239b6a82756b712469a80a2f3e2b3e4b26f2f598a939db
+- Clang executable 71a5b6edc6d8f6f81aec1e778771763c2e8f5c58c01ecc2143d49ac64cd04a04
+- normalized arithmetic mutant result d3d33f71fc5b58e7681c966bec2614ee6927e3834e204d891a766c0d3ccfeb38
+HOST_EXECUTION PASS for this increment, full C03 and C01/C02 not closed. Target compile/link, SDK, full Architecture Guard, actual CI, hardware/resource/RT evidence NOT RUN. Tested source subset, not a full checkout. No product performance claim.

@@ -8,7 +8,7 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 |---|---|---|---|---|
 | WP01 | IN_PROGRESS | Plan kayıtları teslim; kalan hazırlık açık | NOT RUN | G1 kapısı açık |
 | WP02 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP03 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
+| WP03 | IN_PROGRESS | WP03.02 checked arithmetic host increment | NOT RUN | WP02 target skeleton / full guard pending |
 | WP04 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
 | WP05 | BACKLOG | NOT STARTED | NOT RUN | Kart/izin/araç koşulları |
 | WP06 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
@@ -53,3 +53,6 @@ WP01.07 / EV-REF-003: three pinned reference scripts executed in V8 with in-memo
 
 
 WP01.07 / EV-REF-004: exact Git blob transferred for operational model; Node CLI baseline 30/30 and updated 42/42 model predicates PASS; selector-bypass mutant rejected. Other two Node CLI scripts and full checkout remain pending. WP01.07 remains IN_PROGRESS; B02/B09 open.
+
+
+WP03.02 / IN_PROGRESS / EV-HOST-001: portable checked unsigned arithmetic implementation and real host tests (GCC, Clang ASan/UBSan); Result/Status and DeviceCapabilities not yet implemented. WP02.04/.05 host-only evidence partial; actual ESP32/ESP32-C3 flags and C ABI NOT RUN. R09/R10/R32/R33 remain open; no gate closure. B02/B09 remain open. Isolated contract increment, no SDK dependencies or board operations.
