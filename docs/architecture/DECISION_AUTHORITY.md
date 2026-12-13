@@ -20,3 +20,5 @@ ADR 0002 (owner decision 2026-12-13) makes C++20 + Native ESP-IDF the active imp
 
 ## Work planning authority
 [Master Work Plan](../planning/MASTER_WORK_PLAN.md) and [work-packages.json](../planning/work-packages.json) are the owner-authorized execution breakdown of G0–G5, subordinate to this authority and approved ADRs. [Progress](../planning/PROGRESS.md) is task status, [traceability](../planning/TRACEABILITY_MATRIX.md) assigns main owners, [blockers](../planning/BLOCKERS.md) and [evidence](../validation/EVIDENCE_INDEX.md) record readiness and verification. No new product scope or changed gates. Plan approval alone was not production/build/flash/release authorization; separate owner development/build authorization is now recorded in B01. G1 early SDK candidate readiness vs G3 actual promotion distinct.
+
+[ADR 0006](../adr/0006-focused-development-execution.md) (owner decision 2026-12-14) governs execution method only; existing constitution, DoD, scope, budgets, gates and permission boundaries take precedence and are unchanged.
