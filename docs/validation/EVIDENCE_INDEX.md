@@ -789,3 +789,7 @@ Design: shared FinalRgb8 alias removes third conversion frame while preserving s
 - Both direct mutant logs SHA256 ca408b686f220f2ceada1485bfc5fba36ea2339962827d4b21612e0afb353b90; both size logs 0fba61844f8ee4ffdb6a5532f88fcfde982776e0ae628d6faf212294632d8ca1; Node stdout fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - EV-HOST-025 partial ZIP: 41 entries, 23 repository inputs, 53,084 bytes, SHA256 22498178e099e9623fd0ded8b2609586d0eb04b22632df237e7ec5d5a0e87963; all archived entry bytes compared after ZIP reopening, Git and SHA256 manifests included. Includes local evidence-only build and size probe, interrupted and final logs clearly differentiated.
 HOST_EXECUTION partial only. B02/B03/B05/B07/B09 and R04/R33 remain open; full CTest/source guard, static Node CLI, native firmware builds/CI/HIL NOT RUN. No gate, dependency graph or scope change, no merge/release/physical action.
+
+
+## EV-REF-007 — Post EV-HOST-025 static document regression
+Input commit `3351c680237d2851487453a66ac01d06ddeaf7ca`, unchanged exact decision/work-plan scripts and 12 pinned input docs, V8 read-only in-memory fs/path adapter. Positive decision and plan validations PASS, all 8+10 negative fixtures rejected for expected reasons. 92 research, 51 F, 30 A, 38 R, 11 E, 34 HA, 123 refs, 15 nodes/32 edges, 16 packages/225 tasks, 31 core/35 total package edges unchanged. See [decision check ledger](../architecture/DECISION_CHECK_RESULTS.md). HOST_MODEL only; actual two static Node CLI commands NOT RUN. No product qualification.
