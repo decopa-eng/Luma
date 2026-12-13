@@ -321,3 +321,13 @@ Input parent `0cbe9375f6e7bf0f6eb67fae7055ec75d071254e`. Policy Git blob locally
 - tests/unit/CMakeLists.txt SHA256 6ebc1e409b74819d9a0efdfadf9b74a7987bd118f3c23c8f8c14649d81f7f00e, local blob 164a8cced37ce62d77484fe714df6cebc2b97f60
 - local regression log SHA256 a3b8913c06b44d637c38eb23c98beb9c3855dd443b702f8dc5912bb9265fc26e
 HOST_EXECUTION partial; full WP03.09/C01/C02, target builds, CI and HIL NOT RUN.
+
+
+## EV-HOST-005 — Control freshness contract (WP03.03 partial)
+Input parent `be22d9ab77f085dce668126f33f6a11cff9fdb0b`. Linux x86_64 GCC 14.2.0, Clang 17.0.0 with ASan/UBSan, existing CMake/Ninja flags as EV-HOST-001/004. Commands: `cmake --build build-gcc; ctest --test-dir build-gcc -V; cmake --build build-clang; ctest --test-dir build-clang -V`. Acceptance: all six CTest groups pass on each compiler, 972 exhaustive small stamp/expectation cases plus 4 uint64 boundary cases; no sanitizer diagnostics. Actual 6/6 each PASS; actual host guard 4 TUs, 4 public test edges, all nine guard fixtures pass. Initial GCC FAIL (-Werror=maybe-uninitialized on conditionally constructed optional in test); restructured test into separate calls for present/absent revision, no warning or production flags disabled. Predicate is not authorization, admission, deduplication, latch or protection handling; counter exhaustion/rotation and StateOwner concurrency remain open. No product timing or target claim.
+- control_stamp.hpp SHA256 dbd7e77626319771227d174e46bfa751703977d6cbb63334898865ab7f4eb541, local blob 93064b47d911446b11615c55d887839c7a273c1d
+- control_stamp_test.cpp SHA256 6095e1ebd6f80d577d82f1d89b5feecd96e67bd0c36ebe33f2161801bf8605d6, local blob 73bddc80e6f0015235a1da82b2f7575672ca01e9
+- tests/unit/CMakeLists.txt SHA256 47bb0c7505045396b2e39e505ad7e51b695b25ab70babdfdeb9d8f62421883e9, local blob 56188ea1461d59a489252dba7bbc185a82e022e6
+- initial failure log SHA256 083dc055445b4cb2eb11c0768b577f18ea63d7b7db9745afd5d5a8417d5dd833
+- regression log SHA256 f1f35e575f56e6265bbbcfea84c0b56448421985630e8ae642f229ac9f435fc1
+HOST_EXECUTION partial. Both target builds, actual authorization and physical tests NOT RUN.

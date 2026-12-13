@@ -17,6 +17,7 @@ endfunction()
 luma_contract_test(checked_arithmetic_test checked_arithmetic_test.cpp)
 luma_contract_test(result_test result_test.cpp)
 luma_contract_test(device_capabilities_test device_capabilities_test.cpp)
+luma_contract_test(control_stamp_test control_stamp_test.cpp)
 
 # Host-only architecture guard, backed by the actual generated compile database.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
