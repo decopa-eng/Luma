@@ -12,3 +12,5 @@ DeviceCapabilities and host tests authored for Luma from active reference invent
 Host include guard and fixtures authored for Luma against existing dependency policy, Python standard library only; no intentional external implementation copy. Python host interpreter added to test prerequisites, tested 3.13.5; no firmware dependency. Full license/SBOM/advisory audit pending.
 
 Control freshness stamp and tests authored for Luma from current operational contracts; ISO standard library only, no new dependency or intentional upstream source copy.
+
+BoundedQueue, logical ReservationLedger and host tests authored from Luma's active contracts; ISO C++ standard library only; std::deque used only as host oracle. No new external source or dependency intentionally introduced.

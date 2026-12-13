@@ -331,3 +331,27 @@ Input parent `be22d9ab77f085dce668126f33f6a11cff9fdb0b`. Linux x86_64 GCC 14.2.0
 - initial failure log SHA256 083dc055445b4cb2eb11c0768b577f18ea63d7b7db9745afd5d5a8417d5dd833
 - regression log SHA256 f1f35e575f56e6265bbbcfea84c0b56448421985630e8ae642f229ac9f435fc1
 HOST_EXECUTION partial. Both target builds, actual authorization and physical tests NOT RUN.
+
+
+## EV-HOST-006 — Bounded FIFO and logical resource reservations (WP03.04/.07 partial)
+Parent `9ff42dc3631da6d29651b817ea08f22faa53d889`. Linux x86_64, GCC 14.2.0, Clang 17.0.0, Node 22.16.0, CMake 3.31.6, Python 3.13.5. Thirteen preexisting local source/policy/test blobs checked against pinned connector values. Commands from local subset:
+```sh
+cmake -S tests/unit -B build06-gcc -G Ninja -DCMAKE_CXX_COMPILER=g++
+cmake -S tests/unit -B build06-clang -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DLUMA_HOST_SANITIZERS=ON
+cmake --build build06-gcc
+ctest --test-dir build06-gcc -V
+cmake --build build06-clang
+ctest --test-dir build06-clang -V
+node tests/reference/operational_contract_models.js
+```
+Final 8/8 CTest groups on each compiler, ASan/UBSan no diagnostics. FIFO oracle std::deque (host test only), fixed seed 1234567, 20000 ops each capacity 1/3/16 plus drain, full/empty preservation. Ledger 17 assertion groups incl. overflow, expiry, cross-ledger, stale sequence, wrong phase, duplicate release, 255 uint8 sequence allocations and exhaustion. Four isolated temporary mutants compiled with g++ -std=c++20 -Os -fno-exceptions -fno-rtti and mutant include path first: remove FIFO full check (expected/actual exit 1), remove sequence equality check (6), remove expiry check (4), remove sequence exhaustion guard (17). Each mutation anchor unique, all exact exits. No production mutant. Host guard 6 TUs, 8 observed edges; 9 fixtures pass. Node operational HOST_MODEL 42/42; other two static Node CLI checks NOT RUN (full input subset unavailable). Threshold all groups/fixtures expected exit, no sanitizer issue. Real HIL, actual CPU/heap measurement, concurrency, hardware allocation/quiescence, full target guard/CI NOT RUN. Ledger trusts unique owner-issued incarnation and monotonic sample in same epoch; not authorization or complete Resource Manager. Queue normal lane only; no protection OFF implementation. No numeric product gate changed.
+- bounded_queue.hpp SHA256 4f9d3f4f446a8b25d56d6b5efb959c0a8aca6aa0155a97fc5341f01adfcd9c08; local blob 3277004d5ee90e8f8c9aa749b979e323b19b2d80
+- reservation_ledger.hpp SHA256 b2d147298616f43a719741ba01b129e4732470b60a3757d08199f2b6db2f312d; local blob 12196eded2632c77c63be08b430bcd411e2d9887
+- bounded_queue_test.cpp SHA256 865c68839cb5906d1219a4770fc59dcc405b48fe2294d0596d464e5125bfcffc; local blob cfc73781c1345e55ae19bfb9d96a91ed688ff008
+- reservation_ledger_test.cpp SHA256 7c51d38768716d9d105f81fa04bde1a7f3cbab465e7302596525f6758c3136a1; local blob 253f12d612061f05154ff15eab3b9a714263baf4
+- CMakeLists.txt SHA256 3b5726e02f8d57967172761bad44d2f19cc815a9bcb44f19e0b84ad7166e3b8b; local blob 9414df8900fec73cc9dbf4f9ee175a9eb9113152
+- GCC regression log SHA256 b1321f8108b92aef69c1b69663bcc535c8d9be759125d427b8bc45fc6c9bc97f
+- Clang regression log SHA256 45e80a6160c8231c1bfed2e5e29fbf8edfe5039f3e01ee46ef92257758e3da1b
+- Mutants normalized log SHA256 bad798fa97b5323b12b00f73193c5e1a82519874c11ff3920ed98143cc3c53e0
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+HOST_EXECUTION partial; C03, A08, A25/A28 remain open.
