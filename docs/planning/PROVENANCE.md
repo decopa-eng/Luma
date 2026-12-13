@@ -22,3 +22,5 @@ LightPatch, LightIntentOwner and host tests authored for Luma from existing oper
 TxLease/DriverCompletion metadata and tests authored for Luma from active ownership and runtime contracts; standard C++ only, no new dependency or external source intentionally copied.
 
 VirtualLed, owned-buffer/fault tests and Python mutation harness authored for Luma from active TX/runtime/Virtual Device contracts; C++/Python standard libraries only, no external implementation intentionally copied. No firmware dependency or third-party code added.
+
+PreparedLightScene, LightSceneOwner, tests and mutation harness authored for Luma using existing internal contracts and standard C++/Python; no new third-party code or runtime dependency intentionally introduced.

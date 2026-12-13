@@ -416,3 +416,26 @@ Threshold: all 13 CTest groups pass per compiler, 15 VirtualLed assertion groups
 - Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
 - Host08 evidence ZIP (35 entries, source subset, raw terminal logs, compile commands, SHA256 manifest) SHA256 e9d8452e73ac6ce6e06a024771c57782530cc3656e1f5f9c41c4515f305fa76b; attached in conversation, integrity and individual file hashes verified locally.
 HOST_EXECUTION partial; A02/A25/A28, C03, actual resource measurement and both targets remain open.
+
+
+## EV-HOST-011 — Prepared logical light scene and live intent fence (WP03.03/.06/.15 partial)
+Input parent `cf43c4103a06b0619540fc8451c55f8d33efb551`. Linux x86_64, GCC 14.2.0, Clang 17.0.0, Node 22.16.0, CMake 3.31.6, Ninja, Python, existing strict host C++20 flags. Local source subset: pre-change CMake, intent owner, TxLease, VirtualLed and operational-model blob identities compared with pinned recorded IDs. Commands:
+```sh
+cmake -S tests/unit -B build09-gcc -G Ninja -DCMAKE_CXX_COMPILER=g++
+cmake -S tests/unit -B build09-clang -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DLUMA_HOST_SANITIZERS=ON
+cmake --build build09-gcc
+cmake --build build09-clang
+ctest --test-dir build09-gcc -V -j 2
+ctest --test-dir build09-clang -V -j 2
+node tests/reference/operational_contract_models.js
+```
+Observed final PASS 15/15 CTest each, scene preparation oracle 130560 combinations and 23 further assertion groups (incl. narrow counter exhaustion); three compiler-built temporary mutants rejected with exact exits (brightness cap 1, same-stamp color mismatch 6, old fence render 14). Existing VirtualLed mutations and architecture fixtures also pass; host guard 11 TUs/25 observed edges each. No sanitizer diagnostics in Clang positive tests; mutants strict flags but not instrumented. Node HOST_MODEL 42/42. Initial design accepted caller-supplied current snapshot; replaced with direct live intent-owner reference, deleted rvalue construction and verified regression. One owner task only; bound intent owner must outlive scene owner. Source request stamp is not applied revision; effective logical brightness not measured power. Resource/auth/scheduler/frame boundary actual execution, effect registry, scene lease, TX/durable/optical evidence, target compile/link, CI/HIL NOT RUN. Prior logical scene may be retained during ordinary revisions but only while safety gates and resource ownership remain valid in future integration; returned value is not physical output or permission. No nominal/physical gate closed.
+- light_scene_owner.hpp SHA256 440677b9cfdab473bc3de9aaff4da6e1cff8bc61fc1bdb1abb71a4ab4035ac66; local Git blob cf23015a4bec5acbf23754cc5dbcaf2cc76085d0
+- light_scene_owner_test.cpp SHA256 bb3230f5b63f5d88e98faab90dc385c0666feb1508f966e55605a5318cbbb7cb; local Git blob cfc24c8210ea3b2ae627ca57bd79b7d7c6de18f1
+- test_light_scene_mutants.py SHA256 77ab766e2eef65abc5644d7f77f8426ff3a8ef108435f13cd875e048f34c2983; local Git blob d38cb9298d7965314e01142c9303cb50c1334c65
+- CMakeLists.txt SHA256 99e44078be0706cb296277fa69df8c45f1873d0d392ecddefc2334e6730d8dfb; local Git blob cd2e95fba945b857ece347424c3b0afdf1788d6f
+- GCC final log SHA256 5a98e9190d3f0fc7266dcbeca4e837a74709fdeb62a1c13bdfb101f9a4a5d540
+- Clang final log SHA256 4394fed9188fe5e753d596b61599191a1439883ad13bfa4057f7a62d36997b8f
+- Node stdout SHA256 fc8c3bff6f50f304b4c170861d3516143b80a42508a9491802c758f8805b56b2
+- Host09 evidence ZIP (46 entries, source subset, raw logs, compile commands, SHA256SUMS) SHA256 d8435d54e6c1f1614c2ec46d718739a892acff3b3845d644962b5929d7e0d07b; archive integrity and entry hashes verified locally; attached in conversation.
+Direct Git DNS FAIL; ESP-IDF and cross compilers not found on PATH; remaining two static Node CLI checks NOT RUN. HOST_EXECUTION partial; no target/product qualification.

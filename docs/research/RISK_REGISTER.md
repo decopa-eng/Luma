@@ -71,3 +71,5 @@ SDK6 migration and experimental dialect risk mapped to R37/A26/A30; keep C++20, 
 
 
 EV-HOST-010 increment: R33 remains Critical/open; shared TxLease exercised by a host adapter with owned copied buffers, delayed/dropped/failing/stale completion and simulated explicit stop. Physical DMA/RMT stop acknowledgement, concurrency and actual buffer capability not proven. R09/R10/R32 and A02/A25/A28 remain open. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-011 increment: R09/R10/R32/R33 remain open. Live intent binding and exact stamp/content matching exercised; OFF fence and terminal fault veto tested against deliberately weakened variants. Actual permission/resource revalidation, physical cutoff/quiescence, scheduling and cross-task publication not proven. A08/A25/A28 not closed. See [evidence index](../validation/EVIDENCE_INDEX.md).
