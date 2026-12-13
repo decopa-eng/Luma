@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     source = root / "simulator/include/luma/simulator/virtual_led.hpp"
     test = root / "tests/unit/virtual_led_test.cpp"
     original = source.read_text(encoding="utf-8")

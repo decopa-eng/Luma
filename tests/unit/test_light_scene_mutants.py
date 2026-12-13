@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     source = root / "firmware/components/control/include/luma/control/light_scene_owner.hpp"
     test = root / "tests/unit/light_scene_owner_test.cpp"
     original = source.read_text(encoding="utf-8")

@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     relative = "luma/simulator/virtual_board.hpp"
     original = (root / "simulator/include" / relative).read_text(encoding="utf-8")
     cases = (

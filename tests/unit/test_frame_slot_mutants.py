@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     frame = "firmware/components/render/include/luma/render/frame_slot.hpp"
     scene = "firmware/components/control/include/luma/control/light_scene_owner.hpp"
     cases = (

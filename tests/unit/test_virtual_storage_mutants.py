@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     cases = (
         ("early commit marker", "virtual_storage.hpp", "if (!write(Record::marker_offset, 0))", "if (!write(Record::marker_offset, Record::committed))", 18),
         ("staged readback bypass", "virtual_storage.hpp", "if (target != candidate || !Record::inspect(target, false).ok()) return Status::driver_fault;", "", 9),

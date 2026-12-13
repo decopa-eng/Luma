@@ -8,7 +8,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     exporter = pathlib.Path(sys.argv[3]).resolve(strict=True)
     def export():
         return subprocess.check_output([str(exporter), "--metadata"], timeout=10)

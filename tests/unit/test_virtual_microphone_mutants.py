@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     mic = "simulator/include/luma/simulator/virtual_microphone.hpp"
     dsp = "firmware/components/audio_dsp/include/luma/audio_dsp/audio_levels.hpp"
     cases = (

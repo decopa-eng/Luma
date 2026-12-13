@@ -7,7 +7,7 @@ import tempfile
 
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    compiler = pathlib.Path(sys.argv[2]).resolve(strict=True)
+    compiler = pathlib.Path(sys.argv[2]).absolute()
     pool = "firmware/components/resources/include/luma/resources/fixed_byte_pool.hpp"
     fault = "simulator/include/luma/simulator/allocation_fault.hpp"
     cases = (
