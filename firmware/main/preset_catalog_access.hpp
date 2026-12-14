@@ -15,15 +15,18 @@ struct CatalogRequest {
     std::uint32_t preset_id{};
 };
 
-// App-private cold-path composition, single owner task, no retained request or
-// endpoint. Gate/Store/Root outlive calls; no callbacks may reenter them.
+// App-private cold-path composition, single owner task, no retained endpoint.
+// Gate/Store/Root outlive calls; no callback may reenter selection or mutation.
+// ReferenceSlots is explicit admitted metadata capacity; zero preserves legacy
+// behavior and cannot issue tagged witnesses. Gate clock and runtime command
+// clock must share the same monotonic domain.
 // Gate: monotonic now_us(), live epoch(), permits(request, action), and
 // write_ready(request) (maintenance + resource proof for the entire write).
 // All are bounded/noexcept. Gate is a trusted policy, not TLS/identity proof.
 // Native storage port must independently hold the maintenance proof through
 // actual commit. A synchronous committed write cannot be undone by revocation.
 // No optimistic selected-preset state; select returns admission receipt only.
-template<class Store,class Gate>
+template<class Store,class Gate,std::size_t ReferenceSlots=0>
 class PresetCatalogAccess final {
     using Status=contracts::Status;
     using Receipt=contracts::Result<storage::CatalogReceipt>;
@@ -54,7 +57,53 @@ public:
         // The bound endpoint rechecks the runtime epoch at submission. Do
         // not preempt the gateway's historical native replay with a stale
         // light-revision check, or retain a second intent snapshot.
-        return endpoint->submit_preset(*bytes.get(),request.expires_us,light_revision,request_id);
+        if constexpr (ReferenceSlots==0) {
+            return endpoint->submit_preset(*bytes.get(),request.expires_us,light_revision,request_id);
+        } else {
+            // Explicit tagged path: no fallback to untagged submit_preset.
+            // The witness is provenance, not permission. Synchronous submit
+            // may query permits_preset but cannot reenter selection or edits.
+            auto scene=contracts::ScenePresetCodec::decode(*bytes.get(),UINT32_MAX);
+            if (!scene.ok()) return {scene.status()};
+            const auto current=store_.stamp();
+            if (!current.ok()) return {current.status()};
+            if (*current.get()!=request.catalog) return {Status::conflict};
+            const OwnerCommand command{request.peer,CommandOperation::light,request.runtime_epoch,request.expires_us,
+                light_revision,scene.get()->patch(),{request.catalog.epoch,request.catalog.generation,request.preset_id}};
+            static_assert(noexcept(endpoint->submit(command,request_id)));
+            if (!valid_preset_reference(command)) return {Status::invalid};
+            StoredOwnerCommand* vacant=nullptr;
+            for (auto& record:references_) {
+                // Never evict a still-live exact witness to admit a new command.
+                if (!record.peer.preset_id || record.expires_us<=last_ || record.epoch!=request.runtime_epoch ||
+                    record.catalog_epoch!=request.catalog.epoch || record.catalog_generation!=request.catalog.generation) {
+                    if (!vacant) vacant=&record;
+                } else if (same_reference(record,command)) return endpoint->submit(command,request_id);
+            }
+            if (!vacant) return {Status::busy};
+            *vacant=StoredOwnerCommand(command);
+            const auto receipt=endpoint->submit(command,request_id);
+            if (receipt.status!=Status::ok) *vacant={};
+            return receipt;
+        }
+    }
+
+    // Owner-task in-memory revalidation for admission/dispatch and future
+    // scene publication. An exact witness does not authorize a command: live
+    // policy, runtime epoch, deadline and ready catalog stamp are mandatory.
+    // Store's exclusive owner and generation contract prohibit same-stamp
+    // catalog mutation; this is not native storage authentication.
+    [[nodiscard]] bool permits_preset(const OwnerCommand& command) noexcept {
+        if (command.preset.empty() || !valid_preset_reference(command)) return false;
+        for (const auto& record:references_) {
+            if (!same_reference(record,command)) continue;
+            const CatalogRequest request{command.peer,command.epoch,command.expires_us,
+                {command.preset.catalog_epoch,command.preset.generation},command.preset.id};
+            if (check(request,CatalogAction::select)!=Status::ok) return false;
+            const auto current=store_.stamp();
+            return current.ok() && *current.get()==request.catalog;
+        }
+        return false;
     }
 
     // Only native management transports are admitted by this candidate.
@@ -73,6 +122,16 @@ public:
         return store_.erase_checked(request.catalog,request.preset_id,[&]() noexcept {return check(request,CatalogAction::erase);});
     }
 private:
+    [[nodiscard]] static bool same_reference(const StoredOwnerCommand& record,const OwnerCommand& c) noexcept {
+        if (record.peer.preset_id!=c.preset.id || record.catalog_epoch!=c.preset.catalog_epoch ||
+            record.catalog_generation!=c.preset.generation || record.epoch!=c.epoch ||
+            record.expires_us!=c.expires_us || record.peer.principal!=c.peer.principal ||
+            record.peer.session!=c.peer.session || record.peer.transport!=c.peer.transport ||
+            record.peer.operation!=c.operation) return false;
+        const auto old=record.expand();
+        return old.revision==c.revision && old.patch.power==c.patch.power && old.patch.brightness==c.patch.brightness &&
+            old.patch.color==c.patch.color && old.patch.effect==c.patch.effect;
+    }
     static constexpr bool is_native(ControlTransport t) noexcept {
         return t==ControlTransport::rest || t==ControlTransport::websocket;
     }
@@ -98,6 +157,7 @@ private:
     const std::uint64_t max_ttl_;
     std::uint64_t last_{};
     bool clock_fault_{};
+    [[no_unique_address]] std::array<StoredOwnerCommand,ReferenceSlots> references_{};
 };
 
 } // namespace luma::app

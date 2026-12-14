@@ -435,3 +435,10 @@ add_test(NAME qualification_core_mutants COMMAND "${Python3_EXECUTABLE}" "${LUMA
 # Host-only structural build-output checker; no fake SDK or target execution.
 add_test(NAME qualification_output_audit COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_output_audit.py")
 add_test(NAME qualification_audit_mutants COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_audit_mutants.py")
+
+# Tagged catalog-reference bridge; product RuntimeRoot capability remains off.
+luma_contract_test(preset_reference_bridge_test ../../firmware/main/tests/preset_reference_bridge_test.cpp)
+target_include_directories(preset_reference_bridge_test PRIVATE ../../firmware/main ../../firmware/components/storage/include ../../firmware/components/control/include ../../firmware/components/resources/include)
+add_test(NAME preset_reference_bridge_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preset_reference_bridge_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
