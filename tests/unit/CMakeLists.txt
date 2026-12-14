@@ -488,3 +488,10 @@ add_test(NAME mqtt_topics_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME mqtt_preset_discovery_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_preset_discovery_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Initial MQTT availability sequence over the actual publication lane.
+luma_contract_test(mqtt_bootstrap_test mqtt_bootstrap_test.cpp)
+target_include_directories(mqtt_bootstrap_test PRIVATE ../../firmware/components/network/include)
+add_test(NAME mqtt_bootstrap_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_bootstrap_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

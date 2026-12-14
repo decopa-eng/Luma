@@ -1,4 +1,5 @@
 #include "mqtt_preset_publication.hpp"
+#include "luma/network/mqtt_bootstrap.hpp"
 #include <cstdio>
 #include <optional>
 
@@ -139,6 +140,62 @@ static int discovery_tests() {
     std::printf("max discovery=%zu B; config bridge=%zu B; example=%zu B\n",max_bytes,sizeof(DiscoveryFixture{topics}.bridge()),expected.size());
     return 0;
 }
+// Actual bridge + actual owned lane + topic router; root/access, light bytes,
+// native proof and SUBACK/PUBACK are still interface fixtures.
+struct BootstrapGate : Gate {
+    Root& root;const MqttTopics& topics;
+    BootstrapGate(Root& r,const MqttTopics& t) noexcept :root(r),topics(t) {}
+    using Gate::permits_publish;
+    bool verified(std::uint64_t session,const MqttTopics& t) const noexcept {return session==10 && &t==&topics;}
+    bool closed(std::uint64_t) const noexcept {return false;}
+    Status fresh(std::uint64_t,PublicationVersion v) const noexcept {
+        return root.ready && root.present && !root.state.protection_latched && !root.state.terminal_fault &&
+            v==PublicationVersion{root.state.stamp.epoch,root.state.stamp.revision,root.catalog.epoch,root.catalog.generation,root.state.stamp.off_fence,root.selected}?ok:Status::conflict;
+    }
+    bool permits_publish(std::uint64_t session,PublicationKind k,std::string_view name) const noexcept {
+        auto role=MqttTopics::publication_role(k);if(!role.ok()) return false;
+        auto topic=topics.topic(*role.get());return topic_allowed && session==10 && topic.ok() && topic.get()->view()==name;
+    }
+    bool permits_subscribe(std::uint64_t session,TopicRole role,std::string_view name) const noexcept {
+        auto topic=topics.topic(role);return session==10 && topic.ok() && topic.get()->view()==name;
+    }
+};
+struct BootstrapPort : Port {
+    SubscriptionTicket sub{};
+    Result<std::uint16_t> publish(std::string_view,PublicationView v) noexcept {return Port::publish(v);}
+    Result<std::uint16_t> subscribe(std::string_view,SubscriptionTicket t,unsigned qos) noexcept {
+        sub=t;return qos==1?Result<std::uint16_t>::success(std::uint16_t{9}):Result<std::uint16_t>::failure(Status::invalid);
+    }
+};
+static int bootstrap_bridge_tests() {
+    auto made=MqttTopics::make({1},"homeassistant");CHECK(made.ok());const auto& topics=*made.get();
+    for(bool stale:{false,true}) {
+        Root root;BootstrapGate gate{root,topics};Access access{root,gate};Request req;BootstrapPort port;
+        MqttBootstrap<1200,BootstrapGate> boot{topics,gate,100};std::array<char,1200> scratch{};
+        auto validate=[](PublicationView) noexcept {return ok;}; // light/availability fixture only
+        constexpr PublicationVersion version{1,4,2,3,5,7};
+        auto pub=[&](PublicationKind k,std::string_view bytes,PublicationVersion v) noexcept {
+            return boot.stage(10,k,v,bytes,100,gate.time)==ok && boot.send(10,gate.time,validate,port)==ok &&
+                boot.ack(port.ticket,9,gate.time,validate)==ok;
+        };
+        CHECK(boot.begin(10,100,1)==ok && pub(PublicationKind::offline,"offline",{}));
+        for(unsigned i=0;i<3;++i) {CHECK(boot.subscribe(10,port)==ok && boot.suback(port.sub,9,1)==ok);}
+        CHECK(pub(PublicationKind::light_config,"light config fixture",version));
+        gate.kind=PublicationKind::preset_config;
+        MqttPresetPublication config{root,access,gate,req,boot,PresetDiscoveryWire{topics}};
+        CHECK(config.stage(scratch)==ok && config.send(port)==ok);
+        CHECK(port.payload().starts_with("{\"name\":\"Preset\"") && boot.phase()==BootstrapPhase::preset_config);
+        if(stale) {access.changed_options=true;CHECK(config.ack(port.ticket,9)==Status::conflict && boot.phase()==BootstrapPhase::close_required && !boot.commands_ready(10));continue;}
+        CHECK(config.ack(port.ticket,9)==ok && access.reads==3 && boot.phase()==BootstrapPhase::light_state);
+        CHECK(pub(PublicationKind::light_state,"light state fixture",version));gate.kind=PublicationKind::preset_state;
+        MqttPresetPublication state{root,access,gate,req,boot};
+        CHECK(state.stage()==ok && state.send(port)==ok && port.payload()=="preset-0007");
+        CHECK(state.ack(port.ticket,9)==ok && access.reads==6 && boot.phase()==BootstrapPhase::online && !boot.commands_ready(10));
+        CHECK(pub(PublicationKind::online,"online",version) && boot.commands_ready(10));
+        ++root.state.stamp.off_fence;CHECK(!boot.commands_ready(10) && boot.phase()==BootstrapPhase::close_required);
+    }
+    return 0;
+}
 int main() {
     {Fixture f;auto b=f.bridge();CHECK(b.stage()==Status::conflict && f.access.reads==0);}
     {Fixture f;auto b=f.bridge();CHECK(f.begin()==ok && b.stage()==ok);
@@ -213,5 +270,7 @@ int main() {
     CHECK(short_lane.begin(10,1)==ok && b.stage()==Status::resource_limit && !short_lane.pending());}
     const auto old_checks=checks;if (auto rc=discovery_tests();rc) return rc;
     std::printf("%u previous + %u new discovery checks\n",old_checks,checks-old_checks);
+    const auto discovery_checks=checks;if (auto rc=bootstrap_bridge_tests();rc) return rc;
+    std::printf("%u new bootstrap bridge checks\n",checks-discovery_checks);
     std::printf("%u checks; bridge=%zu bytes; interface fixtures only\n",checks,sizeof(Fixture{}.bridge()));
 }
