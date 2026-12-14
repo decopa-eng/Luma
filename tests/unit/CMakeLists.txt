@@ -455,3 +455,10 @@ target_include_directories(runtime_control_test PRIVATE ../../firmware/component
 add_test(NAME runtime_preset_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_runtime_preset_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Portable MQTT publication ownership and exact ACK/freshness fencing.
+luma_contract_test(mqtt_publication_test mqtt_publication_test.cpp)
+target_include_directories(mqtt_publication_test PRIVATE ../../firmware/components/network/include)
+add_test(NAME mqtt_publication_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_publication_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
