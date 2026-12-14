@@ -101,6 +101,40 @@ public:
         if (auto s=permit();s!=Status::ok) return s;
         return commit_impl(prepared,selection);
     }
+    // Cold reconciliation of the same already applied preset, never a new
+    // selection or render commit. The caller supplies exact current catalog
+    // content and fresh policy under the exclusive owner domain. No reentry.
+    template<class Permit>
+    [[nodiscard]] contracts::Status reconcile_preset_reference(const AppliedSceneSelection& expected,
+            contracts::PresetReference next,const contracts::LightPatch& patch,Permit&& permit) noexcept {
+        using contracts::Status;
+        static_assert(noexcept(permit()));
+        const auto old=expected.preset;
+        if (!old.catalog_epoch || !old.generation || !old.id || old.id==UINT32_MAX ||
+            next.catalog_epoch!=old.catalog_epoch || next.id!=old.id || next.generation<=old.generation ||
+            patch.power || !patch.brightness || !patch.color || !patch.effect) return Status::invalid;
+        if (expected.preferred_brightness!=*patch.brightness || expected.scene.color!=*patch.color ||
+            expected.scene.effect!=*patch.effect) return Status::conflict;
+        const auto fresh=[&]() noexcept {
+            if (exhausted_ || !committed_) return false;
+            const auto& c=*committed_;
+            const auto& e=expected.scene;
+            const auto current=intent_.snapshot();
+            const auto stamp=e.request_stamp;
+            return c.preset==old && c.preferred_brightness==expected.preferred_brightness &&
+                c.scene.applied_revision==e.applied_revision && c.scene.effective_brightness==e.effective_brightness &&
+                c.scene.color==e.color && c.scene.effect==e.effect &&
+                contracts::check_expectation(c.scene.request_stamp,{stamp.epoch,stamp.off_fence,stamp.revision})==Status::ok &&
+                contracts::check_expectation(current.stamp,{stamp.epoch,stamp.off_fence,stamp.revision})==Status::ok &&
+                !current.protection_latched && !current.terminal_fault &&
+                current.preferred_brightness==expected.preferred_brightness && current.color==e.color && current.effect==e.effect;
+        };
+        if (!fresh()) return Status::conflict;
+        if (auto authorized=permit();authorized!=Status::ok) return authorized;
+        if (!fresh()) return Status::conflict;
+        committed_->preset=next;
+        return Status::ok;
+    }
     // Current ready catalog stamp must be obtained from its exclusive owner.
     // A stale/missing generation reports Manual (empty), never a dangling ID.
     // No storage IO and no assertion of optical state or transport availability.

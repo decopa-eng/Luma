@@ -19,6 +19,16 @@ scene = 'luma/control/light_scene_owner.hpp'
 helper = 'scene_reference_commit.hpp'
 access = 'preset_catalog_access.hpp'
 cases = [
+    (scene, 'reconcile-same-id', 'next.id!=old.id || ', '', 106),
+    (scene, 'reconcile-forward-only', 'next.generation<=old.generation ||', 'false ||', 107),
+    (scene, 'reconcile-exact-color', 'expected.scene.color!=*patch.color ||', '', 97),
+    (scene, 'reconcile-historical-revision', 'c.scene.applied_revision==e.applied_revision && ', '', 108),
+    (scene, 'reconcile-final-authority', 'if (auto authorized=permit();authorized!=Status::ok) return authorized;', 'if (auto authorized=permit();false && authorized!=Status::ok) return authorized;', 122),
+    (scene, 'reconcile-after-permit', 'if (!fresh()) return Status::conflict;\n        committed_->preset=next;', 'if (false && !fresh()) return Status::conflict;\n        committed_->preset=next;', 110),
+    (scene, 'reconcile-publish', 'committed_->preset=next;', '(void)next;', 90),
+    (access, 'reconcile-legacy-veto', 'if constexpr (ReferenceSlots==0) return Status::unsupported;', '', 104),
+    (access, 'reconcile-pre-read-permission', 'if (auto admitted=check(request,CatalogAction::select);admitted!=Status::ok) return admitted;', 'if (auto admitted=check(request,CatalogAction::select);false && admitted!=Status::ok) return admitted;', 99),
+    (access, 'reconcile-post-read-permission', 'if (auto authorized=check(request,CatalogAction::select);authorized!=Status::ok) return authorized;\n        auto resolved=', 'if (auto authorized=check(request,CatalogAction::select);false && authorized!=Status::ok) return authorized;\n        auto resolved=', 121),
     (scene, 'final-permit', 'if (auto s=permit();s!=Status::ok) return s;', 'if (auto s=permit();false && s!=Status::ok) return s;', 19),
     (scene, 'pending-stamp', 'contracts::check_expectation(p.stamp,{pending.epoch,pending.off_fence,pending.revision})!=Status::ok ||', '(false && contracts::check_expectation(p.stamp,{pending.epoch,pending.off_fence,pending.revision})!=Status::ok) ||', 27),
     (scene, 'exact-preference', 'p.preferred_brightness!=*patch.brightness || ', '', 25),

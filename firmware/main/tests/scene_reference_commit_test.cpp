@@ -18,11 +18,11 @@ constexpr auto ok=Status::ok;
 struct Gate {
     std::uint64_t now{10},runtime{7};
     bool allow{true};
-    unsigned checks{};
+    unsigned checks{},deny_at{};
     std::uint64_t now_us() const noexcept {return now;}
     std::uint64_t epoch() const noexcept {return runtime;}
     bool permits(const CatalogRequest& r,CatalogAction) noexcept {
-        ++checks;return allow && r.peer.principal==1 && r.peer.session==2;
+        ++checks;return allow && checks!=deny_at && r.peer.principal==1 && r.peer.session==2;
     }
     bool write_ready(const CatalogRequest&) noexcept {return true;}
 };
@@ -127,6 +127,86 @@ struct Root {
             owner.snapshot().stamp.revision,patch},id,gate.now);
     }
 };
+int reconciliation_cases() {
+    Gate gate;Medium medium{gate};Store store(medium,11,300,1);Access access(store,gate,100);Root root(gate,access);
+    CHECK(store.recover()==ok,80);
+    const ScenePreset preset{120,{1,2,3},{}};
+    auto encoded=ScenePresetCodec::encode(preset,300);CHECK(encoded.ok(),81);
+    auto initial=store.stamp();CHECK(initial.ok(),119);
+    CatalogRequest r{{ControlTransport::rest,1,2},7,80,*initial.get(),0};
+    auto a=access.create(r,*encoded.get());CHECK(a.ok(),82);r.catalog=a.get()->stamp;
+    auto b=access.create(r,*encoded.get());CHECK(b.ok(),83);r.catalog=b.get()->stamp;r.preset_id=1;
+    CHECK(access.select(root,r,root.owner.snapshot().stamp.revision,1).status==ok && root.dispatch()==ok && root.publish()==ok,84);
+    const auto original=*root.scene.last_committed_selection();
+    const auto prior_command=root.observed;
+    CHECK(root.selection(access).id==1 && access.permits_preset(prior_command),85);
+    // Unrelated edit, and later a second unrelated edit. No scene publish,
+    // request admission or old witness reauthorization is implied.
+    ScenePreset different=preset;different.color={9,8,7};auto changed=ScenePresetCodec::encode(different,300);CHECK(changed.ok(),86);
+    r.preset_id=2;auto edit=access.replace(r,*changed.get());CHECK(edit.ok(),87);r.catalog=edit.get()->stamp;
+    CHECK(root.selection(access).empty() && !access.permits_preset(prior_command),88);
+    const auto reads=medium.reads;const auto writes=medium.writes;const auto submits=root.submissions;const auto used=root.ledger.used();
+    CHECK(access.reconcile_selection(root.scene,r)==Status::conflict && medium.reads==reads,89);
+    r.preset_id=1;
+    CHECK(access.reconcile_selection(root.scene,r)==ok && root.selection(access)==(PresetReference{r.catalog.epoch,r.catalog.generation,1}),90);
+    CHECK(medium.reads==reads+1 && medium.writes==writes && root.submissions==submits && root.ledger.used()==used && !access.permits_preset(prior_command),91);
+    const auto after=*root.scene.last_committed_selection();
+    CHECK(after.scene.applied_revision==original.scene.applied_revision && after.scene.request_stamp.revision==original.scene.request_stamp.revision &&
+          after.scene.request_stamp.off_fence==original.scene.request_stamp.off_fence && after.scene.effect==original.scene.effect &&
+          after.scene.color==original.scene.color && after.scene.effective_brightness==original.scene.effective_brightness &&
+          after.preferred_brightness==original.preferred_brightness && !root.owner.snapshot().requested_on,92);
+    CHECK(access.reconcile_selection(root.scene,r)==Status::conflict,93);
+    // Reconcile uses a new permission/deadline, not original admission TTL.
+    gate.now=80;r.expires_us=130;r.preset_id=2;auto edit2=access.replace(r,*encoded.get());CHECK(edit2.ok(),94);r.catalog=edit2.get()->stamp;r.preset_id=1;
+    CHECK(access.reconcile_selection(root.scene,r)==ok && root.selection(access).id==1,95);
+    // Changed content of the selected ID is not an unrelated change.
+    auto edit3=access.replace(r,*changed.get());CHECK(edit3.ok(),96);r.catalog=edit3.get()->stamp;
+    CHECK(access.reconcile_selection(root.scene,r)==Status::conflict && root.selection(access).empty(),97);
+    medium.deny_on_read=true;
+    CHECK(access.reconcile_selection(root.scene,r)==Status::unauthorized && root.selection(access).empty(),121);
+    medium.deny_on_read=false;gate.allow=true;
+    // Explicitly restore exact content in the same catalog epoch; only a fresh
+    // explicit reconciliation may preserve the historical association.
+    auto edit4=access.replace(r,*encoded.get());CHECK(edit4.ok(),98);r.catalog=edit4.get()->stamp;
+    gate.allow=false;const auto before_denied=medium.reads;
+    CHECK(access.reconcile_selection(root.scene,r)==Status::unauthorized && medium.reads==before_denied,99);
+    gate.allow=true;medium.deny_on_read=true;
+    CHECK(access.reconcile_selection(root.scene,r)==Status::unauthorized && root.selection(access).empty(),100);
+    gate.allow=true;medium.deny_on_read=false;
+    auto bad=r;++bad.catalog.epoch;CHECK(access.reconcile_selection(root.scene,bad)==Status::conflict,101);
+    bad=r;++bad.catalog.generation;CHECK(access.reconcile_selection(root.scene,bad)==Status::conflict,102);
+    bad=r;bad.expires_us=80;CHECK(access.reconcile_selection(root.scene,bad)==Status::timeout,103);
+    Legacy legacy(store,gate,100);CHECK(legacy.reconcile_selection(root.scene,r)==Status::unsupported,104);
+    gate.deny_at=gate.checks+3;
+    CHECK(access.reconcile_selection(root.scene,r)==Status::unauthorized && root.selection(access).empty(),122);
+    gate.deny_at=0;
+    CHECK(access.reconcile_selection(root.scene,r)==ok && root.selection(access).id==1,105);
+    // Exact historical snapshot and current fence must survive final permit.
+    const auto previous=*root.scene.last_committed_selection();
+    auto next=previous.preset;++next.generation;
+    auto bad_id=next;bad_id.id=2;
+    auto permit=[]() noexcept {return ok;};
+    CHECK(root.scene.reconcile_preset_reference(previous,bad_id,preset.patch(),permit)==Status::invalid,106);
+    auto bad_generation=next;bad_generation.generation=previous.preset.generation;
+    CHECK(root.scene.reconcile_preset_reference(previous,bad_generation,preset.patch(),permit)==Status::invalid,107);
+    auto fake=previous;++fake.scene.applied_revision;
+    CHECK(root.scene.reconcile_preset_reference(fake,next,preset.patch(),permit)==Status::conflict,108);
+    CHECK(root.scene.reconcile_preset_reference(previous,next,preset.patch(),[]() noexcept {return Status::unauthorized;})==Status::unauthorized,109);
+    CHECK(root.scene.reconcile_preset_reference(previous,next,preset.patch(),[&]() noexcept {
+        (void)root.owner.apply({PowerIntent::off,{},{}},root.expected());return ok;
+    })==Status::conflict && root.scene.last_committed_selection()->preset==previous.preset,110);
+    CHECK(root.ordinary(0,true)==ok && root.scene.last_committed_selection()->preset.empty(),111);
+    CHECK(access.reconcile_selection(root.scene,r)==Status::conflict,112);
+    // Another exact selection, then an ambiguous erase invalidates readiness.
+    r.expires_us=140;CHECK(access.select(root,r,root.owner.snapshot().stamp.revision,2).status==ok && root.dispatch()==ok && root.publish()==ok,113);
+    medium.lost_ack=true;r.preset_id=2;CHECK(access.erase(r).status()==Status::timeout,114);r.preset_id=1;++r.catalog.generation;
+    CHECK(access.reconcile_selection(root.scene,r)==Status::busy && root.selection(access).empty(),115);
+    medium.lost_ack=false;CHECK(store.recover()==ok && access.reconcile_selection(root.scene,r)==ok && root.selection(access).id==1,116);
+    CHECK(access.erase(r).ok(),117);auto latest=store.stamp();CHECK(latest.ok(),120);r.catalog=*latest.get();
+    CHECK(access.reconcile_selection(root.scene,r)==Status::invalid && root.selection(access).empty(),118);
+    std::printf("cold selection reconciliation: 43 assertion groups\n");
+    return 0;
+}
 int main() {
     Gate gate;Medium medium{gate};Store store(medium,11,300,1);Access access(store,gate,100);Root root(gate,access);
     CHECK(store.recover()==ok,1);
@@ -256,5 +336,6 @@ int main() {
     })==Status::conflict && direct_scene.reported_selection(11,77).empty(),78);
     CHECK(direct.protect_off()==ok,75);auto protected_p=luma::control::PreparedLightScene::prepare(direct.snapshot(),0);CHECK(protected_p.ok(),76);
     CHECK(direct_scene.commit_preset_at_boundary(*protected_p.get(),direct.snapshot().stamp,candidate,p.patch(),permit)==Status::conflict,77);
+    if (const auto result=reconciliation_cases();result!=0) return result;
     std::printf("scene reference commit: 78 groups; owner=%zu scene=%zu selection=%zu prepared=%zu\n",sizeof(root.scene),sizeof(luma::control::AppliedLightScene),sizeof(luma::control::AppliedSceneSelection),sizeof(luma::control::PreparedLightScene));
 }

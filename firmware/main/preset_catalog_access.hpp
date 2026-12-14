@@ -116,6 +116,33 @@ public:
         return current.ok()?scene.reported_selection(current.get()->epoch,current.get()->generation):PresetReference{};
     }
 
+    // Explicit cold owner reconciliation, not an admitted command, selection
+    // by content, or implicit refresh during reporting. No new witness. The
+    // request authorizes reading the same historical ID at a fresh stamp.
+    // Keep the owner/gate/store serialized and do not reenter from policy.
+    template<class Scene>
+    [[nodiscard]] Status reconcile_selection(Scene& scene,CatalogRequest request) noexcept {
+        if constexpr (ReferenceSlots==0) return Status::unsupported;
+        if (auto admitted=check(request,CatalogAction::select);admitted!=Status::ok) return admitted;
+        const auto previous=scene.last_committed_selection();
+        if (!previous || previous->preset.empty() || previous->scene.request_stamp.epoch!=request.runtime_epoch ||
+            previous->preset.catalog_epoch!=request.catalog.epoch || previous->preset.id!=request.preset_id ||
+            request.catalog.generation<=previous->preset.generation) return Status::conflict;
+        auto bytes=store_.resolve(request.catalog,request.preset_id);
+        if (!bytes.ok()) return bytes.status();
+        if (auto authorized=check(request,CatalogAction::select);authorized!=Status::ok) return authorized;
+        auto resolved=contracts::ScenePresetCodec::decode(*bytes.get(),UINT32_MAX);
+        if (!resolved.ok()) return resolved.status();
+        const auto permit=[&]() noexcept {
+            if (auto authorized=check(request,CatalogAction::select);authorized!=Status::ok) return authorized;
+            const auto current=store_.stamp();
+            if (!current.ok()) return current.status();
+            return *current.get()==request.catalog?Status::ok:Status::conflict;
+        };
+        return scene.reconcile_preset_reference(*previous,
+            {request.catalog.epoch,request.catalog.generation,request.preset_id},resolved.get()->patch(),permit);
+    }
+
     // Only native management transports are admitted by this candidate.
     // These methods do not create a separate request-ID replay namespace:
     // exact catalog generation is the compare-and-commit token.
