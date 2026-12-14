@@ -70,7 +70,7 @@ public:
         if (!same(prior,live)) return Status::conflict;
         auto p=H::prepare(medium,live.floor,live.floor.sequence,Action::save,&next,capacity_);
         if (!p.ok()) return p.status();
-        return execute(medium,live,*p.get());
+        return execute(medium,live,*p.get(),Action::save);
     }
     [[nodiscard]] Status matches(const void* who,std::uint64_t expected,const Catalog& next) noexcept {
         if (!owner_ || who!=owner_) return Status::unauthorized;
@@ -140,6 +140,33 @@ public:
             !exact_committed<Data>(medium.data[live.active],p.data))) return Status::conflict;
         return Status::ok;
     }
+    // Read exact committed state or its adjacent predecessor. The inspector
+    // receives raw selector and retained data bytes under the scratch lease;
+    // views are synchronous and must not escape. No repair or cached grant.
+    template<class Inspect>
+    [[nodiscard]] Status observe_checkpoint(const void* who,Floor current,const Floor* origin,
+            State& out,Catalog& bytes,Inspect&& inspect) noexcept {
+        static_assert(noexcept(inspect(std::span<const std::uint8_t>{},std::span<const std::uint8_t>{})));
+        if (!owner_ || who!=owner_) return Status::unauthorized;
+        observed_.reset();
+        if (origin && !F::advances(*origin,current)) return Status::conflict;
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
+        if (auto s=committed_state(medium,live);s!=Status::ok) return s;
+        if (!F::equal(live.floor,current)) return Status::conflict;
+        if (origin) {
+            auto& marker=medium.selectors[live.selector][Selector::marker_offset];
+            marker=0;auto previous=H::recover(medium,*origin,capacity_);marker=Selector::committed;
+            if (!previous.ok() || !F::equal(previous.get()->floor,*origin)) return Status::conflict;
+            live=*previous.get();
+        }
+        const auto retained=live.retained==H::none?std::span<const std::uint8_t>{}:
+            std::span<const std::uint8_t>(medium.data[live.retained]);
+        if (auto s=inspect(std::span<const std::uint8_t>(medium.selectors[live.selector]),retained);s!=Status::ok) return s;
+        const auto selected=catalog(medium,live.active);
+        for (std::size_t k=0;k<bytes.size();++k) bytes[k]=selected[k];
+        out=live;return Status::ok;
+    }
     // Retention/undo require a detached store and explicit trusted policy. A
     // subsequent Store must use a new runtime epoch. No optimistic publication.
     template<class Permit>
@@ -157,7 +184,7 @@ public:
         auto p=H::prepare(medium,live.floor,live.floor.sequence,action,nullptr,capacity_);
         if (!p.ok()) return p.status();
         if (auto s=permit(action);s!=Status::ok) return s;
-        return execute(medium,live,*p.get());
+        return execute(medium,live,*p.get(),action);
     }
 private:
     struct ScratchLease final {
@@ -215,6 +242,9 @@ private:
         state=*r.get();return Status::ok;
     }
     [[nodiscard]] Status load(Medium& m,State& state) noexcept {
+        // Fresh ordinary recovery must not inherit a successful stale read.
+        for(auto& raw:m.data) raw.fill(0);
+        for(auto& raw:m.selectors) raw.fill(0);
         Floor floor{};if (auto s=snapshot(m,floor);s!=Status::ok) return s;
         auto r=H::recover(m,floor,capacity_);if (!r.ok()) return r.status();
         state=*r.get();
@@ -233,11 +263,22 @@ private:
         auto r=H::recover(m,actual,capacity_);
         return r.ok() && same(*r.get(),next)?Status::ok:Status::conflict;
     }
-    [[nodiscard]] Status execute(Medium& m,const State& before,const Plan& p) noexcept {
+    [[nodiscard]] Status execute(Medium& m,const State& before,const Plan& p,Action action) noexcept {
         // Plan is generated privately from the claimed live snapshot. Never
         // recycle the selected/protected slot. Readback compares full bytes.
         if (p.selector_slot==before.selector || p.data_slot==before.active ||
             (p.data_slot!=H::none && p.data_slot==before.retained)) return Status::conflict;
+        // Opt-in evidence gate, before recycling any predecessor data or
+        // selector. The backend must keep this claim and authority stable
+        // across the actual mutators. Legacy host ports are unchanged.
+        if constexpr (requires { backend_.authorize_history_edit(this,before.floor,std::span<const std::uint8_t>{},
+                std::span<const std::uint8_t>{},std::span<const std::uint8_t>{},action); }) {
+            const auto retained=before.retained==H::none?std::span<const std::uint8_t>{}:
+                std::span<const std::uint8_t>(m.data[before.retained]);
+            const auto selector=std::span<const std::uint8_t>(m.selectors[before.selector]);
+            static_assert(noexcept(backend_.authorize_history_edit(this,before.floor,catalog(m,before.active),selector,retained,action)));
+            if (auto s=backend_.authorize_history_edit(this,before.floor,catalog(m,before.active),selector,retained,action);s!=Status::ok) return s;
+        }
         if (p.data_slot!=H::none) {
             if (auto s=backend_.write_data(this,p.data_slot,p.data);s!=Status::ok) return s;
             Floor f{};if (auto s=snapshot(m,f);s!=Status::ok) return s;

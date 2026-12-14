@@ -407,3 +407,12 @@ target_include_directories(preset_history_continuity_test PRIVATE ../../firmware
 add_test(NAME preset_history_continuity_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preset_history_continuity_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Host-only SHA-256 oracle for bounded checkpoint continuity; never firmware.
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+luma_contract_test(history_checkpoint_test history_checkpoint_test.cpp)
+target_include_directories(history_checkpoint_test PRIVATE ../../firmware/components/lifecycle/include ../../firmware/components/storage/include)
+target_link_libraries(history_checkpoint_test PRIVATE OpenSSL::Crypto)
+add_test(NAME history_checkpoint_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_history_checkpoint_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
