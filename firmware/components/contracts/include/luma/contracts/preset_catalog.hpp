@@ -72,6 +72,16 @@ public:
         for (std::size_t k=0;k<out.size();++k) out[k]=data[k];
         return R::success(std::move(out));
     }
+    // Trusted same-lineage retained data only. Explicit undo restores original
+    // identities but never lowers the issuance watermark. No raw import path.
+    [[nodiscard]] static constexpr Status restore(Bytes& current,const Bytes& retained,
+            std::uint32_t capacity) noexcept {
+        auto live=inspect(current,capacity);if (!live.ok()) return live.status();
+        auto old=inspect(retained,capacity);if (!old.ok()) return old.status();
+        if (old.get()->next_id>live.get()->next_id) return Status::conflict;
+        const auto high=live.get()->next_id;
+        current=retained;put_id(current,4,high);return Status::ok;
+    }
     // All failure checks precede mutation; a returned ID is provisional until
     // the external storage owner acknowledges the entire catalog generation.
     [[nodiscard]] static constexpr Result<std::uint32_t> create(Bytes& b,std::span<const std::uint8_t> scene,

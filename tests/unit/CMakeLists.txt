@@ -328,3 +328,10 @@ target_include_directories(preset_reference_test PRIVATE ../../firmware/main ../
 add_test(NAME preset_reference_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preset_reference_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Portable retained preset history selector and independent write-cut fixture.
+luma_contract_test(preset_history_test preset_history_test.cpp)
+target_include_directories(preset_history_test PRIVATE ../../firmware/components/storage/include)
+add_test(NAME preset_history_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preset_history_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

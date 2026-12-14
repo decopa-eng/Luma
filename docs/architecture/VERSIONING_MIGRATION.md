@@ -18,3 +18,5 @@ EV-HOST-050: [ADR 0008](../adr/0008-preset-catalog-candidate.md) specifies the b
 EV-HOST-051: [ADR 0009](../adr/0009-preset-store-owner-port.md) defines the portable generation-bound owner/port and ambiguity recovery candidate. Host protected-generation refusal is not native durable retention or OTA selection. No cross-lineage ID/floor, app authorization or durability qualification.
 
 EV-HOST-052: [ADR 0010](../adr/0010-preset-noop-and-encoded-lookup.md) defines exact canonical same-content replacement without a new generation/write, and validated owned encoded lookup; physical flash wear, durability and target stack remain unqualified.
+
+EV-HOST-056: [ADR 0014](../adr/0014-preset-history-selector.md) adds a portable same-lineage retained-catalog selector planner, independent data/selector commits and forward undo with monotonic ID watermark. Host byte cuts only; independent durable floor/lineage, trusted port integration, actual image/schema-tagged selector and native flash/OTA qualification remain open.
