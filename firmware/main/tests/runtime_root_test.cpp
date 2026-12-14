@@ -197,6 +197,9 @@ struct RefFixture {
         return root.retire_step()==ok && budget.used()==ResourceCredits{};
     }
 };
+#ifdef LUMA_MQTT_PRESET_ROOT_TEST
+#include "mqtt_preset_root_cases.hpp"
+#endif
 static int reference_root() {
     RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),127);
     ScenePreset pulse{100,{255,0,0},{}};pulse.effect.id=EffectId::pulse;pulse.effect.period_ms=100;
@@ -608,5 +611,8 @@ int main() {
     CHECK(limited.root.begin_retire(100000)==ok,109);limited.proofs();CHECK(limited.root.retire_step()==ok && limited.budget.used()==ResourceCredits{},110);
     if (const auto result=reference_root();result!=0) return result;
     if (const auto result=manual_reconcile_root();result!=0) return result;
+#ifdef LUMA_MQTT_PRESET_ROOT_TEST
+    if (const auto result=mqtt_preset_root_cases();result!=0) return result;
+#endif
     std::printf("126 baseline + 47 reference + 69 manual/reconcile/HA-value groups; graph=%zu reference_graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),RefRoot::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
 }

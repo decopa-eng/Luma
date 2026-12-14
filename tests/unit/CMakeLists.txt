@@ -462,3 +462,17 @@ target_include_directories(mqtt_publication_test PRIVATE ../../firmware/componen
 add_test(NAME mqtt_publication_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_publication_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# App-private cold preset state publication bridge: isolated interface fixture.
+luma_contract_test(mqtt_preset_publication_test ../../firmware/main/tests/mqtt_preset_publication_test.cpp)
+target_include_directories(mqtt_preset_publication_test PRIVATE ../../firmware/main ../../firmware/components/network/include)
+add_test(NAME mqtt_preset_publication_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_preset_publication_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Real Root/Access integration with host MQTT port; separate from original
+# root mutant fixtures. Repeated baseline groups are not new test credit.
+luma_contract_test(mqtt_preset_root_test ../../firmware/main/tests/runtime_root_test.cpp)
+target_compile_definitions(mqtt_preset_root_test PRIVATE LUMA_MQTT_PRESET_ROOT_TEST=1)
+target_include_directories(mqtt_preset_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/storage/include ../../firmware/components/network/include)
+target_link_libraries(mqtt_preset_root_test PRIVATE Threads::Threads)
