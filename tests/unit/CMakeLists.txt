@@ -423,3 +423,11 @@ target_include_directories(grouped_render_test PRIVATE ../../firmware/components
 add_test(NAME grouped_render_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_grouped_render_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+
+# Qualification-only native/host shared core; no ESP-IDF shim.
+luma_contract_test(qualification_core_test ../../firmware/main/tests/qualification_core_test.cpp)
+target_sources(qualification_core_test PRIVATE ../../firmware/main/qualification_core.cpp)
+target_include_directories(qualification_core_test PRIVATE ../../firmware/main ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/render/include)
+add_test(NAME qualification_build_boundary COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_build_boundary.py")
+add_test(NAME qualification_reference_oracle COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/reference_oracle.py")
+add_test(NAME qualification_core_mutants COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_core_mutants.py" "${CMAKE_CXX_COMPILER}")
