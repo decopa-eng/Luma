@@ -391,3 +391,12 @@ target_include_directories(retired_ready_test PRIVATE ../../firmware/components/
 add_test(NAME retired_ready_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_retired_ready_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Exact rotating original-intent journal and successive OTA host fixture.
+luma_contract_test(intent_journal_test intent_journal_test.cpp)
+target_include_directories(intent_journal_test PRIVATE ../../firmware/components/lifecycle/include)
+luma_contract_test(intent_journal_ota_test intent_journal_ota_test.cpp)
+target_include_directories(intent_journal_ota_test PRIVATE ../../firmware/components/lifecycle/include)
+add_test(NAME intent_journal_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_intent_journal_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
