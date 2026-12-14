@@ -29,6 +29,7 @@ mutants = (
     ('exact forward lookup', app, wire, 'if (entry.selection==id)', 'if ((void(id),true))'),
     ('typed discovery bytes', app, startup, 'stage_bytes(Kind::light_config,{scratch.data(),*encoded.get()},*v)', 'stage_bytes(Kind::light_config,"fixture",*v)'),
     ('readiness not synthetic', app, startup, 'return startup_.lane().commands_ready(startup_.gate().session());', 'return true;'),
+    ('shared request copy', app, 'mqtt_preset_publication.hpp', 'std::conditional_t<SharedRequest,const Request&,const Request>', 'const Request'),
 )
 for label, base, path, old, new in mutants:
     source = (base / path).read_text()
@@ -36,8 +37,8 @@ for label, base, path, old, new in mutants:
     with tempfile.TemporaryDirectory() as temp:
         tmp = Path(temp)
         # Quoted includes resolve relative to the including header first.
-        # Copy the two new app headers so the wire mutant is actually used.
-        for name in (startup, wire):
+        # Copy the including headers so app-local mutants are actually used.
+        for name in (startup, wire, "mqtt_preset_publication.hpp"):
             (tmp / name).write_text((app / name).read_text())
         dest = tmp / path
         dest.parent.mkdir(parents=True, exist_ok=True)

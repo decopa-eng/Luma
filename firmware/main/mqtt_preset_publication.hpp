@@ -1,6 +1,7 @@
 #pragma once
 
 #include "luma/network/mqtt_preset_discovery.hpp"
+#include <type_traits>
 
 namespace luma::app {
 
@@ -53,12 +54,21 @@ private:
     const network::MqttTopics& topics_;
 };
 
-template<class Root,class Access,class Gate,class Request,class Lane,class Wire=PresetStateWire>
+template<class Root,class Access,class Gate,class Request,class Lane,class Wire=PresetStateWire,bool SharedRequest=false>
 class MqttPresetPublication final {
     using Status=contracts::Status;
 public:
+    // Standalone callers still own an immutable request by value. The
+    // shared form can only bind to its long-lived gate's immutable request,
+    // not a caller-provided lvalue or temporary. Both retain their clock.
     MqttPresetPublication(const Root& root,Access& access,Gate& gate,Request request,Lane& lane,Wire wire={}) noexcept
+        requires (!SharedRequest)
         : root_(root),access_(access),gate_(gate),request_(request),lane_(lane),wire_(wire) {}
+    MqttPresetPublication(const Root& root,Access& access,Gate& gate,Lane& lane,Wire wire={}) noexcept
+        requires SharedRequest
+        : root_(root),access_(access),gate_(gate),request_(gate.request()),lane_(lane),wire_(wire) {
+        static_assert(std::is_same_v<decltype(gate.request()),const Request&> && noexcept(gate.request()));
+    }
     MqttPresetPublication(const MqttPresetPublication&)=delete;
     MqttPresetPublication& operator=(const MqttPresetPublication&)=delete;
 
@@ -143,7 +153,9 @@ private:
         if (clock_fault_ || now<last_) {clock_fault_=true;return false;}
         last_=now;return true;
     }
-    const Root& root_;Access& access_;Gate& gate_;const Request request_;Lane& lane_;
+    static_assert(!std::is_reference_v<Request> && !std::is_const_v<Request>);
+    using RequestStorage=std::conditional_t<SharedRequest,const Request&,const Request>;
+    const Root& root_;Access& access_;Gate& gate_;RequestStorage request_;Lane& lane_;
     [[no_unique_address]] const Wire wire_;
     std::uint64_t last_{};bool clock_fault_{};
 };

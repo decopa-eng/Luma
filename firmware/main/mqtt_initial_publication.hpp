@@ -23,8 +23,8 @@ public:
     MqttInitialPublication(const Root& root,Access& access,NativeGate& native,Request request,
             const network::MqttTopics& topics,std::uint64_t max_ttl) noexcept
         :startup_(root,access,native,request,topics,basic_effect_wire,max_ttl),topics_(topics),
-         config_(root,access,startup_.gate(),request,startup_.lane(),PresetDiscoveryWire{topics}),
-         state_(root,access,startup_.gate(),request,startup_.lane()) {}
+         config_(root,access,startup_.gate(),startup_.lane(),PresetDiscoveryWire{topics}),
+         state_(root,access,startup_.gate(),startup_.lane()) {}
     MqttInitialPublication(const Root&,Access&,NativeGate&,Request,const network::MqttTopics&&,std::uint64_t)=delete;
     MqttInitialPublication(const MqttInitialPublication&)=delete;
     MqttInitialPublication& operator=(const MqttInitialPublication&)=delete;
@@ -106,8 +106,8 @@ private:
     }
     Startup startup_;
     const network::MqttTopics& topics_;
-    MqttPresetPublication<Root,Access,Guard,Request,Lane,PresetDiscoveryWire> config_;
-    MqttPresetPublication<Root,Access,Guard,Request,Lane> state_;
+    MqttPresetPublication<Root,Access,Guard,Request,Lane,PresetDiscoveryWire,true> config_;
+    MqttPresetPublication<Root,Access,Guard,Request,Lane,PresetStateWire,true> state_;
 };
 
 } // namespace luma::app

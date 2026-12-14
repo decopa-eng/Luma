@@ -88,7 +88,7 @@ template<class T> concept HasRawGate=requires(T& t){t.gate();};
 static_assert(!HasRawLane<Startup> && !HasRawGate<Startup>);
 struct Fixture {
     Root root;Access access{};Native native{root};Port port;Startup startup;std::array<char,1200> scratch{};
-    explicit Fixture(const MqttTopics& t) noexcept :startup(root,access,native,Request{},t,100) {}
+    explicit Fixture(const MqttTopics& t,Request request={}) noexcept :startup(root,access,native,request,t,100) {}
     bool pub() noexcept {
         return startup.stage(scratch)==ok && startup.send(port)==ok && startup.ack(port.ticket,9)==ok;
     }
@@ -101,6 +101,37 @@ struct Fixture {
     bool configured() noexcept {return bound() && pub() && pub();}
     bool online_staged() noexcept {return configured() && pub() && pub() && startup.stage()==ok;}
 };
+// Independent gate checks the actual reference received, not just its bytes.
+// Shared bridges must borrow this exact immutable owner and keep clock state.
+struct SharedGate {
+    Root& root;const MqttTopics& topics;const Request owned{};
+    unsigned exact_checks{};
+    const Request& request() const & noexcept {return owned;}
+    const Request& request() const &&=delete;
+    std::uint64_t now_us() const noexcept {return root.now;}
+    bool permits_publish(const Request& r,K) noexcept {++exact_checks;return &r==&owned;}
+    bool permits_publish(std::uint64_t session,K kind,std::string_view topic) const noexcept {
+        auto role=MqttTopics::publication_role(kind);
+        if (!role.ok()) return false;
+        auto expected=topics.topic(*role.get());
+        return session==owned.peer.session && expected.ok() && expected.get()->view()==topic;
+    }
+};
+using SharedLane=MqttPublication<1200>;
+using SharedConfig=MqttPresetPublication<Root,Access,SharedGate,Request,SharedLane,PresetDiscoveryWire,true>;
+using SharedState=MqttPresetPublication<Root,Access,SharedGate,Request,SharedLane,PresetStateWire,true>;
+using OwnedConfig=MqttPresetPublication<Root,Access,SharedGate,Request,SharedLane,PresetDiscoveryWire>;
+using OwnedState=MqttPresetPublication<Root,Access,SharedGate,Request,SharedLane>;
+static_assert(std::is_constructible_v<SharedState,const Root&,Access&,SharedGate&,SharedLane&>);
+static_assert(!std::is_constructible_v<SharedState,const Root&,Access&,SharedGate&,Request,SharedLane&>);
+static_assert(!std::is_constructible_v<SharedState,const Root&,Access&,SharedGate&&,SharedLane&>);
+static_assert(!std::is_move_constructible_v<Startup>);
+using InitialGuard=MqttCoherentGate<Root,Access,Native,Request>;
+using InitialLane=MqttBootstrap<1200,InitialGuard>;
+using InitialBase=MqttCoherentStartup<1200,Root,Access,Native,Request,const BasicEffectWire>;
+using InitialConfig=MqttPresetPublication<Root,Access,InitialGuard,Request,InitialLane,PresetDiscoveryWire,true>;
+using InitialState=MqttPresetPublication<Root,Access,InitialGuard,Request,InitialLane,PresetStateWire,true>;
+static_assert(std::is_same_v<decltype(std::declval<const InitialGuard&>().request()),const Request&>);
 struct Names {
     std::array<std::string_view,3> entries{"solid","pulse","noise"};std::size_t size{3};
     std::size_t count() const noexcept {return size;}
@@ -172,6 +203,23 @@ int main() {
     {Fixture f(topics);CHECK(f.bound() && f.startup.stage(f.scratch)==ok);f.port.fail=true;
      CHECK(f.startup.send(f.port)==Status::driver_fault && f.startup.phase()==P::close_required);
      CHECK(f.startup.confirm_closed(10)==Status::busy);f.native.closed_ok=true;CHECK(f.startup.confirm_closed(10)==ok && f.startup.begin()==Status::invalid);}
+    {Root root;Access access{};SharedGate gate{root,topics};SharedLane lane{100};Port port;
+     MqttTopicPort routed{topics,gate,port};
+     SharedConfig config{root,access,gate,lane,PresetDiscoveryWire{topics}};
+     SharedState state{root,access,gate,lane};
+     CHECK(lane.begin(10,1)==ok && config.stage(scratch)==ok);
+     CHECK(config.send(routed)==ok && config.ack(port.ticket,9)==ok && port.kind==K::preset_config);
+     root.now=2;CHECK(state.stage()==ok && state.send(routed)==ok && state.ack(port.ticket,9)==ok && port.payload()=="Manual");
+     CHECK(gate.exact_checks==12);
+     // The same state bridge keeps its monotonic observation state.
+     root.now=1;CHECK(state.stage()==Status::conflict && !lane.active());}
+    {Request source;Fixture f(topics,source);source.peer.session=11;source.peer.principal=9;
+     source.runtime_epoch=88;source.expires_us=1;source.catalog={3,4};source.preset_id=12;
+     CHECK(f.configured());CHECK(f.pub() && f.pub() && f.pub() && f.startup.ready());}
+    CHECK(sizeof(SharedConfig)<sizeof(OwnedConfig) && sizeof(SharedState)<sizeof(OwnedState));
+    CHECK(sizeof(Startup)<=sizeof(InitialBase)+sizeof(InitialConfig)+sizeof(InitialState)+sizeof(void*));
+    std::printf("request=%zu B; config owned/shared=%zu/%zu B; state owned/shared=%zu/%zu B\n",
+        sizeof(Request),sizeof(OwnedConfig),sizeof(SharedConfig),sizeof(OwnedState),sizeof(SharedState));
     std::printf("%u checks; light discovery=%zu B; startup=%zu B\n",checks,expected.size(),sizeof(Startup));
     std::printf("JSON=%.*s\n",static_cast<int>(expected.size()),expected.data());
 }

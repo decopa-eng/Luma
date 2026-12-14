@@ -70,6 +70,9 @@ public:
     [[nodiscard]] std::optional<Version> version() const noexcept {
         return expected_?std::optional{version_of(*expected_)}:std::nullopt;
     }
+    // Borrow only from the nonmovable gate owned by the typed startup.
+    [[nodiscard]] const Request& request() const & noexcept {return request_;}
+    const Request& request() const &&=delete;
     [[nodiscard]] std::uint64_t session() const noexcept {return request_.peer.session;}
     [[nodiscard]] std::uint64_t deadline() const noexcept {return request_.expires_us;}
     // Owner-only borrowed snapshot. Must not outlive this immutable guard.
