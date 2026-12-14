@@ -1,32 +1,75 @@
 #pragma once
 
-#include "luma/network/mqtt_publication.hpp"
+#include "luma/network/mqtt_preset_discovery.hpp"
 
 namespace luma::app {
 
-// App-private cold bridge for one retained preset-state publication. Root and
+// App-private cold bridge for one retained preset state or discovery publication. Root and
 // Access are the actual RuntimeRoot/PresetCatalogAccess interfaces; the trusted
 // transport gate binds the request's peer.session to a live clean MQTT session
-// and exact preset/state publish scope. The immutable request is not wire data.
+// and exact preset state/config publish scope. The immutable request is not wire data.
 // All calls share the serialized owner boundary; no callback may reenter or
 // mutate the catalog/root. No borrowed snapshot, token or bytes survive a call.
 // Keep this bridge/request for the entire stage/send/ACK transaction. A failed
 // send/ACK fences the lane; native disconnect and retained repair are separate.
-template<class Root,class Access,class Gate,class Request,class Lane>
+struct PresetStateWire final {
+    static constexpr auto kind=network::PublicationKind::preset_state;
+    template<class Gate>
+    [[nodiscard]] bool permits(Gate&,std::uint64_t) const noexcept {return true;}
+    template<class Snapshot>
+    [[nodiscard]] contracts::Status prepare(const Snapshot&,std::string_view token,
+            std::span<char>,std::string_view& out) const noexcept {out=token;return contracts::Status::ok;}
+    template<class Snapshot>
+    [[nodiscard]] bool matches(const Snapshot&,std::string_view token,std::string_view payload) const noexcept {
+        return payload==token;
+    }
+};
+
+// The immutable topic owner must outlive the entire discovery transaction.
+// Scratch is only borrowed by stage; send and ACK compare fragments directly.
+class PresetDiscoveryWire final {
+public:
+    static constexpr auto kind=network::PublicationKind::preset_config;
+    explicit PresetDiscoveryWire(const network::MqttTopics& topics) noexcept : topics_(topics) {}
+    PresetDiscoveryWire(const network::MqttTopics&&)=delete;
+    template<class Gate>
+    [[nodiscard]] bool permits(Gate& gate,std::uint64_t session) const noexcept {
+        static_assert(noexcept(gate.permits_publish(session,kind,std::string_view{})));
+        const auto topic=topics_.topic(network::TopicRole::preset_config);
+        return topic.ok() && gate.permits_publish(session,kind,topic.get()->view());
+    }
+    template<class Snapshot>
+    [[nodiscard]] contracts::Status prepare(const Snapshot& snapshot,std::string_view,
+            std::span<char> scratch,std::string_view& out) const noexcept {
+        auto encoded=network::PresetDiscovery::encode(topics_,snapshot,scratch);
+        if (!encoded.ok()) return encoded.status();
+        out={scratch.data(),*encoded.get()};return contracts::Status::ok;
+    }
+    template<class Snapshot>
+    [[nodiscard]] bool matches(const Snapshot& snapshot,std::string_view,std::string_view payload) const noexcept {
+        return network::PresetDiscovery::matches(topics_,snapshot,payload);
+    }
+private:
+    const network::MqttTopics& topics_;
+};
+
+template<class Root,class Access,class Gate,class Request,class Lane,class Wire=PresetStateWire>
 class MqttPresetPublication final {
     using Status=contracts::Status;
-    using Kind=network::PublicationKind;
 public:
-    MqttPresetPublication(const Root& root,Access& access,Gate& gate,Request request,Lane& lane) noexcept
-        : root_(root),access_(access),gate_(gate),request_(request),lane_(lane) {}
+    MqttPresetPublication(const Root& root,Access& access,Gate& gate,Request request,Lane& lane,Wire wire={}) noexcept
+        : root_(root),access_(access),gate_(gate),request_(request),lane_(lane),wire_(wire) {}
     MqttPresetPublication(const MqttPresetPublication&)=delete;
     MqttPresetPublication& operator=(const MqttPresetPublication&)=delete;
 
-    [[nodiscard]] Status stage() noexcept {
+    [[nodiscard]] Status stage(std::span<char> scratch={}) noexcept {
         if (!lane_.active()) return Status::conflict;
         if (lane_.pending()) return Status::busy;
-        const auto status=observe([&](network::PublicationVersion v,std::string_view token,std::uint64_t now) noexcept {
-            return lane_.stage(request_.peer.session,Kind::preset_state,v,token,request_.expires_us,now);
+        std::string_view payload;
+        const auto status=observe([&](const auto& snapshot,std::string_view token) noexcept {
+            return wire_.prepare(snapshot,token,scratch,payload);
+        },[&](network::PublicationVersion v,std::uint64_t now) noexcept {
+            return lane_.stage(request_.peer.session,Wire::kind,v,payload,request_.expires_us,now);
         });
         if (clock_fault_) lane_.disconnect();
         return status;
@@ -43,21 +86,23 @@ public:
     }
 private:
     [[nodiscard]] Status validate(network::PublicationView view) noexcept {
-        if (view.kind!=Kind::preset_state || view.ticket.session!=request_.peer.session ||
+        if (view.kind!=Wire::kind || view.ticket.session!=request_.peer.session ||
             view.expires_us!=request_.expires_us) return Status::conflict;
-        return observe([&](network::PublicationVersion v,std::string_view token,std::uint64_t) noexcept {
-            return view.version==v && view.payload==token?Status::ok:Status::conflict;
+        return observe([&](const auto& snapshot,std::string_view token) noexcept {
+            return wire_.matches(snapshot,token,view.payload)?Status::ok:Status::conflict;
+        },[&](network::PublicationVersion v,std::uint64_t) noexcept {
+            return view.version==v?Status::ok:Status::conflict;
         });
     }
     [[nodiscard]] bool permitted() noexcept {
         using Transport=decltype(request_.peer.transport);
         return request_.peer.principal && request_.peer.session &&
             (request_.peer.transport==Transport::mqtt || request_.peer.transport==Transport::home_assistant) &&
-            gate_.permits_publish(request_,Kind::preset_state);
+            gate_.permits_publish(request_,Wire::kind) && wire_.permits(gate_,request_.peer.session);
     }
-    template<class Consume>
-    [[nodiscard]] Status observe(Consume consume) noexcept {
-        static_assert(noexcept(gate_.now_us()) && noexcept(gate_.permits_publish(request_,Kind::preset_state)) &&
+    template<class Prepare,class Consume>
+    [[nodiscard]] Status observe(Prepare prepare,Consume consume) noexcept {
+        static_assert(noexcept(gate_.now_us()) && noexcept(gate_.permits_publish(request_,Wire::kind)) &&
                       noexcept(access_.snapshot_selection(root_,request_)));
         if (request_.preset_id || !request_.runtime_epoch || !request_.catalog.epoch || !request_.catalog.generation)
             return Status::invalid;
@@ -77,6 +122,7 @@ private:
         if (s.runtime_epoch!=request_.runtime_epoch || s.catalog!=request_.catalog) return Status::conflict;
         auto token=s.state();
         if (!token.ok()) return token.status();
+        if (auto status=prepare(s,token.get()->view());status!=Status::ok) return status;
         if (!permitted()) return Status::unauthorized;
         const auto after_time=gate_.now_us();
         if (!clock(after_time)) return Status::conflict;
@@ -91,13 +137,14 @@ private:
             !root_.selection_report_ready(request_.runtime_epoch)) return Status::conflict;
         // Requested intent is used only as a fence, never as applied light state.
         return consume(network::PublicationVersion{s.runtime_epoch,after->stamp.revision,s.catalog.epoch,
-            s.catalog.generation,after->stamp.off_fence,s.selected},token.get()->view(),after_time);
+            s.catalog.generation,after->stamp.off_fence,s.selected},after_time);
     }
     [[nodiscard]] bool clock(std::uint64_t now) noexcept {
         if (clock_fault_ || now<last_) {clock_fault_=true;return false;}
         last_=now;return true;
     }
     const Root& root_;Access& access_;Gate& gate_;const Request request_;Lane& lane_;
+    [[no_unique_address]] const Wire wire_;
     std::uint64_t last_{};bool clock_fault_{};
 };
 

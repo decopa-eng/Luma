@@ -28,17 +28,23 @@ struct Root {
 struct Token {std::string_view bytes;std::string_view view() const noexcept {return bytes;}};
 struct Snapshot {
     Catalog catalog;std::uint64_t runtime_epoch;std::uint32_t selected;std::string_view payload;
+    std::array<std::string_view,33> options{"Manual","preset-0007","preset-4294967294"};std::size_t count{3};
+    std::size_t option_count() const noexcept {return count;}
+    Result<Token> option(std::size_t i) const noexcept {return i<options.size()?Result<Token>::success(Token{options[i]}):Result<Token>::failure(Status::invalid);}
     Result<Token> state() const noexcept {return payload.empty()?Result<Token>::failure(Status::invalid):Result<Token>::success(Token{payload});}
 };
 struct Gate {
-    std::uint64_t time{1};bool allowed{true};unsigned calls{},deny_at{};
+    std::uint64_t time{1};bool allowed{true};unsigned calls{},deny_at{};PublicationKind kind{PublicationKind::preset_state};bool topic_allowed{true};
     std::uint64_t now_us() const noexcept {return time;}
     bool permits_publish(const Request& r,PublicationKind k) noexcept {
-        ++calls;return allowed && calls!=deny_at && r.peer.principal==1 && r.peer.session==10 && k==PublicationKind::preset_state;
+        ++calls;return allowed && calls!=deny_at && r.peer.principal==1 && r.peer.session==10 && k==kind;
+    }
+    bool permits_publish(std::uint64_t session,PublicationKind k,std::string_view topic) const noexcept {
+        return topic_allowed && session==10 && k==PublicationKind::preset_config && topic=="homeassistant/select/luma-01000000000000000000000000000000/preset/config";
     }
 };
 struct Access {
-    Root& root;Gate& gate;unsigned reads{};Status outcome{ok};bool wrong_stamp{},wrong_selection{},empty_payload{},changed_bytes{};
+    Root& root;Gate& gate;unsigned reads{};Status outcome{ok};bool wrong_stamp{},wrong_selection{},empty_payload{},changed_bytes{},changed_options{};
     void (*during)(Root&,Gate&) noexcept {};
     Result<Snapshot> snapshot_selection(const Root&,Request r) noexcept {
         ++reads;
@@ -49,17 +55,23 @@ struct Access {
         if(wrong_selection) ++s.selected;
         if(empty_payload) s.payload={};
         if(changed_bytes) s.payload="preset-0008";
+        if(changed_options) s.options[2]="preset-0008";
         if(during) during(root,gate);
         return Result<Snapshot>::success(std::move(s));
     }
 };
 struct Port {
-    unsigned calls{};PublicationTicket ticket{};PublicationVersion version{};std::array<char,32> bytes{};std::size_t size{};
+    unsigned calls{};PublicationTicket ticket{};PublicationVersion version{};std::array<char,1200> bytes{};std::size_t size{};
     Result<std::uint16_t> publish(PublicationView v) noexcept {
         ++calls;ticket=v.ticket;version=v.version;size=v.payload.size();
         if (size>bytes.size()) return Result<std::uint16_t>::failure(Status::resource_limit);
         for(std::size_t i=0;i<size;++i) bytes[i]=v.payload[i];
         return Result<std::uint16_t>::success(std::uint16_t{9});
+    }
+    Result<std::uint16_t> publish(std::string_view topic,PublicationView v) noexcept {
+        if(topic!="homeassistant/select/luma-01000000000000000000000000000000/preset/config" || v.kind!=PublicationKind::preset_config || !v.retain || v.qos!=1)
+            return Result<std::uint16_t>::failure(Status::invalid);
+        return publish(v);
     }
     std::string_view payload() const noexcept {return {bytes.data(),size};}
 };
@@ -68,6 +80,65 @@ struct Fixture {
     auto bridge() noexcept {return MqttPresetPublication{root,access,gate,req,lane};}
     Status begin() noexcept {return lane.begin(10,gate.time);}
 };
+struct DiscoveryFixture {
+    Root root;Gate gate;Access access{root,gate};Request req;MqttPublication<1200> lane{100};Port port;const MqttTopics& topics;
+    explicit DiscoveryFixture(const MqttTopics& t) noexcept : topics(t) {gate.kind=PublicationKind::preset_config;}
+    auto bridge() noexcept {return MqttPresetPublication{root,access,gate,req,lane,PresetDiscoveryWire{topics}};}
+    auto routed() noexcept {return MqttTopicPort{topics,gate,port};}
+};
+static int discovery_tests() {
+    auto made=MqttTopics::make({1},"homeassistant");CHECK(made.ok());const auto& topics=*made.get();
+    constexpr std::string_view expected=R"({"name":"Preset","unique_id":"luma-01000000000000000000000000000000-preset","command_topic":"luma/01000000000000000000000000000000/v1/preset/set","state_topic":"luma/01000000000000000000000000000000/v1/preset/state","availability_topic":"luma/01000000000000000000000000000000/v1/availability","payload_available":"online","payload_not_available":"offline","optimistic":false,"retain":false,"qos":1,"device":{"identifiers":["luma-01000000000000000000000000000000"],"name":"Luma Controller","manufacturer":"Luma"},"options":["Manual","preset-0007","preset-4294967294"]})";
+    std::array<char,1200> scratch{};Snapshot s{{},1,7,"preset-0007"};
+    auto encoded=PresetDiscovery::encode(topics,s,scratch);CHECK(encoded.ok() && *encoded.get()==expected.size());
+    CHECK(std::string_view(scratch.data(),*encoded.get())==expected && PresetDiscovery::matches(topics,s,expected));
+    CHECK(PresetDiscovery::encode(topics,s,std::span<char>(scratch).first(expected.size())).ok());
+    CHECK(PresetDiscovery::encode(topics,s,std::span<char>(scratch).first(expected.size()-1)).status()==Status::resource_limit);
+    CHECK(!PresetDiscovery::matches(topics,s,expected.substr(0,expected.size()-1)));
+    CHECK(!PresetDiscovery::matches(topics,s,std::string_view(scratch.data(),expected.size()+1)));
+    for(auto bad:{"preset-0000","preset-00007","preset-4294967295","preset-9999999999","preset-0","preset-000x","Manual"}) {
+        s.options[1]=bad;CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::invalid);
+    }
+    s.options[1]="preset-0007";s.options[2]="preset-0007";CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::invalid);
+    s.options[2]="preset-0006";CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::invalid);
+    s.options[2]="preset-4294967294";s.selected=9;CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::conflict);
+    s.selected=7;s.options[0]="manual";CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::invalid);
+    s.options[0]="Manual";s.count=34;CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::resource_limit);
+    s.count=0;CHECK(PresetDiscovery::encode(topics,s,scratch).status()==Status::resource_limit);
+    s.count=1;s.selected=0;CHECK(PresetDiscovery::encode(topics,s,scratch).ok());CHECK(!PresetDiscovery::matches(topics,s,expected));
+    std::array<std::array<char,18>,32> tokens{};s.count=33;s.selected=UINT32_MAX-1;
+    for(std::size_t i=0;i<tokens.size();++i) {
+        auto id=UINT32_MAX-32U+static_cast<std::uint32_t>(i);
+        CHECK(std::snprintf(tokens[i].data(),tokens[i].size(),"preset-%u",id)==17);s.options[i+1]={tokens[i].data(),17};
+    }
+    auto maximum=PresetDiscovery::encode(topics,s,scratch);CHECK(maximum.ok());const auto max_bytes=*maximum.get();
+    CHECK(PresetDiscovery::matches(topics,s,{scratch.data(),max_bytes}));
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok);scratch.fill('x');
+    CHECK(b.send(p)==ok && f.port.payload()==expected && f.access.reads==2);CHECK(b.ack(f.port.ticket,9)==ok && f.access.reads==3);}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok);f.access.changed_options=true;
+    CHECK(b.send(p)==Status::conflict && f.port.calls==0 && !f.lane.active());}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok && b.send(p)==ok);f.access.changed_options=true;
+    CHECK(b.ack(f.port.ticket,9)==Status::conflict && !f.lane.active());}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok);f.gate.topic_allowed=false;
+    CHECK(b.send(p)==Status::unauthorized && f.port.calls==0 && !f.lane.active());}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok && b.send(p)==ok);f.gate.topic_allowed=false;
+    CHECK(b.ack(f.port.ticket,9)==Status::unauthorized && !f.lane.active());}
+    {auto other=MqttTopics::make({1},"other");CHECK(other.ok());DiscoveryFixture f{*other.get()};auto b=f.bridge();
+    CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==Status::unauthorized && f.access.reads==0);}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok && b.send(p)==ok);f.gate.deny_at=f.gate.calls+2;
+    CHECK(b.ack(f.port.ticket,9)==Status::unauthorized && !f.lane.active());}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok);f.access.during=[](Root&,Gate& g) noexcept {g.time=100;};
+    CHECK(b.send(p)==Status::timeout && f.port.calls==0 && !f.lane.active());}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok && b.send(p)==ok);++f.root.catalog.generation;
+    CHECK(b.ack(f.port.ticket,9)==Status::conflict && !f.lane.active());}
+    {DiscoveryFixture f{topics};auto b=f.bridge();auto p=f.routed();CHECK(f.lane.begin(10,1)==ok && b.stage(scratch)==ok);f.root.state.protection_latched=true;
+    CHECK(b.send(p)==Status::conflict && f.port.calls==0);}
+    {DiscoveryFixture f{topics};auto b=f.bridge();CHECK(f.lane.begin(10,1)==ok && b.stage(std::span<char>(scratch).first(8))==Status::resource_limit && !f.lane.pending());}
+    {DiscoveryFixture f{topics};MqttPublication<32> lane{100};MqttPresetPublication b{f.root,f.access,f.gate,f.req,lane,PresetDiscoveryWire{topics}};
+    CHECK(lane.begin(10,1)==ok && b.stage(scratch)==Status::resource_limit && !lane.pending());}
+    std::printf("max discovery=%zu B; config bridge=%zu B; example=%zu B\n",max_bytes,sizeof(DiscoveryFixture{topics}.bridge()),expected.size());
+    return 0;
+}
 int main() {
     {Fixture f;auto b=f.bridge();CHECK(b.stage()==Status::conflict && f.access.reads==0);}
     {Fixture f;auto b=f.bridge();CHECK(f.begin()==ok && b.stage()==ok);
@@ -140,5 +211,7 @@ int main() {
     CHECK(b.ack(f.port.ticket,9)==Status::conflict && !f.lane.active());}
     {Fixture f;MqttPublication<5> short_lane(100);MqttPresetPublication b{f.root,f.access,f.gate,f.req,short_lane};
     CHECK(short_lane.begin(10,1)==ok && b.stage()==Status::resource_limit && !short_lane.pending());}
+    const auto old_checks=checks;if (auto rc=discovery_tests();rc) return rc;
+    std::printf("%u previous + %u new discovery checks\n",old_checks,checks-old_checks);
     std::printf("%u checks; bridge=%zu bytes; interface fixtures only\n",checks,sizeof(Fixture{}.bridge()));
 }

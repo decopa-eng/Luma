@@ -483,3 +483,8 @@ target_include_directories(mqtt_topics_test PRIVATE ../../firmware/components/ne
 add_test(NAME mqtt_topics_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_topics_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Same real preset publication bridge, bounded discovery wire mutations.
+add_test(NAME mqtt_preset_discovery_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_preset_discovery_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

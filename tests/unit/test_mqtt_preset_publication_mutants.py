@@ -13,8 +13,8 @@ original = (root / 'firmware/main/mqtt_preset_publication.hpp').read_text()
 test = root / 'firmware/main/tests/mqtt_preset_publication_test.cpp'
 mutants = (
     ('inactive lane', '        if (!lane_.active()) return Status::conflict;\n', '', 0),
-    ('version comparison', 'view.version==v && view.payload==token', '(void(v),view.payload==token)', 0),
-    ('payload comparison', 'view.version==v && view.payload==token', '(void(token),view.version==v)', 0),
+    ('version comparison', 'view.version==v?Status::ok:Status::conflict', '(void(v),Status::ok)', 0),
+    ('payload comparison', 'return payload==token;', 'return (void(payload),void(token),true);', 0),
     ('pre-read permission', '        if (!permitted()) return Status::unauthorized;\n', '', 0),
     ('post-read permission', '        if (!permitted()) return Status::unauthorized;\n', '', 1),
     ('post-read clock', 'if (!clock(after_time)) return Status::conflict;', '(void)after_time;', 0),
