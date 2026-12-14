@@ -2,6 +2,7 @@
 
 #include "luma/contracts/control_stamp.hpp"
 #include "luma/contracts/compact_light_patch.hpp"
+#include "luma/contracts/preset_reference.hpp"
 #include <array>
 #include <limits>
 
@@ -15,14 +16,7 @@ struct CommandPeer {
     ControlTransport transport;
     std::uint64_t principal{}, session{};
 };
-// Internal selection provenance, never an adapter-supplied authentication token.
-// All-zero means an ordinary command; partial identities are invalid.
-struct PresetReference {
-    std::uint64_t catalog_epoch{}, generation{};
-    std::uint32_t id{};
-    constexpr bool operator==(const PresetReference&) const noexcept = default;
-    [[nodiscard]] constexpr bool empty() const noexcept {return !catalog_epoch && !generation && !id;}
-};
+using contracts::PresetReference;
 struct OwnerCommand {
     CommandPeer peer;
     CommandOperation operation;

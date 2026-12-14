@@ -106,6 +106,16 @@ public:
         return false;
     }
 
+    // Cold owner-task reporting, separate from request authorization/expiry.
+    // Never publish a historical ID if the catalog is not ready or its
+    // generation has changed. The caller still owns read/transport authority.
+    template<class Scene>
+    [[nodiscard]] PresetReference reported_selection(const Scene& scene) const noexcept {
+        static_assert(noexcept(scene.reported_selection(std::uint64_t{},std::uint64_t{})));
+        const auto current=store_.stamp();
+        return current.ok()?scene.reported_selection(current.get()->epoch,current.get()->generation):PresetReference{};
+    }
+
     // Only native management transports are admitted by this candidate.
     // These methods do not create a separate request-ID replay namespace:
     // exact catalog generation is the compare-and-commit token.

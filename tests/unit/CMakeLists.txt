@@ -442,3 +442,10 @@ target_include_directories(preset_reference_bridge_test PRIVATE ../../firmware/m
 add_test(NAME preset_reference_bridge_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preset_reference_bridge_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Actual applied scene owner association and final reference revalidation.
+luma_contract_test(scene_reference_commit_test ../../firmware/main/tests/scene_reference_commit_test.cpp)
+target_include_directories(scene_reference_commit_test PRIVATE ../../firmware/main ../../firmware/components/storage/include ../../firmware/components/control/include ../../firmware/components/resources/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
+add_test(NAME scene_reference_commit_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_scene_reference_commit_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
