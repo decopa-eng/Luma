@@ -9,6 +9,9 @@ namespace luma::storage {
 // resource proof for any write, including recovery floor advancement.
 // snapshot reads both media; write_data/selector commit marker last with staged
 // readback; advance_floor compares and commits independent trusted journal.
+// Scratch is caller-owned, shared only by serialized callers on one task.
+// Backend reserve_scratch/release_scratch must account for its full size and
+// hold the resource proof until release; no actual native allocator is implied.
 // Backend errors may be ambiguous. No raw plan is accepted from a caller.
 // This portable composition does not qualify native flash or authenticate it.
 template<std::size_t Slots,class Backend>
@@ -25,8 +28,17 @@ class PresetHistoryPort final {
     using Selector=typename H::Selector;
     using Plan=typename H::Plan;
 public:
-    PresetHistoryPort(Backend& backend,std::uint64_t lineage,std::uint32_t capacity) noexcept
-        : backend_(backend),lineage_(lineage),capacity_(capacity) {}
+    class Scratch final {
+        friend class PresetHistoryPort;
+        Medium medium_{};
+        const void* owner_{};
+    public:
+        Scratch() noexcept = default;
+        Scratch(const Scratch&)=delete;
+        Scratch& operator=(const Scratch&)=delete;
+    };
+    PresetHistoryPort(Backend& backend,Scratch& scratch,std::uint64_t lineage,std::uint32_t capacity) noexcept
+        : backend_(backend),scratch_(scratch),lineage_(lineage),capacity_(capacity) {}
     PresetHistoryPort(const PresetHistoryPort&)=delete;
     PresetHistoryPort& operator=(const PresetHistoryPort&)=delete;
     [[nodiscard]] bool claim(const void* who) noexcept {
@@ -39,8 +51,10 @@ public:
     }
     [[nodiscard]] Status read(const void* who,Catalog& out,std::uint64_t& generation) noexcept {
         if (!owner_ || who!=owner_) return Status::unauthorized;
-        Medium medium{};State s{};
-        if (auto st=load(medium,s);st!=Status::ok) {observed_.reset();return st;}
+        observed_.reset();
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State s{};
+        if (auto st=load(medium,s);st!=Status::ok) return st;
         auto b=catalog(medium,s.active);
         for (std::size_t i=0;i<out.size();++i) out[i]=b[i];
         generation=s.floor.generation;observed_=s;return Status::ok;
@@ -49,7 +63,8 @@ public:
         if (!owner_ || who!=owner_) return Status::unauthorized;
         if (!observed_ || observed_->floor.generation!=expected) return Status::conflict;
         const auto prior=*observed_;observed_.reset();
-        Medium medium{};State live{};
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
         if (auto st=load(medium,live);st!=Status::ok) return st;
         if (!same(prior,live)) return Status::conflict;
         auto p=H::prepare(medium,live.floor,live.floor.sequence,Action::save,&next,capacity_);
@@ -58,10 +73,14 @@ public:
     }
     [[nodiscard]] Status matches(const void* who,std::uint64_t expected,const Catalog& next) noexcept {
         if (!owner_ || who!=owner_) return Status::unauthorized;
-        Catalog actual{};std::uint64_t generation{};
-        if (auto s=read(who,actual,generation);s!=Status::ok) return s;
-        if (generation!=expected || actual!=next) {observed_.reset();return Status::conflict;}
-        return Status::ok;
+        observed_.reset();
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
+        if (auto s=load(medium,live);s!=Status::ok) return s;
+        if (live.floor.generation!=expected) return Status::conflict;
+        const auto actual=catalog(medium,live.active);
+        for (std::size_t i=0;i<next.size();++i) if (actual[i]!=next[i]) return Status::conflict;
+        observed_=live;return Status::ok;
     }
     // Retention/undo require a detached store and explicit trusted policy. A
     // subsequent Store must use a new runtime epoch. No optimistic publication.
@@ -73,7 +92,8 @@ public:
         if (auto s=permit(action);s!=Status::ok) return s;
         if (!claim(this)) return Status::busy;
         struct Release {PresetHistoryPort& port;~Release(){port.release(&port);}} guard{*this};
-        Medium medium{};State live{};
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
         if (auto s=load(medium,live);s!=Status::ok) return s;
         if (!F::equal(expected,live.floor)) return Status::conflict;
         auto p=H::prepare(medium,live.floor,live.floor.sequence,action,nullptr,capacity_);
@@ -82,6 +102,34 @@ public:
         return execute(medium,live,*p.get());
     }
 private:
+    struct ScratchLease final {
+        PresetHistoryPort& port;
+        Status status{Status::busy};
+        explicit ScratchLease(PresetHistoryPort& p) noexcept : port(p) {
+            static_assert(noexcept(p.backend_.reserve_scratch(&p,sizeof(Scratch))) &&
+                          noexcept(p.backend_.release_scratch(&p)));
+            if (p.scratch_.owner_) return;
+            p.scratch_.owner_=&p;
+            status=p.backend_.reserve_scratch(&p,sizeof(Scratch));
+            if (status!=Status::ok) p.scratch_.owner_=nullptr;
+        }
+        ~ScratchLease() {
+            if (status!=Status::ok) return;
+            port.backend_.release_scratch(&port);
+            port.scratch_.owner_=nullptr;
+        }
+        ScratchLease(const ScratchLease&)=delete;
+        ScratchLease& operator=(const ScratchLease&)=delete;
+    };
+    // Compare all bytes including the committed marker without copying the
+    // staged record into another stack buffer. Encoding is unchanged.
+    template<class R>
+    static bool exact_committed(const typename R::Bytes& actual,const typename R::Bytes& staged) noexcept {
+        if (actual[R::marker_offset]!=R::committed) return false;
+        for (std::size_t i=0;i<actual.size();++i)
+            if (i!=R::marker_offset && actual[i]!=staged[i]) return false;
+        return true;
+    }
     static bool same(const State& a,const State& b) noexcept {
         return F::equal(a.floor,b.floor) && a.active==b.active && a.retained==b.retained &&
             a.retained_generation==b.retained_generation && a.selector==b.selector;
@@ -120,31 +168,26 @@ private:
         if (p.data_slot!=H::none) {
             if (auto s=backend_.write_data(this,p.data_slot,p.data);s!=Status::ok) return s;
             Floor f{};if (auto s=snapshot(m,f);s!=Status::ok) return s;
-            auto expected=p.data;expected[Data::marker_offset]=Data::committed;
-            if (m.data[p.data_slot]!=expected || !F::equal(f,before.floor)) return Status::conflict;
+            if (!exact_committed<Data>(m.data[p.data_slot],p.data) || !F::equal(f,before.floor)) return Status::conflict;
             auto old=H::recover(m,f,capacity_);
             if (!old.ok() || !same(*old.get(),before)) return Status::conflict;
         }
         if (auto s=backend_.write_selector(this,p.selector_slot,p.selector);s!=Status::ok) return s;
         Floor f{};if (auto s=snapshot(m,f);s!=Status::ok) return s;
-        auto expected=p.selector;expected[Selector::marker_offset]=Selector::committed;
-        if (m.selectors[p.selector_slot]!=expected || !F::equal(f,before.floor)) return Status::conflict;
+        if (!exact_committed<Selector>(m.selectors[p.selector_slot],p.selector) || !F::equal(f,before.floor)) return Status::conflict;
         auto next=H::recover(m,f,capacity_);
         if (!next.ok() || next.get()->selector!=p.selector_slot || !F::advances(f,next.get()->floor)) return Status::conflict;
         if (p.data_slot!=H::none) {
-            auto data=p.data;data[Data::marker_offset]=Data::committed;
-            if (next.get()->active!=p.data_slot || m.data[p.data_slot]!=data) return Status::conflict;
+            if (next.get()->active!=p.data_slot || !exact_committed<Data>(m.data[p.data_slot],p.data)) return Status::conflict;
         }
         if (auto s=persist_floor(m,f,*next.get());s!=Status::ok) return s;
         // Verify exact selected bytes again after independent floor ACK.
-        if (m.selectors[p.selector_slot]!=expected) return Status::conflict;
-        if (p.data_slot!=H::none) {
-            auto data=p.data;data[Data::marker_offset]=Data::committed;
-            if (m.data[p.data_slot]!=data) return Status::conflict;
-        }
+        if (!exact_committed<Selector>(m.selectors[p.selector_slot],p.selector)) return Status::conflict;
+        if (p.data_slot!=H::none && !exact_committed<Data>(m.data[p.data_slot],p.data)) return Status::conflict;
         observed_=*next.get();return Status::ok;
     }
     Backend& backend_;
+    Scratch& scratch_;
     const std::uint64_t lineage_;
     const std::uint32_t capacity_;
     const void* owner_{};

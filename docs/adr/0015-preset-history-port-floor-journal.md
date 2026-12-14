@@ -19,3 +19,5 @@ Rejected: acknowledging before independently verified floor, silently rolling ba
 ## Open integration
 
 Actual PresetStore exercised against portable port and independent host byte-write backend. Native durable floor isolation/antirollback trust, exclusive writer and maintenance implementation, authorized app maintenance and root-selected identity/Manual publication, image/schema-tagged OTA handoff, full checkout/CI, both targets and physical qualification remain open. Next: reduce snapshot/plan stack with explicit admitted caller-owned scratch and independently test actual native backend policy boundary or portable image/schema selector/app-valid handoff if SDK remains blocked. Do not claim complete protection from rollback of both domains. No task DONE or quality gate promotion.
+
+2026-12-14 follow-up: [ADR 0016](0016-preset-history-admitted-scratch.md) implements caller-owned admitted workspace and direct exact comparisons. Earlier local full-snapshot stack observations are historical. Snapshot IO remains unchanged; native resource/maintenance and image/schema OTA proof remain open.
