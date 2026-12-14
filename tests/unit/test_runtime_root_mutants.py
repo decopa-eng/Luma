@@ -24,6 +24,9 @@ CASES = [
     (H, ' || g.safety.verify_quiescent(g.epoch)!=Status::ok', '', 63),
     (H, ' || now>=g.retire_deadline', '', 74),
     (H, 'g.control->protect();close_gate();return s;} // ambiguous native attach', 'g.control->protect();close_gate();destroy_graph();return release_charge(s);} // ambiguous native attach', 68),
+    (H, 'Ledger,PresetReferences>;', 'Ledger,false>;', 130),
+    (H, 'return graph_->control->reported_selection(epoch,generation);', '(void)epoch;(void)generation;const auto h=graph_->control->last_committed_selection();return h?h->preset:contracts::PresetReference{};', 147),
+    (H, 'if (g.effect_key!=key) g.effect_origin_us=committed_at;', 'g.effect_origin_us=committed_at;', 143),
 ]
 selected = CASES[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else CASES
 for header, old, new, expected in selected:
@@ -38,7 +41,7 @@ for header, old, new, expected in selected:
         binary = work/'probe'
         cmd = [COMPILER,'-std=c++20','-Os','-fno-exceptions','-fno-rtti','-Wall','-Wextra','-Wconversion','-Wsign-conversion','-Werror',
                '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I',str(work),'-I',str(APP)]
-        for module in ('contracts','resources','control','platform','render','audio_dsp','domain','effects'):
+        for module in ('contracts','resources','control','platform','render','audio_dsp','domain','effects','storage'):
             cmd.extend(['-I',str(ROOT/'firmware/components'/module/'include')])
         cmd.extend([str(APP/'tests/runtime_root_test.cpp'),'-o',str(binary)])
         subprocess.run(cmd,check=True,timeout=40)

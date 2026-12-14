@@ -244,7 +244,7 @@ add_test(NAME runtime_control_mutants COMMAND "${Python3_EXECUTABLE}"
 
 # Host-only stable runtime root, restricted endpoints and destruction accounting.
 luma_contract_test(runtime_root_test ../../firmware/main/tests/runtime_root_test.cpp)
-target_include_directories(runtime_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
+target_include_directories(runtime_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/storage/include)
 target_link_libraries(runtime_root_test PRIVATE Threads::Threads)
 add_test(NAME runtime_root_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_runtime_root_mutants.py"

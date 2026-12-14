@@ -50,7 +50,7 @@ for path, old, new, test, expected in selected:
         binary = work/'probe'
         cmd = [COMPILER,'-std=c++20','-Os','-fno-exceptions','-fno-rtti','-Wall','-Wextra','-Wconversion','-Wsign-conversion','-Werror',
                '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I',str(work),'-I',str(APP)]
-        for module in ('contracts','resources','control','platform','render','audio_dsp','domain','effects'):
+        for module in ('contracts','resources','control','platform','render','audio_dsp','domain','effects','storage'):
             cmd.extend(['-I',str(ROOT/'firmware/components'/module/'include')])
         cmd.extend([str(ROOT/test),'-o',str(binary)])
         subprocess.run(cmd,check=True,timeout=40)

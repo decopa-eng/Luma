@@ -1,4 +1,5 @@
 #include "runtime_root.hpp"
+#include "preset_catalog_access.hpp"
 #include "local_consent_fixture.hpp"
 #include <thread>
 #include <cstdio>
@@ -115,6 +116,173 @@ struct Fixture {
     }
     void proofs() noexcept {b.stopped=b.detached=b.released=n.stopped=n.released=n.readers_detached=n.quiet=true;}
 };
+// Test-only exact byte medium and live catalog policy. RuntimeRoot, its
+// real control/ledger/output/audio graph, and the PresetStore are production
+// code. No physical driver, durable medium or network identity is qualified.
+using Catalog=luma::contracts::PresetCatalog<3>;
+struct CatalogGate {
+    Backend& backend;
+    std::uint64_t runtime{};
+    bool allowed{true};
+    std::uint64_t now_us() const noexcept {return backend.now;}
+    std::uint64_t epoch() const noexcept {return runtime;}
+    bool permits(const CatalogRequest& r,CatalogAction) const noexcept {
+        return allowed && r.peer.principal==1 && r.peer.session==10;
+    }
+    bool write_ready(const CatalogRequest&) const noexcept {return true;}
+};
+struct CatalogMedium {
+    Catalog::Bytes bytes{Catalog::empty()}; const void* owner{};
+    std::uint64_t generation{1}; bool lost_ack{};
+    bool claim(const void* who) noexcept {if(owner) return false;owner=who;return true;}
+    void release(const void* who) noexcept {if(owner==who) owner=nullptr;}
+    Status read(const void* who,Catalog::Bytes& out,std::uint64_t& gen) noexcept {
+        if(owner!=who) return Status::unauthorized;
+        out=bytes;gen=generation;return ok;
+    }
+    Status commit(const void* who,std::uint64_t expected,const Catalog::Bytes& next) noexcept {
+        if(owner!=who || generation!=expected) return Status::conflict;
+        bytes=next;++generation;return lost_ack?Status::timeout:ok;
+    }
+    Status matches(const void* who,std::uint64_t expected,const Catalog::Bytes& next) noexcept {
+        return owner==who && generation==expected && bytes==next?ok:Status::conflict;
+    }
+};
+using RefStore=luma::storage::PresetStore<3,CatalogMedium>;
+using RefAccess=PresetCatalogAccess<RefStore,CatalogGate,8>;
+struct RefAuth {
+    RefAccess& access;
+    bool live{true}; unsigned preset_checks{},signal_at{};
+    void (*signal)(void*) noexcept {}; void* context{};
+    bool permits(const OwnerCommand& c) noexcept {return live && c.peer.principal==1 && c.peer.session==10;}
+    bool permits_preset(const OwnerCommand& c) noexcept {
+        ++preset_checks;
+        const auto allowed=access.permits_preset(c);
+        if(signal && preset_checks==signal_at) signal(context);
+        return allowed;
+    }
+};
+using RefRoot=RuntimeRoot<1,1,48,4,2,2,6,2,4,2,Backend,Native,test::Verifier,RefAuth,Allocator,Parent,true>;
+constexpr RefRoot::Config ref_cfg{cap,{100,20},{20,5},{40,10},100,20,1,2,20000000,200000,1000,100000,100000,100000,1,100,{100,200,255}};
+struct RefFixture {
+    Parent budget{91,cap};RuntimeDomain domain{6};Backend b;Native n;test::Verifier verifier;Allocator alloc{budget};
+    CatalogGate gate{b};CatalogMedium medium;RefStore store{medium,11,1,1};RefAccess access{store,gate,100000};RefAuth auth{access};
+    RefRoot root{b,n,verifier,auth,alloc,budget,domain};
+    Status start() noexcept {
+        if(auto s=store.recover();s!=ok) return s;
+        const auto s=root.start(ref_cfg,model,{0,1000});gate.runtime=root.epoch();return s;
+    }
+    CatalogRequest request(std::uint32_t id) const noexcept {
+        const auto stamp=store.stamp();
+        return {{rest,1,10},root.epoch(),b.now+90000,*stamp.get(),id};
+    }
+    AdmissionReceipt select(std::uint32_t id,std::uint64_t request_id) noexcept {
+        auto r=request(id);
+        if (!request_id) r.peer.transport=ha;
+        return access.select(root,r,request_id?std::optional{root.intent()->stamp.revision}:std::nullopt,request_id);
+    }
+    bool finish() noexcept {
+        if(root.deliver({b.tx,NativeEventKind::refill,48})!=ok || root.step()!=ok) return false;
+        b.ack=true;return root.deliver({b.tx,NativeEventKind::completion,0})==ok && root.step()==ok;
+    }
+    bool retire() noexcept {
+        if(root.begin_retire(b.now+10000)!=ok) return false;
+        b.stopped=b.detached=b.released=n.stopped=n.released=n.readers_detached=n.quiet=true;
+        return root.retire_step()==ok && budget.used()==ResourceCredits{};
+    }
+};
+static int reference_root() {
+    RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),127);
+    ScenePreset pulse{100,{255,0,0},{}};pulse.effect.id=EffectId::pulse;pulse.effect.period_ms=100;
+    const auto data=ScenePresetCodec::encode(pulse,1);CHECK(data.ok(),128);
+    CHECK(f.access.create(f.request(0),*data.get()).ok() && f.access.create(f.request(0),*data.get()).ok(),129);
+    CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,130);
+    CHECK(!f.root.intent()->requested_on && !f.root.live() && f.access.reported_selection(f.root).id==1,131);
+    auto endpoint=f.root.endpoint({rest,1,10});CHECK(endpoint,132);
+    auto on_cmd=OwnerCommand{{rest,1,10},CommandOperation::light,f.root.epoch(),90000,f.root.intent()->stamp.revision,on};
+    CHECK(endpoint->submit(on_cmd,2).status==ok && f.root.dispatch()==ok && f.root.commit_scene(100)==ok,133);
+    CHECK(f.root.live() && f.access.reported_selection(f.root).id==1,134);
+    const auto key=f.root.live()->scene;
+    f.b.now=16667;CHECK(f.root.render_frame()==ok && f.root.step()==ok && f.finish(),135);
+    f.b.now=20000;const auto req=f.request(2);const auto revision=f.root.intent()->stamp.revision;
+    CHECK(f.access.select(f.root,req,revision,3).status==ok && f.access.reported_selection(f.root).id==1,136);
+    CHECK(f.root.dispatch()==ok && f.access.reported_selection(f.root).id==1,137);
+    CHECK(f.root.commit_scene(100)==ok && f.access.reported_selection(f.root).id==2 && f.root.live()->scene==key,138);
+    CHECK(f.access.select(f.root,req,revision,3).duplicate && f.root.dispatch()==Status::busy,139);
+    f.b.now=33334;CHECK(f.root.render_frame()==ok && f.root.step()==ok && f.finish(),140);
+    // Verify animation origin against the actual reference effect at frame time,
+    // not against elapsed time since identity-only selection.
+    const auto prepared=luma::effects::PreparedBasicEffect::prepare_scene(pulse.effect,1,pulse.color);CHECK(prepared.ok(),141);
+    FinalRgb8 expected{};CHECK(prepared.get()->render_scene(1,[&](std::size_t,luma::domain::LinearRgb16 p) noexcept {
+        const auto scaled=luma::domain::scale(p,25700);expected={luma::domain::quantize_linear(scaled.r),luma::domain::quantize_linear(scaled.g),luma::domain::quantize_linear(scaled.b)};
+    },33334)==ok,142);
+    const auto wire=(std::uint32_t{expected.g}<<16)|(std::uint32_t{expected.r}<<8)|expected.b;
+    CHECK(f.b.grb==wire,143);
+    f.b.now=34000;CHECK(f.select(1,4).status==ok && f.root.dispatch()==ok,144);
+    f.gate.allowed=false;CHECK(f.root.commit_scene(100)==Status::unauthorized && f.access.reported_selection(f.root).id==2,145);f.gate.allowed=true;
+    CHECK(f.select(1,0).status==ok && f.root.dispatch()==ok,146);
+    auto changed=pulse;changed.brightness=101;const auto changed_data=ScenePresetCodec::encode(changed,1);
+    CHECK(changed_data.ok() && f.access.replace(f.request(1),*changed_data.get()).ok() && f.access.reported_selection(f.root).empty(),147);
+    CHECK(f.root.commit_scene(100)==Status::unauthorized && f.root.live()->scene==key,148);
+    CHECK(f.select(2,0).status==ok && f.root.dispatch()==ok && f.root.commit_scene(100)==ok && f.access.reported_selection(f.root).id==2,149);
+    CHECK(f.select(1,0).status==ok && f.root.dispatch()==ok,150);
+    auto off_cmd=on_cmd;off_cmd.patch=off;off_cmd.revision=f.root.intent()->stamp.revision;off_cmd.expires_us=f.b.now+90000;
+    CHECK(endpoint->submit(off_cmd,8).status==ok && f.root.commit_scene(100)==Status::busy && !f.root.live(),151);
+    CHECK(f.root.step()==ok && f.finish() && f.b.grb==0,152);
+    // Unknown persistence outcome is not a ready catalog, even for a
+    // previously applied ID. Recovery alone cannot resurrect a stale tag.
+    CHECK(f.root.dispatch()==Status::busy && f.select(2,0).status==ok && f.root.dispatch()==ok,153);
+    f.medium.lost_ack=true;
+    CHECK(f.access.erase(f.request(1)).status()==Status::timeout && f.access.reported_selection(f.root).empty(),154);
+    CHECK(f.root.commit_scene(0)==Status::unauthorized && !f.root.live(),155);
+    f.medium.lost_ack=false;CHECK(f.store.recover()==ok && f.access.reported_selection(f.root).empty(),156);
+    CHECK(f.select(2,0).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok && f.access.reported_selection(f.root).id==2,157);
+    auto manual=OwnerCommand{{ha,1,10},CommandOperation::light,f.root.epoch(),f.b.now+90000,{},{{},99,{}}};
+    auto home=f.root.endpoint({ha,1,10});CHECK(home && home->submit(manual,0).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,158);
+    CHECK(f.access.reported_selection(f.root).empty() && !f.root.intent()->requested_on,159);
+    CHECK(f.retire() && f.access.reported_selection(f.root).empty(),160);
+    // The same capable live Auth is not sufficient to enable a default root.
+    using Disabled=RuntimeRoot<1,1,48,4,2,2,6,2,4,2,Backend,Native,test::Verifier,RefAuth,Allocator,Parent>;
+    Disabled disabled(f.b,f.n,f.verifier,f.auth,f.alloc,f.budget,f.domain);
+    constexpr Disabled::Config dc{cap,{100,20},{20,5},{40,10},100,20,1,2,20000000,200000,1000,100000,100000,100000,1,100,{100,200,255}};
+    CHECK(disabled.start(dc,model,{0,1000})==ok,161);f.gate.runtime=disabled.epoch();
+    const auto current=f.store.stamp();CHECK(current.ok(),162);
+    CatalogRequest request{{ha,1,10},disabled.epoch(),f.b.now+90000,*current.get(),2};
+    CHECK(f.access.select(disabled,request,{},0).status==Status::unauthorized && f.access.reported_selection(disabled).empty(),163);
+    CHECK(disabled.begin_retire(f.b.now+10000)==ok && disabled.retire_step()==ok && f.budget.used()==ResourceCredits{},164);
+    // Fault quarantine deliberately retains native graph/envelope; a static
+    // arena makes that retention explicit without an artificial free.
+    struct RefArena {
+        alignas(std::max_align_t) std::array<std::byte,8192> bytes{};
+        unsigned allocs{},frees{};
+        void* allocate(std::size_t n,std::size_t alignment) noexcept {
+            if(n>bytes.size() || alignment>alignof(std::max_align_t) || allocs) return nullptr;
+            ++allocs;return bytes.data();
+        }
+        void deallocate(void*,std::size_t,std::size_t) noexcept {++frees;}
+    };
+    using Fault=RuntimeRoot<1,1,48,4,2,2,6,2,4,2,Backend,Native,test::Verifier,RefAuth,RefArena,Parent,true>;
+    static Parent budget(92,cap);static RuntimeDomain domain(100);static Backend backend;static Native native;
+    static test::Verifier verifier;static RefArena arena;static CatalogGate gate{backend};static CatalogMedium medium;
+    static RefStore store(medium,12,1,1);static RefAccess access(store,gate,100000);static RefAuth auth{access};
+    static Fault fault(backend,native,verifier,auth,arena,budget,domain);
+    constexpr Fault::Config fc{cap,{100,20},{20,5},{40,10},100,20,1,2,20000000,200000,1000,100000,100000,100000,1,100,{100,200,255}};
+    CHECK(store.recover()==ok && fault.start(fc,model,{0,1000})==ok && fault.step()==ok,165);
+    gate.runtime=fault.epoch();
+    CHECK(fault.deliver({backend.tx,NativeEventKind::refill,48})==ok && fault.step()==ok,166);
+    backend.ack=true;CHECK(fault.deliver({backend.tx,NativeEventKind::completion,0})==ok && fault.step()==ok,167);
+    auto stamp=store.stamp();CHECK(stamp.ok(),168);
+    CatalogRequest make{{rest,1,10},fault.epoch(),90000,*stamp.get(),0};
+    auto created=access.create(make,*data.get());CHECK(created.ok(),169);
+    make.catalog=created.get()->stamp;make.preset_id=1;
+    CHECK(access.select(fault,make,0,1).status==ok && fault.dispatch()==ok,170);
+    auth.context=&fault;auth.signal=[](void* p) noexcept {static_cast<Fault*>(p)->signal_protection();};
+    auth.signal_at=auth.preset_checks+2;const auto starts=backend.starts;
+    CHECK(fault.commit_scene(0)==Status::conflict && auth.preset_checks==auth.signal_at,171);
+    CHECK(fault.intent()->protection_latched && !fault.live() && access.reported_selection(fault).empty() && native.cutoff && backend.starts==starts,172);
+    CHECK(fault.occupied() && arena.frees==0 && budget.used()==cap,173);
+    return 0;
+}
 int main() {
     Fixture f;
     auto invalid=cfg;invalid.mic_mask=1;
@@ -321,5 +489,6 @@ int main() {
     auto wire=limited.b.grb;CHECK(wire!=0 && wire!=0x3a0d64U && 1+(wire&255U)+((wire>>8)&255U)+((wire>>16)&255U)<=50,107);
     CHECK(le->submit(limited.cmd(rest,off,limited.root.intent()->stamp.revision),2).status==ok && limited.root.render_frame()==Status::conflict && limited.root.step()==ok && limited.finish() && limited.b.grb==0,108);
     CHECK(limited.root.begin_retire(100000)==ok,109);limited.proofs();CHECK(limited.root.retire_step()==ok && limited.budget.used()==ResourceCredits{},110);
-    std::printf("126 assertion groups; graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
+    if (const auto result=reference_root();result!=0) return result;
+    std::printf("126 baseline + 47 reference groups; graph=%zu reference_graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),RefRoot::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
 }

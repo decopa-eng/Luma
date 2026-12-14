@@ -125,9 +125,10 @@ public:
     // Trusted owner-only synchronous hooks. Prepare owns the inactive effect
     // slot while old scene credit is held; publish is infallible and destroys
     // the old prepared state before old credit can be released.
-    template<class Prepare,class Publish,class Discard>
-    [[nodiscard]] Status commit_scene_with(std::uint8_t effective,Prepare&& prepare,Publish&& publish,Discard&& discard) noexcept {
-        static_assert(noexcept(prepare(control::LightIntentSnapshot{})) && noexcept(discard()));
+    struct NoAdditionalRootGate { bool operator()() const noexcept {return true;} };
+    template<class Prepare,class Publish,class Discard,class RootGate=NoAdditionalRootGate>
+    [[nodiscard]] Status commit_scene_with(std::uint8_t effective,Prepare&& prepare,Publish&& publish,Discard&& discard,RootGate root_ready={}) noexcept {
+        static_assert(noexcept(prepare(control::LightIntentSnapshot{})) && noexcept(discard()) && noexcept(root_ready()));
         if constexpr (requires {publish(control::AppliedLightScene{},std::uint64_t{});}) {
             static_assert(noexcept(publish(control::AppliedLightScene{},std::uint64_t{})));
         } else {static_assert(noexcept(publish(control::AppliedLightScene{})));}
@@ -170,10 +171,11 @@ public:
         if (committed_at<fresh) return reject(Status::conflict);
         if (auto r=ledger_.commit(h,committed_at);r!=Status::ok) return reject(r);
         const auto commit_scene=[&]() noexcept {
+            if (!root_ready() || !ready()) return Status::conflict;
             if (p.command.preset.empty()) return scene_.commit_at_boundary(*prepared.get());
             if constexpr (PresetReferences) {
                 return commit_preset_scene(scene_,*prepared.get(),p.command,p.stamp,auth_,port_,[&](std::uint64_t authorized_at) noexcept {
-                    if (!ready() || output_.phase()!=contracts::TxPhase::free ||
+                    if (!root_ready() || !ready() || output_.phase()!=contracts::TxPhase::free ||
                         output_.driver_phase()!=contracts::TxPhase::free || output_.blackout_pending()) return Status::conflict;
                     const auto final_now=port_.now_us();
                     if (final_now<authorized_at || final_now<committed_at) return Status::conflict;
@@ -196,7 +198,7 @@ public:
         if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}
         // Publication is already historical. A safety event during a trusted
         // hook must still veto rearm; never roll back a published owner value.
-        if (!ready()) {blackout();return Status::conflict;}
+        if (!root_ready() || !ready()) {blackout();return Status::conflict;}
         if (!s.requested_on) {live_.reset();return Status::ok;}
         const auto scene=scene_.eligible_lit_scene();
         if (!scene || output_.blackout_pending() || port_.now_us()>=expiry) {blackout();return Status::conflict;}

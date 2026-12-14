@@ -16,7 +16,7 @@ namespace luma::app {
 class RuntimeDomain final {
     template<std::size_t,std::size_t,std::uint16_t,std::uint32_t,std::uint32_t,
              std::size_t,std::size_t,std::size_t,std::size_t,std::size_t,
-             class,class,class,class,class,class> friend class RuntimeRoot;
+             class,class,class,class,class,class,bool> friend class RuntimeRoot;
 public:
     explicit RuntimeDomain(std::uint64_t seed) noexcept : epochs_(seed) {}
     RuntimeDomain(const RuntimeDomain&)=delete;
@@ -44,7 +44,7 @@ private:
 template<std::size_t Pixels,std::size_t Ports,std::uint16_t Chunk,
          std::uint32_t Inbox,std::uint32_t Drain,std::size_t Hops,std::size_t Slots,
          std::size_t Queue,std::size_t Normal,std::size_t SafetyRecords,
-         class Backend,class Native,class Verifier,class Auth,class Allocator,class ParentBudget>
+         class Backend,class Native,class Verifier,class Auth,class Allocator,class ParentBudget,bool PresetReferences=false>
 class RuntimeRoot final {
     using Status=contracts::Status;
     using Credits=resources::ResourceCredits;
@@ -58,7 +58,7 @@ class RuntimeRoot final {
     using Port=LeasedOutputPort<Issuer,Backend>;
     using Output=OutputOwner<Pixels,Ports,Chunk,Inbox,Drain,Port>;
     using Scheduler=RuntimeScheduler<Output,Port,Safety>;
-    using Control=RuntimeControl<Queue,Normal,SafetyRecords,Output,Port,Safety,Authority,Auth,Ledger>;
+    using Control=RuntimeControl<Queue,Normal,SafetyRecords,Output,Port,Safety,Authority,Auth,Ledger,PresetReferences>;
 public:
     struct Config {
         Credits envelope, capture, intent, scene;
@@ -261,12 +261,23 @@ public:
             const render::FrameSceneKey key{s.request_stamp,s.applied_revision};
             if (g.effect_key!=key) g.effect_origin_us=committed_at;
             g.effect_key=key;
-        },[&]() noexcept {g.effects[next].reset();});
+        },[&]() noexcept {g.effects[next].reset();},[&]() noexcept {return healthy();});
+        if (!healthy() && r==Status::ok) return Status::conflict;
         return r;
     }
     [[nodiscard]] auto intent() const noexcept {
         using S=control::LightIntentSnapshot;
         return graph_?std::optional<S>{graph_->control->intent()}:std::optional<S>{};
+    }
+    // Owner-task observation only; catalog owner must supply its current ready
+    // stamp, and the transport still owns read authorization/publication.
+    // No endpoint exposes this method or asserts physical light state.
+    [[nodiscard]] contracts::PresetReference reported_selection(std::uint64_t epoch,std::uint64_t generation) const noexcept {
+        if constexpr (!PresetReferences) return {};
+        if (!graph_ || !graph_->control || graph_->scheduler->phase()!=RuntimePhase::running ||
+            graph_->scheduler->faulted() || domain_.protection_.load(std::memory_order_acquire) ||
+            (gate_.load(std::memory_order_acquire)&(closed|fault))) return {};
+        return graph_->control->reported_selection(epoch,generation);
     }
     [[nodiscard]] auto live() const noexcept {return graph_?graph_->control->live():std::optional<render::OutputAdmission>{};}
     // Render only the historical scene matching the current live admission,
