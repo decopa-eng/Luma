@@ -72,6 +72,24 @@ public:
         for (std::size_t k=0;k<out.size();++k) out[k]=data[k];
         return R::success(std::move(out));
     }
+    // Ordinary same-lineage save: validate each catalog once, then merge
+    // sorted IDs. Old IDs must still be present; only explicit undo restores.
+    [[nodiscard]] static constexpr Result<Metadata> validate_save(std::span<const std::uint8_t> current,
+            std::span<const std::uint8_t> next,std::uint32_t capacity) noexcept {
+        using R=Result<Metadata>;
+        auto live=inspect(current,capacity);if (!live.ok()) return R::failure(live.status());
+        auto candidate=inspect(next,capacity);if (!candidate.ok()) return R::failure(candidate.status());
+        const auto high=live.get()->next_id;
+        if (candidate.get()->next_id<high) return R::failure(Status::conflict);
+        std::size_t j=0;
+        for (std::size_t i=0;i<candidate.get()->count;++i) {
+            const auto id=get_id(next,offset(i));
+            if (id>=high) break;
+            while (j<live.get()->count && get_id(current,offset(j))<id) ++j;
+            if (j==live.get()->count || get_id(current,offset(j))!=id) return R::failure(Status::conflict);
+        }
+        return R::success(Metadata{*candidate.get()});
+    }
     // Trusted same-lineage retained data only. Explicit undo restores original
     // identities but never lowers the issuance watermark. No raw import path.
     [[nodiscard]] static constexpr Status restore(Bytes& current,const Bytes& retained,

@@ -20,3 +20,5 @@ EV-HOST-051: [ADR 0009](../adr/0009-preset-store-owner-port.md) defines the port
 EV-HOST-052: [ADR 0010](../adr/0010-preset-noop-and-encoded-lookup.md) defines exact canonical same-content replacement without a new generation/write, and validated owned encoded lookup; physical flash wear, durability and target stack remain unqualified.
 
 EV-HOST-056: [ADR 0014](../adr/0014-preset-history-selector.md) adds a portable same-lineage retained-catalog selector planner, independent data/selector commits and forward undo with monotonic ID watermark. Host byte cuts only; independent durable floor/lineage, trusted port integration, actual image/schema-tagged selector and native flash/OTA qualification remain open.
+
+EV-HOST-057: [ADR 0015](../adr/0015-preset-history-port-floor-journal.md) integrates existing PresetStore with serialized portable history port and independent redundant floor journal, data->selector->floor ACK order, forward-only reconciliation and detached trusted retention/undo. Host byte-write domains only; native independence, maintenance, provenance, image/schema-tagged OTA and physical durability remain open.

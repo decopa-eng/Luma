@@ -120,26 +120,19 @@ public:
             s.retained=none;s.retained_generation=0;
         } else if (action==Action::save || action==Action::undo) {
             if (s.floor.generation==UINT64_MAX) return R::failure(Status::resource_limit);
-            Catalog current=copy_catalog(medium.data[s.active]);
-            if (action==Action::undo) {
-                if (s.retained==none) return R::failure(Status::conflict);
-                const auto old=copy_catalog(medium.data[s.retained]);
-                if (auto st=Cat::restore(current,old,capacity);st!=Status::ok) return R::failure(st);
-            } else {
-                auto meta=Cat::inspect(*candidate,capacity);if (!meta.ok()) return R::failure(meta.status());
-                if (meta.get()->next_id<s.floor.next_id) return R::failure(Status::conflict);
-                for (std::size_t i=0;i<meta.get()->count;++i) {
-                    auto id=Cat::id_at(*candidate,i,capacity);
-                    if (!id.ok()) return R::failure(id.status());
-                    if (*id.get()<s.floor.next_id && !Cat::lookup_encoded(current,*id.get(),capacity).ok())
-                        return R::failure(Status::conflict);
-                }
-                current=*candidate;s.floor.next_id=meta.get()->next_id;
-            }
+            const auto previous=s.active;
             for (std::uint8_t i=0;i<3;++i) if (i!=s.active && i!=s.retained) {plan.data_slot=i;break;}
             if (plan.data_slot==none) return R::failure(Status::resource_limit);
             s.active=plan.data_slot;++s.floor.generation;
-            if (auto st=encode_data(plan.data,s.floor.lineage,s.floor.generation,current);st!=Status::ok) return R::failure(st);
+            if (action==Action::undo) {
+                if (s.retained==none) return R::failure(Status::conflict);
+                if (auto st=encode_undo(plan.data,medium,s,previous,capacity);st!=Status::ok) return R::failure(st);
+            } else {
+                const auto current=std::span<const std::uint8_t>(medium.data[previous]).subspan(Data::payload_offset+8,Cat::byte_size);
+                auto meta=Cat::validate_save(current,*candidate,capacity);if (!meta.ok()) return R::failure(meta.status());
+                s.floor.next_id=meta.get()->next_id;
+                if (auto st=encode_data(plan.data,s.floor.lineage,s.floor.generation,*candidate);st!=Status::ok) return R::failure(st);
+            }
         } else return R::failure(Status::invalid);
         if (auto st=encode_selector(plan.selector,s);st!=Status::ok) return R::failure(st);
         return R::success(std::move(plan));
@@ -170,6 +163,12 @@ private:
         if (m.get()->schema!=1 || m.get()->length!=8+Cat::byte_size) return R::failure(Status::unsupported);
         if (m.get()->generation!=generation || get(raw,Data::payload_offset,8)!=lineage) return R::failure(Status::conflict);
         return Cat::inspect(std::span<const std::uint8_t>(raw).subspan(Data::payload_offset+8,Cat::byte_size),capacity);
+    }
+    static Status encode_undo(typename Data::Bytes& out,const Medium& m,const State& s,
+            std::uint8_t previous,std::uint32_t capacity) noexcept {
+        auto current=copy_catalog(m.data[previous]);const auto old=copy_catalog(m.data[s.retained]);
+        if (auto st=Cat::restore(current,old,capacity);st!=Status::ok) return st;
+        return encode_data(out,s.floor.lineage,s.floor.generation,current);
     }
     static Catalog copy_catalog(const typename Data::Bytes& raw) noexcept {
         Catalog c{};for (std::size_t i=0;i<c.size();++i) c[i]=raw[Data::payload_offset+8+i];return c;
