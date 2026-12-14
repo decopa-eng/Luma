@@ -27,6 +27,18 @@ struct Backend {
     std::uint64_t anchor{},now{10};
     IntentJournalFacts facts{};
     IntentJournal::Workspace* ready_workspace{};
+    IntentJournalEntry history_origin{};
+    OtaSelection history_current{};
+    unsigned history_checks{},history_revoke_at{};
+    bool history_proven{},history_late{};
+    Status verify_catalog_continuity(const IntentJournalEntry& origin,const OtaSelection& current,
+            std::uint64_t left) noexcept {
+        ++history_checks;
+        if(history_checks==history_revoke_at) history_proven=false;
+        if(history_late) now+=100;
+        return held && left && history_proven && origin==history_origin && current==history_current &&
+            facts.media.selected==current && facts.media.floor==floor_of(current)?ok:Status::unauthorized;
+    }
     std::size_t cut{SIZE_MAX};
     unsigned claims{},releases{},writes{},anchors{},anchor_attempts{},authorizations{},clears{};
     unsigned revoke_at{},late_at{};

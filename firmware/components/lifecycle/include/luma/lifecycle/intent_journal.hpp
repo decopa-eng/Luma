@@ -107,12 +107,34 @@ private:
         if(!d.left()) return EntryResult::failure(Status::timeout);
         return e;
     }
+    // Shape is necessary, never sufficient for a changed catalog. The trusted
+    // history owner must prove exact durable forward continuity separately.
+    static bool selection_forward(const OtaSelection& before,const OtaSelection& after) noexcept {
+        if(before==after) return true;
+        if(!valid(before) || !valid(after) || after.sequence<=before.sequence ||
+           after.binding.image!=before.binding.image || after.binding.lineage!=before.binding.lineage ||
+           after.binding.schema!=before.binding.schema || after.binding.generation<before.binding.generation ||
+           after.binding.next_id<before.binding.next_id) return false;
+        if(after.binding.generation-before.binding.generation>after.sequence-before.sequence) return false;
+        return after.binding.generation!=before.binding.generation || after.binding==before.binding;
+    }
+    template<class B> static Status prove_forward(B& b,const IntentJournalEntry& retired,
+            const OtaSelection& current,Deadline<B>& d) noexcept {
+        if(retired.intent.ticket.after==current) return Status::ok;
+        if(!selection_forward(retired.intent.ticket.after,current)) return Status::conflict;
+        if constexpr (requires { b.verify_catalog_continuity(retired,current,std::uint64_t{}); }) {
+            static_assert(noexcept(b.verify_catalog_continuity(retired,current,std::uint64_t{})));
+            const auto left=d.left();if(!left) return Status::timeout;
+            if(auto st=b.verify_catalog_continuity(retired,current,left);st!=Status::ok) return st;
+            return d.left()?Status::ok:Status::timeout;
+        } else return Status::unauthorized;
+    }
     static bool follows(const IntentJournalEntry* old,const IntentJournalEntry& next) noexcept {
         if(!old) return next.sequence==1 && next.phase==IntentPhase::active;
         if(old->sequence==UINT64_MAX || next.sequence!=old->sequence+1) return false;
         if(old->phase==IntentPhase::active) return next.phase==IntentPhase::retired && next.intent==old->intent;
         return old->phase==IntentPhase::retired && next.phase==IntentPhase::active &&
-            next.intent.predecessor==completed(old->intent) && next.intent.ticket.before==old->intent.ticket.after &&
+            next.intent.predecessor==completed(old->intent) && selection_forward(old->intent.ticket.after,next.intent.ticket.before) &&
             next.intent.running==old->intent.candidate && next.intent.candidate==old->intent.running;
     }
     static Status compatible(const IntentJournalFacts& f,const IntentJournalEntry& e,bool allow_empty=false) noexcept {
@@ -166,7 +188,10 @@ public:
         auto e=load(b,w,*a.get(),d);if(!e.ok()) return e.status();
         const auto& retired=*e.get();
         if(retired.phase!=IntentPhase::retired || retired.sequence<2 || completed(retired.intent)!=release ||
-           retired.intent.ticket.after!=selected || retired.intent.candidate!=running) return Status::conflict;
+           !selection_forward(retired.intent.ticket.after,selected) || retired.intent.candidate!=running) return Status::conflict;
+        if(auto st=previous_active(b,w,retired,d);st!=Status::ok) return st;
+        if(retired.intent.ticket.after==selected) return Status::ok;
+        if(auto st=prove_forward(b,retired,selected,d);st!=Status::ok) return st;
         return previous_active(b,w,retired,d);
     }
     // Return exact original canonical bytes for the existing IntentPolicy.
@@ -194,23 +219,29 @@ public:
         auto a=b.observe_anchor();if(!a.ok()) return a.status();if(*a.get()!=expected) return Status::conflict;
         auto e=load(b,w,expected,d);if(!e.ok()) return e.status();const auto& retired=*e.get();
         if(retired.phase!=IntentPhase::retired) return Status::conflict;
-        auto observed=b.observe_journal_facts();if(!observed.ok()) return observed.status();const auto& f=*observed.get();
+        auto observed=b.observe_journal_facts();if(!observed.ok()) return observed.status();auto& f=*observed.get();
         if(auto st=compatible(f,retired,true);st!=Status::ok) return st;
         if(auto st=previous_active(b,w,retired,d);st!=Status::ok) return st;
         auto left=d.left();if(!left) return Status::timeout;
         if(auto st=b.authorize_ticket_clear(f,retired,signature,left);st!=Status::ok) return st;
-        auto latest=b.observe_journal_facts();if(!latest.ok()) return latest.status();if(*latest.get()!=f) return Status::conflict;
+        {
+            auto latest=b.observe_journal_facts();if(!latest.ok()) return latest.status();if(*latest.get()!=f) return Status::conflict;
+        }
         if(auto st=previous_active(b,w,retired,d);st!=Status::ok) return st;
         left=d.left();if(!left) return Status::timeout;
         if(f.media.ticket==OtaCodec::Ticket::Bytes{}) return Status::ok;
         if(auto st=b.clear_ticket(f,expected,left);st!=Status::ok) return st;
         auto after=b.observe_journal_facts();if(!after.ok()) return after.status();
-        auto desired=f;desired.media.ticket={};if(*after.get()!=desired) return Status::conflict;
+        f.media.ticket={};if(*after.get()!=f) return Status::conflict;
         return previous_active(b,w,retired,d);
     }
     // Exact retry after lost record ACK can complete only the same committed
     // unanchored successor. Lost anchor ACK is reconciled by inspect(), not
     // automatic mutation. No erase of firmware/data/ticket in this module.
+    // Changed selection additionally requires an explicit verify_catalog_continuity
+    // port under this same claim, proving the exact anchored retired selection
+    // to the exact current durable history/floor, including stable ID semantics.
+    // A numeric increase or matching digest alone cannot authorize movement.
     // authorize_journal must freshly verify signatures, actual image/data and
     // maintenance/trust. On rotation it must additionally verify explicit live
     // retention policy for the exact old slot AND data, not a cached grant.
@@ -231,9 +262,9 @@ public:
         Deadline<B> d(b,budget);
         auto anchor=b.observe_anchor();if(!anchor.ok()) return anchor.status();
         if(*anchor.get()!=expected) return Status::conflict;
-        std::optional<IntentJournalEntry> old;
-        if(expected) {auto e=load(b,w,expected,d);if(!e.ok()) return e.status();old=*e.get();}
-        const auto* previous=old?&*old:nullptr;
+        auto old=expected?load(b,w,expected,d):EntryResult::failure(Status::invalid);
+        if(expected && !old.ok()) return old.status();
+        const auto* previous=old.get();
         if(!follows(previous,next)) return Status::conflict;
         auto facts=b.observe_journal_facts();if(!facts.ok()) return facts.status();const auto& f=*facts.get();
         if(auto st=compatible(f,next);st!=Status::ok) return st;
@@ -244,6 +275,10 @@ public:
             return d.left()?Status::ok:Status::timeout;
         };
         auto authorize=[&]() noexcept {
+            if(previous && previous->phase==IntentPhase::retired) {
+                if(auto st=prove_forward(b,*previous,next.intent.ticket.before,d);st!=Status::ok) return st;
+                if(auto st=fresh(expected);st!=Status::ok) return st;
+            }
             auto left=d.left();if(!left) return Status::timeout;
             if(auto st=b.authorize_journal(f,previous,next,signature,left);st!=Status::ok) return st;
             return fresh(expected);

@@ -21,11 +21,13 @@ cases=[
     ('short-read','if(w.observed_!=w.check_) return Status::conflict;','if(false && w.observed_!=w.check_) return Status::conflict;','b.short_read=true'),
     ('anchor-proof','if(auto st=b.verify_anchor(sequence,w.observed_,left);st!=Status::ok) return EntryResult::failure(st);','if(auto st=b.verify_anchor(sequence,w.observed_,left);false && st!=Status::ok) return EntryResult::failure(st);','CHECK(!IntentJournal::inspect(b,w,100).ok())'),
     ('retire-exact','next.phase==IntentPhase::retired && next.intent==old->intent','next.phase==IntentPhase::retired','run(1,changed,IntentPhase::retired)'),
-    ('rotation-binding','next.intent.ticket.before==old->intent.ticket.after &&','true &&','run(2,changed,IntentPhase::active)==Status::conflict && b.writes==writes'),
+    ('forward-ready-proof','if(auto st=prove_forward(b,retired,selected,d);st!=Status::ok) return st;','if(auto st=prove_forward(b,retired,selected,d);false && st!=Status::ok) return st;','forward proof absent'),
+    ('forward-rotation-proof','if(auto st=prove_forward(b,*previous,next.intent.ticket.before,d);st!=Status::ok) return st;','if(auto st=prove_forward(b,*previous,next.intent.ticket.before,d);false && st!=Status::ok) return st;','run(2,forward,IntentPhase::active)==Status::unauthorized && b.writes==writes && b.anchor==2'),
+    ('id-floor','after.binding.next_id<before.binding.next_id','false','independent ID watermark veto'),
     ('record-readback','if(w.observed_!=w.staged_) return Status::conflict;\n        if(auto st=authorize();','if(false && w.observed_!=w.staged_) return Status::conflict;\n        if(auto st=authorize();','b.false_record=true'),
-    ('ready-prior','return previous_active(b,w,retired,d);\n    }\n    // Return exact original','return Status::ok;\n    }\n    // Return exact original','CHECK(ready().ok()==(cut==0))'),
-    ('clear-readback','if(*after.get()!=desired) return Status::conflict;','if(false && *after.get()!=desired) return Status::conflict;','b.false_clear=true'),
-    ('live-floor','f.media.floor!=floor_of(selected) ||','false ||','b.facts.media.floor.next_id--'),
+    ('ready-prior','if(auto st=previous_active(b,w,retired,d);st!=Status::ok) return st;\n        if(retired.intent.ticket.after==selected)', 'if(retired.intent.ticket.after==selected)','CHECK(ready().ok()==(cut==0))'),
+    ('clear-readback','if(*after.get()!=f) return Status::conflict;','if(false && *after.get()!=f) return Status::conflict;','b.false_clear=true'),
+    ('live-floor','f.media.floor!=floor_of(selected) ||','false ||','b=finished;b.facts.media.floor.next_id--'),
 ]
 # Direct independent checks may render a mutant equivalent for this fixture.
 # Only compile and count mutations with an independently observable failure.

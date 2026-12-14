@@ -1,4 +1,7 @@
 #include "intent_journal_fixture.hpp"
+struct NoHistoryBackend : Backend {
+    Status verify_catalog_continuity(const IntentJournalEntry&,const OtaSelection&,std::uint64_t) noexcept=delete;
+};
 int main() {
     const auto i=intent(1),j=intent(2);const std::array<std::uint8_t,1> sig{42};
     IntentJournal::Workspace w;Backend b;b.before(i);b.ready_workspace=&w;
@@ -84,5 +87,55 @@ int main() {
         b=finished;b.late_at=b.authorizations+phase;CHECK(run(1,i,IntentPhase::retired)==Status::timeout && b.anchor==1 && clean());}
     b=retired;CHECK(run(1,i,IntentPhase::retired)==Status::conflict && clean());
     CHECK(run(UINT64_MAX,j,IntentPhase::active)==Status::invalid && clean());
+    // Explicit synthetic history proof; no real PresetHistoryPort integration.
+    b=retired;b.retention=true;
+    auto forward=j;auto& current=forward.ticket.before;
+    current.sequence+=2;++current.binding.generation;++current.binding.next_id;current.binding.data=digest(88);
+    forward.ticket.after.sequence=current.sequence+1;
+    forward.ticket.after.binding.generation=current.binding.generation+1;
+    forward.ticket.after.binding.next_id=current.binding.next_id;
+    b.facts.media.selected=current;b.facts.media.floor=floor_of(current);
+    b.history_origin={2,IntentPhase::retired,i};b.history_current=current;
+    CHECK(!ready().ok()); // forward proof absent
+    CHECK(run(2,forward,IntentPhase::active)==Status::unauthorized && b.writes==writes && b.anchor==2);
+    b.history_proven=true;CHECK(ready().ok() && b.writes==writes && clean());
+    const auto edited=b;
+    NoHistoryBackend legacy;static_cast<Backend&>(legacy)=edited;
+    CHECK(legacy.claim()==ok);
+    CHECK(IntentJournal::verify_retired_claimed(legacy,w,legacy.facts.release,current,legacy.facts.running,100)==Status::unauthorized);
+    legacy.release();
+    CHECK(IntentJournal::advance(legacy,w,2,forward,IntentPhase::active,sig,100)==Status::unauthorized && legacy.anchor==2);
+    b=edited;auto pin=current;pin.binding=i.ticket.after.binding;
+    b.facts.media.selected=pin;b.facts.media.floor=floor_of(pin);b.history_current=pin;
+    CHECK(ready().ok()); // sequence-only history movement
+    b=edited;auto regressed=current;regressed.binding.next_id=i.ticket.after.binding.next_id-1;
+    b.facts.media.selected=regressed;b.facts.media.floor=floor_of(regressed);b.history_current=regressed;
+    CHECK(!ready().ok()); // independent ID watermark veto
+
+    b=edited;b.history_origin.intent.ticket.after.binding.data=digest(99);CHECK(!ready().ok() && run(2,forward,IntentPhase::active)==Status::unauthorized);
+    b=edited;b.history_current.binding.next_id++;CHECK(!ready().ok() && run(2,forward,IntentPhase::active)==Status::unauthorized);
+    b=edited;b.history_late=true;CHECK(ready().status()==Status::timeout && run(2,forward,IntentPhase::active)==Status::timeout);
+    b=edited;b.retention=false;CHECK(run(2,forward,IntentPhase::active)==Status::unauthorized && b.writes==writes);
+    b=edited;b.facts.media.floor.next_id--;CHECK(!ready().ok() && run(2,forward,IntentPhase::active)==Status::conflict);
+    for(unsigned phase=1;phase<=3;++phase){b=edited;b.history_revoke_at=b.history_checks+phase;
+        CHECK(run(2,forward,IntentPhase::active)==Status::unauthorized && b.anchor==2 && clean());}
+    // A matching synthetic proof must not override a structural regression.
+    for(unsigned k=0;k<7;++k){b=edited;auto bad=forward;auto& sel=bad.ticket.before;
+        switch(k){case 0:sel.sequence=i.ticket.after.sequence;break;
+        case 1:sel.binding.generation=1;break;
+        case 2:sel.binding.next_id=i.ticket.after.binding.next_id-1;break;
+        case 3:sel.binding.generation=i.ticket.after.binding.generation;break;
+        case 4:sel.binding.generation=sel.sequence+10;break;
+        case 5:sel.binding.lineage++;break;
+        default:sel.binding.schema=1;break;}
+        bad.ticket.after.sequence=sel.sequence+1;bad.ticket.after.binding.generation=sel.binding.generation+1;
+        b.history_current=sel;b.facts.media.selected=sel;b.facts.media.floor=floor_of(sel);
+        CHECK(!ready().ok() && run(2,bad,IntentPhase::active)!=ok && b.writes==writes && b.anchor==2);
+    }
+    b=edited;b.lost_record=true;CHECK(run(2,forward,IntentPhase::active)==Status::timeout && b.anchor==2 && !ready().ok());
+    b.lost_record=false;b.history_proven=false;CHECK(run(2,forward,IntentPhase::active)==Status::unauthorized && b.anchor==2);
+    b.history_proven=true;CHECK(run(2,forward,IntentPhase::active)==ok && b.anchor==3 && clean());
+    auto forward_seen=IntentJournal::inspect(b,w,100);CHECK(forward_seen.ok() && forward_seen.get()->intent==forward);
+    std::printf("forward catalog proof: changed selector, exact origin/current, revocation, deadline, 7 regressions, lost ACK retry\n");
     std::printf("intent journal: %zu cuts x3 with exact retry, %zu bit corruptions, two modeled journal cycles, 16 repeated ready reads; record=%zu workspace=%zu entry=%zu facts=%zu B\n",R::marker_offset+3,encoded.size()*8,sizeof(R::Bytes),sizeof(w),sizeof(IntentJournalEntry),sizeof(IntentJournalFacts));
 }
