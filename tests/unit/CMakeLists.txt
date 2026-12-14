@@ -349,3 +349,10 @@ target_include_directories(ota_handoff_test PRIVATE ../../firmware/components/li
 add_test(NAME ota_handoff_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_ota_handoff_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Portable signed-manifest codec and pending-boot admission policy fixture.
+luma_contract_test(ota_admission_test ota_admission_test.cpp)
+target_include_directories(ota_admission_test PRIVATE ../../firmware/components/lifecycle/include)
+add_test(NAME ota_admission_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_ota_admission_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

@@ -1,0 +1,139 @@
+#pragma once
+#include "luma/lifecycle/ota_handoff.hpp"
+
+namespace luma::lifecycle {
+// Candidate signed bytes, not an ESP image header or a production wire format.
+// Native verifier owns algorithm/key policy, digest calculation and trust.
+enum class OtaTarget : std::uint8_t { esp32=1, esp32c3=2 };
+struct OtaManifest {
+    Digest image{},profile{};
+    std::uint64_t release{};
+    std::uint32_t bytes{},read_min{},read_max{},write_schema{},security_version{};
+    std::uint16_t rev_min{},rev_max{};
+    OtaTarget target{};
+    constexpr bool operator==(const OtaManifest&) const noexcept = default;
+};
+class ManifestCodec final {
+    template<class B> static constexpr void put(B& b,std::size_t o,std::uint64_t v,unsigned n) noexcept {
+        for(unsigned i=0;i<n;++i) b[o+i]=static_cast<std::uint8_t>(v>>(8U*i));
+    }
+    template<class B> static constexpr std::uint64_t get(const B& b,std::size_t o,unsigned n) noexcept {
+        std::uint64_t v=0;for(unsigned i=0;i<n;++i) v|=std::uint64_t{b[o+i]}<<(8U*i);return v;
+    }
+public:
+    using Bytes=std::array<std::uint8_t,104>;
+    static constexpr bool shape(const OtaManifest& m) noexcept {
+        return (m.target==OtaTarget::esp32 || m.target==OtaTarget::esp32c3) &&
+            m.image!=Digest{} && m.profile!=Digest{} && m.release && m.bytes &&
+            m.rev_min<=m.rev_max && m.read_min && m.read_min<=m.read_max &&
+            m.write_schema>=m.read_min && m.write_schema<=m.read_max;
+    }
+    static constexpr Result<Bytes> encode(const OtaManifest& m) noexcept {
+        if(!shape(m)) return Result<Bytes>::failure(Status::invalid);
+        Bytes b{};b[0]='L';b[1]='O';b[2]='M';b[3]=1;b[4]=static_cast<std::uint8_t>(m.target);
+        put(b,8,m.rev_min,2);put(b,10,m.rev_max,2);put(b,12,m.bytes,4);
+        put(b,16,m.release,8);put(b,24,m.read_min,4);put(b,28,m.read_max,4);
+        put(b,32,m.write_schema,4);put(b,36,m.security_version,4);
+        for(std::size_t i=0;i<32;++i) {b[40+i]=m.image[i];b[72+i]=m.profile[i];}
+        return Result<Bytes>::success(std::move(b));
+    }
+    static constexpr Result<OtaManifest> decode(std::span<const std::uint8_t> b) noexcept {
+        using R=Result<OtaManifest>;
+        if(b.size()!=Bytes{}.size() || b[0]!='L' || b[1]!='O' || b[2]!='M' || b[3]!=1 || b[5] || b[6] || b[7])
+            return R::failure(Status::invalid);
+        OtaManifest m{};m.target=static_cast<OtaTarget>(b[4]);
+        m.rev_min=static_cast<std::uint16_t>(get(b,8,2));m.rev_max=static_cast<std::uint16_t>(get(b,10,2));
+        m.bytes=static_cast<std::uint32_t>(get(b,12,4));m.release=get(b,16,8);
+        m.read_min=static_cast<std::uint32_t>(get(b,24,4));m.read_max=static_cast<std::uint32_t>(get(b,28,4));
+        m.write_schema=static_cast<std::uint32_t>(get(b,32,4));m.security_version=static_cast<std::uint32_t>(get(b,36,4));
+        for(std::size_t i=0;i<32;++i) {m.image[i]=b[40+i];m.profile[i]=b[72+i];}
+        return shape(m)?R::success(std::move(m)):R::failure(Status::invalid);
+    }
+};
+struct OtaPartition {
+    std::uint32_t offset{},size{};
+    std::uint8_t slot{};
+    constexpr bool operator==(const OtaPartition&) const noexcept = default;
+};
+struct OtaAdmissionFacts {
+    Digest profile{},previous_image{};
+    OtaPartition previous{},candidate{};
+    OtaSelection selected{};
+    OtaFloor floor{};
+    std::uint64_t boot_epoch{},policy_epoch{},release_floor{};
+    std::uint32_t flash_bytes{},image_limit{},security_floor{};
+    std::uint16_t revision{};
+    OtaTarget target{};
+    bool profile_qualified{},pending_boot{},previous_eligible{},maintenance{};
+    constexpr bool operator==(const OtaAdmissionFacts&) const noexcept = default;
+};
+struct OtaVerifiedImage {
+    Digest image{};
+    OtaPartition partition{};
+    std::uint32_t bytes{},security_version{};
+    std::uint16_t rev_min{},rev_max{};
+    OtaTarget target{};
+};
+// Read-only pending-boot admission observation. Not a persistent grant or
+// app-valid/selector operation. Backend claim covers immutable image bytes,
+// live native boot/partition facts, trust/key policy, maintenance and resources.
+// Backend methods must be bounded/noexcept; caller input spans immutable for
+// the synchronous call. Health checks must be local, no optional mic/WAN.
+// Revalidate under the actual handoff owner's lease before any mutation.
+class OtaAdmission final {
+    static constexpr bool fits(const OtaPartition& p,std::uint32_t flash) noexcept {
+        return p.slot<2 && p.offset && p.size && p.offset<=flash && p.size<=flash-p.offset;
+    }
+    static constexpr Status compatible(const OtaManifest& m,const OtaTicket& t,const OtaAdmissionFacts& f) noexcept {
+        if(!f.boot_epoch || !f.policy_epoch || !f.profile_qualified || !f.pending_boot || !f.previous_eligible)
+            return Status::unauthorized;
+        if(!f.maintenance) return Status::busy;
+        if(m.target!=f.target || m.profile!=f.profile || f.revision<m.rev_min || f.revision>m.rev_max ||
+           m.release<=f.release_floor || m.security_version<f.security_floor) return Status::conflict;
+        if(!valid(t) || f.selected!=t.before || f.floor!=floor_of(t.before) || t.before.binding.image!=f.previous_image || t.after.binding.image!=m.image ||
+           t.before.binding.schema<m.read_min || t.before.binding.schema>m.read_max || t.after.binding.schema!=m.write_schema)
+            return Status::conflict;
+        if(!fits(f.previous,f.flash_bytes) || !fits(f.candidate,f.flash_bytes) || f.previous.slot==f.candidate.slot ||
+           !(f.previous.offset+f.previous.size<=f.candidate.offset || f.candidate.offset+f.candidate.size<=f.previous.offset))
+            return Status::invalid;
+        if(!f.image_limit || m.bytes>f.image_limit || m.bytes>f.candidate.size) return Status::resource_limit;
+        return Status::ok;
+    }
+public:
+    template<class Backend>
+    [[nodiscard]] static Status verify(Backend& b,std::span<const std::uint8_t> raw,
+            std::span<const std::uint8_t> signature,const OtaTicket& ticket,std::uint64_t budget_us) noexcept {
+        static_assert(noexcept(b.claim()) && noexcept(b.release()) && noexcept(b.now_us()) &&
+            noexcept(b.observe()) && noexcept(b.verify_signature(ManifestCodec::Bytes{},signature)) &&
+            noexcept(b.verify_image(OtaPartition{},std::uint32_t{})) && noexcept(b.health(ticket,std::uint64_t{})));
+        if(signature.empty() || signature.size()>512 || !budget_us) return Status::invalid;
+        auto decoded=ManifestCodec::decode(raw);if(!decoded.ok()) return decoded.status();
+        const auto& m=*decoded.get();auto canonical=ManifestCodec::encode(m);
+        if(!canonical.ok()) return canonical.status();
+        if(auto s=b.claim();s!=Status::ok) return s;
+        struct Release {Backend& b;~Release(){b.release();}} release{b};
+        const auto start=b.now_us();auto last=start;
+        const auto remaining=[&]() noexcept -> std::uint64_t {
+            const auto now=b.now_us();
+            if(now<last || now-start>=budget_us) return 0;
+            last=now;return budget_us-(now-start);
+        };
+        auto before=b.observe();if(!before.ok()) return before.status();
+        const auto& f=*before.get();
+        if(auto s=compatible(m,ticket,f);s!=Status::ok) return s;
+        if(!remaining()) return Status::timeout;
+        if(auto s=b.verify_signature(*canonical.get(),signature);s!=Status::ok) return s;
+        if(!remaining()) return Status::timeout;
+        auto image=b.verify_image(f.candidate,m.bytes);if(!image.ok()) return image.status();
+        const auto& v=*image.get();
+        if(v.image!=m.image || v.partition!=f.candidate || v.bytes!=m.bytes || v.target!=m.target ||
+           v.rev_min!=m.rev_min || v.rev_max!=m.rev_max || v.security_version!=m.security_version) return Status::conflict;
+        const auto left=remaining();if(!left) return Status::timeout;
+        if(auto s=b.health(ticket,left);s!=Status::ok) return s;
+        auto after=b.observe();if(!after.ok()) return after.status();
+        if(*after.get()!=f) return Status::conflict;
+        if(!remaining()) return Status::timeout;
+        return Status::ok;
+    }
+};
+} // namespace luma::lifecycle
