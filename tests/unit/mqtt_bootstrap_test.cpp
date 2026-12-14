@@ -19,7 +19,13 @@ struct Gate {
         ++reads;if(expire_on_fresh) now=100;if(rollback_on_fresh) now=0;
         return fresh_ok && (allow_any_version || v==version)?ok:Status::conflict;
     }
-    bool permits_publish(std::uint64_t, K,std::string_view) const noexcept {return publish_ok;}
+    unsigned publish_checks{},expire_at{},rollback_at{};
+    bool permits_publish(std::uint64_t, K,std::string_view) noexcept {
+        ++publish_checks;
+        if (publish_checks==expire_at) now=100;
+        if (publish_checks==rollback_at) now=0;
+        return publish_ok;
+    }
     bool permits_subscribe(std::uint64_t,TopicRole,std::string_view) const noexcept {return subscribe_ok;}
 };
 struct Port {
@@ -91,7 +97,7 @@ int main() {
     {Fixture f(t);CHECK(f.subscribed() && f.stage(K::light_config,"x")==ok && f.send()==ok);f.gate.publish_ok=false;CHECK(f.ack()==Status::unauthorized && !f.boot.active());}
     {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);f.gate.fresh_ok=false;CHECK(f.send()==Status::conflict && f.port.pubs==5);}
     {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok && f.send()==ok);f.gate.fresh_ok=false;CHECK(f.ack()==Status::conflict && !f.boot.commands_ready(10));}
-    {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);f.gate.expire_on_fresh=true;CHECK(f.send()==Status::timeout && f.port.pubs==5 && !f.boot.commands_ready(10));}
+    {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);f.gate.expire_on_fresh=true;const auto scopes=f.gate.publish_checks;CHECK(f.send()==Status::timeout && f.port.pubs==5 && f.gate.publish_checks==scopes+1 && !f.boot.commands_ready(10));}
     {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok && f.send()==ok);f.gate.expire_on_fresh=true;CHECK(f.ack()==Status::timeout && !f.boot.commands_ready(10));}
     {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok && f.send()==ok);f.gate.rollback_on_fresh=true;CHECK(f.ack()==Status::conflict && !f.boot.commands_ready(10));f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);f.gate.now=2;CHECK(f.boot.begin(11,100,2)==Status::conflict);}
     {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok && f.send()==ok);f.v.allowed=false;CHECK(f.ack()==Status::unauthorized && f.boot.phase()==P::close_required);}
@@ -102,5 +108,12 @@ int main() {
      f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);CHECK(f.begin()==Status::invalid);CHECK(f.boot.begin(11,100,1)==ok);
      CHECK(f.boot.stage(11,K::offline,{},"offline",100,1)==ok && f.boot.send(11,1,f.v,f.port)==ok);
      CHECK(f.boot.ack(old,9,1,f.v)==Status::conflict && f.boot.pending());CHECK(f.ack()==ok && f.boot.phase()==P::light_sub);}
+    // After the validator's scope callback, the router repeats scope before
+    // the actual copy. Crossing the deadline there must not touch native IO.
+    {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);
+     f.gate.expire_at=f.gate.publish_checks+2;CHECK(f.send()==Status::timeout && f.port.pubs==5 && f.boot.phase()==P::close_required);}
+    {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);
+     f.gate.rollback_at=f.gate.publish_checks+2;CHECK(f.send()==Status::conflict && f.port.pubs==5 && f.boot.phase()==P::close_required);
+     f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);f.gate.now=2;CHECK(f.boot.begin(11,100,2)==Status::conflict);}
     std::printf("%u checks; bootstrap<32>=%zu B, lane<32>=%zu B, bootstrap<1200>=%zu B\n",checks,sizeof(MqttBootstrap<32,Gate>),sizeof(MqttPublication<32>),sizeof(MqttBootstrap<1200,Gate>));
 }

@@ -98,7 +98,20 @@ public:
         if (!active() || session!=session_) return Status::conflict;
         if (auto s=check(now);s!=Status::ok) return s;
         auto v=[&](PublicationView view) noexcept {return validate_live(view,validate);};
-        MqttTopicPort routed{topics_,gate_,port};
+        // The router performs an additional exact-scope callback after the
+        // lane validator. Time may advance there: fence again at the actual
+        // native-copy boundary, without clearing borrowed lane bytes.
+        static_assert(noexcept(port.publish(std::string_view{},PublicationView{})));
+        struct FinalPort {
+            MqttBootstrap& owner;Port& native;
+            [[nodiscard]] contracts::Result<std::uint16_t> publish(std::string_view topic,PublicationView view) noexcept {
+                using R=contracts::Result<std::uint16_t>;
+                if (!owner.clock(owner.gate_.now_us())) return R::failure(Status::conflict);
+                if (owner.last_>=owner.expires_) return R::failure(Status::timeout);
+                return native.publish(topic,view);
+            }
+        } final_port{*this,port};
+        MqttTopicPort routed{topics_,gate_,final_port};
         const auto s=lane_.send(session,now,v,routed);
         if (!lane_.active()) disconnect();
         if (s!=Status::ok) return s;

@@ -26,6 +26,8 @@ mutants = (
     ('native close proof', 'if (!gate_.closed(session)) return Status::busy;', '(void)session;'),
     ('online ACK readiness', 'phase_==Phase::ready && session==session_', '(phase_==Phase::ready || phase_==Phase::online) && session==session_'),
     ('readiness freshness', 'if (auto s=fresh();s!=Status::ok) return s;', '(void)bound_;'),
+    ('native-copy deadline', 'if (owner.last_>=owner.expires_) return R::failure(Status::timeout);', '(void)owner;'),
+    ('native-copy rollback', 'if (!owner.clock(owner.gate_.now_us())) return R::failure(Status::conflict);', '(void)owner.gate_.now_us();'),
 )
 for label, old, new in mutants:
     assert source.count(old) == 1, label
