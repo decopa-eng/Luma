@@ -28,6 +28,9 @@ mutants = (
     ('readiness freshness', 'if (auto s=fresh();s!=Status::ok) return s;', '(void)bound_;'),
     ('native-copy deadline', 'if (owner.last_>=owner.expires_) return R::failure(Status::timeout);', '(void)owner;'),
     ('native-copy rollback', 'if (!owner.clock(owner.gate_.now_us())) return R::failure(Status::conflict);', '(void)owner.gate_.now_us();'),
+    ('stage handoff clock', 'if (auto s=check(handoff);s!=Status::ok) return s;\n        const auto status=lane_.stage', 'const auto status=lane_.stage'),
+    ('service handoff clock', 'if (auto s=check(handoff);s!=Status::ok) return s;\n        const auto status=lane_.service', 'const auto status=lane_.service'),
+    ('matched ACK clock', 'if (!clock(now)) return Status::conflict;\n            if (last_>=expires_) return Status::timeout;', '(void)now;'),
 )
 for label, old, new in mutants:
     assert source.count(old) == 1, label

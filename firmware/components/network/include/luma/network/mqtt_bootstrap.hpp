@@ -86,7 +86,11 @@ public:
         }
         if (auto s=scope(kind);s!=Status::ok) return s;
         if (auto s=live();s!=Status::ok) return s;
-        const auto status=lane_.stage(session,kind,version,payload,expires,gate_.now_us());
+        // Keep the final handoff sample inside the same high-water fence.
+        // The subordinate lane may have observed an older clock value.
+        const auto handoff=gate_.now_us();
+        if (auto s=check(handoff);s!=Status::ok) return s;
+        const auto status=lane_.stage(session,kind,version,payload,expires,handoff);
         if (!lane_.active()) disconnect();
         if (status==Status::ok && kind!=Kind::offline) {version_=version;bound_=true;}
         return status;
@@ -120,7 +124,13 @@ public:
     template<class Validate>
     [[nodiscard]] Status ack(PublicationTicket ticket,std::uint16_t packet,std::uint64_t now,Validate& validate) noexcept {
         if (!active() || ticket.session!=session_) return Status::conflict;
-        auto v=[&](PublicationView view) noexcept {return validate_live(view,validate);};
+        // Only the matched ACK enters this callback. Check its supplied
+        // sample against the bootstrap high-water without clearing lane bytes.
+        auto v=[&](PublicationView view) noexcept {
+            if (!clock(now)) return Status::conflict;
+            if (last_>=expires_) return Status::timeout;
+            return validate_live(view,validate);
+        };
         const auto s=lane_.ack(ticket,packet,now,v);
         if (!lane_.active()) disconnect();
         if (s!=Status::ok) return s;
@@ -158,7 +168,9 @@ public:
         if (auto s=live();s!=Status::ok) return s;
         if (auto s=fresh();s!=Status::ok) return s;
         if (auto s=live();s!=Status::ok) return s;
-        const auto status=lane_.service(session,gate_.now_us());
+        const auto handoff=gate_.now_us();
+        if (auto s=check(handoff);s!=Status::ok) return s;
+        const auto status=lane_.service(session,handoff);
         if (!lane_.active()) disconnect();
         return status;
     }

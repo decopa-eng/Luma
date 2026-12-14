@@ -30,8 +30,8 @@ CASES = [
     (E, 'style.period_ms,style.seed,{},style.palette', 'style.period_ms,style.seed,{},{}', W, 14),
     (E, 'style.period_ms,style.seed,{},style.palette', 'style.period_ms,selection.seed,{},style.palette', W, 20),
     (E, 'style.period_ms,style.seed,{},style.palette', 'selection.period_ms,style.seed,{},style.palette', W, 16),
-    (K, 'if (present_&16U) e.second_style=second_;', '', X, 1),
-    (K, 'second_=*e.second_style;', 'second_=SegmentStyle{};', X, 1),
+    (K, 'if (present_&16U) e.second_style=second_.expand();', '', X, 1),
+    (K, 'second_=StoredStyle(*e.second_style);', 'second_=StoredStyle{};', X, 1),
     (P, 'constexpr bool operator==(const EffectSelection&) const noexcept = default;',
      'constexpr bool operator==(const EffectSelection& o) const noexcept {return id==o.id && schema==o.schema && end_color==o.end_color && period_ms==o.period_ms && seed==o.seed && layout==o.layout && palette==o.palette;}', T, 100),
 ]

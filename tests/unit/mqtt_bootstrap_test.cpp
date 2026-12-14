@@ -12,18 +12,20 @@ constexpr PublicationVersion version{4,3,2,1,0,7};
 struct Gate {
     std::uint64_t now{1};bool verified_ok{true},closed_ok{},publish_ok{true},subscribe_ok{true},fresh_ok{true};
     bool expire_on_fresh{},rollback_on_fresh{},allow_any_version{};unsigned reads{};
-    std::uint64_t now_us() const noexcept {return now;}
+    mutable unsigned clock_reads{};unsigned clock_at{};std::uint64_t clock_value{};
+    std::uint64_t now_us() const noexcept {return ++clock_reads==clock_at?clock_value:now;}
     bool verified(std::uint64_t s,const MqttTopics& t) const noexcept {return verified_ok && s>=10 && t.identity()=="01000000000000000000000000000000";}
     bool closed(std::uint64_t) const noexcept {return closed_ok;}
     Status fresh(std::uint64_t,PublicationVersion v) noexcept {
         ++reads;if(expire_on_fresh) now=100;if(rollback_on_fresh) now=0;
         return fresh_ok && (allow_any_version || v==version)?ok:Status::conflict;
     }
-    unsigned publish_checks{},expire_at{},rollback_at{};
+    unsigned publish_checks{},expire_at{},rollback_at{},advance_at{};
     bool permits_publish(std::uint64_t, K,std::string_view) noexcept {
         ++publish_checks;
         if (publish_checks==expire_at) now=100;
         if (publish_checks==rollback_at) now=0;
+        if (publish_checks==advance_at) now=20;
         return publish_ok;
     }
     bool permits_subscribe(std::uint64_t,TopicRole,std::string_view) const noexcept {return subscribe_ok;}
@@ -115,5 +117,30 @@ int main() {
     {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);
      f.gate.rollback_at=f.gate.publish_checks+2;CHECK(f.send()==Status::conflict && f.port.pubs==5 && f.boot.phase()==P::close_required);
      f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);f.gate.now=2;CHECK(f.boot.begin(11,100,2)==Status::conflict);}
+    // A final handoff sample can regress relative to the bootstrap clock
+    // while still being newer than the subordinate lane's last observation.
+    for (auto sample:{std::uint64_t{10},std::uint64_t{100}}) {
+        Fixture f(t);CHECK(f.subscribed());f.gate.now=20;
+        f.gate.clock_at=f.gate.clock_reads+5;f.gate.clock_value=sample;
+        CHECK(f.stage(K::light_config,"config")== (sample==10?Status::conflict:Status::timeout));
+        CHECK(f.boot.phase()==P::close_required && !f.boot.pending() && f.port.pubs==1);
+        f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);
+        f.gate.now=101;CHECK(f.boot.begin(11,200,101)== (sample==10?Status::conflict:ok));
+    }
+    for (auto sample:{std::uint64_t{10},std::uint64_t{100}}) {
+        Fixture f(t);CHECK(f.published() && f.pub(K::online,"online"));f.gate.now=20;
+        f.gate.clock_at=f.gate.clock_reads+5;f.gate.clock_value=sample;
+        CHECK(f.boot.service(10,20)== (sample==10?Status::conflict:Status::timeout));
+        CHECK(f.boot.phase()==P::close_required && !f.boot.pending());
+        f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);
+        f.gate.now=101;CHECK(f.boot.begin(11,200,101)== (sample==10?Status::conflict:ok));
+    }
+    {Fixture f(t);CHECK(f.published() && f.stage(K::online,"online")==ok);
+     f.gate.advance_at=f.gate.publish_checks+2;CHECK(f.send()==ok && f.gate.now==20);
+     // Stale packet remains inert; a matched ACK with the same regressed
+     // observation must fail even if the next native clock sample recovers.
+     CHECK(f.boot.ack(f.port.ticket,8,10,f.v)==Status::conflict && f.boot.pending());
+     CHECK(f.boot.ack(f.port.ticket,9,10,f.v)==Status::conflict && f.boot.phase()==P::close_required);
+     f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);CHECK(f.boot.begin(11,100,21)==Status::conflict);}
     std::printf("%u checks; bootstrap<32>=%zu B, lane<32>=%zu B, bootstrap<1200>=%zu B\n",checks,sizeof(MqttBootstrap<32,Gate>),sizeof(MqttPublication<32>),sizeof(MqttBootstrap<1200,Gate>));
 }
