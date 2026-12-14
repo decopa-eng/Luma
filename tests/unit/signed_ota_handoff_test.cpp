@@ -1,10 +1,48 @@
 #include "ota_handoff_fixture.hpp"
 #include "luma/lifecycle/signed_ota_handoff.hpp"
+#include "luma/lifecycle/release_journal.hpp"
 
 Digest profile() noexcept {Digest p{};p[0]=42;return p;}
 OtaManifest manifest() noexcept {return {t.after.binding.image,profile(),11,1559756,1,2,2,2,300,399,OtaTarget::esp32};}
 constexpr std::array<std::uint8_t,1> sig{42};
 struct SignedBackend : Backend {
+    using J=ReleaseJournal;
+    J::Medium releases_journal{};
+    unsigned release_writes{};
+    bool release_substitute{},release_changed{};
+    unsigned release_reads{};
+    static ReleaseState initial_release() noexcept {
+        auto m=manifest();m.image=t.before.binding.image;m.release=10;m.write_schema=1;
+        auto raw=ManifestCodec::encode(m);return {1,77,*raw.get()};
+    }
+    bool seed() noexcept {
+        if(!Backend::seed()) return false;
+        auto p=J::initialize(releases_journal,initial_release());
+        return p.ok() && write<J::Record>(releases_journal[p.get()->slot],p.get()->bytes)==ok;
+    }
+    Result<ReleaseState> observe_release() noexcept {
+        using R=Result<ReleaseState>;
+        if(!claimed) return R::failure(Status::unauthorized);
+        auto r=J::recover(releases_journal,77);if(!r.ok()) return R::failure(r.status());
+        auto result=r.get()->state;
+        ++release_reads;
+        if(release_changed && release_reads==2) ++result.sequence;
+        return R::success(std::move(result));
+    }
+    Status commit_release(const OtaFacts& f,const ReleaseState& expected,const ReleaseState& next) noexcept {
+        if(!same(f)) return Status::conflict;
+        auto p=J::prepare(releases_journal,expected,next);if(!p.ok()) return p.status();
+        ++release_writes;
+        if(bad_ack) return ok;
+        auto result=write<J::Record>(releases_journal[p.get()->slot],p.get()->bytes);
+        if(result==ok && release_substitute) {
+            auto altered=next;auto m=ManifestCodec::decode(altered.manifest);++m.get()->bytes;
+            auto raw=ManifestCodec::encode(*m.get());altered.manifest=*raw.get();
+            auto& record=releases_journal[p.get()->slot];if(J::encode(record,altered)!=ok) return Status::invalid;
+            record[J::Record::marker_offset]=J::Record::committed;
+        }
+        return result;
+    }
     Status observe(OtaFacts& f) noexcept {
         if(final_delay && fact_reads>=2) now+=100;
         return Backend::observe(f);
@@ -12,15 +50,17 @@ struct SignedBackend : Backend {
     using Backend::health;
     ManifestCodec::Bytes signed_bytes{};
     unsigned claims{},signatures{},image_checks{},health_checks{},fact_reads{};
-    std::uint64_t now{10},epoch{1},release_floor{10};
+    std::uint64_t now{10},epoch{1},release_floor{};
     bool final_delay{},denied{},wrong_profile{},wrong_image{},wrong_selector{},wrong_floor{},stale{},rewind{},expire{},media_change{};
-    Status claim() noexcept {++claims;return Backend::claim();}
+    Status claim() noexcept {++claims;release_reads=0;return Backend::claim();}
     std::uint64_t now_us() const noexcept {return now;}
     Result<OtaAdmissionFacts> observe() noexcept {
         using R=Result<OtaAdmissionFacts>;
         ++fact_reads;OtaFacts f{};if(auto s=Backend::observe(f);s!=ok) return R::failure(s);
+        auto r=J::recover(releases_journal,77);if(!r.ok()) return R::failure(r.status());
+        auto prior=ManifestCodec::decode(r.get()->state.manifest);if(!prior.ok()) return R::failure(prior.status());
         OtaAdmissionFacts a{profile(),t.before.binding.image,{0x20000,0x1c0000,0},{0x1e0000,0x1c0000,1},
-            f.selected,f.floor,1,epoch,release_floor,4194304,1559756,2,301,OtaTarget::esp32,true,f.state==ImageState::pending,true,true};
+            f.selected,f.floor,1,epoch,release_floor?release_floor:prior.get()->release,4194304,1559756,prior.get()->security_version,301,OtaTarget::esp32,true,f.state==ImageState::pending,true,true};
         if(wrong_profile) a.profile={};
         if(wrong_selector) ++a.selected.sequence;
         if(wrong_floor) ++a.floor.generation;
@@ -91,7 +131,7 @@ int main() {
         b.expire=false;auto wrong=t;wrong.after.binding.data[0]=9;Signed h(b);
         CHECK(h.step(raw,sig,wrong,100).status()==Status::conflict && b.writes==writes,23);
         CHECK(b.claims==claims+8 && b.releases==b.claims && b.signatures>checks,24);
-        auto r=step(b);CHECK(r.ok() && r.get()->action==(phase==3?BootAction::new_ready:BootAction::progress),25);
+        auto r=step(b);CHECK(r.ok() && r.get()->action==(BootAction::progress),25);
     }
     // Each signed write cut, including validity (modeled atomic), must fail
     // without an ACK. Recreate the coordinator, revoke, then permit recovery.
@@ -107,15 +147,70 @@ int main() {
         }
         b=start;b.lose=true;CHECK(step(b).status()==Status::timeout && !b.claimed,30);
         b.lose=false;b.denied=true;CHECK(step(b).status()==Status::unauthorized,31);
-        b.denied=false;auto recovered=step(b);CHECK(recovered.ok() && recovered.get()->action==(phase==2?BootAction::new_ready:BootAction::progress),32);
+        b.denied=false;auto recovered=step(b);CHECK(recovered.ok() && recovered.get()->action==(BootAction::progress),32);
         b=start;b.bad_ack=true;CHECK(step(b).status()==Status::conflict && !b.claimed,33);
         b.bad_ack=false;CHECK(advance(b),34);
     }
-    b=base;CHECK(advance(b) && advance(b) && advance(b),35);const auto writes=b.writes;
-    for(unsigned i=0;i<64;++i) {auto r=step(b);CHECK(r.ok() && r.get()->action==BootAction::new_ready && b.writes==writes,36);}
+    b=base;CHECK(advance(b) && advance(b) && advance(b) && advance(b),35);const auto writes=b.writes;
+    for(unsigned i=0;i<64;++i) {auto r=step(b);CHECK(r.ok() && r.get()->action==BootAction::new_ready && b.writes==writes && b.release_writes==1,36);}
     // Old-reader behavior remains deliberately independent of new-image proof.
     b.running=t.before.binding.image;b.denied=true;b.data[1]={};const auto reads=b.new_reads;
     auto old=step(b);CHECK(old.ok() && old.get()->action==BootAction::old_read_only && b.new_reads==reads && b.writes==writes,37);
     CHECK(b.claims==b.releases && !b.claimed,38);
+    using J=ReleaseJournal;
+    const auto old_release=SignedBackend::initial_release();const ReleaseState new_release{2,77,raw};
+    CHECK(release_advances(old_release,new_release),51);
+    auto ready=base;CHECK(advance(ready) && advance(ready) && advance(ready),52);
+    constexpr auto journal_cuts=J::Record::marker_offset+2;
+    for(std::size_t cut=0;cut<journal_cuts;++cut) {
+        b=ready;b.budget=cut;CHECK(step(b).status()==Status::timeout && !b.claimed,53);
+        auto r=J::recover(b.releases_journal,77);CHECK(r.ok() && r.get()->state==old_release,54);
+        b.budget=SIZE_MAX;b.denied=true;CHECK(step(b).status()==Status::unauthorized,55);
+        b.denied=false;CHECK(advance(b),56);auto result=step(b);
+        CHECK(result.ok() && result.get()->action==BootAction::new_ready && b.release_writes==2,57);
+    }
+    b=ready;b.lose=true;CHECK(step(b).status()==Status::timeout,58);
+    b.lose=false;b.denied=true;CHECK(step(b).status()==Status::unauthorized,59);
+    b.denied=false;auto result=step(b);CHECK(result.ok() && result.get()->action==BootAction::new_ready && b.release_writes==1,60);
+    b=ready;b.bad_ack=true;CHECK(step(b).status()==Status::conflict,61);
+    b.bad_ack=false;CHECK(advance(b),62);
+    b=ready;b.release_substitute=true;CHECK(step(b).status()==Status::conflict,63);
+    b.release_substitute=false;CHECK(step(b).status()==Status::conflict,64);
+    b=base;b.release_changed=true;CHECK(stage(b)==Status::conflict && b.release_writes==0,65);
+    b=ready;CHECK(advance(b),66);auto same_release=manifest();same_release.image[0]=1;
+    auto different=ManifestCodec::encode(same_release);b.signed_bytes=*different.get();Signed h(b);
+    CHECK(h.step(*different.get(),sig,t,100).status()==Status::conflict,67);
+    b=ready;CHECK(advance(b),68);auto modified=manifest();++modified.bytes;auto different2=ManifestCodec::encode(modified);b.signed_bytes=*different2.get();Signed h2(b);
+    const auto signature_count=b.signatures;
+    CHECK(h2.step(*different2.get(),sig,t,100).status()==Status::conflict && b.signatures==signature_count,69);
+    b=ready;b.releases_journal[0][J::Record::crc_offset]^=1;CHECK(!step(b).ok(),70);
+    auto medium=base.releases_journal;auto plan=J::prepare(medium,old_release,new_release);CHECK(plan.ok(),71);
+    CHECK(!J::prepare(medium,new_release,old_release).ok(),72);
+    auto bad=new_release;bad.lineage=78;CHECK(!J::prepare(medium,old_release,bad).ok(),73);
+    bad=new_release;bad.sequence=3;CHECK(!J::prepare(medium,old_release,bad).ok(),74);
+    auto terminal=old_release;terminal.sequence=UINT64_MAX;CHECK(!release_advances(terminal,new_release),75);
+    auto downgrade=manifest();downgrade.security_version=1;auto down=ManifestCodec::encode(downgrade);bad=new_release;bad.manifest=*down.get();CHECK(!J::prepare(medium,old_release,bad).ok(),76);
+    medium[1]=medium[0];CHECK(!J::recover(medium,77).ok(),77);
+    CHECK(!J::recover(base.releases_journal,78).ok() && !J::initialize(base.releases_journal,old_release).ok(),78);
+    for(std::size_t cut=0;cut<journal_cuts;++cut) {
+        SignedBackend blank;auto p=J::initialize(blank.releases_journal,old_release);CHECK(p.ok(),79);
+        blank.budget=cut;CHECK(blank.write<J::Record>(blank.releases_journal[0],p.get()->bytes)==Status::timeout && !J::recover(blank.releases_journal,77).ok(),80);
+    }
+    b=base;b.releases_journal={};auto full=J::encode(b.releases_journal[0],terminal);CHECK(full==ok,81);
+    b.releases_journal[0][J::Record::marker_offset]=J::Record::committed;
+    CHECK(step(b).status()==Status::conflict && b.release_writes==0,82);
+    b=base;CHECK(advance(b) && advance(b) && advance(b) && advance(b),83);
+    b.state=ImageState::pending;CHECK(step(b).status()==Status::conflict,84);
+    b=base;auto bad_predecessor=old_release;auto prior=ManifestCodec::decode(bad_predecessor.manifest);prior.get()->image[0]=9;
+    auto altered=ManifestCodec::encode(*prior.get());bad_predecessor.manifest=*altered.get();
+    CHECK(J::encode(b.releases_journal[0],bad_predecessor)==ok,85);
+    b.releases_journal[0][J::Record::marker_offset]=J::Record::committed;
+    CHECK(stage(b)==Status::conflict && b.signatures==base.signatures,86);
+    auto equal=old_release;equal.sequence=2;CHECK(!release_advances(old_release,equal),87);
+    auto wrong_profile=manifest();wrong_profile.profile[0]=99;auto profile_bytes=ManifestCodec::encode(wrong_profile);
+    bad=new_release;bad.manifest=*profile_bytes.get();CHECK(!release_advances(old_release,bad),88);
+    auto same_image=manifest();same_image.image=t.before.binding.image;auto image_bytes=ManifestCodec::encode(same_image);
+    bad=new_release;bad.manifest=*image_bytes.get();CHECK(!release_advances(old_release,bad),89);
+    std::printf("release journal: 39 new groups, %zu commit + %zu init cuts; record pair=%zu state=%zu B\n",journal_cuts,journal_cuts,sizeof(J::Medium),sizeof(ReleaseState));
     std::printf("signed OTA: 50 groups, %u transition cuts + 206 ticket cuts, 64 ready repeats\n",cuts);
 }

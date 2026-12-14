@@ -113,5 +113,6 @@ struct Backend {
 };
 // Explicitly permissive policy for the lower-level transition fixture only.
 struct UnboundHandoffPolicy {
+    template<class B> Result<bool> finish(B&,const OtaFacts&,const OtaTicket&) noexcept {return Result<bool>::success(true);}
     template<class B> Status authorize(B&,const OtaFacts&,const OtaTicket&) const noexcept {return Status::ok;}
 };

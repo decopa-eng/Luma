@@ -50,6 +50,23 @@ public:
         return shape(m)?R::success(std::move(m)):R::failure(Status::invalid);
     }
 };
+// Exact canonical signed manifest and device lineage in a separate journal.
+// Sequence orders journal writes, not firmware releases or data generations.
+struct ReleaseState {
+    std::uint64_t sequence{},lineage{};
+    ManifestCodec::Bytes manifest{};
+    constexpr bool operator==(const ReleaseState&) const noexcept = default;
+};
+constexpr bool release_valid(const ReleaseState& r) noexcept {
+    return r.sequence && r.lineage && ManifestCodec::decode(r.manifest).ok();
+}
+constexpr bool release_advances(const ReleaseState& a,const ReleaseState& b) noexcept {
+    if(!release_valid(a) || !release_valid(b) || a.lineage!=b.lineage ||
+       a.sequence==UINT64_MAX || b.sequence!=a.sequence+1) return false;
+    auto old=ManifestCodec::decode(a.manifest);auto next=ManifestCodec::decode(b.manifest);
+    return next.get()->release>old.get()->release && next.get()->security_version>=old.get()->security_version &&
+        next.get()->image!=old.get()->image && next.get()->target==old.get()->target && next.get()->profile==old.get()->profile;
+}
 struct OtaPartition {
     std::uint32_t offset{},size{};
     std::uint8_t slot{};
@@ -86,12 +103,12 @@ class OtaAdmission final {
     static constexpr bool fits(const OtaPartition& p,std::uint32_t flash) noexcept {
         return p.slot<2 && p.offset && p.size && p.offset<=flash && p.size<=flash-p.offset;
     }
-    static constexpr Status compatible(const OtaManifest& m,const OtaTicket& t,const OtaAdmissionFacts& f,const OtaFacts* recovery) noexcept {
+    static constexpr Status compatible(const OtaManifest& m,const OtaTicket& t,const OtaAdmissionFacts& f,const OtaFacts* recovery,const ReleaseState* committed) noexcept {
         if(!f.boot_epoch || !f.policy_epoch || !f.profile_qualified || (!recovery && !f.pending_boot) || !f.previous_eligible)
             return Status::unauthorized;
         if(!f.maintenance) return Status::busy;
         if(m.target!=f.target || m.profile!=f.profile || f.revision<m.rev_min || f.revision>m.rev_max ||
-           m.release<=f.release_floor || m.security_version<f.security_floor) return Status::conflict;
+           m.release<f.release_floor || m.security_version<f.security_floor) return Status::conflict;
         if(recovery) {
             const bool old=recovery->selected==t.before, next=recovery->selected==t.after;
             const bool low=recovery->floor==floor_of(t.before), high=recovery->floor==floor_of(t.after);
@@ -102,6 +119,17 @@ class OtaAdmission final {
                (f.pending_boot && (!old || !low)) || f.selected!=recovery->selected || f.floor!=recovery->floor)
                 return Status::conflict;
         } else if(f.selected!=t.before || f.floor!=floor_of(t.before)) return Status::conflict;
+        if(committed) {
+            if(!release_valid(*committed) || committed->lineage!=t.after.binding.lineage) return Status::conflict;
+            auto prior=ManifestCodec::decode(committed->manifest);
+            auto bytes=ManifestCodec::encode(m);if(!bytes.ok()) return bytes.status();
+            if(prior.get()->release!=f.release_floor || prior.get()->security_version!=f.security_floor ||
+               prior.get()->profile!=m.profile || prior.get()->target!=m.target) return Status::conflict;
+            if(m.release==f.release_floor) {
+                if(!recovery || recovery->state!=ImageState::valid || recovery->selected!=t.after ||
+                   recovery->floor!=floor_of(t.after) || *bytes.get()!=committed->manifest) return Status::conflict;
+            } else if(prior.get()->image!=t.before.binding.image || committed->sequence==UINT64_MAX) return Status::conflict;
+        } else if(m.release==f.release_floor) return Status::conflict;
         if(!valid(t) || t.before.binding.image!=f.previous_image || t.after.binding.image!=m.image ||
            t.before.binding.schema<m.read_min || t.before.binding.schema>m.read_max || t.after.binding.schema!=m.write_schema)
             return Status::conflict;
@@ -124,14 +152,14 @@ public:
         if(!canonical.ok()) return canonical.status();
         if(auto s=b.claim();s!=Status::ok) return s;
         struct Release {Backend& b;~Release(){b.release();}} release{b};
-        return verify_claimed(b,m,*canonical.get(),signature,ticket,budget_us,nullptr);
+        return verify_claimed(b,m,*canonical.get(),signature,ticket,budget_us,nullptr,nullptr);
     }
 private:
     // Only the signed handoff policy can enter this path with a held lease.
     template<class Backend>
     static Status verify_claimed(Backend& b,const OtaManifest& m,const ManifestCodec::Bytes& canonical,
             std::span<const std::uint8_t> signature,const OtaTicket& ticket,std::uint64_t budget_us,
-            const OtaFacts* recovery) noexcept {
+            const OtaFacts* recovery,ReleaseState* verified) noexcept {
         const auto start=b.now_us();auto last=start;
         const auto remaining=[&]() noexcept -> std::uint64_t {
             const auto now=b.now_us();
@@ -140,7 +168,14 @@ private:
         };
         auto before=b.observe();if(!before.ok()) return before.status();
         const auto& f=*before.get();
-        if(auto s=compatible(m,ticket,f,recovery);s!=Status::ok) return s;
+        ReleaseState committed{};
+        if(recovery) {
+            if constexpr (requires { b.observe_release(); }) {
+                static_assert(noexcept(b.observe_release()));
+                auto r=b.observe_release();if(!r.ok()) return r.status();committed=*r.get();
+            } else return Status::unauthorized;
+        }
+        if(auto s=compatible(m,ticket,f,recovery,recovery?&committed:nullptr);s!=Status::ok) return s;
         if(!remaining()) return Status::timeout;
         if(auto s=b.verify_signature(canonical,signature);s!=Status::ok) return s;
         if(!remaining()) return Status::timeout;
@@ -157,9 +192,14 @@ private:
                 static_assert(noexcept(b.observe(std::declval<OtaFacts&>())));
                 OtaFacts live{};if(auto s=b.observe(live);s!=Status::ok) return s;
                 if(live!=*recovery) return Status::conflict;
+                if constexpr (requires { b.observe_release(); }) {
+                    auto r=b.observe_release();if(!r.ok()) return r.status();
+                    if(*r.get()!=committed) return Status::conflict;
+                } else return Status::unauthorized;
             } else return Status::invalid;
         }
         if(!remaining()) return Status::timeout;
+        if(verified) *verified=committed;
         return Status::ok;
     }
 };

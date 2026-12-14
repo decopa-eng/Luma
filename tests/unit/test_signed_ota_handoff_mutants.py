@@ -17,6 +17,7 @@ def main():
     h='luma/lifecycle/ota_handoff.hpp'
     a='luma/lifecycle/ota_admission.hpp'
     p='luma/lifecycle/signed_ota_handoff.hpp'
+    j='luma/lifecycle/release_journal.hpp'
     cases=[
         (h,'if(auto s=policy_.authorize(b_,f,t);s!=Status::ok) return s;', '',3),
         (h,'if(auto st=policy_.authorize(b_,f,t);st!=Status::ok) return R::failure(st);','',41),
@@ -27,6 +28,16 @@ def main():
         (a,' || f.floor!=recovery->floor','',7),
         (a,'        if(recovery) {\n            if constexpr (requires(OtaFacts& live)',
          '        if(!remaining()) return Status::timeout;\n        if(recovery) {\n            if constexpr (requires(OtaFacts& live)',39),
+        (a,' || *bytes.get()!=committed->manifest','',69),
+        (a,'if(*r.get()!=committed) return Status::conflict;','if(false && *r.get()!=committed) return Status::conflict;',65),
+        (a,'prior.get()->image!=t.before.binding.image || ','',86),
+        (p,'if(*actual.get()!=next) return R::failure(Status::conflict);','if(false && *actual.get()!=next) return R::failure(Status::conflict);',61),
+        (h,'if(!*done.get()) return R::success(BootDecision{BootAction::progress});','',25),
+        (a,' && next.get()->security_version>=old.get()->security_version','',76),
+        (a,' || b.sequence!=a.sequence+1','',74),
+        (a,'next.get()->image!=old.get()->image && ','',89),
+        (a,' && next.get()->profile==old.get()->profile','',88),
+        (j,'if(best && !(s.sequence>best->state.sequence?release_advances(best->state,s):release_advances(s,best->state)))','if(false && best && !(s.sequence>best->state.sequence?release_advances(best->state,s):release_advances(s,best->state)))',77),
     ]
     def run(case):
         path,old,new,expected=case
@@ -35,9 +46,9 @@ def main():
             raise RuntimeError(f'anchor {old!r}')
         changed=source.replace(old,new)
         if expected==39:
-            anchor='        if(!remaining()) return Status::timeout;\n        return Status::ok;'
+            anchor='        if(!remaining()) return Status::timeout;\n        if(verified) *verified=committed;'
             if changed.count(anchor)!=1: raise RuntimeError('deadline anchor')
-            changed=changed.replace(anchor,'        return Status::ok;')
+            changed=changed.replace(anchor,'        if(verified) *verified=committed;')
         with tempfile.TemporaryDirectory() as tmp:
             work=Path(tmp);header=work/path;header.parent.mkdir(parents=True)
             header.write_text(changed)

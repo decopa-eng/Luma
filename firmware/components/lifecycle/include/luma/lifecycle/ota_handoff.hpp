@@ -196,7 +196,13 @@ public:
         } else if(f.state==ImageState::valid) {
             if(old) {s=b_.select(f,t.after);f.selected=t.after;}
             else if(low) {s=b_.advance_floor(f,floor_of(t.after));f.floor=floor_of(t.after);}
-            else return R::success(BootDecision{BootAction::new_ready,t.after,f.floor});
+            else {
+                if constexpr (requires { policy_.finish(b_,f,t); }) {
+                    auto done=policy_.finish(b_,f,t);if(!done.ok()) return R::failure(done.status());
+                    if(!*done.get()) return R::success(BootDecision{BootAction::progress});
+                } else return R::failure(Status::unauthorized);
+                return R::success(BootDecision{BootAction::new_ready,t.after,f.floor});
+            }
         }
         if(s!=Status::ok) return R::failure(s);
         if(auto st=readback(f);st!=Status::ok) return R::failure(st);

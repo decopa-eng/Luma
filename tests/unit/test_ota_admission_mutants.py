@@ -20,7 +20,7 @@ def main():
         ('target','m.target!=f.target || ','',4),
         ('profile','m.profile!=f.profile || ','',7),
         ('revision','f.revision<m.rev_min || ','',5),
-        ('release','m.release<=f.release_floor || ','',12),
+        ('release','else if(m.release==f.release_floor) return Status::conflict;','',12),
         ('security',' || m.security_version<f.security_floor','',13),
         ('slot',' || f.previous.slot==f.candidate.slot','',14),
         ('size',' || m.bytes>f.candidate.size','',18),
