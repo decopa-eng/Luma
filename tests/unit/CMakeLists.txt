@@ -502,3 +502,10 @@ target_include_directories(applied_light_observation_test PRIVATE ../../firmware
 add_test(NAME applied_light_observation_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_applied_light_observation_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Coherent initial applied-light/catalog observation and publication.
+luma_contract_test(mqtt_coherent_startup_test ../../firmware/main/tests/mqtt_coherent_startup_test.cpp)
+target_include_directories(mqtt_coherent_startup_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/network/include)
+add_test(NAME mqtt_coherent_startup_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_coherent_startup_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
