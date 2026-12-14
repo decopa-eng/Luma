@@ -363,3 +363,10 @@ target_include_directories(signed_ota_handoff_test PRIVATE ../../firmware/compon
 add_test(NAME signed_ota_handoff_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_signed_ota_handoff_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Portable inactive-slot installer and byte-write/boot fault fixture.
+luma_contract_test(ota_install_test ota_install_test.cpp)
+target_include_directories(ota_install_test PRIVATE ../../firmware/components/lifecycle/include)
+add_test(NAME ota_install_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_ota_install_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
