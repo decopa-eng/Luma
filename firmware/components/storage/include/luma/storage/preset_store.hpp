@@ -34,6 +34,7 @@ class PresetStore final {
         Busy& operator=(const Busy&)=delete;
     };
 public:
+    using IdList=typename Cat::IdList;
     PresetStore(Port& port,std::uint64_t epoch,std::uint32_t capacity,
                 std::uint64_t minimum_generation) noexcept
         : port_(port),epoch_(epoch),floor_(minimum_generation),capacity_(capacity) {
@@ -104,6 +105,15 @@ public:
         Busy guard(busy_);Bytes data{};
         if (auto s=load(data);s!=Status::ok) return R::failure(s);
         return Cat::lookup_encoded(data,id,capacity_);
+    }
+    // Cold read of one exact ready generation. Failure never returns a
+    // partial option list. Same existing serialized storage ownership.
+    [[nodiscard]] Result<IdList> list_ids(CatalogStamp expected) noexcept {
+        using R=Result<IdList>;
+        if (auto s=check(expected);s!=Status::ok) return R::failure(s);
+        Busy guard(busy_);Bytes data{};
+        if (auto s=load(data);s!=Status::ok) return R::failure(s);
+        return Cat::list_ids(data,capacity_);
     }
 private:
     template<class Read,class Permit,class Verify>

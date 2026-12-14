@@ -27,16 +27,24 @@ CASES = [
     (H, 'Ledger,PresetReferences>;', 'Ledger,false>;', 130),
     (H, 'return graph_->control->reported_selection(epoch,generation);', '(void)epoch;(void)generation;const auto h=graph_->control->last_committed_selection();return h?h->preset:contracts::PresetReference{};', 147),
     (H, 'if (g.effect_key!=key) g.effect_origin_us=committed_at;', 'g.effect_origin_us=committed_at;', 143),
+    ('runtime_control.hpp', 'static constexpr bool supports_manual_reference=PresetReferences;', 'static constexpr bool supports_manual_reference=false;', 189),
+    ('luma/control/light_scene_owner.hpp', 'if (committed_) committed_->preset={};', '(void)committed_;', 191),
+    ('runtime_control.hpp', 'if (!auth_.permits(p.command) || !permits_preset_reference<Commit>(auth_,p.command)) return Status::unauthorized;', 'if (!auth_.permits(p.command)) return Status::unauthorized;', 239),
+    ('preset_catalog_access.hpp', 'if (auto s=final_gate(request,resolved.get()->patch());s!=Status::ok) return s;', '(void)final_gate;', 184),
+    ('preset_catalog_access.hpp', 'if (!canonical.ok() || canonical.get()->view()!=token)', 'if (!canonical.ok())', 218),
+    ('preset_catalog_access.hpp', 'if (auto s=check(request,CatalogAction::observe);s!=Status::ok) return R::failure(s);\n        const auto current=store_.stamp();', 'const auto current=store_.stamp();', 223),
 ]
 selected = CASES[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else CASES
 for header, old, new, expected in selected:
-    original = (APP/header).read_text()
+    source = ROOT/'firmware/components/control/include'/header if header.startswith('luma/') else APP/header
+    original = source.read_text()
     if original.count(old)!=1:
         raise AssertionError(f'missing/ambiguous anchor: {old}')
     with tempfile.TemporaryDirectory(prefix='luma-root-mutant-') as tmp:
         work = pathlib.Path(tmp)
         for p in APP.glob('*.hpp'):
             (work/p.name).write_bytes(p.read_bytes())
+        (work/header).parent.mkdir(parents=True,exist_ok=True)
         (work/header).write_text(original.replace(old,new,1))
         binary = work/'probe'
         cmd = [COMPILER,'-std=c++20','-Os','-fno-exceptions','-fno-rtti','-Wall','-Wextra','-Wconversion','-Wsign-conversion','-Werror',

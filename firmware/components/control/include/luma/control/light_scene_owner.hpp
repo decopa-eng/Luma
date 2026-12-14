@@ -80,6 +80,25 @@ public:
     [[nodiscard]] contracts::Status commit_manual_at_boundary(const PreparedLightScene& prepared) noexcept {
         return commit_impl(prepared,{});
     }
+    // Association-only Manual: no render publication, revision, power, or
+    // renewal of the existing scene admission. Even an OFF historical scene
+    // can lose its association. The live intent stamp fences the request.
+    template<class Permit>
+    [[nodiscard]] contracts::Status clear_preset_reference(contracts::ControlStamp pending,Permit&& permit) noexcept {
+        using contracts::Status;
+        static_assert(noexcept(permit()));
+        const auto fresh=[&]() noexcept {
+            const auto current=intent_.snapshot();
+            return !exhausted_ && !current.protection_latched && !current.terminal_fault &&
+                contracts::check_expectation(current.stamp,{pending.epoch,pending.off_fence,pending.revision})==Status::ok;
+        };
+        if (!fresh()) return Status::conflict;
+        const auto allowed=permit();
+        if (allowed!=Status::ok) return allowed;
+        if (!fresh()) return Status::conflict;
+        if (committed_) committed_->preset={};
+        return Status::ok;
+    }
     // A tagged pending command must carry the exact stamp captured after
     // logical commit. The synchronous non-reentrant permit is fresh policy,
     // not a cached grant; after it returns commit_impl rereads live intent.

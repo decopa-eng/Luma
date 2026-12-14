@@ -272,12 +272,22 @@ public:
     // Owner-task observation only; catalog owner must supply its current ready
     // stamp, and the transport still owns read authorization/publication.
     // No endpoint exposes this method or asserts physical light state.
+    [[nodiscard]] bool selection_report_ready(std::uint64_t runtime_epoch) const noexcept {
+        if constexpr (!PresetReferences) return false;
+        return graph_ && graph_->epoch==runtime_epoch && graph_->control && graph_->scheduler->phase()==RuntimePhase::running &&
+            !graph_->scheduler->faulted() && !domain_.protection_.load(std::memory_order_acquire) &&
+            !(gate_.load(std::memory_order_acquire)&(closed|fault));
+    }
     [[nodiscard]] contracts::PresetReference reported_selection(std::uint64_t epoch,std::uint64_t generation) const noexcept {
-        if constexpr (!PresetReferences) return {};
-        if (!graph_ || !graph_->control || graph_->scheduler->phase()!=RuntimePhase::running ||
-            graph_->scheduler->faulted() || domain_.protection_.load(std::memory_order_acquire) ||
-            (gate_.load(std::memory_order_acquire)&(closed|fault))) return {};
+        if (!selection_report_ready(this->epoch())) return {};
         return graph_->control->reported_selection(epoch,generation);
+    }
+    // Trusted owner call only; endpoints never expose reconciliation.
+    template<class Access,class Request>
+    [[nodiscard]] Status reconcile_selection(Access& access,Request request) noexcept {
+        if constexpr (!PresetReferences) return Status::unsupported;
+        if (!healthy() || request.runtime_epoch!=graph_->epoch) return Status::conflict;
+        return graph_->control->reconcile_selection(access,request,[&]() noexcept {return healthy();});
     }
     [[nodiscard]] auto live() const noexcept {return graph_?graph_->control->live():std::optional<render::OutputAdmission>{};}
     // Render only the historical scene matching the current live admission,

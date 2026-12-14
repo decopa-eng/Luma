@@ -22,14 +22,18 @@ public:
     [[nodiscard]] Status apply(Owner& owner,const OwnerCommand& c,
                                contracts::CommandExpectation expected,std::uint64_t now) noexcept {
         if (&owner!=&owner_ || fault_ || retired_) return Status::conflict;
-        if (c.operation!=CommandOperation::light || c.patch.power==contracts::PowerIntent::off || c.patch.brightness==0)
+        if ((c.operation!=CommandOperation::light && c.operation!=CommandOperation::preset_manual) || c.patch.power==contracts::PowerIntent::off || c.patch.brightness==0)
             return Status::invalid; // reserved OFF lane does not need new credits
-        if (auto s=contracts::validate_light_patch(c.patch);s!=Status::ok) return s;
+        if (c.operation==CommandOperation::preset_manual) {
+            if (!valid_preset_reference(c)) return Status::invalid;
+        } else if (auto s=contracts::validate_light_patch(c.patch);s!=Status::ok) return s;
         if (now>=c.expires_us) return Status::timeout;
         const auto live=owner_.snapshot();
         if (live.protection_latched || live.terminal_fault || c.epoch!=expected.epoch || c.revision!=expected.revision)
             return Status::conflict;
         if (auto s=contracts::check_expectation(live.stamp,expected);s!=Status::ok) return s;
+        // Manual is association-only: no intent mutation or replacement credit.
+        if (c.operation==CommandOperation::preset_manual) return Status::ok;
         if ((!c.patch.power || live.requested_on) &&
             (!c.patch.brightness || *c.patch.brightness==live.preferred_brightness) &&
             (!c.patch.color || *c.patch.color==live.color) &&

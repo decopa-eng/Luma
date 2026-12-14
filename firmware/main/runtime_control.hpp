@@ -26,11 +26,13 @@ class RuntimeControl final {
     struct Commit {
         RuntimeControl& self;
         static constexpr bool supports_preset_reference=PresetReferences;
+        static constexpr bool supports_manual_reference=PresetReferences;
         [[nodiscard]] Status apply(Intent& owner,const OwnerCommand& c,contracts::CommandExpectation e,
                                    std::uint64_t) noexcept {
             if (!self.ready()) return Status::conflict;
             if (!self.auth_.permits(c) || !permits_preset_reference<Commit>(self.auth_,c)) return Status::unauthorized;
             if (!self.ready()) return Status::conflict;
+            if (c.operation==CommandOperation::preset_manual && self.pending_) return Status::busy;
             const auto s=self.logical_.apply(owner,c,e,self.port_.now_us());
             if (s==Status::ok) self.pending_=StoredPending{StoredOwnerCommand(c),owner.snapshot().stamp};
             return s;
@@ -72,7 +74,7 @@ public:
     }
     [[nodiscard]] AdmissionReceipt submit(OwnerCommand c,std::uint64_t id) noexcept {
         if (!bound_) return {Status::conflict};
-        const bool normal=c.operation==CommandOperation::light && c.patch.power!=contracts::PowerIntent::off && c.patch.brightness!=0;
+        const bool normal=(c.operation==CommandOperation::light || c.operation==CommandOperation::preset_manual) && c.patch.power!=contracts::PowerIntent::off && c.patch.brightness!=0;
         if (normal && (scene_transaction_ || !ready())) return {Status::conflict};
         const auto before=intent_.snapshot().stamp.off_fence;
         auto r=gateway_.submit(c,id,port_.now_us());
@@ -148,6 +150,20 @@ public:
         if (!auth_.permits(p.command)) return Status::unauthorized;
         if (!permits_preset_reference<Commit>(auth_,p.command)) return Status::unauthorized;
         if (!ready()) return Status::conflict;
+        if (p.command.operation==CommandOperation::preset_manual) {
+            if constexpr (PresetReferences) {
+                return scene_.clear_preset_reference(p.stamp,[&]() noexcept {
+                    const auto before=port_.now_us();
+                    if (!auth_.permits(p.command) || !permits_preset_reference<Commit>(auth_,p.command)) return Status::unauthorized;
+                    if (!root_ready() || !ready() || output_.phase()!=contracts::TxPhase::free ||
+                        output_.driver_phase()!=contracts::TxPhase::free || output_.blackout_pending()) return Status::conflict;
+                    const auto after=port_.now_us();
+                    if (after<before || before<now) return Status::conflict;
+                    return after>=p.command.expires_us?Status::timeout:Status::ok;
+                });
+            }
+            return Status::unauthorized;
+        }
         if (!output_.armed() && s.requested_on && p.command.patch.power!=contracts::PowerIntent::on) return Status::conflict;
         auto prepared=control::PreparedLightScene::prepare(s,effective);
         if (!prepared.ok()) return prepared.status();
@@ -208,6 +224,30 @@ public:
             if (r!=Status::ok) {blackout();return r;}
         }
         return Status::ok;
+    }
+    // Cold reconciliation borrows the actual scene owner only within this
+    // guarded owner call. No queued or pending work may be overtaken.
+    template<class Access,class Request,class RootGate>
+    [[nodiscard]] Status reconcile_selection(Access& access,Request request,RootGate root_ready) noexcept {
+        if constexpr (!PresetReferences) return Status::unsupported;
+        if (scene_transaction_ || pending_ || gateway_.size()) return Status::busy;
+        SceneTransaction transaction(scene_transaction_);
+        const auto boundary=[&]() noexcept {
+            return root_ready() && ready() && !pending_ && !gateway_.size() &&
+                output_.phase()==contracts::TxPhase::free && output_.driver_phase()==contracts::TxPhase::free && !output_.blackout_pending();
+        };
+        if (!boundary()) return Status::conflict;
+        const auto stamp=intent_.snapshot().stamp;
+        const auto before=port_.now_us();
+        return access.reconcile_selection(scene_,request,[&](const Request& r,const contracts::LightPatch& patch) noexcept {
+            const OwnerCommand command{r.peer,CommandOperation::light,r.runtime_epoch,r.expires_us,stamp.revision,patch,
+                {r.catalog.epoch,r.catalog.generation,r.preset_id}};
+            if (!auth_.permits(command)) return Status::unauthorized;
+            if (!boundary()) return Status::conflict;
+            const auto after=port_.now_us();
+            if (after<before) return Status::conflict;
+            return after>=r.expires_us?Status::timeout:Status::ok;
+        });
     }
     [[nodiscard]] auto poll() noexcept {
         using R=contracts::Result<render::FrameTicket>;

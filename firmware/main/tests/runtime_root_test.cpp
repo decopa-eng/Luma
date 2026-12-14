@@ -123,22 +123,25 @@ using Catalog=luma::contracts::PresetCatalog<3>;
 struct CatalogGate {
     Backend& backend;
     std::uint64_t runtime{};
-    bool allowed{true};
+    bool allowed{true},manual_allowed{true},observe_allowed{true};
+    unsigned reads_policy{},deny_read_at{},manual_checks{},deny_manual_at{};
     std::uint64_t now_us() const noexcept {return backend.now;}
     std::uint64_t epoch() const noexcept {return runtime;}
-    bool permits(const CatalogRequest& r,CatalogAction) const noexcept {
-        return allowed && r.peer.principal==1 && r.peer.session==10;
+    bool permits(const CatalogRequest& r,CatalogAction action) noexcept {
+        if (action==CatalogAction::observe && ++reads_policy==deny_read_at) return false;
+        if (action==CatalogAction::manual && ++manual_checks==deny_manual_at) return false;
+        return allowed && (action!=CatalogAction::manual || manual_allowed) && (action!=CatalogAction::observe || observe_allowed) && r.peer.principal==1 && r.peer.session==10;
     }
     bool write_ready(const CatalogRequest&) const noexcept {return true;}
 };
 struct CatalogMedium {
     Catalog::Bytes bytes{Catalog::empty()}; const void* owner{};
-    std::uint64_t generation{1}; bool lost_ack{};
+    std::uint64_t generation{1}; bool lost_ack{}; unsigned reads{};
     bool claim(const void* who) noexcept {if(owner) return false;owner=who;return true;}
     void release(const void* who) noexcept {if(owner==who) owner=nullptr;}
     Status read(const void* who,Catalog::Bytes& out,std::uint64_t& gen) noexcept {
         if(owner!=who) return Status::unauthorized;
-        out=bytes;gen=generation;return ok;
+        ++reads;out=bytes;gen=generation;return ok;
     }
     Status commit(const void* who,std::uint64_t expected,const Catalog::Bytes& next) noexcept {
         if(owner!=who || generation!=expected) return Status::conflict;
@@ -152,9 +155,12 @@ using RefStore=luma::storage::PresetStore<3,CatalogMedium>;
 using RefAccess=PresetCatalogAccess<RefStore,CatalogGate,8>;
 struct RefAuth {
     RefAccess& access;
-    bool live{true}; unsigned preset_checks{},signal_at{};
+    bool live{true}; unsigned preset_checks{},signal_at{},ordinary_checks{},ordinary_signal_at{};
     void (*signal)(void*) noexcept {}; void* context{};
-    bool permits(const OwnerCommand& c) noexcept {return live && c.peer.principal==1 && c.peer.session==10;}
+    bool permits(const OwnerCommand& c) noexcept {
+        ++ordinary_checks;if (signal && ordinary_checks==ordinary_signal_at) signal(context);
+        return live && c.peer.principal==1 && c.peer.session==10;
+    }
     bool permits_preset(const OwnerCommand& c) noexcept {
         ++preset_checks;
         const auto allowed=access.permits_preset(c);
@@ -281,6 +287,117 @@ static int reference_root() {
     CHECK(fault.commit_scene(0)==Status::conflict && auth.preset_checks==auth.signal_at,171);
     CHECK(fault.intent()->protection_latched && !fault.live() && access.reported_selection(fault).empty() && native.cutoff && backend.starts==starts,172);
     CHECK(fault.occupied() && arena.frees==0 && budget.used()==cap,173);
+    return 0;
+}
+static bool token_is(Result<PresetOptionToken> token,std::string_view expected) noexcept {
+    return token.ok() && token.get()->view()==expected;
+}
+static bool selection_is(Result<RefAccess::SelectionSnapshot> snapshot,std::uint32_t expected) noexcept {
+    return snapshot.ok() && snapshot.get()->selected==expected;
+}
+static int manual_reconcile_root() {
+    RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),174);
+    ScenePreset pulse{100,{255,0,0},{}};pulse.effect.id=EffectId::pulse;pulse.effect.period_ms=100;
+    const auto data=ScenePresetCodec::encode(pulse,1);CHECK(data.ok(),175);
+    CHECK(f.access.create(f.request(0),*data.get()).ok() && f.access.create(f.request(0),*data.get()).ok(),176);
+    CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,177);
+    auto ep=f.root.endpoint({rest,1,10});CHECK(ep,178);
+    auto on_cmd=OwnerCommand{{rest,1,10},CommandOperation::light,f.root.epoch(),90000,f.root.intent()->stamp.revision,on};
+    CHECK(ep->submit(on_cmd,2).status==ok && f.root.dispatch()==ok && f.root.commit_scene(100)==ok,179);
+    const auto live=f.root.live();const auto rev=f.root.intent()->stamp.revision;
+    CHECK(live && f.access.reported_selection(f.root).id==1,180);
+    // Unrelated edit, then explicit cold re-resolution of exactly the same ID.
+    auto changed=pulse;changed.brightness=101;const auto other=ScenePresetCodec::encode(changed,1);CHECK(other.ok(),181);
+    CHECK(f.access.replace(f.request(2),*other.get()).ok() && f.access.reported_selection(f.root).empty(),182);
+    auto r=f.request(1);auto wrong=r;wrong.preset_id=2;
+    CHECK(f.root.reconcile_selection(f.access,wrong)==Status::conflict && f.access.reported_selection(f.root).empty(),183);
+    f.auth.live=false;CHECK(f.root.reconcile_selection(f.access,r)==Status::unauthorized && f.access.reported_selection(f.root).empty(),184);f.auth.live=true;
+    CHECK(f.root.reconcile_selection(f.access,r)==ok && f.access.reported_selection(f.root).id==1 && f.root.live()==live,185);
+    CHECK(f.root.reconcile_selection(f.access,r)==Status::conflict && f.root.intent()->stamp.revision==rev,186);
+    // Explicit Manual is a new typed command, not a preference patch or a
+    // synthetic ID. Historical native replay must never clear a later selection.
+    auto manual=f.request(0);manual.expires_us=90000;
+    auto forged=OwnerCommand{manual.peer,CommandOperation::preset_manual,manual.runtime_epoch,manual.expires_us,rev,{}, {manual.catalog.epoch,manual.catalog.generation,0}};
+    CHECK(ep->submit(forged,3).status==Status::unauthorized,187);
+    f.gate.manual_allowed=false;CHECK(f.access.select_manual(f.root,manual,rev,3).status==Status::unauthorized,212);f.gate.manual_allowed=true;
+    auto bad=forged;bad.patch.power=PowerIntent::off;
+    CHECK(ep->submit(bad,3).status==Status::invalid && f.root.live()==live,188);
+    CHECK(f.access.select_manual(f.root,manual,rev,3).recorded && f.access.reported_selection(f.root).id==1,189);
+    CHECK(f.root.reconcile_selection(f.access,r)==Status::busy && f.root.dispatch()==ok && f.access.reported_selection(f.root).id==1,190);
+    f.b.now=1000;CHECK(f.root.commit_scene(100)==ok && f.access.reported_selection(f.root).empty() && f.root.live()==live && f.root.intent()->stamp.revision==rev,191);
+    CHECK(f.access.select_manual(f.root,manual,rev,3).duplicate && f.root.dispatch()==Status::busy,192);
+    CHECK(f.select(1,0).status==ok && f.root.dispatch()==ok && f.root.commit_scene(100)==ok && f.access.reported_selection(f.root).id==1,193);
+    CHECK(f.access.select_manual(f.root,manual,rev,3).duplicate && f.root.dispatch()==Status::busy && f.access.reported_selection(f.root).id==1,194);
+    auto home=manual;home.peer.transport=ha;
+    CHECK(f.access.select_manual(f.root,home,{},0).status==ok && f.root.dispatch()==ok,195);
+    f.gate.deny_manual_at=f.gate.manual_checks+2;
+    CHECK(f.root.commit_scene(100)==Status::unauthorized && f.access.reported_selection(f.root).id==1,239);f.gate.deny_manual_at=0;
+    CHECK(f.access.select_manual(f.root,home,{},0).status==ok && f.root.dispatch()==ok,240);
+    f.gate.allowed=false;CHECK(f.root.commit_scene(100)==Status::unauthorized && f.access.reported_selection(f.root).id==1,196);f.gate.allowed=true;
+    home.expires_us=1001;CHECK(f.access.select_manual(f.root,home,{},0).status==ok && f.root.dispatch()==ok,197);
+    f.b.now=1001;CHECK(f.root.commit_scene(100)==Status::timeout && f.access.reported_selection(f.root).id==1,198);
+    home.expires_us=90000;
+    CHECK(f.access.select_manual(f.root,home,{},0).status==ok && f.root.dispatch()==ok,199);
+    f.b.now=16667;CHECK(f.root.render_frame()==ok && f.root.step()==ok && f.root.commit_scene(100)==Status::busy,200);
+    CHECK(f.finish() && f.root.commit_scene(100)==ok && f.access.reported_selection(f.root).empty(),201);
+    CHECK(f.select(1,0).status==ok && f.root.dispatch()==ok && f.root.commit_scene(100)==ok,202);
+    CHECK(f.access.replace(f.request(1),*other.get()).ok() && f.root.reconcile_selection(f.access,f.request(1))==Status::conflict,203);
+    CHECK(f.access.replace(f.request(1),*data.get()).ok() && f.root.reconcile_selection(f.access,f.request(1))==ok,204);
+    auto current=f.request(0);current.peer.transport=ha;
+    CHECK(f.access.select_manual(f.root,current,{},0).status==ok && f.root.dispatch()==ok,205);
+    auto off_cmd=on_cmd;off_cmd.patch=off;off_cmd.revision=f.root.intent()->stamp.revision;
+    CHECK(ep->submit(off_cmd,9).status==ok && f.root.commit_scene(0)==Status::busy && !f.root.live(),206);
+    CHECK(f.root.step()==ok && f.finish() && f.b.grb==0 && f.access.reported_selection(f.root).id==1,207);
+    CHECK(f.access.select_manual(f.root,current,{},0).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok && f.access.reported_selection(f.root).empty(),208);
+    CHECK(!f.root.intent()->requested_on && f.root.intent()->preferred_brightness==100,209);
+    CHECK(f.access.erase(f.request(2)).ok() && f.root.reconcile_selection(f.access,f.request(1))==Status::conflict,210);
+    CHECK(f.retire() && f.root.reconcile_selection(f.access,r)==Status::conflict,211);
+    // Separate HA fixture: actual stable wire command decoding and coherent
+    // option/state snapshot from one cold ready-generation read.
+    RefFixture h;CHECK(h.start()==ok && h.root.step()==ok && h.finish(),213);
+    auto req=h.request(0);req.peer.transport=ha;
+    auto empty=h.access.snapshot_selection(h.root,req);
+    CHECK(empty.ok() && empty.get()->option_count()==1 && token_is(empty.get()->state(),"Manual"),214);
+    CHECK(h.access.create(h.request(0),*data.get()).ok() && h.access.create(h.request(0),*other.get()).ok(),215);
+    req=h.request(0);req.peer.transport=ha;
+    const auto reads=h.medium.reads;
+    auto snap=h.access.snapshot_selection(h.root,req);
+    CHECK(snap.ok() && h.medium.reads==reads+1 && snap.get()->option_count()==3 && token_is(snap.get()->option(0),"Manual") && token_is(snap.get()->option(1),"preset-0001") && token_is(snap.get()->option(2),"preset-0002"),216);
+    CHECK(snap.get()->option(3).status()==Status::invalid && token_is(snap.get()->state(),"Manual"),217);
+    for(auto invalid:{"manual","preset-0","preset-0000","preset-00001","preset-4294967295","preset-9999999999","preset-0001 ","preset-+001"})
+        CHECK(h.access.select_option(h.root,req,invalid).status==Status::invalid,218);
+    auto max_id=PresetOptionToken::decode("preset-4294967294");
+    CHECK(token_is(PresetOptionToken::encode(UINT32_MAX-1),"preset-4294967294") && max_id.ok() && *max_id.get()==UINT32_MAX-1,219);
+    for (std::uint32_t id=0;id<65536;++id) {
+        auto token=PresetOptionToken::encode(id);CHECK(token.ok(),241);
+        auto decoded=PresetOptionToken::decode(token.get()->view());CHECK(decoded.ok() && *decoded.get()==id,242);
+    }
+    CHECK(h.access.select_option(h.root,req,"preset-0001").status==ok && h.root.dispatch()==ok && selection_is(h.access.snapshot_selection(h.root,req),0),220);
+    CHECK(h.root.commit_scene(0)==ok && selection_is(h.access.snapshot_selection(h.root,req),1) && !h.root.intent()->requested_on,221);
+    h.gate.observe_allowed=false;CHECK(h.access.snapshot_selection(h.root,req).status()==Status::unauthorized,222);h.gate.observe_allowed=true;
+    h.gate.deny_read_at=h.gate.reads_policy+2;CHECK(h.access.snapshot_selection(h.root,req).status()==Status::unauthorized,223);h.gate.deny_read_at=0;
+    CHECK(h.access.select_option(h.root,req,"Manual").status==ok && h.root.dispatch()==ok && h.root.commit_scene(0)==ok && selection_is(h.access.snapshot_selection(h.root,req),0),224);
+    CHECK(h.access.select_option(h.root,req,"preset-0002").status==ok && h.root.dispatch()==ok && h.root.commit_scene(0)==ok,225);
+    h.medium.lost_ack=true;CHECK(h.access.erase(h.request(2)).status()==Status::timeout && h.access.snapshot_selection(h.root,req).status()==Status::busy,226);
+    h.medium.lost_ack=false;CHECK(h.store.recover()==ok && h.access.snapshot_selection(h.root,req).status()==Status::conflict,227);
+    req=h.request(0);req.peer.transport=ha;
+    auto after_delete=h.access.snapshot_selection(h.root,req);
+    CHECK(after_delete.ok() && after_delete.get()->option_count()==2 && after_delete.get()->selected==0 && token_is(after_delete.get()->option(1),"preset-0001"),228);
+    CHECK(h.root.reconcile_selection(h.access,h.request(2))==Status::invalid,229);
+    CHECK(h.retire() && h.access.snapshot_selection(h.root,req).status()==Status::conflict,230);
+    // Sticky final-policy protection must veto association-only operations.
+    // Static fixtures intentionally retain quarantined graphs, not fake frees.
+    static RefFixture m;CHECK(m.start()==ok && m.root.step()==ok && m.finish(),231);
+    CHECK(m.access.create(m.request(0),*data.get()).ok() && m.select(1,0).status==ok && m.root.dispatch()==ok && m.root.commit_scene(0)==ok,232);
+    auto mr=m.request(0);mr.peer.transport=ha;
+    CHECK(m.access.select_manual(m.root,mr,{},0).status==ok && m.root.dispatch()==ok,233);
+    m.auth.context=&m.root;m.auth.signal=[](void* p) noexcept {static_cast<RefRoot*>(p)->signal_protection();};m.auth.signal_at=m.auth.preset_checks+2;
+    CHECK(m.root.commit_scene(0)==Status::conflict && m.root.intent()->protection_latched && m.n.cutoff && m.root.occupied() && m.alloc.frees==0,234);
+    CHECK(m.access.snapshot_selection(m.root,mr).status()==Status::conflict,235);
+    static RefFixture q;CHECK(q.start()==ok && q.root.step()==ok && q.finish(),236);
+    CHECK(q.access.create(q.request(0),*data.get()).ok() && q.select(1,0).status==ok && q.root.dispatch()==ok && q.root.commit_scene(0)==ok && q.access.create(q.request(0),*other.get()).ok(),237);
+    q.auth.context=&q.root;q.auth.signal=m.auth.signal;q.auth.ordinary_signal_at=q.auth.ordinary_checks+1;
+    CHECK(q.root.reconcile_selection(q.access,q.request(1))==Status::conflict && q.root.intent()->protection_latched && q.n.cutoff && q.root.occupied() && q.alloc.frees==0,238);
     return 0;
 }
 int main() {
@@ -490,5 +607,6 @@ int main() {
     CHECK(le->submit(limited.cmd(rest,off,limited.root.intent()->stamp.revision),2).status==ok && limited.root.render_frame()==Status::conflict && limited.root.step()==ok && limited.finish() && limited.b.grb==0,108);
     CHECK(limited.root.begin_retire(100000)==ok,109);limited.proofs();CHECK(limited.root.retire_step()==ok && limited.budget.used()==ResourceCredits{},110);
     if (const auto result=reference_root();result!=0) return result;
-    std::printf("126 baseline + 47 reference groups; graph=%zu reference_graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),RefRoot::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
+    if (const auto result=manual_reconcile_root();result!=0) return result;
+    std::printf("126 baseline + 47 reference + 69 manual/reconcile/HA-value groups; graph=%zu reference_graph=%zu bytes root=%zu bytes domain=%zu bytes\n",Root::graph_bytes(),RefRoot::graph_bytes(),sizeof(Root),sizeof(RuntimeDomain));
 }

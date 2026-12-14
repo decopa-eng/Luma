@@ -16,6 +16,7 @@ public:
     static constexpr std::size_t byte_size=header_size+Slots*entry_size;
     using Bytes=std::array<std::uint8_t,byte_size>;
     struct Metadata { std::uint8_t count; std::uint32_t next_id; };
+    struct IdList {std::array<std::uint32_t,Slots> ids{};std::uint8_t count{};};
 
     // Explicit authorized initialization only; never a recovery fallback.
     [[nodiscard]] static constexpr Bytes empty() noexcept {
@@ -44,6 +45,15 @@ public:
             previous=id;
         }
         return R::success(Metadata{count,next});
+    }
+    // One canonical validation, then one bounded pass; no repeated scene
+    // decode per option and no retained catalog borrow.
+    [[nodiscard]] static constexpr Result<IdList> list_ids(const Bytes& b,std::uint32_t capacity) noexcept {
+        using R=Result<IdList>;
+        auto m=inspect(b,capacity);if (!m.ok()) return R::failure(m.status());
+        IdList out{};out.count=m.get()->count;
+        for (std::size_t i=0;i<out.count;++i) out.ids[i]=get_id(b,offset(i));
+        return R::success(std::move(out));
     }
     [[nodiscard]] static constexpr Result<std::uint32_t> id_at(const Bytes& b,std::size_t index,
             std::uint32_t capacity) noexcept {

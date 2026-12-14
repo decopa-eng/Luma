@@ -11,7 +11,7 @@ namespace luma::app {
 // Identity comes from the trusted adapter, not JSON/MQTT fields. The verifier
 // must check transport identity, live session/ACL/expiry and exact operation.
 enum class ControlTransport : std::uint8_t { rest, websocket, mqtt, home_assistant };
-enum class CommandOperation : std::uint8_t { light, mic_enable, mic_mute };
+enum class CommandOperation : std::uint8_t { light, mic_enable, mic_mute, preset_manual };
 struct CommandPeer {
     ControlTransport transport;
     std::uint64_t principal{}, session{};
@@ -27,6 +27,9 @@ struct OwnerCommand {
 };
 
 [[nodiscard]] constexpr bool valid_preset_reference(const OwnerCommand& c) noexcept {
+    if (c.operation==CommandOperation::preset_manual)
+        return c.preset.generation && c.preset.catalog_epoch && !c.preset.id &&
+            !(c.patch.power || c.patch.brightness || c.patch.color || c.patch.effect);
     if (c.preset.empty()) return true;
     return c.preset.catalog_epoch && c.preset.generation && c.preset.id &&
         c.preset.id!=std::numeric_limits<std::uint32_t>::max() && c.operation==CommandOperation::light &&
@@ -39,7 +42,12 @@ struct OwnerCommand {
 // and commit-time revalidation support the tag.
 template<class Commit,class Auth>
 [[nodiscard]] bool permits_preset_reference(Auth& auth,const OwnerCommand& c) noexcept {
-    if (c.preset.empty()) return true;
+    if (c.preset.empty()) return c.operation!=CommandOperation::preset_manual;
+    if (c.operation==CommandOperation::preset_manual) {
+        if constexpr (requires { Commit::supports_manual_reference; }) {
+            if constexpr (!Commit::supports_manual_reference) return false;
+        } else return false;
+    }
     if constexpr (requires { Commit::supports_preset_reference; auth.permits_preset(c); }) {
         static_assert(noexcept(auth.permits_preset(c)));
         if constexpr (Commit::supports_preset_reference) return auth.permits_preset(c);
@@ -108,8 +116,9 @@ public:
             if (c.patch.power || c.patch.brightness || c.patch.color || c.patch.effect) return Status::invalid;
             return mute_local();
         }
-        if (c.operation!=CommandOperation::light) return Status::invalid;
-        if (auto s=owner_.validate_patch(c.patch);s!=Status::ok) return s;
+        if (c.operation!=CommandOperation::light && c.operation!=CommandOperation::preset_manual) return Status::invalid;
+        if (c.operation!=CommandOperation::preset_manual)
+            if (auto s=owner_.validate_patch(c.patch);s!=Status::ok) return s;
         if (native(c.peer) && !c.revision) return Status::invalid;
         const contracts::CommandExpectation e{c.epoch,live.stamp.off_fence,c.revision};
         if (auto s=contracts::check_expectation(live.stamp,e);s!=Status::ok) return s;

@@ -46,8 +46,9 @@ public:
         if (mute) {
             if (c.patch.power || c.patch.brightness || c.patch.color || c.patch.effect) return {Status::invalid};
         } else {
-            if (c.operation!=CommandOperation::light || !c.revision) return {Status::invalid};
-            if (auto s=owner_.validate_patch(c.patch);s!=Status::ok) return {s};
+            if ((c.operation!=CommandOperation::light && c.operation!=CommandOperation::preset_manual) || !c.revision) return {Status::invalid};
+            if (c.operation!=CommandOperation::preset_manual)
+                if (auto s=owner_.validate_patch(c.patch);s!=Status::ok) return {s};
         }
         const bool safe=mute || c.patch.power==contracts::PowerIntent::off || c.patch.brightness==0;
         // Search BOTH lanes so changed payload cannot evade dedup by changing
