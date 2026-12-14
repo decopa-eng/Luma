@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix="luma-qualification-") as tmp:
     for target in ("esp32", "esp32c3"):
         out = work / "runner" / target
         p = subprocess.run([sys.executable, str(root / "tools/build_qualification.py"), "--target", target,
-                            "--output", str(out)], env=env, capture_output=True, text=True, timeout=30)
+                            "--output", str(out), "--source-commit", "0" * 40], env=env, capture_output=True, text=True, timeout=30)
         if p.returncode != 2 or "IDF_PATH required" not in p.stderr or out.exists():
             raise AssertionError(f"runner {target}: {p.returncode}, {p.stderr}")
         print(f"runner {target}: missing SDK rejected before output creation")

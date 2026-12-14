@@ -431,3 +431,7 @@ target_include_directories(qualification_core_test PRIVATE ../../firmware/main .
 add_test(NAME qualification_build_boundary COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_build_boundary.py")
 add_test(NAME qualification_reference_oracle COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/reference_oracle.py")
 add_test(NAME qualification_core_mutants COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_core_mutants.py" "${CMAKE_CXX_COMPILER}")
+
+# Host-only structural build-output checker; no fake SDK or target execution.
+add_test(NAME qualification_output_audit COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_output_audit.py")
+add_test(NAME qualification_audit_mutants COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_audit_mutants.py")
