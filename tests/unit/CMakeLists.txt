@@ -416,3 +416,10 @@ target_link_libraries(history_checkpoint_test PRIVATE OpenSSL::Crypto)
 add_test(NAME history_checkpoint_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_history_checkpoint_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Exact group-run renderer regression and targeted runtime mutants.
+luma_contract_test(grouped_render_test grouped_render_test.cpp)
+target_include_directories(grouped_render_test PRIVATE ../../firmware/components/domain/include ../../firmware/components/effects/include)
+add_test(NAME grouped_render_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_grouped_render_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

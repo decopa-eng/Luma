@@ -125,23 +125,23 @@ private:
             // Noise interpolates adjacent keyframe weights for each logical
             // pixel. tick+1 cannot overflow: validated period >=100000 us.
             const auto blend=static_cast<std::uint16_t>((std::uint64_t{rem}*65535U)/period);
-            for (std::uint32_t i=0;i<mapping.physical_count();++i) {
-                const auto index=mapping.logical_at(mapping.physical_start()+i);
-                const auto w=domain::mix_channel(noise_weight(a->selection.seed,*index.get(),tick),
-                    noise_weight(a->selection.seed,*index.get(),tick+1U),blend);
-                sink(i,domain::mix(a->primary,secondary,w));
-            }
+            mapping.for_each_run([&](std::uint32_t offset,std::uint32_t length,std::uint32_t index) noexcept {
+                const auto w=domain::mix_channel(noise_weight(a->selection.seed,index,tick),
+                    noise_weight(a->selection.seed,index,tick+1U),blend);
+                const auto color=domain::mix(a->primary,secondary,w);
+                for (std::uint32_t k=0;k<length;++k) sink(offset+k,color);
+            });
             return Status::ok;
         }
         const auto* palette=std::get_if<domain::Palette>(&input);
         if (!palette) return Status::invalid;
         const auto count=mapping.logical_count();
-        for (std::uint32_t i=0;i<mapping.physical_count();++i) {
-            const auto index=mapping.logical_at(mapping.physical_start()+i);
+        mapping.for_each_run([&](std::uint32_t offset,std::uint32_t length,std::uint32_t index) noexcept {
             const auto position=count==1 ? std::uint16_t{0} : static_cast<std::uint16_t>(
-                (std::uint64_t{*index.get()}*65535U+(count-1U)/2U)/(count-1U));
-            sink(i,palette->sample(position));
-        }
+                (std::uint64_t{index}*65535U+(count-1U)/2U)/(count-1U));
+            const auto color=palette->sample(position);
+            for (std::uint32_t k=0;k<length;++k) sink(offset+k,color);
+        });
         return Status::ok;
     }
 private:
