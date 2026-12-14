@@ -384,3 +384,10 @@ target_include_directories(ota_intent_test PRIVATE ../../firmware/components/lif
 add_test(NAME ota_intent_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_ota_intent_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Read-only current ready observation after independently proven ticket retirement.
+luma_contract_test(retired_ready_test retired_ready_test.cpp)
+target_include_directories(retired_ready_test PRIVATE ../../firmware/components/lifecycle/include)
+add_test(NAME retired_ready_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_retired_ready_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
