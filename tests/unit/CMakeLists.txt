@@ -495,3 +495,10 @@ target_include_directories(mqtt_bootstrap_test PRIVATE ../../firmware/components
 add_test(NAME mqtt_bootstrap_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_bootstrap_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Cold applied logical-light projection and bounded JSON (actual scene owner).
+luma_contract_test(applied_light_observation_test ../../firmware/main/tests/applied_light_observation_test.cpp)
+target_include_directories(applied_light_observation_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/network/include)
+add_test(NAME applied_light_observation_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_applied_light_observation_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

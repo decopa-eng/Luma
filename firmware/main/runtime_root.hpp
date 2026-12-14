@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime_control.hpp"
+#include "applied_light_observation.hpp"
 #include "restartable_audio_port.hpp"
 #include "audio_feature_consumer.hpp"
 #include "luma/effects/basic_effects.hpp"
@@ -268,6 +269,35 @@ public:
     [[nodiscard]] auto intent() const noexcept {
         using S=control::LightIntentSnapshot;
         return graph_?std::optional<S>{graph_->control->intent()}:std::optional<S>{};
+    }
+    // Cold observation on the serialized owner task, not a transport endpoint.
+    // Read authorization and publication lifetime belong to the outer adapter.
+    // Logical applied/eligible light is not TX or optical illumination proof.
+    [[nodiscard]] contracts::Result<contracts::AppliedLightReport> applied_light_report(std::uint64_t runtime_epoch) const noexcept {
+        using R=contracts::Result<contracts::AppliedLightReport>;
+        const auto ready=[&]() noexcept {
+            return runtime_epoch && graph_ && graph_->epoch==runtime_epoch &&
+                graph_->control && graph_->control->bound() && graph_->output && graph_->scheduler &&
+                graph_->scheduler->phase()==RuntimePhase::running && !graph_->scheduler->faulted() &&
+                !domain_.protection_.load(std::memory_order_acquire) &&
+                !(gate_.load(std::memory_order_acquire)&(closed|fault));
+        };
+        if (!ready()) return R::failure(Status::conflict);
+        const auto& g=*graph_;const auto& out=*g.output;
+        const auto before=backend_.now_us();
+        const auto intent=g.control->intent();
+        const auto scene=g.control->last_scene();
+        const auto live=g.control->live();
+        const auto now=backend_.now_us();
+        if (now<before || out.phase()==contracts::TxPhase::quarantined ||
+            out.driver_phase()==contracts::TxPhase::quarantined) return R::failure(Status::conflict);
+        if (intent.requested_on && (!live || !g.effects[g.active_effect] || g.effect_key!=live->scene))
+            return R::failure(Status::conflict);
+        const bool blackout_complete=!out.blackout_pending() &&
+            out.phase()==contracts::TxPhase::free && out.driver_phase()==contracts::TxPhase::free;
+        auto report=observe_applied_light(intent,scene,live,out.armed() && !out.blackout_pending(),blackout_complete,now);
+        if (!ready()) return R::failure(Status::conflict);
+        return report;
     }
     // Owner-task observation only; catalog owner must supply its current ready
     // stamp, and the transport still owns read authorization/publication.
