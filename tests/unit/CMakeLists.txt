@@ -476,3 +476,10 @@ luma_contract_test(mqtt_preset_root_test ../../firmware/main/tests/runtime_root_
 target_compile_definitions(mqtt_preset_root_test PRIVATE LUMA_MQTT_PRESET_ROOT_TEST=1)
 target_include_directories(mqtt_preset_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/storage/include ../../firmware/components/network/include)
 target_link_libraries(mqtt_preset_root_test PRIVATE Threads::Threads)
+
+# Exact device topic boundary and live scoped port routing.
+luma_contract_test(mqtt_topics_test mqtt_topics_test.cpp)
+target_include_directories(mqtt_topics_test PRIVATE ../../firmware/components/network/include)
+add_test(NAME mqtt_topics_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_topics_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
