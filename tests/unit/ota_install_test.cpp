@@ -1,3 +1,4 @@
+#include "unbound_install_fixture.hpp"
 #include "luma/lifecycle/ota_install.hpp"
 #include <cstdio>
 using namespace luma::lifecycle;
@@ -69,7 +70,7 @@ struct Backend {
 };
 int main() {
     Backend base;Installer::Scratch scratch;Source source;constexpr std::array<std::uint8_t,1> sig{42};
-    auto run=[&](Backend& b,Source& s) noexcept {return Installer::install(b,s,scratch,b.signed_bytes,sig,100);};
+    auto run=[&](Backend& b,Source& s) noexcept {return Installer::install(b,s,scratch,b.signed_bytes,sig,100,FixtureInstallIntent{});};
     auto b=base;CHECK(run(b,source)==ok && b.f.boot==b.f.candidate && b.inactive==source.bytes && b.active==base.active,1);
     CHECK(b.erases==1 && b.writes==3 && b.reads==3 && b.verifies==1 && b.selects==1 && b.reserved==sizeof(scratch) && b.claims==b.releases,2);
     CHECK(run(b,source)==Status::conflict && b.erases==1,3);
@@ -112,8 +113,8 @@ int main() {
     b=base;auto m=manifest();m.release=10;auto raw=ManifestCodec::encode(m);b.signed_bytes=*raw.get();CHECK(run(b,source)==Status::conflict,38);
     b=base;m=manifest();m.security_version=1;auto down=ManifestCodec::encode(m);b.signed_bytes=*down.get();CHECK(run(b,source)==Status::conflict,39);
     b=base;m=manifest();m.read_min=2;auto schema=ManifestCodec::encode(m);b.signed_bytes=*schema.get();CHECK(run(b,source)==Status::conflict,40);
-    b=base;CHECK(Installer::install(b,source,scratch,b.signed_bytes,{},100)==Status::invalid && !b.claims,41);
-    b=base;auto invalid=b.signed_bytes;invalid[5]=1;CHECK(Installer::install(b,source,scratch,invalid,sig,100)==Status::invalid && !b.claims,42);
+    b=base;CHECK(Installer::install(b,source,scratch,b.signed_bytes,{},100,FixtureInstallIntent{})==Status::invalid && !b.claims,41);
+    b=base;auto invalid=b.signed_bytes;invalid[5]=1;CHECK(Installer::install(b,source,scratch,invalid,sig,100,FixtureInstallIntent{})==Status::invalid && !b.claims,42);
     b=base;m=manifest();m.target=OtaTarget::esp32c3;m.rev_min=m.rev_max=101;auto c3=ManifestCodec::encode(m);b.signed_bytes=*c3.get();
     auto old=ManifestCodec::decode(b.f.release.manifest);old.get()->target=m.target;old.get()->rev_min=old.get()->rev_max=101;auto old_c3=ManifestCodec::encode(*old.get());b.f.release.manifest=*old_c3.get();b.f.target=m.target;b.f.revision=101;
     CHECK(run(b,source)==ok,43);
@@ -132,14 +133,14 @@ int main() {
     b=base;auto other=base;Reenter reenter{other,scratch};source.context=&reenter;
     source.hook=[](void* raw2) noexcept {
         auto& r=*static_cast<Reenter*>(raw2);Source nested;constexpr std::array<std::uint8_t,1> proof{42};
-        r.result=Installer::install(r.other,nested,r.scratch,r.other.signed_bytes,proof,100);
+        r.result=Installer::install(r.other,nested,r.scratch,r.other.signed_bytes,proof,100,FixtureInstallIntent{});
     };
     CHECK(run(b,source)==ok && reenter.result==Status::busy && !other.claims,53);source.hook=nullptr;
     CHECK(run(other,source)==ok && other.claims==other.releases,54);
     b=base;b.f.boot_epoch=0;CHECK(run(b,source)==Status::unauthorized && !b.erases,55);
     b=base;b.f.policy_epoch=0;CHECK(run(b,source)==Status::unauthorized && !b.erases,56);
-    b=base;CHECK(Installer::install(b,source,scratch,b.signed_bytes,sig,0)==Status::invalid && !b.claims,57);
-    b=base;std::array<std::uint8_t,513> oversized{};CHECK(Installer::install(b,source,scratch,b.signed_bytes,oversized,100)==Status::invalid && !b.claims,58);
+    b=base;CHECK(Installer::install(b,source,scratch,b.signed_bytes,sig,0,FixtureInstallIntent{})==Status::invalid && !b.claims,57);
+    b=base;std::array<std::uint8_t,513> oversized{};CHECK(Installer::install(b,source,scratch,b.signed_bytes,oversized,100,FixtureInstallIntent{})==Status::invalid && !b.claims,58);
     b=base;source.context=&b;source.hook=[](void* raw2) noexcept {static_cast<Backend*>(raw2)->now+=100;};
     CHECK(run(b,source)==Status::timeout && !b.writes && !b.selects,59);source.hook=nullptr;
     std::printf("OTA installer: 59 groups, 39 byte/boot cuts, scratch8=%zu B scratch1024=%zu B facts=%zu B\n",sizeof(scratch),sizeof(OtaInstaller<>::Scratch),sizeof(InstallFacts));

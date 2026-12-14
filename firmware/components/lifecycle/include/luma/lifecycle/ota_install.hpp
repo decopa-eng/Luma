@@ -28,6 +28,13 @@ struct InstallFacts {
 // A reset/ambiguous write requires a fresh explicitly authorized full restart;
 // if boot already changed, do not erase or retry. Never select before digest
 // and actual image-header verification. No actual native flash driver here.
+// Lower-level writer retained for existing portable fixtures. The explicit
+// intent-bound composition supplies a policy; no native composition qualified.
+struct DenyUnboundInstallIntent {
+    template<class B> Status prepare(B&,const InstallFacts&,const ManifestCodec::Bytes&,std::uint64_t) const noexcept {return Status::unauthorized;}
+    template<class B> Status check(B&,const InstallFacts&,const ManifestCodec::Bytes&) const noexcept {return Status::unauthorized;}
+    constexpr std::size_t workspace_bytes() const noexcept {return 0;}
+};
 template<std::size_t Chunk=1024> class OtaInstaller final {
     static_assert(Chunk>0 && Chunk<=1024);
     static constexpr bool fits(OtaPartition p,std::uint32_t flash) noexcept {
@@ -70,17 +77,17 @@ public:
     // release and candidate slot identify the operation, not an authorization.
     // Staged data and migration are independently verified by SignedOtaHandoff.
     // Native boot eligibility must be verified under this claim. No writes.
-    template<class Backend>
+    template<class Backend,class Intent=DenyUnboundInstallIntent>
     [[nodiscard]] static Status reconcile(Backend& b,std::span<const std::uint8_t> raw,
             std::span<const std::uint8_t> signature,const OtaTicket& ticket,
-            const ReleaseState& predecessor,OtaPartition candidate,std::uint64_t budget) noexcept {
+            const ReleaseState& predecessor,OtaPartition candidate,std::uint64_t budget,Intent intent={}) noexcept {
         static_assert(noexcept(b.claim(std::size_t{})) && noexcept(b.release()) && noexcept(b.observe_install()) &&
             noexcept(b.now_us()) && noexcept(b.verify_signature(ManifestCodec::Bytes{},signature)) &&
             noexcept(b.verify_selected_boot(InstallFacts{},std::uint32_t{},std::uint64_t{})));
         if(signature.empty() || signature.size()>512 || !budget || !valid(ticket)) return Status::invalid;
         auto decoded=ManifestCodec::decode(raw);if(!decoded.ok()) return decoded.status();
         const auto& m=*decoded.get();auto canonical=ManifestCodec::encode(m);if(!canonical.ok()) return canonical.status();
-        if(auto st=b.claim(0);st!=Status::ok) return st;
+        if(auto st=b.claim(intent.workspace_bytes());st!=Status::ok) return st;
         struct Release {Backend& b;~Release(){b.release();}} release{b};
         const auto start=b.now_us();auto last=start;
         auto remaining=[&]() noexcept -> std::uint64_t {
@@ -97,7 +104,8 @@ public:
         if(signature_status!=Status::ok) return signature_status;
         auto fresh=[&]() noexcept {
             auto live=b.observe_install();if(!live.ok()) return live.status();
-            return *live.get()==f?Status::ok:Status::conflict;
+            if(*live.get()!=f) return Status::conflict;
+            return intent.check(b,f,*canonical.get());
         };
         if(auto st=fresh();st!=Status::ok) return st;
         const auto left=remaining();if(!left) return Status::timeout;
@@ -108,9 +116,9 @@ public:
         if(auto st=fresh();st!=Status::ok) return st;
         return remaining()!=0?Status::ok:Status::timeout;
     }
-    template<class Backend,class Source>
+    template<class Backend,class Source,class Intent=DenyUnboundInstallIntent>
     [[nodiscard]] static Status install(Backend& b,Source& source,Scratch& scratch,
-            std::span<const std::uint8_t> raw,std::span<const std::uint8_t> signature,std::uint64_t budget) noexcept {
+            std::span<const std::uint8_t> raw,std::span<const std::uint8_t> signature,std::uint64_t budget,Intent intent={}) noexcept {
         static_assert(noexcept(b.claim(sizeof(Scratch))) && noexcept(b.release()) && noexcept(b.observe_install()) &&
             noexcept(b.now_us()) && noexcept(b.verify_signature(ManifestCodec::Bytes{},signature)) &&
             noexcept(source.read(std::uint32_t{},std::span<std::uint8_t>{},std::uint64_t{})) &&
@@ -125,7 +133,8 @@ public:
         if(scratch.busy_) return Status::busy;
         scratch.busy_=true;
         struct Clear {Scratch& s;~Clear(){s.busy_=false;}} clear{scratch};
-        if(auto st=b.claim(sizeof(Scratch));st!=Status::ok) return st;
+        if(intent.workspace_bytes()>SIZE_MAX-sizeof(Scratch)) return Status::resource_limit;
+        if(auto st=b.claim(sizeof(Scratch)+intent.workspace_bytes());st!=Status::ok) return st;
         struct Release {Backend& b;~Release(){b.release();}} release{b};
         const auto start=b.now_us();auto last=start;
         auto remaining=[&]() noexcept -> std::uint64_t {
@@ -139,10 +148,15 @@ public:
         if(auto st=b.verify_signature(*canonical.get(),signature);st!=Status::ok) return st;
         auto fresh=[&]() noexcept {
             auto actual=b.observe_install();if(!actual.ok()) return actual.status();
-            return *actual.get()==f?Status::ok:Status::conflict;
+            if(*actual.get()!=f) return Status::conflict;
+            return intent.check(b,f,*canonical.get());
         };
-        if(auto st=fresh();st!=Status::ok) return st;
+        auto prior=b.observe_install();if(!prior.ok()) return prior.status();
+        if(*prior.get()!=f) return Status::conflict;
         auto left=remaining();if(!left) return Status::timeout;
+        if(auto st=intent.prepare(b,f,*canonical.get(),left);st!=Status::ok) return st;
+        if(auto st=fresh();st!=Status::ok) return st;
+        left=remaining();if(!left) return Status::timeout;
         if(auto st=b.erase_inactive(f,left);st!=Status::ok) return st;
         for(std::uint32_t offset=0;offset<m.bytes;) {
             const auto n=static_cast<std::size_t>(m.bytes-offset)<Chunk?static_cast<std::size_t>(m.bytes-offset):Chunk;
@@ -172,6 +186,7 @@ public:
         auto expected=f;expected.boot=f.candidate;
         auto actual=b.observe_install();if(!actual.ok()) return actual.status();
         if(*actual.get()!=expected) return Status::conflict;
+        if(auto st=intent.check(b,expected,*canonical.get());st!=Status::ok) return st;
         return remaining()?Status::ok:Status::timeout;
     }
 };

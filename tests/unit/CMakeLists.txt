@@ -377,3 +377,10 @@ target_include_directories(ota_install_handoff_test PRIVATE ../../firmware/compo
 add_test(NAME ota_install_handoff_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_ota_install_handoff_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Durable original install-intent binding and actual bound OTA fixture.
+luma_contract_test(ota_intent_test ota_intent_test.cpp)
+target_include_directories(ota_intent_test PRIVATE ../../firmware/components/lifecycle/include ../../firmware/components/storage/include)
+add_test(NAME ota_intent_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_ota_intent_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

@@ -17,3 +17,5 @@ EV-HOST-064: both compilers 17/17 positives/guard, 30 new groups, 6 new exact mu
 ## Open integration
 
 Independent durable original install-intent binding, ticket retirement without losing ready/mount recovery, authorized old-slot/data retention release, two genuinely successive OTA releases with preserved IDs and reset/ACK faults, native boot eligibility/crypto/flash/maintenance and actual post-handoff storage owner remain open. Do not clear ticket or recycle protected slot merely to run second release. Full root checkout, CI/target/HIL qualification unavailable. No task DONE, scope change, new format lock, hardware action or gate promotion.
+
+2026-12-14 follow-up: [ADR 0023](0023-durable-original-install-intent.md) implements a portable exact immutable original intent record, bound installer/reconcile/signed handoff and default-deny unbound installer. Earlier current-observation-only reconciliation remains the lower-level fixture path; rotating journal, retirement, native provenance and multiple genuine successive releases remain open.

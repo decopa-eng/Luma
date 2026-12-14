@@ -129,7 +129,13 @@ template<class Backend,class Policy=DenyUnboundHandoffPolicy> class OtaHandoff f
     [[no_unique_address]] Policy policy_;
     struct Lease {
         Backend& b;Status status;
-        explicit Lease(Backend& backend) noexcept:b(backend),status(b.claim()) {}
+        static Status acquire(Backend& b,Policy& p) noexcept {
+            if constexpr (requires { p.workspace_bytes(); }) {
+                static_assert(noexcept(b.claim(p.workspace_bytes())));
+                return b.claim(p.workspace_bytes());
+            } else return b.claim();
+        }
+        explicit Lease(Backend& backend,Policy& policy) noexcept:b(backend),status(acquire(b,policy)) {}
         ~Lease(){if(status==Status::ok) b.release();}
         Lease(const Lease&)=delete;Lease& operator=(const Lease&)=delete;
     };
@@ -144,7 +150,7 @@ public:
     // under its new binding, preserving stable IDs. This commits its metadata.
     [[nodiscard]] Status stage(const OtaTicket& t) noexcept {
         if(!valid(t)) return Status::invalid;
-        Lease l(b_);if(l.status!=Status::ok) return l.status;
+        Lease l(b_,policy_);if(l.status!=Status::ok) return l.status;
         OtaFacts f{};if(auto s=b_.observe(f);s!=Status::ok) return s;
         if(f.running!=t.after.binding.image || f.state!=ImageState::pending ||
             f.selected!=t.before || f.floor!=floor_of(t.before)) return Status::conflict;
@@ -163,7 +169,7 @@ public:
     }
     [[nodiscard]] Result<BootDecision> step() noexcept {
         using R=Result<BootDecision>;
-        Lease l(b_);if(l.status!=Status::ok) return R::failure(l.status);
+        Lease l(b_,policy_);if(l.status!=Status::ok) return R::failure(l.status);
         OtaFacts f{};if(auto s=b_.observe(f);s!=Status::ok) return R::failure(s);
         // An interrupted ticket cannot authorize any write or new-ready.
         // A verified running valid image may read its exact selected data only.
