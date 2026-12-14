@@ -1,4 +1,5 @@
 #include "runtime_control.hpp"
+#include "preset_catalog_access.hpp"
 #include "runtime_scheduler.hpp"
 #include "local_consent_authority.hpp"
 #include "audio_feature_consumer.hpp"
@@ -79,19 +80,61 @@ using Output=OutputOwner<1,1,48,4,2,Port>;
 using Scheduler=RuntimeScheduler<Output,Port,Interlock>;
 using Consumer=AudioFeatureConsumer<AudioPort,Interlock>;
 using Ledger=ReservationLedger<6>;
+// Actual catalog store/access with modeled persistent medium and shared runtime clock.
+using Cat=PresetCatalog<3>;
+struct CatalogGate {
+    Backend& b;
+    bool allow{true};
+    unsigned checks{},deny_at{},signal_at{};
+    Scheduler* scheduler{};
+    std::uint64_t now_us() const noexcept {return b.now;}
+    std::uint64_t epoch() const noexcept {return 7;}
+    bool permits(const CatalogRequest& r,CatalogAction) noexcept {
+        ++checks;
+        if (scheduler && checks==signal_at) scheduler->signal_protection();
+        return allow && checks!=deny_at && r.peer.principal==1 && r.peer.session==10;
+    }
+    bool write_ready(const CatalogRequest&) noexcept {return true;}
+};
+struct Medium {
+    CatalogGate& gate;Cat::Bytes bytes{Cat::empty()};const void* owner{};
+    std::uint64_t generation{1};unsigned reads{},writes{};
+    bool deny_on_read{},lost_ack{};
+    bool claim(const void* who) noexcept {if(owner) return false;owner=who;return true;}
+    void release(const void* who) noexcept {if(owner==who) owner=nullptr;}
+    Status read(const void* who,Cat::Bytes& out,std::uint64_t& g) noexcept {
+        if(owner!=who) return Status::unauthorized;
+        ++reads;out=bytes;g=generation;
+        if(deny_on_read) gate.allow=false;
+        return ok;
+    }
+    Status commit(const void* who,std::uint64_t expected,const Cat::Bytes& next) noexcept {
+        if(owner!=who || generation!=expected) return Status::conflict;
+        bytes=next;++generation;++writes;return lost_ack?Status::timeout:ok;
+    }
+    Status matches(const void* who,std::uint64_t expected,const Cat::Bytes& next) noexcept {
+        return owner==who && expected==generation && next==bytes?ok:Status::conflict;
+    }
+};
+using Store=luma::storage::PresetStore<3,Medium>;
+using Access=PresetCatalogAccess<Store,CatalogGate,8>;
 struct Auth {
     bool live{true};
+    Access* access{};
     bool permits(const OwnerCommand& c) noexcept {return live && c.peer.principal==1 && c.peer.session==10;}
+    bool permits_preset(const OwnerCommand& c) noexcept {return access && access->permits_preset(c);}
 };
 using Control=RuntimeControl<2,4,2,Output,Port,Interlock,Authority,Auth,Ledger>;
 constexpr ResourceCredits intent_cost{20,5}, scene_cost{40,10};
 constexpr auto rest=ControlTransport::rest, ws=ControlTransport::websocket, mqtt=ControlTransport::mqtt, ha=ControlTransport::home_assistant;
 constexpr LightPatch on{PowerIntent::on,{},{}}, off{PowerIntent::off,{},{}}, blue{{},{},Rgb8{0,0,255}}, dim{{},40,{}};
-constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(Interlock)+sizeof(Authority)+sizeof(test::Verifier)+sizeof(Control)+sizeof(Ledger)+sizeof(Issuer)+sizeof(Auth);
-struct Fixture {
+template<bool Tagged=false>
+struct FixtureT {
+    using Runtime=RuntimeControl<2,4,2,Output,Port,Interlock,Authority,Auth,Ledger,Tagged>;
+    static constexpr std::uint32_t external=100+sizeof(Consumer)+sizeof(Interlock)+sizeof(Authority)+sizeof(test::Verifier)+sizeof(Runtime)+sizeof(Ledger)+sizeof(Issuer)+sizeof(Auth);
     Ledger ledger; Issuer issuer{ledger,3}; Backend b; Native n; AudioPort audio{n,7,{100,20}};
     test::Verifier verifier; Authority authority{verifier,7,100000,0}; Interlock safety{issuer,audio,7,authority};
-    Auth auth; ResourceCredits cost; ReservationHandle led; Port port; Output output; Scheduler scheduler; Control control;
+    Auth auth; ResourceCredits cost; ReservationHandle led; Port port; Output output; Scheduler scheduler; Runtime control;
     ResourceCredits audio_cost; ReservationHandle mic;
     static ResourceCredits credit() noexcept {auto r=Scheduler::credits(external,20);return *r.get();}
     static ReservationHandle claim(Issuer& i,std::uint32_t mask,ResourceCredits c) noexcept {auto r=i.claim(mask,c,0,1);return *r.get();}
@@ -99,7 +142,7 @@ struct Fixture {
     static ResourceCredits total(ResourceCredits a,ResourceCredits b) noexcept {return {a.bytes+b.bytes,a.cycles+b.cycles};}
     ResourceCredits base(ResourceCredits metadata={},bool mic_held=true) const noexcept {return total(total(cost,mic_held?audio_cost:ResourceCredits{}),metadata);}
     static ResourceCredits audio_credit(const AudioPort& p) noexcept {auto r=p.minimum_audio_credits();return *r.get();}
-    explicit Fixture(ResourceCredits cap={140,35},std::uint64_t scene_ttl=100000) noexcept
+    explicit FixtureT(ResourceCredits cap={140,35},std::uint64_t scene_ttl=100000) noexcept
         : ledger(7,total(total(credit(),capture_cost),cap)),cost(credit()),led(claim(issuer,1,cost)),port(issuer,b,led,7,3),
           output(port,7,1,2,3,0,20000000,led.sequence,Output::storage_bytes()),scheduler(output,port,safety,7,0,200000,1000),
           control(output,port,safety,authority,scheduler,auth,ledger,7,0,100000,scene_ttl,1,intent_cost,scene_cost,100,{100,200,255}),
@@ -130,6 +173,113 @@ struct Fixture {
         return control.submit(c,1).status==ok && control.dispatch()==ok && control.commit_scene(100)==ok;
     }
 };
+using Fixture=FixtureT<>;
+// Adapter binds exact peer and runtime epoch; no optimistic publication.
+template<bool Tagged>
+struct CatalogEndpoint {
+    FixtureT<Tagged>& fixture;
+    OwnerCommand observed{};
+    struct Endpoint {
+        CatalogEndpoint& root;CommandPeer peer;
+        AdmissionReceipt submit(OwnerCommand c,std::uint64_t id) const noexcept {
+            if (c.epoch!=root.fixture.control.intent().stamp.epoch || c.peer.transport!=peer.transport ||
+                c.peer.principal!=peer.principal || c.peer.session!=peer.session) return {Status::conflict};
+            root.observed=c;return root.fixture.control.submit(c,id);
+        }
+    };
+    std::optional<Endpoint> endpoint(CommandPeer p) noexcept {return Endpoint{*this,p};}
+    auto intent() const noexcept {return std::optional{fixture.control.intent()};}
+};
+int tagged_runtime_cases() {
+    FixtureT<true> f;
+    CatalogGate gate{f.b};Medium medium{gate};Store store(medium,11,1,1);Access access(store,gate,100000);
+    f.auth.access=&access;gate.scheduler=&f.scheduler;CatalogEndpoint<true> endpoint{f};
+    CHECK(f.start() && store.recover()==ok,111);
+    const ScenePreset preset{100,{100,200,255},{}};
+    auto encoded=ScenePresetCodec::encode(preset,1);CHECK(encoded.ok(),112);
+    auto stamp=store.stamp();CHECK(stamp.ok(),113);
+    CatalogRequest r{{rest,1,10},7,90000,*stamp.get(),0};
+    auto first=access.create(r,*encoded.get());CHECK(first.ok(),114);r.catalog=first.get()->stamp;
+    auto second=access.create(r,*encoded.get());CHECK(second.ok(),115);r.catalog=second.get()->stamp;r.preset_id=1;
+    const auto submit=[&](std::uint64_t id) noexcept {return access.select(endpoint,r,f.control.intent().stamp.revision,id);};
+    CHECK(submit(1).status==ok && f.control.dispatch()==ok && f.control.commit_scene(0)==ok,116);
+    CHECK(!f.control.intent().requested_on && !f.output.armed() && access.reported_selection(f.control).id==1,117);
+    const auto initial=f.control.last_scene();CHECK(initial.has_value(),118);
+    r.preset_id=2;CHECK(submit(2).status==ok && f.control.dispatch()==ok && f.control.commit_scene(0)==ok,119);
+    CHECK(access.reported_selection(f.control).id==2 && f.control.last_scene()->applied_revision==initial->applied_revision,120);
+    CHECK(submit(2).duplicate && f.control.queued()==0 && f.control.commit_scene(0)==Status::busy,121);
+    // Explicit ordinary ON preserves association; real TX fixture returns wire bytes.
+    CHECK(f.control.submit(f.cmd(rest,on,f.control.intent().stamp.revision),3).status==ok && f.control.dispatch()==ok && f.control.commit_scene(100)==ok,122);
+    CHECK(access.reported_selection(f.control).id==2 && f.output.armed() && f.control.live(),123);
+    f.b.now=3;CHECK(f.prepare()==ok && f.control.step()==ok && f.output.phase()==TxPhase::in_flight,124);
+    // HA selection is still one bounded pending command, busy until TX free.
+    r.peer.transport=ha;r.preset_id=1;CHECK(submit(0).status==ok && f.control.dispatch()==ok,125);
+    CHECK(f.control.commit_scene(100)==Status::busy && access.reported_selection(f.control).id==2,126);
+    CHECK(f.finish() && f.b.grb==0xc864ffU && f.control.commit_scene(100)==ok && access.reported_selection(f.control).id==1,127);
+    const auto old=f.control.last_scene();const auto used=f.ledger.used();
+    r.preset_id=2;CHECK(submit(0).status==ok && f.control.dispatch()==ok,128);
+    bool published=false,discarded=false;
+    auto publish=[&](luma::control::AppliedLightScene) noexcept {published=true;};
+    auto discard=[&]() noexcept {discarded=true;};
+    auto revoke=[&](luma::control::LightIntentSnapshot) noexcept {gate.allow=false;return ok;};
+    CHECK(f.control.commit_scene_with(100,revoke,publish,discard)==Status::unauthorized && discarded && !published && f.ledger.used()==used,129);
+    CHECK(access.reported_selection(f.control).id==1 && f.control.last_scene()->applied_revision==old->applied_revision && f.control.commit_scene(100)==Status::busy,130);
+    gate.allow=true;CHECK(submit(0).status==ok && f.control.dispatch()==ok,131);
+    discarded=false;auto reenter=[&](luma::control::LightIntentSnapshot) noexcept {
+        return f.control.dispatch()==Status::busy && f.control.commit_scene(100)==Status::busy && f.control.step()==Status::busy?ok:Status::invalid;
+    };
+    CHECK(f.control.commit_scene_with(100,reenter,publish,discard)==ok && published && !discarded && access.reported_selection(f.control).id==2,132);
+    // A live generation change after logical dispatch cannot publish a stale tag.
+    CHECK(submit(0).status==ok && f.control.dispatch()==ok,133);
+    auto replacement=preset;replacement.color={4,5,6};auto changed=ScenePresetCodec::encode(replacement,1);CHECK(changed.ok(),134);
+    auto edit=store.replace(r.catalog,1,*changed.get());CHECK(edit.ok(),135);
+    bool prepared_stale=false;
+    auto stale_prepare=[&](luma::control::LightIntentSnapshot) noexcept {prepared_stale=true;return ok;};
+    CHECK(f.control.commit_scene_with(100,stale_prepare,publish,discard)==Status::unauthorized && !prepared_stale && access.reported_selection(f.control).empty() && f.ledger.used()==used,136);
+    r.catalog=edit.get()->stamp;r.preset_id=2;
+    CHECK(submit(0).status==ok,145);
+    gate.deny_at=gate.checks+2;CHECK(f.control.dispatch()==Status::unauthorized && f.control.commit_scene(100)==Status::busy,146);gate.deny_at=0;
+    CHECK(submit(0).status==ok && f.control.dispatch()==ok,147);
+    gate.deny_at=gate.checks+2;discarded=published=false;
+    CHECK(f.control.commit_scene_with(100,[](luma::control::LightIntentSnapshot) noexcept {return ok;},publish,discard)==Status::unauthorized && discarded && !published && f.ledger.used()==used,148);
+    gate.deny_at=0;
+    CHECK(submit(0).status==ok && f.control.dispatch()==ok,149);
+    auto blocker=f.ledger.reserve({41,1},f.b.now,90000);CHECK(blocker.ok() && f.ledger.commit(*blocker.get(),f.b.now)==ok,150);
+    CHECK(f.control.commit_scene(100)==Status::resource_limit && f.control.commit_scene(100)==Status::busy && f.ledger.release(*blocker.get())==ok && f.ledger.used()==used,151);
+    r.expires_us=10;CHECK(submit(0).status==ok && f.control.dispatch()==ok,152);
+    discarded=published=false;
+    auto late=[&](luma::control::LightIntentSnapshot) noexcept {f.b.now=10;return ok;};
+    CHECK(f.control.commit_scene_with(100,late,publish,discard)==Status::timeout && discarded && !published && f.ledger.used()==used,153);
+    r.expires_us=90000;
+    CHECK(submit(0).status==ok && f.control.dispatch()==ok,137);
+    discarded=published=false;
+    auto off_during_prepare=[&](luma::control::LightIntentSnapshot) noexcept {
+        return f.control.submit(f.cmd(rest,off,f.control.intent().stamp.revision),4).status;
+    };
+    CHECK(f.control.commit_scene_with(100,off_during_prepare,publish,discard)==Status::conflict && discarded && !published && !f.control.intent().requested_on && !f.control.live(),138);
+    // Default composition cannot accept tagged requests even with real authority.
+    Fixture disabled;CHECK(disabled.start(),139);
+    disabled.auth.access=&access;
+    CHECK(disabled.control.submit(endpoint.observed,0).status==Status::unauthorized,140);
+    // Fresh final authorization samples protection after policy before publish.
+    FixtureT<true> safety;CatalogGate sg{safety.b};Medium sm{sg};Store ss(sm,21,1,1);Access sa(ss,sg,100000);
+    safety.auth.access=&sa;sg.scheduler=&safety.scheduler;CatalogEndpoint<true> se{safety};
+    CHECK(safety.start() && ss.recover()==ok,141);
+    auto ss_stamp=ss.stamp();CHECK(ss_stamp.ok(),142);CatalogRequest sr{{ha,1,10},7,90000,*ss_stamp.get(),0};auto created=ss.create(sr.catalog,*encoded.get());CHECK(created.ok(),142);
+    sr.catalog=created.get()->stamp;sr.preset_id=1;
+    CHECK(sa.select(se,sr,std::nullopt,0).status==ok && safety.control.dispatch()==ok,143);
+    sg.signal_at=sg.checks+2;discarded=published=false;
+    CHECK(safety.control.commit_scene_with(0,[](luma::control::LightIntentSnapshot) noexcept {return ok;},publish,discard)==Status::conflict && discarded && !published && safety.control.intent().protection_latched,144);
+    FixtureT<true> publication;CHECK(publication.start() && publication.turn_on(),154);
+    CHECK(publication.control.submit(publication.cmd(ha,dim),0).status==ok && publication.control.dispatch()==ok,155);
+    auto stop_publish=[&](luma::control::AppliedLightScene) noexcept {
+        published=publication.control.submit(publication.cmd(rest,off,publication.control.intent().stamp.revision),2).status==ok;
+    };
+    published=false;
+    CHECK(publication.control.commit_scene_with(40,[](luma::control::LightIntentSnapshot) noexcept {return ok;},stop_publish,[]() noexcept {})==Status::conflict && published && !publication.control.live() && !publication.output.armed() && !publication.control.intent().requested_on,156);
+    std::printf("46 tagged/runtime boundary groups; control=%zu bytes\n",sizeof(FixtureT<true>::Runtime));
+    return 0;
+}
 int main() {
     Fixture f;
     CHECK(f.control.bound() && !f.control.intent().requested_on && f.control.submit(f.cmd(rest,on,0),1).status==Status::conflict,1);
@@ -304,5 +454,6 @@ int main() {
     auto delayed=[&](luma::control::LightIntentSnapshot) noexcept {timed.b.now=123;return ok;};
     auto timed_publish=[&](luma::control::AppliedLightScene scene,std::uint64_t t) noexcept {if(scene.effect==gradient) at=t;};
     CHECK(timed.control.commit_scene_with(100,delayed,timed_publish,[]() noexcept {})==ok && at==123,110);
+    if (auto result=tagged_runtime_cases();result!=0) return result;
     std::printf("110 assertion groups; runtime control=%zu bytes, scheduler=%zu bytes, shared issuer=%zu bytes, ledger=%zu bytes\n",sizeof(Control),sizeof(Scheduler),sizeof(Issuer),sizeof(Ledger));
 }

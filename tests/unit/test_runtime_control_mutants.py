@@ -55,7 +55,7 @@ def check(item):
         cmd = [CXX, "-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wextra",
                "-Wconversion", "-Wsign-conversion", "-Werror", "-fsanitize=undefined",
                "-fno-sanitize-recover=all", "-pthread", "-I", str(temp), "-I", str(ROOT / "firmware/main")]
-        for component in ("contracts", "resources", "control", "platform", "render", "audio_dsp"):
+        for component in ("contracts", "resources", "control", "platform", "render", "audio_dsp", "storage"):
             cmd.extend(["-I", str(ROOT / "firmware/components" / component / "include")])
         cmd.extend([str(ROOT / "firmware/main/tests/runtime_control_test.cpp"), "-o", str(binary)])
         build = subprocess.run(cmd, capture_output=True, text=True, timeout=60)

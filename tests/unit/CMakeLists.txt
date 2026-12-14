@@ -449,3 +449,9 @@ target_include_directories(scene_reference_commit_test PRIVATE ../../firmware/ma
 add_test(NAME scene_reference_commit_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_scene_reference_commit_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Actual RuntimeControl tagged transaction host fixture, default product disabled.
+target_include_directories(runtime_control_test PRIVATE ../../firmware/components/storage/include)
+add_test(NAME runtime_preset_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_runtime_preset_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

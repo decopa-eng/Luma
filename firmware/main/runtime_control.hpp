@@ -4,6 +4,7 @@
 #include "local_consent_authority.hpp"
 #include "ledger_light_commit.hpp"
 #include "scoped_request_admission.hpp"
+#include "scene_reference_commit.hpp"
 #include "luma/control/light_scene_owner.hpp"
 
 namespace luma::app {
@@ -13,7 +14,7 @@ namespace luma::app {
 // All references outlive this composition. No native identity or allocator
 // attestation is implied. Renderer supplies final codes, not user RGB codes.
 template<std::size_t Queue,std::size_t Normal,std::size_t SafetyRecords,
-         class Output,class Port,class Interlock,class Authority,class Auth,class Ledger>
+         class Output,class Port,class Interlock,class Authority,class Auth,class Ledger,bool PresetReferences=false>
 class RuntimeControl final {
     using Status=contracts::Status;
     using Intent=control::LightIntentOwner<>;
@@ -24,15 +25,23 @@ class RuntimeControl final {
     struct StoredPending {StoredOwnerCommand command; contracts::ControlStamp stamp;};
     struct Commit {
         RuntimeControl& self;
+        static constexpr bool supports_preset_reference=PresetReferences;
         [[nodiscard]] Status apply(Intent& owner,const OwnerCommand& c,contracts::CommandExpectation e,
                                    std::uint64_t) noexcept {
             if (!self.ready()) return Status::conflict;
-            if (!self.auth_.permits(c)) return Status::unauthorized;
+            if (!self.auth_.permits(c) || !permits_preset_reference<Commit>(self.auth_,c)) return Status::unauthorized;
             if (!self.ready()) return Status::conflict;
             const auto s=self.logical_.apply(owner,c,e,self.port_.now_us());
             if (s==Status::ok) self.pending_=StoredPending{StoredOwnerCommand(c),owner.snapshot().stamp};
             return s;
         }
+    };
+    struct SceneTransaction {
+        bool& active;
+        explicit SceneTransaction(bool& flag) noexcept : active(flag) {active=true;}
+        ~SceneTransaction() {active=false;}
+        SceneTransaction(const SceneTransaction&)=delete;
+        SceneTransaction& operator=(const SceneTransaction&)=delete;
     };
     struct Mute {RuntimeControl& self; [[nodiscard]] Status mute() noexcept {return self.mute_local();}};
 public:
@@ -50,6 +59,10 @@ public:
     [[nodiscard]] bool bound() const noexcept {return bound_;}
     [[nodiscard]] auto intent() const noexcept {return intent_.snapshot();}
     [[nodiscard]] auto last_scene() const noexcept {return scene_.last_committed();}
+    [[nodiscard]] auto last_committed_selection() const noexcept {return scene_.last_committed_selection();}
+    [[nodiscard]] contracts::PresetReference reported_selection(std::uint64_t epoch,std::uint64_t generation) const noexcept {
+        return scene_.reported_selection(epoch,generation);
+    }
     [[nodiscard]] std::size_t queued() const noexcept {return gateway_.size();}
     [[nodiscard]] Live live() const noexcept {
         const auto s=scene_.eligible_lit_scene();
@@ -60,7 +73,7 @@ public:
     [[nodiscard]] AdmissionReceipt submit(OwnerCommand c,std::uint64_t id) noexcept {
         if (!bound_) return {Status::conflict};
         const bool normal=c.operation==CommandOperation::light && c.patch.power!=contracts::PowerIntent::off && c.patch.brightness!=0;
-        if (normal && !ready()) return {Status::conflict};
+        if (normal && (scene_transaction_ || !ready())) return {Status::conflict};
         const auto before=intent_.snapshot().stamp.off_fence;
         auto r=gateway_.submit(c,id,port_.now_us());
         if (intent_.snapshot().stamp.off_fence!=before) blackout();
@@ -68,6 +81,7 @@ public:
         return r;
     }
     [[nodiscard]] Status dispatch() noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!ready()) return Status::conflict;
         const auto s=gateway_.dispatch(port_.now_us());
         if (logical_.faulted() || intent_.snapshot().terminal_fault) fail_closed();
@@ -77,6 +91,7 @@ public:
     // unbound claim cleanup; native stop/release/reader proof remains external.
     template<class Proof>
     [[nodiscard]] Status start_local(const Proof& proof,LocalConsentScope scope) noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!ready()) return Status::conflict;
         auto g=authority_.issue(proof,scope,port_.now_us());
         if (!g.ok()) return g.status();
@@ -89,6 +104,7 @@ public:
     // Metadata retirement only after the real scheduler's held runtime proof.
     // Never free scene credits on a timeout, fault or bare stop request.
     [[nodiscard]] Status retire_after_runtime() noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!bound_ || scheduler_.faulted()) return Status::conflict;
         if (scheduler_.phase()!=RuntimePhase::retired || !scheduler_.released() ||
             output_.phase()!=contracts::TxPhase::free || output_.driver_phase()!=contracts::TxPhase::free) return Status::busy;
@@ -115,6 +131,8 @@ public:
         if constexpr (requires {publish(control::AppliedLightScene{},std::uint64_t{});}) {
             static_assert(noexcept(publish(control::AppliedLightScene{},std::uint64_t{})));
         } else {static_assert(noexcept(publish(control::AppliedLightScene{})));}
+        if (scene_transaction_) return Status::busy;
+        SceneTransaction transaction(scene_transaction_);
         if (!ready()) return Status::conflict;
         if (!pending_) return Status::busy;
         const Pending p{pending_->command.expand(),pending_->stamp};
@@ -127,6 +145,7 @@ public:
         if (output_.phase()!=contracts::TxPhase::free || output_.driver_phase()!=contracts::TxPhase::free || output_.blackout_pending()) return Status::busy;
         pending_.reset();
         if (!auth_.permits(p.command)) return Status::unauthorized;
+        if (!permits_preset_reference<Commit>(auth_,p.command)) return Status::unauthorized;
         if (!ready()) return Status::conflict;
         if (!output_.armed() && s.requested_on && p.command.patch.power!=contracts::PowerIntent::on) return Status::conflict;
         auto prepared=control::PreparedLightScene::prepare(s,effective);
@@ -147,10 +166,25 @@ public:
         if (!ready()) return reject(Status::conflict);
         if (!auth_.permits(p.command)) return reject(Status::unauthorized);
         if (!ready()) return reject(Status::conflict);
-        const auto committed_at=port_.now_us();
+        auto committed_at=port_.now_us();
         if (committed_at<fresh) return reject(Status::conflict);
         if (auto r=ledger_.commit(h,committed_at);r!=Status::ok) return reject(r);
-        if (auto r=scene_.commit_at_boundary(*prepared.get());r!=Status::ok) {
+        const auto commit_scene=[&]() noexcept {
+            if (p.command.preset.empty()) return scene_.commit_at_boundary(*prepared.get());
+            if constexpr (PresetReferences) {
+                return commit_preset_scene(scene_,*prepared.get(),p.command,p.stamp,auth_,port_,[&](std::uint64_t authorized_at) noexcept {
+                    if (!ready() || output_.phase()!=contracts::TxPhase::free ||
+                        output_.driver_phase()!=contracts::TxPhase::free || output_.blackout_pending()) return Status::conflict;
+                    const auto final_now=port_.now_us();
+                    if (final_now<authorized_at || final_now<committed_at) return Status::conflict;
+                    if (final_now>=p.command.expires_us || final_now>=expiry) return Status::timeout;
+                    committed_at=final_now;
+                    return Status::ok;
+                });
+            }
+            return Status::unauthorized;
+        };
+        if (auto r=commit_scene();r!=Status::ok) {
             discard();
             if (ledger_.release(h)!=Status::ok) {fail_closed();return Status::driver_fault;}
             return r;
@@ -160,8 +194,12 @@ public:
         else publish(*scene_.last_committed());
         const auto old=scene_credit_;scene_credit_=h;
         if (old && ledger_.release(*old)!=Status::ok) {quarantine_=old;fail_closed();return Status::driver_fault;}
+        // Publication is already historical. A safety event during a trusted
+        // hook must still veto rearm; never roll back a published owner value.
+        if (!ready()) {blackout();return Status::conflict;}
         if (!s.requested_on) {live_.reset();return Status::ok;}
-        const auto scene=scene_.last_committed();
+        const auto scene=scene_.eligible_lit_scene();
+        if (!scene || output_.blackout_pending() || port_.now_us()>=expiry) {blackout();return Status::conflict;}
         live_=render::OutputAdmission{{scene->request_stamp,scene->applied_revision},model_generation_,port_.lease_generation(),expiry};
         if (!output_.armed()) {
             const auto r=scheduler_.arm(*live_);
@@ -171,26 +209,31 @@ public:
     }
     [[nodiscard]] auto poll() noexcept {
         using R=contracts::Result<render::FrameTicket>;
+        if (scene_transaction_) return R::failure(Status::busy);
         if (!ready()) return R::failure(Status::conflict);
         return scheduler_.poll(live());
     }
     [[nodiscard]] Status prepare(render::FrameTicket ticket,render::OutputAdmission source,
                                  std::span<const contracts::FinalRgb8> codes) noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!bound_) return Status::conflict;
         return scheduler_.prepare(ticket,source,codes,live());
     }
     template<class Fill>
     [[nodiscard]] Status prepare_generated(render::FrameTicket ticket,render::OutputAdmission source,Fill&& fill) noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!ready()) return Status::conflict;
         return scheduler_.prepare_generated(ticket,source,live(),static_cast<Fill&&>(fill));
     }
     [[nodiscard]] Status step() noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!bound_) return Status::conflict;
         const auto s=scheduler_.step(live());
         after_step();return s;
     }
     template<class Consumer>
     [[nodiscard]] Status step_modulated(Consumer& consumer) noexcept {
+        if (scene_transaction_) return Status::busy;
         if (!bound_) return Status::conflict;
         // Authority/interlock are mandatory; consumer still verifies exact
         // scope on every dispatch. No external caller-provided consent flag.
@@ -248,7 +291,7 @@ private:
     std::optional<StoredPending> pending_;
     Live live_;
     std::optional<Handle> scene_credit_,quarantine_;
-    bool closed_{};
+    bool closed_{},scene_transaction_{};
 };
 
 } // namespace luma::app
