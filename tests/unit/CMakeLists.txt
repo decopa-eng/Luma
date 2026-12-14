@@ -370,3 +370,10 @@ target_include_directories(ota_install_test PRIVATE ../../firmware/components/li
 add_test(NAME ota_install_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_ota_install_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Shared host installer-to-signed-handoff and selected-boot reconciliation fixture.
+luma_contract_test(ota_install_handoff_test ota_install_handoff_test.cpp)
+target_include_directories(ota_install_handoff_test PRIVATE ../../firmware/components/lifecycle/include ../../firmware/components/storage/include)
+add_test(NAME ota_install_handoff_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_ota_install_handoff_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

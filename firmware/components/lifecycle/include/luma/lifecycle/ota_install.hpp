@@ -33,11 +33,11 @@ template<std::size_t Chunk=1024> class OtaInstaller final {
     static constexpr bool fits(OtaPartition p,std::uint32_t flash) noexcept {
         return p.slot<2 && p.offset && p.size && p.offset<=flash && p.size<=flash-p.offset;
     }
-    static Status compatible(const OtaManifest& m,const ManifestCodec::Bytes& raw,const InstallFacts& f) noexcept {
+    static Status compatible(const OtaManifest& m,const ManifestCodec::Bytes& raw,const InstallFacts& f,bool selected_boot=false) noexcept {
         if(!f.current_valid || !f.profile_qualified || !f.recyclable || !f.boot_epoch || !f.policy_epoch)
             return Status::unauthorized;
         if(!f.maintenance) return Status::busy;
-        if(f.boot!=f.running || !fits(f.running,f.flash_bytes) || !fits(f.candidate,f.flash_bytes) ||
+        if(f.boot!=(selected_boot?f.candidate:f.running) || !fits(f.running,f.flash_bytes) || !fits(f.candidate,f.flash_bytes) ||
            f.running.slot==f.candidate.slot ||
            !(f.running.offset+f.running.size<=f.candidate.offset || f.candidate.offset+f.candidate.size<=f.running.offset))
             return Status::conflict;
@@ -66,6 +66,48 @@ public:
         Scratch(const Scratch&)=delete;
         Scratch& operator=(const Scratch&)=delete;
     };
+    // Read-only reconciliation before reboot. Expected ticket, predecessor
+    // release and candidate slot identify the operation, not an authorization.
+    // Staged data and migration are independently verified by SignedOtaHandoff.
+    // Native boot eligibility must be verified under this claim. No writes.
+    template<class Backend>
+    [[nodiscard]] static Status reconcile(Backend& b,std::span<const std::uint8_t> raw,
+            std::span<const std::uint8_t> signature,const OtaTicket& ticket,
+            const ReleaseState& predecessor,OtaPartition candidate,std::uint64_t budget) noexcept {
+        static_assert(noexcept(b.claim(std::size_t{})) && noexcept(b.release()) && noexcept(b.observe_install()) &&
+            noexcept(b.now_us()) && noexcept(b.verify_signature(ManifestCodec::Bytes{},signature)) &&
+            noexcept(b.verify_selected_boot(InstallFacts{},std::uint32_t{},std::uint64_t{})));
+        if(signature.empty() || signature.size()>512 || !budget || !valid(ticket)) return Status::invalid;
+        auto decoded=ManifestCodec::decode(raw);if(!decoded.ok()) return decoded.status();
+        const auto& m=*decoded.get();auto canonical=ManifestCodec::encode(m);if(!canonical.ok()) return canonical.status();
+        if(auto st=b.claim(0);st!=Status::ok) return st;
+        struct Release {Backend& b;~Release(){b.release();}} release{b};
+        const auto start=b.now_us();auto last=start;
+        auto remaining=[&]() noexcept -> std::uint64_t {
+            const auto now=b.now_us();if(now<last || now-start>=budget) return 0;
+            last=now;return budget-(now-start);
+        };
+        auto initial=b.observe_install();if(!initial.ok()) return initial.status();
+        const auto& f=*initial.get();
+        if(f.selected!=ticket.before || f.release!=predecessor || f.candidate!=candidate ||
+           m.image!=ticket.after.binding.image || m.write_schema!=ticket.after.binding.schema) return Status::conflict;
+        if(auto st=compatible(m,*canonical.get(),f,true);st!=Status::ok) return st;
+        if(!remaining()) return Status::timeout;
+        const auto signature_status=b.verify_signature(*canonical.get(),signature);
+        if(signature_status!=Status::ok) return signature_status;
+        auto fresh=[&]() noexcept {
+            auto live=b.observe_install();if(!live.ok()) return live.status();
+            return *live.get()==f?Status::ok:Status::conflict;
+        };
+        if(auto st=fresh();st!=Status::ok) return st;
+        const auto left=remaining();if(!left) return Status::timeout;
+        auto verified=b.verify_selected_boot(f,m.bytes,left);if(!verified.ok()) return verified.status();
+        const auto& v=*verified.get();
+        if(!(v.image==m.image && v.partition==candidate && v.bytes==m.bytes && v.target==m.target &&
+             v.rev_min==m.rev_min && v.rev_max==m.rev_max && v.security_version==m.security_version)) return Status::conflict;
+        if(auto st=fresh();st!=Status::ok) return st;
+        return remaining()!=0?Status::ok:Status::timeout;
+    }
     template<class Backend,class Source>
     [[nodiscard]] static Status install(Backend& b,Source& source,Scratch& scratch,
             std::span<const std::uint8_t> raw,std::span<const std::uint8_t> signature,std::uint64_t budget) noexcept {

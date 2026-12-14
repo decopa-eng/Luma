@@ -21,3 +21,5 @@ Rejected: public arbitrary offsets, cached prewrite authorization, erasing rollb
 ## Open integration
 
 Actual native adapter with validated partition table/boot metadata, qualified crypto/flash and maintenance/health, bounded total install time and simultaneous scratch/crypto/stack proof, full-size image tests, exact boot selection reconciliation after lost ACK, multi-update ticket retirement and authorized retention release. Compose verified native installer output with actual signed pending-boot handoff and post-handoff storage mount; preserve separate app-valid/data-selector/data-floor/release operations and stable IDs. No full root checkout, native target builds, CI or HIL proof. No task DONE or gate promotion.
+
+2026-12-14 follow-up: [ADR 0022](0022-selected-boot-reconciliation.md) implements a fresh read-only selected-boot observation after ambiguous ACK; original durable intent identity and native reconciliation/eligibility remain open. Existing write retry refusal preserved. Shared host fixture exercises one actual signed transition, not two consecutive releases.
