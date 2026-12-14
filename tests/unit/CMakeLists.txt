@@ -342,3 +342,10 @@ target_include_directories(preset_history_port_test PRIVATE ../../firmware/compo
 add_test(NAME preset_history_port_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preset_history_port_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Image/schema-tagged portable OTA handoff with independent history floor fixture.
+luma_contract_test(ota_handoff_test ota_handoff_test.cpp)
+target_include_directories(ota_handoff_test PRIVATE ../../firmware/components/lifecycle/include ../../firmware/components/storage/include)
+add_test(NAME ota_handoff_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_ota_handoff_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
