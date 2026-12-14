@@ -127,6 +127,83 @@ public:
         if(w.readback_!=w.prior_) return Status::conflict;
         return d.left()?Status::ok:Status::timeout;
     }
+    // Explicit same-schema retirement rotation. The old exact checkpoint is
+    // the expected CAS predecessor, never a caller-supplied trust grant.
+    // authorize_scope_rotation must independently bind it to the previous
+    // trusted scope and the new retired intent, including retained old media,
+    // exact new release/image/slot/schema/floor, no pending action and fresh
+    // rotation authority. On ACK reconciliation it must prove the retained
+    // predecessor record independently, not just the new anchor. No erase.
+    template<class P,class B> static Status rotate(P& port,const void* who,B& b,Workspace& w,
+            const typename Record::Bytes& predecessor,const Digest& scope,const Endpoint& current,
+            std::uint64_t budget) noexcept {
+        static_assert(noexcept(b.authorize_scope_rotation(predecessor,std::declval<const Entry&>(),budget)));
+        if(!budget || !nonzero(scope)) return Status::invalid;
+        Lease<B> lease(b,w);if(lease.status!=Status::ok) return lease.status;
+        Deadline<B> d(b,budget);
+        auto old=decode(predecessor);
+        if(!old.ok() || old.get()->scope==scope || !valid(current) ||
+            !F::advances(old.get()->tip.floor,current.floor) ||
+            current.floor.generation==old.get()->tip.floor.generation ||
+            current.floor.next_id!=old.get()->tip.floor.next_id ||
+            current.digest!=old.get()->tip.digest) return Status::conflict;
+        auto read=[&](typename Record::Bytes& out) noexcept {
+            const auto left=d.left();if(!left) return Status::timeout;
+            return b.read_checkpoint(out,left);
+        };
+        auto hash=[&](std::span<const std::uint8_t> bytes,Digest& out) noexcept {
+            const auto left=d.left();if(!left) return Status::timeout;
+            out={};return b.hash_bytes(bytes,out,left);
+        };
+        Entry next{scope,current,current};
+        auto observe=[&](Digest& state) noexcept {
+            State live{};
+            auto inspect=[&](std::span<const std::uint8_t> selector,std::span<const std::uint8_t> retained) noexcept {
+                Digest a{},r{};if(auto st=hash(selector,a);st!=Status::ok) return st;
+                if(auto st=hash(retained,r);st!=Status::ok) return st;
+                std::array<std::uint8_t,64> pair{};
+                for(std::size_t k=0;k<32;++k){pair[k]=a[k];pair[k+32]=r[k];}
+                return hash(pair,state);
+            };
+            if(auto st=port.observe_checkpoint(who,current.floor,nullptr,live,w.current_,inspect);st!=Status::ok) return st;
+            Digest actual{};if(auto st=hash(w.current_,actual);st!=Status::ok) return st;
+            return F::equal(live.floor,current.floor) && actual==current.digest && nonzero(state)?Status::ok:Status::conflict;
+        };
+        w.prior_.fill(0xff);if(auto st=read(w.prior_);st!=Status::ok) return st;
+        if(auto st=observe(next.tip_state);st!=Status::ok) return st;
+        next.origin_state=next.tip_state;
+        if(auto st=encode(w.staged_,next);st!=Status::ok) return st;
+        w.staged_[Record::marker_offset]=Record::committed;
+        const bool already=w.prior_==w.staged_;
+        if(!already && w.prior_!=predecessor) return Status::conflict;
+        auto authorize=[&]() noexcept {
+            const auto left=d.left();if(!left) return Status::timeout;
+            return b.authorize_scope_rotation(predecessor,next,left);
+        };
+        auto fresh=[&]() noexcept {
+            Digest state{};if(auto st=observe(state);st!=Status::ok) return st;
+            return state==next.tip_state?Status::ok:Status::conflict;
+        };
+        auto exact=[&](const typename Record::Bytes& expected) noexcept {
+            for(std::size_t k=0;k<expected.size();++k) w.readback_[k]=static_cast<std::uint8_t>(expected[k]^0xffU);
+            if(auto st=read(w.readback_);st!=Status::ok) return st;
+            return w.readback_==expected?Status::ok:Status::conflict;
+        };
+        if(auto st=authorize();st!=Status::ok) return st;
+        if(auto st=fresh();st!=Status::ok) return st;
+        if(auto st=exact(w.prior_);st!=Status::ok) return st;
+        if(!already) {
+            w.staged_[Record::marker_offset]=0;
+            const auto left=d.left();if(!left) return Status::timeout;
+            if(auto st=b.commit_checkpoint(w.prior_,w.staged_,left);st!=Status::ok) return st;
+            w.staged_[Record::marker_offset]=Record::committed;
+            if(auto st=exact(w.staged_);st!=Status::ok) return st;
+        }
+        if(auto st=authorize();st!=Status::ok) return st;
+        if(auto st=fresh();st!=Status::ok) return st;
+        if(auto st=exact(w.staged_);st!=Status::ok) return st;
+        return d.left()?Status::ok:Status::timeout;
+    }
     // Existing port must be claimed by who for the full call. Backend must
     // admit checkpoint workspace simultaneously with port scratch. A missing
     // or stale checkpoint cannot authorize another edit. The composition must

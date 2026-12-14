@@ -164,6 +164,56 @@ struct CheckpointOta : HistoryOtaBackend {
         recyclable[i.running.slot]=true;return true;
     }
 };
+// Test-only independent rotation authority: the current exact retired journal
+// and original checkpoint scope are bound to retained old and current media.
+// Real SHA-256, modeled trusted anchor/retention/authorization, no native proof.
+struct RotationProof : ProofBackend {
+    CheckpointOta& ota;
+    IntentJournal::Workspace& journal;
+    const InstallIntent& transfer;
+    const Record::Bytes& prior;
+    bool rotation_permit{true};
+    unsigned rotation_checks{},rotation_revoke_at{},rotation_false_read_at{};
+    Status authorize_scope_rotation(const Record::Bytes& previous,const Entry& next,std::uint64_t left) noexcept {
+        ++rotation_checks;
+        if(rotation_checks==rotation_revoke_at) rotation_permit=false;
+        if(rotation_checks==rotation_false_read_at) false_read=true;
+        if(!rotation_permit || !permit || !media.owner || !reserved || !left || previous!=prior || !durable.anchored)
+            return Status::unauthorized;
+        // Before CAS, the predecessor must be authoritative. After CAS, it
+        // must still exist in the other slot, with exact bytes.
+        if(durable.anchor!=previous && durable.slots[1U-durable.slot]!=previous) return Status::conflict;
+        auto old=Checkpoint::decode(previous);
+        if(!old.ok() || old.get()->scope!=ota.scope || !Checkpoint::equal(old.get()->origin,ota.origin)) return Status::conflict;
+        const auto* before=ota.exact(transfer.ticket.before);const auto* after=ota.exact(transfer.ticket.after);
+        if(!before || !after || !Checkpoint::equal(old.get()->tip,{ota.floor(transfer.ticket.before),sha(*before)}) ||
+            !Checkpoint::equal(next.origin,{ota.floor(transfer.ticket.after),sha(*after)}) || !Checkpoint::equal(next.tip,next.origin))
+            return Status::conflict;
+        if(!ota.held || !media.delegated || ota.can_recycle(transfer.running)) return Status::unauthorized;
+        auto e=IntentJournal::inspect_claimed(ota,journal,left);
+        if(!e.ok() || e.get()->phase!=IntentPhase::retired || e.get()->intent!=transfer ||
+            ota.facts.media.selected!=transfer.ticket.after || ota.facts.media.floor!=floor_of(transfer.ticket.after) ||
+            ota.facts.release!=completed(transfer) || ota.facts.media.ticket!=OtaCodec::Ticket::Bytes{} ||
+            ota.facts.running!=transfer.candidate || ota.facts.boot!=transfer.candidate || ota.facts.media.state!=ImageState::valid ||
+            !ota.facts.maintenance || !ota.facts.boot_epoch || !ota.facts.policy_epoch ||
+            ota.verify_signature(transfer.manifest,std::array<std::uint8_t,1>{42})!=ok ||
+            !ota.history_matches(transfer.running.slot,transfer.ticket.before) || !ota.history_matches(transfer.candidate.slot,transfer.ticket.after) ||
+            !ota.exact_image(transfer.running,transfer.ticket.before.binding.image[0]) ||
+            !ota.exact_image(transfer.candidate,transfer.ticket.after.binding.image[0])) return Status::conflict;
+        IntentJournalCodec::Record::Bytes raw{};if(IntentJournalCodec::encode(raw,*e.get())!=ok) return Status::conflict;
+        raw[IntentJournalCodec::Record::marker_offset]=IntentJournalCodec::Record::committed;
+        if(sha(raw)!=next.scope || IntentJournal::verify_retired_claimed(ota,journal,ota.facts.release,ota.facts.media.selected,ota.facts.running,left)!=ok)
+            return Status::conflict;
+        const auto& old_media=ota.histories[transfer.running.slot];
+        auto f=F::recover(old_media.floors,lineage);if(!f.ok()) return f.status();
+        auto s=H::recover(old_media.bytes,f.get()->floor,capacity);if(!s.ok()) return s.status();
+        const auto a=sha(old_media.bytes.selectors[s.get()->selector]);
+        const auto retained=s.get()->retained==H::none?std::span<const std::uint8_t>{}:std::span<const std::uint8_t>(old_media.bytes.data[s.get()->retained]);
+        const auto r=sha(retained);std::array<std::uint8_t,64> pair{};
+        for(std::size_t k=0;k<32;++k){pair[k]=a[k];pair[k+32]=r[k];}
+        return sha(pair)==old.get()->tip_state?ok:Status::conflict;
+    }
+};
 static CheckpointOta device;
 int integrated_checkpoint() {
     auto& b=device;CHECK(b.initialize_history());
@@ -246,7 +296,77 @@ int integrated_checkpoint() {
     auto actual=H::read(final_media.bytes,f.get()->floor,capacity);CHECK(actual.ok() && *actual.get()==live.catalog);
     auto two=Cat::lookup_encoded(*actual.get(),2,capacity);CHECK(two.ok() && *two.get()==scene(21) && !Cat::lookup_encoded(*actual.get(),1,capacity).ok());
     CHECK(f.get()->floor.next_id==3 && b.claims==b.releases && !b.held);
-    std::printf("two full OTA transitions, eight actual intervening catalog transitions, %u chunks, %u checkpoint proofs\n",b.chunks,b.continuity_proofs);
+    // Second retirement requires an explicit rotation, not blank reseeding.
+    auto second_retired=IntentJournal::inspect(b,journal,100);CHECK(second_retired.ok());
+    CHECK(IntentJournalCodec::encode(raw,*second_retired.get())==ok);
+    raw[IntentJournalCodec::Record::marker_offset]=IntentJournalCodec::Record::committed;
+    const auto new_scope=sha(raw);const auto previous=b.witness.anchor;const auto old_witness=b.witness;
+    auto& new_media=b.histories[b.facts.running.slot];Port new_port(new_media,b.history_scratch,lineage,capacity);
+    Snapshot newer{};CHECK(observe(new_port,newer)==ok);const auto new_origin=endpoint(newer);
+    RotationProof rotation{{new_media,b.witness,new_scope,new_origin},b,journal,second,previous};
+    auto rotate=[&](const Record::Bytes& old,const Hash& scope,const Endpoint& tip) noexcept {
+        if(b.claim()!=ok) return Status::busy;
+        new_media.delegated=true;
+        if(!new_port.claim(&rotation)){new_media.delegated=false;b.release();return Status::busy;}
+        const auto st=Checkpoint::rotate(new_port,&rotation,rotation,b.witness_work,old,scope,tip,100);
+        new_port.release(&rotation);new_media.delegated=false;b.release();return st;
+    };
+    CHECK(seal(new_port,rotation,b.witness_work,new_origin,H::Action::save)!=ok);
+    rotation.rotation_permit=false;CHECK(rotate(previous,new_scope,new_origin)==Status::unauthorized && b.witness.anchor==previous); // rotation authority veto
+    rotation.rotation_permit=true;
+    auto wrong_scope=new_scope;wrong_scope[0]^=1;CHECK(rotate(previous,wrong_scope,new_origin)!=ok);
+    auto wrong_tip=new_origin;wrong_tip.digest[0]^=1;CHECK(rotate(previous,new_scope,wrong_tip)!=ok);
+    CHECK(rotate(previous,b.scope,new_origin)!=ok);
+    auto wrong_record=previous;wrong_record[0]^=1;CHECK(rotate(wrong_record,new_scope,new_origin)!=ok);
+    // Every record byte, marker and anchor boundary on the actual two-release
+    // backend. A failed CAS must leave the predecessor authoritative.
+    for(std::size_t k=0;k<=Record::Bytes{}.size()+1;++k) {
+        b.witness=old_witness;rotation.cut=k;
+        CHECK(rotate(previous,new_scope,new_origin)==Status::timeout && b.witness.anchor==previous);
+        rotation.cut=SIZE_MAX;CHECK(rotate(previous,new_scope,new_origin)==ok);
+        CHECK(b.witness.slots[1U-b.witness.slot]==previous);
+    }
+    b.witness=old_witness;rotation.false_ack=true;
+    CHECK(rotate(previous,new_scope,new_origin)==Status::conflict && b.witness.anchor==previous);
+    rotation.false_ack=false;rotation.lost_ack=true;
+    CHECK(rotate(previous,new_scope,new_origin)==Status::timeout && b.witness.anchor!=previous);
+    rotation.lost_ack=false;const auto rotation_writes=rotation.writes;
+    // Fresh owner, workspace and authority object after simulated reboot.
+    ++b.facts.boot_epoch;
+    {RotationProof reboot{{new_media,b.witness,new_scope,new_origin},b,journal,second,previous};Checkpoint::Workspace reboot_work;
+        CHECK(b.claim()==ok);new_media.delegated=true;CHECK(new_port.claim(&reboot));
+        CHECK(Checkpoint::rotate(new_port,&reboot,reboot,reboot_work,previous,new_scope,new_origin,100)==ok && reboot.writes==0);
+        new_port.release(&reboot);new_media.delegated=false;b.release();}
+    CHECK(rotate(previous,new_scope,new_origin)==ok && rotation.writes==rotation_writes);
+    auto rotated=b.witness;b.witness.slots[1U-b.witness.slot][0]^=1;
+    CHECK(rotate(previous,new_scope,new_origin)==Status::conflict);b.witness=rotated;
+    rotation.rotation_revoke_at=rotation.rotation_checks+2;
+    CHECK(rotate(previous,new_scope,new_origin)==Status::unauthorized);
+    rotation.rotation_permit=true;rotation.rotation_revoke_at=0;
+    rotation.rotation_false_read_at=rotation.rotation_checks+2;
+    CHECK(rotate(previous,new_scope,new_origin)==Status::conflict); // final rotation readback
+    rotation.false_read=false;rotation.rotation_false_read_at=0;
+    CHECK(rotate(previous,new_scope,new_origin)==ok);
+    b.scope=new_scope;b.origin=new_origin;
+    ProofBackend new_proof{new_media,b.witness,b.scope,b.origin};Gate new_gate{new_proof,b.witness_work};
+    new_media.gate=&Gate::check;new_media.gate_context=&new_gate;
+    {Store store(new_port,100,capacity,new_origin.floor.generation);
+        CHECK(store.recover_committed_checked([](luma::storage::CatalogStamp,std::span<const std::uint8_t>) noexcept {return ok;})==ok);
+        auto stamp=store.stamp();CHECK(stamp.ok());auto added=store.create(*stamp.get(),scene(30));CHECK(added.ok() && added.get()->id==3);}
+    CHECK(observe(new_port,newer)==ok);CHECK(seal(new_port,new_proof,b.witness_work,endpoint(newer),H::Action::save)==ok);
+    const auto edited=b.bind(3,newer.state.floor,newer.catalog);CHECK(valid(edited));
+    b.selections[b.facts.running.slot]=edited;b.facts.media.selected=edited;b.facts.media.floor=floor_of(edited);
+    CHECK(ready().ok());b.retention=false;CHECK(!b.release_history(second,sig));b.retention=true;CHECK(b.release_history(second,sig));
+    const auto third=b.request(4);CHECK(InstallIntentCodec::valid_intent(third));CHECK(update(third));
+    new_media.gate=nullptr;new_media.gate_context=nullptr;
+    const auto& last_media=b.histories[b.facts.running.slot];auto last_floor=F::recover(last_media.floors,lineage);CHECK(last_floor.ok());
+    auto last=H::read(last_media.bytes,last_floor.get()->floor,capacity);CHECK(last.ok() && *last.get()==newer.catalog);
+    CHECK(last_floor.get()->floor.next_id==4 && !Cat::lookup_encoded(*last.get(),1,capacity).ok());
+    auto id3=Cat::lookup_encoded(*last.get(),3,capacity);CHECK(id3.ok() && *id3.get()==scene(30));
+    CHECK(b.anchor==6 && b.boots==3 && b.chunks==3*((image_size+1023)/1024) && b.claims==b.releases && !b.held);
+    std::printf("scope rotation: %zu cut/retry cases, exact ACK reconciliation, three actual OTA transitions\n",Record::Bytes{}.size()+2);
+
+    std::printf("three full OTA transitions, nine actual intervening catalog transitions, %u chunks, %u checkpoint proofs\n",b.chunks,b.continuity_proofs);
     return 0;
 }
 } // namespace

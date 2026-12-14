@@ -16,6 +16,12 @@ checkpoint = 'luma/storage/history_checkpoint.hpp'
 port = 'luma/storage/preset_history_port.hpp'
 test = root / 'tests/unit/history_checkpoint_test.cpp'
 cases = [
+    (checkpoint, 'rotation-pre-authority', 'if(auto st=authorize();st!=Status::ok) return st;\n        if(auto st=fresh();st!=Status::ok) return st;\n        if(auto st=exact(w.prior_);st!=Status::ok) return st;',
+     'if(auto st=authorize();false && st!=Status::ok) return st;\n        if(auto st=fresh();st!=Status::ok) return st;\n        if(auto st=exact(w.prior_);st!=Status::ok) return st;', 'rotation authority veto'),
+    (checkpoint, 'rotation-final-authority', 'if(auto st=authorize();st!=Status::ok) return st;\n        if(auto st=fresh();st!=Status::ok) return st;\n        if(auto st=exact(w.staged_);st!=Status::ok) return st;',
+     'if(auto st=authorize();false && st!=Status::ok) return st;\n        if(auto st=fresh();st!=Status::ok) return st;\n        if(auto st=exact(w.staged_);st!=Status::ok) return st;', 'CHECK(rotate(previous,new_scope,new_origin)==Status::unauthorized);'),
+    (checkpoint, 'rotation-final-readback', 'if(auto st=exact(w.staged_);st!=Status::ok) return st;\n        return d.left()?Status::ok:Status::timeout;',
+     'if(auto st=exact(w.staged_);false && st!=Status::ok) return st;\n        return d.left()?Status::ok:Status::timeout;', 'final rotation readback'),
     (port, 'unsealed-write', 's!=Status::ok) return s;\n        }\n        if (p.data_slot!=H::none)',
      'false && s!=Status::ok) return s;\n        }\n        if (p.data_slot!=H::none)', 'unsealed edge veto'),
     (checkpoint, 'exact-plan', 'if(auto s=port.verify_committed_successor(who,tip.floor,w.previous_,expected.floor,w.current_,action);s!=Status::ok) return s;',

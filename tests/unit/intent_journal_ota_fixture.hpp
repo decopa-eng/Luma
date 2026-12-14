@@ -102,7 +102,7 @@ struct FullBackend : Backend {
     }
     Result<OtaVerifiedImage> image_at(OtaPartition p,std::uint32_t n) noexcept {
         using X=Result<OtaVerifiedImage>;if(!held || p.slot>=2 || n!=image_size) return X::failure(Status::conflict);
-        const auto v=images[p.slot][0];if(v<1 || v>3 || !exact_image(p,v)) return X::failure(Status::conflict);
+        const auto v=images[p.slot][0];if(v<1 || v>4 || !exact_image(p,v)) return X::failure(Status::conflict);
         return X::success(OtaVerifiedImage{digest(v),p,n,2,300,399,OtaTarget::esp32});
     }
     Result<OtaVerifiedImage> verify_inactive(const InstallFacts& f,std::uint32_t n,std::uint64_t left) noexcept {

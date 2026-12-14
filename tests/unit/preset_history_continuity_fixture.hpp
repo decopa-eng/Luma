@@ -104,8 +104,8 @@ struct HistoryOtaBackend : FullBackend {
         return {s.binding.lineage,s.sequence,s.binding.generation,s.binding.next_id};
     }
     static ManifestCodec::Bytes same_schema_manifest(std::uint8_t v) noexcept {
-        auto m=ManifestCodec::decode(manifest(v));if(!m.ok()) return {};
-        m.get()->write_schema=1;auto raw=ManifestCodec::encode(*m.get());return raw.ok()?*raw.get():ManifestCodec::Bytes{};
+        OtaManifest m{digest(v),digest(9),v,1559756,1,3,1,2,300,399,OtaTarget::esp32};
+        auto raw=ManifestCodec::encode(m);return raw.ok()?*raw.get():ManifestCodec::Bytes{};
     }
     OtaSelection bind(std::uint8_t v,H::Floor f,const Catalog& bytes) noexcept {
         if(identities>=trusted.size()) return {};
@@ -137,7 +137,7 @@ struct HistoryOtaBackend : FullBackend {
     Status claim() noexcept {return claim(0);}
     Status verify_signature(const ManifestCodec::Bytes& raw,std::span<const std::uint8_t> sig) noexcept {
         auto m=ManifestCodec::decode(raw);if(!held || bad_signature || !m.ok() || sig.size()!=1 || sig[0]!=42) return Status::unauthorized;
-        const auto v=m.get()->image[0];return v>=1 && v<=3 && raw==same_schema_manifest(v)?ok:Status::unauthorized;
+        const auto v=m.get()->image[0];return v>=1 && v<=4 && raw==same_schema_manifest(v)?ok:Status::unauthorized;
     }
     Status verify(const OtaBinding& binding) noexcept {
         if(!held) return Status::unauthorized;
