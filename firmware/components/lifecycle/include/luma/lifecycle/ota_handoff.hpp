@@ -119,8 +119,14 @@ struct OtaFacts {
 // serialized, no reentry. Mutations compare exact expected facts and durably
 // read back, or return failure (possibly ambiguous). One mutation per step;
 // only a fresh observation can grant new_ready. No autoformat/erase/release.
-template<class Backend> class OtaHandoff final {
+// Unbound callers cannot authorize a new-image transition. Production
+// composition must select the signed policy (or qualified equivalent).
+struct DenyUnboundHandoffPolicy {
+    template<class B> Status authorize(B&,const OtaFacts&,const OtaTicket&) const noexcept {return Status::unauthorized;}
+};
+template<class Backend,class Policy=DenyUnboundHandoffPolicy> class OtaHandoff final {
     Backend& b_;
+    [[no_unique_address]] Policy policy_;
     struct Lease {
         Backend& b;Status status;
         explicit Lease(Backend& backend) noexcept:b(backend),status(b.claim()) {}
@@ -132,7 +138,7 @@ template<class Backend> class OtaHandoff final {
         return actual==expected?Status::ok:Status::conflict;
     }
 public:
-    explicit OtaHandoff(Backend& b) noexcept:b_(b) {}
+    explicit OtaHandoff(Backend& b,Policy policy={}) noexcept:b_(b),policy_(std::move(policy)) {}
     OtaHandoff(const OtaHandoff&)=delete;OtaHandoff& operator=(const OtaHandoff&)=delete;
     // The migration writer must already have durably staged the exact data
     // under its new binding, preserving stable IDs. This commits its metadata.
@@ -145,6 +151,7 @@ public:
         if(auto s=b_.verify(t.before.binding);s!=Status::ok) return s;
         if(auto s=b_.verify(t.after.binding);s!=Status::ok) return s;
         if(auto s=b_.verify_migration(t);s!=Status::ok) return s;
+        if(auto s=policy_.authorize(b_,f,t);s!=Status::ok) return s;
         if(f.ticket[OtaCodec::Ticket::marker_offset]!=0) {
             auto existing=OtaCodec::decode(f.ticket);
             return existing.ok() && *existing.get()==t?Status::ok:Status::conflict;
@@ -181,6 +188,7 @@ public:
         if(auto s=b_.verify(t.after.binding);s!=Status::ok) return R::failure(s);
         if(auto s=b_.verify_migration(t);s!=Status::ok) return R::failure(s);
         if(auto s=b_.health(t.after.binding);s!=Status::ok) return R::failure(s);
+        if(auto st=policy_.authorize(b_,f,t);st!=Status::ok) return R::failure(st);
         Status s=Status::conflict;
         if(f.state==ImageState::pending) {
             if(!old || !low) return R::failure(Status::conflict);

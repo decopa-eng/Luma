@@ -80,17 +80,29 @@ struct OtaVerifiedImage {
 // Backend methods must be bounded/noexcept; caller input spans immutable for
 // the synchronous call. Health checks must be local, no optional mic/WAN.
 // Revalidate under the actual handoff owner's lease before any mutation.
+class SignedHandoffPolicy;
 class OtaAdmission final {
+    friend class SignedHandoffPolicy;
     static constexpr bool fits(const OtaPartition& p,std::uint32_t flash) noexcept {
         return p.slot<2 && p.offset && p.size && p.offset<=flash && p.size<=flash-p.offset;
     }
-    static constexpr Status compatible(const OtaManifest& m,const OtaTicket& t,const OtaAdmissionFacts& f) noexcept {
-        if(!f.boot_epoch || !f.policy_epoch || !f.profile_qualified || !f.pending_boot || !f.previous_eligible)
+    static constexpr Status compatible(const OtaManifest& m,const OtaTicket& t,const OtaAdmissionFacts& f,const OtaFacts* recovery) noexcept {
+        if(!f.boot_epoch || !f.policy_epoch || !f.profile_qualified || (!recovery && !f.pending_boot) || !f.previous_eligible)
             return Status::unauthorized;
         if(!f.maintenance) return Status::busy;
         if(m.target!=f.target || m.profile!=f.profile || f.revision<m.rev_min || f.revision>m.rev_max ||
            m.release<=f.release_floor || m.security_version<f.security_floor) return Status::conflict;
-        if(!valid(t) || f.selected!=t.before || f.floor!=floor_of(t.before) || t.before.binding.image!=f.previous_image || t.after.binding.image!=m.image ||
+        if(recovery) {
+            const bool old=recovery->selected==t.before, next=recovery->selected==t.after;
+            const bool low=recovery->floor==floor_of(t.before), high=recovery->floor==floor_of(t.after);
+            if(recovery->running!=t.after.binding.image ||
+               (recovery->state!=ImageState::pending && recovery->state!=ImageState::valid) ||
+               f.pending_boot!=(recovery->state==ImageState::pending) ||
+               (!old && !next) || (!low && !high) || (old && high) ||
+               (f.pending_boot && (!old || !low)) || f.selected!=recovery->selected || f.floor!=recovery->floor)
+                return Status::conflict;
+        } else if(f.selected!=t.before || f.floor!=floor_of(t.before)) return Status::conflict;
+        if(!valid(t) || t.before.binding.image!=f.previous_image || t.after.binding.image!=m.image ||
            t.before.binding.schema<m.read_min || t.before.binding.schema>m.read_max || t.after.binding.schema!=m.write_schema)
             return Status::conflict;
         if(!fits(f.previous,f.flash_bytes) || !fits(f.candidate,f.flash_bytes) || f.previous.slot==f.candidate.slot ||
@@ -112,6 +124,14 @@ public:
         if(!canonical.ok()) return canonical.status();
         if(auto s=b.claim();s!=Status::ok) return s;
         struct Release {Backend& b;~Release(){b.release();}} release{b};
+        return verify_claimed(b,m,*canonical.get(),signature,ticket,budget_us,nullptr);
+    }
+private:
+    // Only the signed handoff policy can enter this path with a held lease.
+    template<class Backend>
+    static Status verify_claimed(Backend& b,const OtaManifest& m,const ManifestCodec::Bytes& canonical,
+            std::span<const std::uint8_t> signature,const OtaTicket& ticket,std::uint64_t budget_us,
+            const OtaFacts* recovery) noexcept {
         const auto start=b.now_us();auto last=start;
         const auto remaining=[&]() noexcept -> std::uint64_t {
             const auto now=b.now_us();
@@ -120,9 +140,9 @@ public:
         };
         auto before=b.observe();if(!before.ok()) return before.status();
         const auto& f=*before.get();
-        if(auto s=compatible(m,ticket,f);s!=Status::ok) return s;
+        if(auto s=compatible(m,ticket,f,recovery);s!=Status::ok) return s;
         if(!remaining()) return Status::timeout;
-        if(auto s=b.verify_signature(*canonical.get(),signature);s!=Status::ok) return s;
+        if(auto s=b.verify_signature(canonical,signature);s!=Status::ok) return s;
         if(!remaining()) return Status::timeout;
         auto image=b.verify_image(f.candidate,m.bytes);if(!image.ok()) return image.status();
         const auto& v=*image.get();
@@ -132,6 +152,13 @@ public:
         if(auto s=b.health(ticket,left);s!=Status::ok) return s;
         auto after=b.observe();if(!after.ok()) return after.status();
         if(*after.get()!=f) return Status::conflict;
+        if(recovery) {
+            if constexpr (requires(OtaFacts& live) { b.observe(live); }) {
+                static_assert(noexcept(b.observe(std::declval<OtaFacts&>())));
+                OtaFacts live{};if(auto s=b.observe(live);s!=Status::ok) return s;
+                if(live!=*recovery) return Status::conflict;
+            } else return Status::invalid;
+        }
         if(!remaining()) return Status::timeout;
         return Status::ok;
     }

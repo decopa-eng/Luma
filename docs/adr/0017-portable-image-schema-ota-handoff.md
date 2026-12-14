@@ -21,3 +21,5 @@ Rejected: combining app-valid and selector into a single assumed atomic transact
 ## Open integration
 
 Next ready: portable signed-manifest shape and image/target/profile/revision/slot admission plus boot/maintenance adapter contract, bounded local health proof and post-handoff owner mount/revalidation. Establish shared selector/floor lifecycle with real PresetHistoryPort, authorized retention release and forward rebase for old-reader recovery; do not conflate this one-shot selector with ordinary same-image catalog commits. Native SHA/signature, lineage/floor isolation, SDK rollback/flash and actual image-schema migration, both target builds/HIL and full root integration remain open. No task DONE or gate promotion.
+
+2026-12-14 follow-up: [ADR 0019](0019-same-lease-signed-ota-handoff.md) connects the signed admission policy to this transition engine under its existing claim, with fail-closed default for new-image mutations/ready and actual portable valid-image recovery. Native, durable release/security floor and prewrite admission remain open.

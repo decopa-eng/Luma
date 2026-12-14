@@ -24,12 +24,12 @@ def main():
         ('security',' || m.security_version<f.security_floor','',13),
         ('slot',' || f.previous.slot==f.candidate.slot','',14),
         ('size',' || m.bytes>f.candidate.size','',18),
-        ('signature','if(auto s=b.verify_signature(*canonical.get(),signature);s!=Status::ok) return s;','if(auto s=b.verify_signature(*canonical.get(),signature);false && s!=Status::ok) return s;',24),
+        ('signature','if(auto s=b.verify_signature(canonical,signature);s!=Status::ok) return s;','if(auto s=b.verify_signature(canonical,signature);false && s!=Status::ok) return s;',24),
         ('digest','v.image!=m.image || ','',25),
         ('freshness','if(*after.get()!=f) return Status::conflict;','',32),
         ('clock','now<last || ','',33),
         ('selector','f.selected!=t.before || ','',52),
-        ('floor','f.floor!=floor_of(t.before) || ','',53),
+        ('floor',' || f.floor!=floor_of(t.before)','',53),
     ]
     source=(lifecycle/path).read_text()
     def run(case):
