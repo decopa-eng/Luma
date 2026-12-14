@@ -400,3 +400,10 @@ target_include_directories(intent_journal_ota_test PRIVATE ../../firmware/compon
 add_test(NAME intent_journal_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_intent_journal_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Actual catalog-owner mount and forward continuity across successive bound OTA.
+luma_contract_test(preset_history_continuity_test preset_history_continuity_test.cpp)
+target_include_directories(preset_history_continuity_test PRIVATE ../../firmware/components/lifecycle/include ../../firmware/components/storage/include)
+add_test(NAME preset_history_continuity_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preset_history_continuity_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

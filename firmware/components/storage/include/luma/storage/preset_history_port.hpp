@@ -28,6 +28,7 @@ class PresetHistoryPort final {
     using Selector=typename H::Selector;
     using Plan=typename H::Plan;
 public:
+    using CommittedState=State;
     class Scratch final {
         friend class PresetHistoryPort;
         Medium medium_{};
@@ -81,6 +82,63 @@ public:
         const auto actual=catalog(medium,live.active);
         for (std::size_t i=0;i<next.size();++i) if (actual[i]!=next[i]) return Status::conflict;
         observed_=live;return Status::ok;
+    }
+    // Read-only owner observation: unlike read(), never advances a pending
+    // floor. Output is written only after exact committed selector/floor match.
+    // This does not establish trust in bytes or authorize a mount by itself.
+    [[nodiscard]] Status observe_committed(const void* who,State& out,Catalog& bytes) noexcept {
+        if (!owner_ || who!=owner_) return Status::unauthorized;
+        observed_.reset();
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
+        if (auto s=committed_state(medium,live);s!=Status::ok) return s;
+        const auto selected=catalog(medium,live.active);
+        for (std::size_t k=0;k<bytes.size();++k) bytes[k]=selected[k];
+        out=live;return Status::ok;
+    }
+    // Exact read-only revalidation after a fresh mount policy. Sequence,
+    // generation, retained state, selector identity and bytes must all match.
+    [[nodiscard]] Status matches_committed(const void* who,const State& expected,const Catalog& bytes) noexcept {
+        if (!owner_ || who!=owner_) return Status::unauthorized;
+        observed_.reset();
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
+        if (auto s=committed_state(medium,live);s!=Status::ok) return s;
+        return same(expected,live) && exact_catalog(medium,live.active,bytes)?Status::ok:Status::conflict;
+    }
+    // Verify ONE exact retained selector transition by replaying the actual
+    // history planner. Both endpoint catalogs must come from independent
+    // trusted identity proof under this claim; the floor alone authenticates
+    // neither bytes nor authorization. Caller must prove retention/undo policy
+    // separately. Older overwritten history is deliberately not inferred.
+    // No floor repair, media write, or cached commit/mount permission.
+    [[nodiscard]] Status verify_committed_successor(const void* who,Floor origin,const Catalog& prior,
+            Floor current,const Catalog& next,Action action) noexcept {
+        if (!owner_ || who!=owner_) return Status::unauthorized;
+        observed_.reset();
+        if (!F::advances(origin,current)) return Status::conflict;
+        ScratchLease lease(*this);if (lease.status!=Status::ok) return lease.status;
+        auto& medium=scratch_.medium_;State live{};
+        if (auto s=committed_state(medium,live);s!=Status::ok) return s;
+        if (!F::equal(live.floor,current) || !exact_catalog(medium,live.active,next)) return Status::conflict;
+        // Mask only the scratch copy to recover the exact predecessor. The
+        // writer's retained selector is never modified on the actual medium.
+        auto& marker=medium.selectors[live.selector][Selector::marker_offset];
+        marker=0;
+        auto previous=H::recover(medium,origin,capacity_);
+        if (!previous.ok() || !F::equal(previous.get()->floor,origin) ||
+            !exact_catalog(medium,previous.get()->active,prior)) {
+            marker=Selector::committed;return Status::conflict;
+        }
+        auto plan=H::prepare(medium,origin,origin.sequence,action,action==Action::save?&next:nullptr,capacity_);
+        marker=Selector::committed;
+        if (!plan.ok()) return plan.status();
+        const auto& p=*plan.get();
+        if (p.selector_slot!=live.selector || !exact_committed<Selector>(medium.selectors[live.selector],p.selector))
+            return Status::conflict;
+        if (p.data_slot!=H::none && (p.data_slot!=live.active ||
+            !exact_committed<Data>(medium.data[live.active],p.data))) return Status::conflict;
+        return Status::ok;
     }
     // Retention/undo require a detached store and explicit trusted policy. A
     // subsequent Store must use a new runtime epoch. No optimistic publication.
@@ -140,6 +198,21 @@ private:
     [[nodiscard]] Status snapshot(Medium& m,Floor& floor) noexcept {
         if (auto s=backend_.snapshot(this,m,floor);s!=Status::ok) return s;
         return floor.lineage==lineage_?Status::ok:Status::conflict;
+    }
+    static bool exact_catalog(const Medium& m,std::uint8_t slot,const Catalog& expected) noexcept {
+        const auto bytes=catalog(m,slot);
+        for (std::size_t k=0;k<expected.size();++k) if (bytes[k]!=expected[k]) return false;
+        return true;
+    }
+    [[nodiscard]] Status committed_state(Medium& m,State& state) noexcept {
+        // Never inherit a previous snapshot if a faulty backend reports a
+        // successful short/no-op read. Full fresh snapshot remains mandatory.
+        for (auto& record:m.data) record.fill(0);
+        for (auto& record:m.selectors) record.fill(0);
+        Floor floor{};if (auto s=snapshot(m,floor);s!=Status::ok) return s;
+        auto r=H::recover(m,floor,capacity_);if (!r.ok()) return r.status();
+        if (!F::equal(floor,r.get()->floor)) return Status::conflict;
+        state=*r.get();return Status::ok;
     }
     [[nodiscard]] Status load(Medium& m,State& state) noexcept {
         Floor floor{};if (auto s=snapshot(m,floor);s!=Status::ok) return s;

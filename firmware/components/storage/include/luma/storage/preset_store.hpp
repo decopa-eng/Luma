@@ -46,27 +46,25 @@ public:
     PresetStore& operator=(PresetStore&&)=delete;
 
     [[nodiscard]] Status recover() noexcept {
-        if (!claimed_) return Status::unauthorized;
-        if (busy_) return Status::busy;
-        if (ready_) return Status::conflict;
-        Busy guard(busy_);
-        Bytes data{};std::uint64_t g{};
-        if (auto s=port_.read(this,data,g);s!=Status::ok) return s;
-        auto meta=Cat::inspect(data,capacity_);
-        if (!meta.ok()) return meta.status();
-        if (!g || g<floor_ || meta.get()->next_id<next_id_) return Status::conflict;
-        // Once mounted, only this owner's unacknowledged next generation may
-        // be discovered; an unrelated writer is not a recovery mechanism.
-        const auto crc=contracts::storage_crc32(data);
-        if (generation_) {
-            if (g==generation_) {
-                if (crc!=current_crc_ || meta.get()->next_id!=next_id_) return Status::conflict;
-            } else if (!pending_ || generation_==UINT64_MAX || g!=generation_+1U ||
-                       crc!=pending_crc_ || meta.get()->next_id!=pending_id_) return Status::conflict;
-        }
-        current_crc_=crc;
-        generation_=g;floor_=g;next_id_=meta.get()->next_id;
-        pending_=false;ready_=true;return Status::ok;
+        auto read=[&](Bytes& data,std::uint64_t& g) noexcept {return port_.read(this,data,g);};
+        auto permit=[](CatalogStamp,std::span<const std::uint8_t>) noexcept {return Status::ok;};
+        auto verify=[](const Bytes&) noexcept {return Status::ok;};
+        return recover_impl(read,permit,verify);
+    }
+    // Explicit post-handoff mount path. Read an already committed floor only;
+    // no implicit floor repair. The synchronous fresh policy must verify
+    // the exact candidate bytes/epoch/generation and full owner authority
+    // under this same exclusive claim. No cached ready observation is a grant.
+    // Caller must keep authority stable across publication; no reentry.
+    template<class Permit>
+    [[nodiscard]] Status recover_committed_checked(Permit&& permit) noexcept {
+        typename Port::CommittedState state{};
+        auto read=[&](Bytes& data,std::uint64_t& g) noexcept {
+            if (auto s=port_.observe_committed(this,state,data);s!=Status::ok) return s;
+            g=state.floor.generation;return Status::ok;
+        };
+        auto verify=[&](const Bytes& data) noexcept {return port_.matches_committed(this,state,data);};
+        return recover_impl(read,permit,verify);
     }
     [[nodiscard]] Result<CatalogStamp> stamp() const noexcept {
         if (!claimed_) return Result<CatalogStamp>::failure(Status::unauthorized);
@@ -108,6 +106,33 @@ public:
         return Cat::lookup_encoded(data,id,capacity_);
     }
 private:
+    template<class Read,class Permit,class Verify>
+    [[nodiscard]] Status recover_impl(Read& read,Permit& permit,Verify& verify) noexcept {
+        static_assert(noexcept(permit(CatalogStamp{},std::span<const std::uint8_t>{})));
+        if (!claimed_) return Status::unauthorized;
+        if (busy_) return Status::busy;
+        if (ready_) return Status::conflict;
+        Busy guard(busy_);
+        Bytes data{};std::uint64_t g{};
+        if (auto s=read(data,g);s!=Status::ok) return s;
+        auto meta=Cat::inspect(data,capacity_);
+        if (!meta.ok()) return meta.status();
+        if (!g || g<floor_ || meta.get()->next_id<next_id_) return Status::conflict;
+        // Once mounted, only this owner's unacknowledged next generation may
+        // be discovered; an unrelated writer is not a recovery mechanism.
+        const auto crc=contracts::storage_crc32(data);
+        if (generation_) {
+            if (g==generation_) {
+                if (crc!=current_crc_ || meta.get()->next_id!=next_id_) return Status::conflict;
+            } else if (!pending_ || generation_==UINT64_MAX || g!=generation_+1U ||
+                       crc!=pending_crc_ || meta.get()->next_id!=pending_id_) return Status::conflict;
+        }
+        if (auto s=permit(CatalogStamp{epoch_,g},std::span<const std::uint8_t>(data));s!=Status::ok) return s;
+        if (auto s=verify(data);s!=Status::ok) return s;
+        current_crc_=crc;
+        generation_=g;floor_=g;next_id_=meta.get()->next_id;
+        pending_=false;ready_=true;return Status::ok;
+    }
     [[nodiscard]] Status check(CatalogStamp expected) const noexcept {
         if (!claimed_) return Status::unauthorized;
         if (busy_ || !ready_) return Status::busy;
