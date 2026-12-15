@@ -38,14 +38,26 @@ class MqttBootstrap final {
                   noexcept(std::declval<Gate&>().permits_publish(std::uint64_t{},Kind{},std::string_view{})) &&
                   noexcept(std::declval<Gate&>().permits_subscribe(std::uint64_t{},TopicRole{},std::string_view{})));
 public:
-    MqttBootstrap(const MqttTopics& topics,Gate& gate,std::uint64_t max_ttl) noexcept
-        :topics_(topics),gate_(gate),lane_(max_ttl),max_ttl_(max_ttl) {}
-    MqttBootstrap(const MqttTopics&&,Gate&,std::uint64_t)=delete;
+    MqttBootstrap(const MqttTopics& topics,Gate& gate,std::uint64_t max_ttl,std::uint64_t message_ttl=0) noexcept
+        :topics_(topics),gate_(gate),lane_(max_ttl),max_ttl_(max_ttl),message_ttl_(message_ttl) {}
+    MqttBootstrap(const MqttTopics&&,Gate&,std::uint64_t,std::uint64_t=0)=delete;
     MqttBootstrap(const MqttBootstrap&)=delete;
     MqttBootstrap& operator=(const MqttBootstrap&)=delete;
     [[nodiscard]] Phase phase() const noexcept {return phase_;}
     [[nodiscard]] bool active() const noexcept {return lane_.active();}
     [[nodiscard]] bool pending() const noexcept {return lane_.pending() || subscription_packet_!=0;}
+    [[nodiscard]] std::uint64_t publication_deadline() const noexcept {return lane_.publication_deadline();}
+    [[nodiscard]] bool matches_deadline(std::uint64_t session_deadline,std::uint64_t message_deadline) const noexcept {
+        return session_deadline==expires_ && message_deadline<=expires_ && message_deadline==lane_.publication_deadline();
+    }
+    // Sample for trusted scheduling, not a freshness/readiness proof. Reuse
+    // the existing session high-water; never introduce an independent clock.
+    [[nodiscard]] contracts::Result<std::uint64_t> scheduling_time() noexcept {
+        using R=contracts::Result<std::uint64_t>;
+        if (!active() || phase_!=Phase::ready || pending()) return R::failure(Status::conflict);
+        if (auto s=live();s!=Status::ok) return R::failure(s);
+        return R::success(std::uint64_t{last_});
+    }
     [[nodiscard]] Status begin(std::uint64_t session,std::uint64_t expires,std::uint64_t now) noexcept {
         if (phase_!=Phase::closed) return Status::busy;
         if (!clock(now) || clock_fault_) return Status::conflict;
@@ -127,7 +139,11 @@ public:
         // The subordinate lane may have observed an older clock value.
         const auto handoff=gate_.now_us();
         if (auto s=check(handoff);s!=Status::ok) return s;
-        const auto status=lane_.stage(session,kind,version,payload,expires,handoff);
+        // The bridge still supplies the immutable session expiry. The
+        // admitted message gets a shorter, exact deadline starting at the
+        // final handoff, clamped without overflow or session extension.
+        const auto message_deadline=message_ttl_ && message_ttl_<expires-handoff?handoff+message_ttl_:expires;
+        const auto status=lane_.stage(session,kind,version,payload,message_deadline,handoff);
         if (!lane_.active()) disconnect();
         if (status==Status::ok && kind!=Kind::offline) {version_=version;bound_=true;}
         return status;
@@ -149,6 +165,7 @@ public:
                 using R=contracts::Result<std::uint16_t>;
                 if (!owner.clock(owner.gate_.now_us())) return R::failure(Status::conflict);
                 if (owner.last_>=owner.expires_) return R::failure(Status::timeout);
+                if (view.expires_us!=owner.expires_ && owner.last_>=view.expires_us) return R::failure(Status::timeout);
                 return native.publish(topic,view);
             }
         } final_port{*this,port};
@@ -156,7 +173,9 @@ public:
         const auto s=lane_.send(session,now,v,routed);
         if (!lane_.active()) disconnect();
         if (s!=Status::ok) return s;
-        return live();
+        if (auto status=live();status!=Status::ok) return status;
+        if (lane_.publication_deadline()!=expires_ && last_>=lane_.publication_deadline()) return fail(Status::timeout);
+        return Status::ok;
     }
     template<class Validate>
     [[nodiscard]] Status ack(PublicationTicket ticket,std::uint16_t packet,std::uint64_t now,Validate& validate) noexcept {
@@ -168,10 +187,12 @@ public:
             if (last_>=expires_) return Status::timeout;
             return validate_live(view,validate);
         };
+        const auto message_deadline=lane_.publication_deadline();
         const auto s=lane_.ack(ticket,packet,now,v);
         if (!lane_.active()) disconnect();
         if (s!=Status::ok) return s;
         if (auto status=live();status!=Status::ok) return status;
+        if (message_deadline!=expires_ && last_>=message_deadline) return fail(Status::timeout);
         advance();return Status::ok;
     }
     template<class Port>
@@ -251,10 +272,11 @@ private:
         static_assert(noexcept(validate(view)));
         // Never mutate the owned lane during its callback: it still holds
         // view's borrowed bytes. Return failures and let the lane fence itself.
-        if (!expects(view.kind) || view.ticket.session!=session_ || view.expires_us!=expires_ ||
+        if (!expects(view.kind) || view.ticket.session!=session_ || view.expires_us!=lane_.publication_deadline() || view.expires_us>expires_ ||
             (view.kind!=Kind::offline && (!bound_ || view.version!=version_))) return Status::conflict;
         if (!clock(gate_.now_us())) return Status::conflict;
         if (last_>=expires_) return Status::timeout;
+        if (view.expires_us!=expires_ && last_>=view.expires_us) return Status::timeout;
         if (!gate_.verified(session_,topics_)) return Status::unauthorized;
         if (auto s=validate(view);s!=Status::ok) return s;
         if (bound_) {if (auto s=gate_.fresh(session_,version_);s!=Status::ok) return s;}
@@ -264,6 +286,7 @@ private:
         if (!topic.ok()) return topic.status();
         if (!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,view.kind,topic.get()->view())) return Status::unauthorized;
         if (!clock(gate_.now_us())) return Status::conflict;
+        if (view.expires_us!=expires_ && last_>=view.expires_us) return Status::timeout;
         return last_<expires_?Status::ok:Status::timeout;
     }
     [[nodiscard]] bool expects(Kind kind) const noexcept {
@@ -289,7 +312,7 @@ private:
         phase_=static_cast<Phase>(static_cast<unsigned>(phase_)+1U);
     }
     const MqttTopics& topics_;Gate& gate_;MqttPublication<MaxPayload> lane_;
-    const std::uint64_t max_ttl_;
+    const std::uint64_t max_ttl_,message_ttl_;
     std::uint64_t session_{},expires_{},last_{};
     PublicationVersion version_{};
     std::uint16_t subscription_packet_{};

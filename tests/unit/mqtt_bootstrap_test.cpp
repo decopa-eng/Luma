@@ -10,11 +10,15 @@ static unsigned checks;
 #define CHECK(x) do {++checks;if (!(x)) {std::fprintf(stderr,"check %u line %d\n",checks,__LINE__);return 2;}} while(false)
 constexpr PublicationVersion version{4,3,2,1,0,7};
 struct Gate {
-    std::uint64_t now{1};bool verified_ok{true},closed_ok{},publish_ok{true},subscribe_ok{true},fresh_ok{true};
+    mutable std::uint64_t now{1};bool verified_ok{true},closed_ok{},publish_ok{true},subscribe_ok{true},fresh_ok{true};
     bool expire_on_fresh{},rollback_on_fresh{},allow_any_version{};unsigned reads{};
     mutable unsigned clock_reads{};unsigned clock_at{};std::uint64_t clock_value{};
     std::uint64_t now_us() const noexcept {return ++clock_reads==clock_at?clock_value:now;}
-    bool verified(std::uint64_t s,const MqttTopics& t) const noexcept {return verified_ok && s>=10 && t.identity()=="01000000000000000000000000000000";}
+    mutable unsigned verified_checks{};unsigned advance_verify_at{};
+    bool verified(std::uint64_t s,const MqttTopics& t) const noexcept {
+        if (++verified_checks==advance_verify_at) now=11;
+        return verified_ok && s>=10 && t.identity()=="01000000000000000000000000000000";
+    }
     bool closed(std::uint64_t) const noexcept {return closed_ok;}
     Status fresh(std::uint64_t,PublicationVersion v) noexcept {
         ++reads;if(expire_on_fresh) now=100;if(rollback_on_fresh) now=0;
@@ -32,11 +36,13 @@ struct Gate {
 };
 struct Port {
     PublicationTicket ticket{};SubscriptionTicket sub{};std::uint16_t packet{9};
-    unsigned pubs{},subs{};K kind{};std::array<char,96> topic{};std::size_t len{};bool fail{},zero{};
+    unsigned pubs{},subs{};std::uint64_t deadline{};K kind{};std::array<char,96> topic{};std::size_t len{};bool fail{},zero{};
+    std::uint64_t* advance_clock{};
     void copy(std::string_view s) noexcept {len=s.size();for(std::size_t i=0;i<len;++i) topic[i]=s[i];}
     std::string_view name() const noexcept {return {topic.data(),len};}
     Result<std::uint16_t> publish(std::string_view name,PublicationView v) noexcept {
-        ++pubs;ticket=v.ticket;kind=v.kind;copy(name);
+        ++pubs;ticket=v.ticket;kind=v.kind;deadline=v.expires_us;copy(name);
+        if (advance_clock) *advance_clock=11;
         if(fail) return Result<std::uint16_t>::failure(Status::driver_fault);
         return Result<std::uint16_t>::success(zero?std::uint16_t{}:packet);
     }
@@ -49,7 +55,7 @@ struct Port {
 struct Validate {bool allowed{true};unsigned calls{};Status operator()(PublicationView) noexcept {++calls;return allowed?ok:Status::unauthorized;}};
 struct Fixture {
     Gate gate;Port port;Validate v;MqttBootstrap<32,Gate> boot;
-    explicit Fixture(const MqttTopics& t):boot(t,gate,100) {}
+    explicit Fixture(const MqttTopics& t,std::uint64_t ttl=0):boot(t,gate,100,ttl) {}
     Status begin() noexcept {return boot.begin(10,100,gate.now);}
     Status stage(K kind,std::string_view bytes,PublicationVersion ver=version) noexcept {return boot.stage(10,kind,ver,bytes,100,gate.now);}
     Status send() noexcept {return boot.send(10,gate.now,v,port);}
@@ -142,5 +148,33 @@ int main() {
      CHECK(f.boot.ack(f.port.ticket,8,10,f.v)==Status::conflict && f.boot.pending());
      CHECK(f.boot.ack(f.port.ticket,9,10,f.v)==Status::conflict && f.boot.phase()==P::close_required);
      f.gate.closed_ok=true;CHECK(f.boot.confirm_closed(10)==ok);CHECK(f.boot.begin(11,100,21)==Status::conflict);}
+    // An admitted publication expires before the session, including the
+    // exact native-copy boundary after the router's repeated scope callback.
+    {Fixture f(t,10);CHECK(f.begin()==ok && f.stage(K::offline,"offline",{})==ok);
+     CHECK(f.boot.publication_deadline()==11);f.gate.now=11;
+     CHECK(f.send()==Status::timeout && f.port.pubs==0 && f.boot.phase()==P::close_required);}
+    {Fixture f(t,10);CHECK(f.begin()==ok && f.stage(K::offline,"offline",{})==ok && f.send()==ok);
+     CHECK(f.port.deadline==11);f.gate.now=11;
+     CHECK(f.boot.ack(f.port.ticket,8,11,f.v)==Status::conflict && f.boot.pending());
+     CHECK(f.ack()==Status::timeout && f.boot.phase()==P::close_required);}
+    {Fixture f(t,10);CHECK(f.begin()==ok && f.stage(K::offline,"offline",{})==ok && f.send()==ok);
+     f.gate.now=11;CHECK(f.boot.service(10,11)==Status::timeout && f.boot.phase()==P::close_required);}
+    {Fixture f(t,10);CHECK(f.subscribed());f.gate.now=90;CHECK(f.stage(K::light_config,"config")==ok);
+     CHECK(f.boot.publication_deadline()==100 && f.send()==ok && f.port.deadline==100 && f.ack()==ok);}
+    {Fixture f(t,10);CHECK(f.published() && f.stage(K::online,"online")==ok);
+     f.gate.advance_at=f.gate.publish_checks+2;CHECK(f.send()==Status::timeout && f.port.pubs==5 && f.boot.phase()==P::close_required);}
+    {Fixture f(t,10);CHECK(f.published() && f.stage(K::online,"online")==ok && f.send()==ok);
+     f.gate.advance_at=f.gate.publish_checks+1;CHECK(f.ack()==Status::timeout && f.boot.phase()==P::close_required);}
+    {Gate g;Port p;Validate v;MqttBootstrap<32,Gate> b{t,g,100,UINT64_MAX};
+     g.now=UINT64_MAX-3;CHECK(b.begin(10,UINT64_MAX,g.now)==ok);
+     CHECK(b.stage(10,K::offline,{},"offline",UINT64_MAX,g.now)==ok && b.publication_deadline()==UINT64_MAX);
+     CHECK(b.send(10,g.now,v,p)==ok && p.deadline==UINT64_MAX && b.ack(p.ticket,9,g.now,v)==ok);}
+    {Fixture f(t,10);CHECK(f.begin()==ok && f.stage(K::offline,"offline",{})==ok);
+     f.port.advance_clock=&f.gate.now;
+     CHECK(f.send()==Status::timeout && f.port.pubs==1 && f.boot.phase()==P::close_required);}
+    {Fixture f(t,10);CHECK(f.begin()==ok && f.stage(K::offline,"offline",{})==ok && f.send()==ok);
+     // Expire during the final live check after matched ACK validation.
+     f.gate.advance_verify_at=f.gate.verified_checks+3;
+     CHECK(f.ack()==Status::timeout && f.boot.phase()==P::close_required);}
     std::printf("%u checks; bootstrap<32>=%zu B, lane<32>=%zu B, bootstrap<1200>=%zu B\n",checks,sizeof(MqttBootstrap<32,Gate>),sizeof(MqttPublication<32>),sizeof(MqttBootstrap<1200,Gate>));
 }

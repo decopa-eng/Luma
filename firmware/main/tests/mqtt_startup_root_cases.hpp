@@ -25,10 +25,11 @@ struct StartupRootPort {
     luma::network::PublicationKind kind{};
     std::array<char,1200> bytes{};
     std::size_t size{};
+    std::uint64_t deadline{};
     unsigned sends{},subs{};
     Result<std::uint16_t> publish(std::string_view,luma::network::PublicationView v) noexcept {
         if (v.payload.size()>bytes.size() || !v.retain || v.qos!=1) return Result<std::uint16_t>::failure(Status::invalid);
-        ++sends;ticket=v.ticket;kind=v.kind;size=v.payload.size();
+        ++sends;ticket=v.ticket;kind=v.kind;size=v.payload.size();deadline=v.expires_us;
         for (std::size_t i=0;i<size;++i) bytes[i]=v.payload[i];
         return Result<std::uint16_t>::success(std::uint16_t{9});
     }
@@ -259,6 +260,89 @@ static int startup_root_cases() {
             }
         }
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),421);
+    }
+    // Opt-in cadence and shorter per-publication TTL on actual Root.
+    for (unsigned mode=0;mode<13;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),430);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),431);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000,{20,mode==0?0U:100U}};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && port.deadline==20 && c.ack(port.ticket,9)==ok,432);
+        auto tick=[&](std::uint64_t floor=0) noexcept {return c.service_cadenced(floor,port,scratch);};
+        auto push=[&](std::uint64_t ord,std::size_t offset,std::size_t count) noexcept {
+            return c.push_at_arrival(10,ord,preset.get()->view(),false,preset_bytes.size(),offset,preset_bytes.substr(offset,count),f.root.intent()->stamp);
+        };
+        if (mode==0) {
+            CHECK(tick()==Status::invalid && c.phase()==BootstrapPhase::ready && port.sends==6,433);
+        } else if (mode==1 || mode==2 || mode==3 || mode==4 || mode==5) {
+            const auto reads=f.medium.reads;
+            CHECK(tick(1)==ok && port.sends==6 && f.medium.reads==reads+2,434);
+            if (mode==1) {
+                const auto before=f.medium.reads;
+                f.b.now=99;CHECK(tick(8)==ok && c.phase()==BootstrapPhase::ready && port.sends==6,435);
+                CHECK(f.medium.reads==before+1,471);
+                std::printf("cadence fixture: no-op=%u early-service=%u medium reads\n",before-reads,f.medium.reads-before);
+                // Cooldown is ordinary service, not an arrival fence or a new observation bind.
+                CHECK(push(2,0,3).status==ok && c.fragment_pending(),436);
+                f.b.now=100;CHECK(tick(9)==ok && c.fragment_pending() && port.sends==6,437);
+                CHECK(push(2,3,preset_bytes.size()-3).status==ok && !c.fragment_pending(),438);
+            } else if (mode==2) {
+                CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,439);
+                f.b.now=99;CHECK(tick(2)==Status::conflict && c.phase()==BootstrapPhase::close_required,440);
+            } else if (mode==3) {
+                gate.live=false;f.b.now=1;CHECK(tick()==Status::unauthorized && c.phase()==BootstrapPhase::close_required,441);
+            } else if (mode==4) {
+                f.b.now=50;CHECK(tick()==ok,442);f.b.now=49;
+                CHECK(tick()==Status::conflict && c.phase()==BootstrapPhase::close_required,443);
+            } else {
+                f.b.now=req.expires_us;CHECK(tick()==Status::timeout && c.phase()==BootstrapPhase::close_required,444);
+            }
+        } else {
+            CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,445);
+            const auto old=port.ticket;const auto before=f.medium.reads;
+            CHECK(tick(1)==ok && c.phase()==BootstrapPhase::light_state && port.sends==6,446);
+            if(mode==11) {
+                CHECK(c.service_cadenced(1,port,{})==Status::resource_limit && c.phase()==BootstrapPhase::close_required && port.sends==6,447);
+            } else {
+                CHECK(tick(1)==ok && port.sends==7 && port.kind==PublicationKind::light_state && port.deadline==20,448);
+                CHECK(c.ack(old,9)==Status::conflict && c.phase()==BootstrapPhase::light_state,449);
+                CHECK(tick(2)==ok && port.sends==7,450);
+                if(mode==7) {
+                    f.b.now=20;CHECK(c.ack(port.ticket,8)==Status::conflict && c.phase()==BootstrapPhase::light_state,451);
+                    CHECK(c.ack(port.ticket,9)==Status::timeout && c.phase()==BootstrapPhase::close_required,452);
+                } else if(mode==8) {
+                    f.b.now=20;CHECK(tick(2)==Status::timeout && c.phase()==BootstrapPhase::close_required && port.sends==7,453);
+                } else if(mode==9) {
+                    CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,454);
+                    CHECK(c.ack(port.ticket,9)==Status::conflict && c.phase()==BootstrapPhase::close_required,455);
+                } else {
+                    f.b.now=10;CHECK(c.ack(port.ticket,9)==ok && c.phase()==BootstrapPhase::preset_state,456);
+                    CHECK(tick(2)==ok && port.sends==8 && port.deadline==30 && port.payload()=="preset-0001",457);
+                    CHECK(c.ack(port.ticket,9)==ok && c.phase()==BootstrapPhase::ready,458);
+                    CHECK(push(2,0,preset_bytes.size()).status==Status::unauthorized,459);
+                    if (mode==10) gate.live=false;
+                    if (mode==10) {
+                        CHECK(tick(3)==Status::conflict && c.phase()==BootstrapPhase::close_required,460);
+                    } else {
+                        if (mode==12) {
+                            CHECK(c.resume(3)==ok && tick(3)==ok,470);
+                        } else CHECK(tick(3)==ok && c.phase()==BootstrapPhase::ready && port.sends==8,461);
+                        if (mode==6) std::printf("cadence fixture: changed pair through resume=%u medium reads (one pending service included)\n",f.medium.reads-before);
+                        CHECK(push(3,0,preset_bytes.size()).status==Status::conflict,462);
+                        // Changes between poll attempts coalesce to the latest applied snapshot.
+                        CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,463);
+                        CHECK(f.select(1,2).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,464);
+                        CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,465);
+                        f.b.now=100;CHECK(tick(3)==ok && c.phase()==BootstrapPhase::light_state,466);
+                        CHECK(tick(3)==ok && c.ack(port.ticket,9)==ok && tick(3)==ok && port.payload()=="Manual",467);
+                        CHECK(c.ack(port.ticket,9)==ok && tick(3)==ok && port.sends==10 && port.subs==3,468);
+                    }
+                }
+            }
+        }
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),469);
     }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;

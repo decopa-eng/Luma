@@ -195,9 +195,9 @@ class MqttCoherentStartup final {
     using Kind=network::PublicationKind;
 public:
     MqttCoherentStartup(const Root& root,Access& access,NativeGate& native,Request request,
-            const network::MqttTopics& topics,Resolve& resolve,std::uint64_t max_ttl) noexcept
-        :guard_(root,access,native,request,topics),lane_(topics,guard_,max_ttl),resolve_(resolve) {}
-    MqttCoherentStartup(const Root&,Access&,NativeGate&,Request,const network::MqttTopics&&,Resolve&,std::uint64_t)=delete;
+            const network::MqttTopics& topics,Resolve& resolve,std::uint64_t max_ttl,std::uint64_t message_ttl=0) noexcept
+        :guard_(root,access,native,request,topics),lane_(topics,guard_,max_ttl,message_ttl),resolve_(resolve) {}
+    MqttCoherentStartup(const Root&,Access&,NativeGate&,Request,const network::MqttTopics&&,Resolve&,std::uint64_t,std::uint64_t=0)=delete;
     MqttCoherentStartup(const MqttCoherentStartup&)=delete;
     MqttCoherentStartup& operator=(const MqttCoherentStartup&)=delete;
     [[nodiscard]] Guard& gate() noexcept {return guard_;}
@@ -250,7 +250,7 @@ private:
         // Bootstrap calls guard_.fresh after this byte comparison and checks
         // live exact scope before native send or advancing a matched ACK.
         return version && report && view.kind==Kind::light_state && view.ticket.session==guard_.session() &&
-            view.expires_us==guard_.deadline() && view.version==*version &&
+            lane_.matches_deadline(guard_.deadline(),view.expires_us) && view.version==*version &&
             network::MqttLightState::matches(*report,resolve_,view.payload)?Status::ok:Status::conflict;
     }
     Guard guard_;network::MqttBootstrap<MaxPayload,Guard> lane_;Resolve& resolve_;

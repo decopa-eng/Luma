@@ -272,5 +272,8 @@ int main() {
     std::printf("%u previous + %u new discovery checks\n",old_checks,checks-old_checks);
     const auto discovery_checks=checks;if (auto rc=bootstrap_bridge_tests();rc) return rc;
     std::printf("%u new bootstrap bridge checks\n",checks-discovery_checks);
+    {Fixture f;auto b=f.bridge();CHECK(f.begin()==ok);
+     CHECK(f.lane.stage(10,PublicationKind::preset_state,{1,4,2,3,5,7},"preset-0007",99,1)==ok);
+     CHECK(b.send(f.port)==Status::conflict && f.port.calls==0 && !f.lane.active());}
     std::printf("%u checks; bridge=%zu bytes; interface fixtures only\n",checks,sizeof(Fixture{}.bridge()));
 }

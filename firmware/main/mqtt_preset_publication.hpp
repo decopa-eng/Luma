@@ -97,7 +97,7 @@ public:
 private:
     [[nodiscard]] Status validate(network::PublicationView view) noexcept {
         if (view.kind!=Wire::kind || view.ticket.session!=request_.peer.session ||
-            view.expires_us!=request_.expires_us) return Status::conflict;
+            !lane_.matches_deadline(request_.expires_us,view.expires_us)) return Status::conflict;
         return observe([&](const auto& snapshot,std::string_view token) noexcept {
             return wire_.matches(snapshot,token,view.payload)?Status::ok:Status::conflict;
         },[&](network::PublicationVersion v,std::uint64_t) noexcept {

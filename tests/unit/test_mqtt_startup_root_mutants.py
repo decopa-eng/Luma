@@ -15,7 +15,7 @@ components = root / 'firmware/components'
 header = 'mqtt_startup_commands.hpp'
 mutants = (
     ('skip coherent freshness', 'return startup.ready() && native_ready(session);', 'return native_ready(session);', 321),
-    ('keep pending on close', 'if (phase()==Phase::close_required) fragments_.disconnect();', '(void)phase();', 341),
+    ('keep pending on close', 'if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;}', 'if (phase()==Phase::close_required) cadence_cycle_=false;', 341),
     ('ignore native command revocation', 'if (native.ready(session)) return true;', 'if ((void)session,true) return true;', 343),
     ('reopen after local close', 'return fragments_.closed()?Status::conflict:fence(startup_.begin());', 'return fence(startup_.begin());', 346),
 )

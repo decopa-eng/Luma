@@ -21,16 +21,17 @@ class MqttInitialPublication final {
     using Startup=MqttCoherentStartup<MaxPayload,Root,Access,NativeGate,Request,const BasicEffectWire>;
 public:
     MqttInitialPublication(const Root& root,Access& access,NativeGate& native,Request request,
-            const network::MqttTopics& topics,std::uint64_t max_ttl) noexcept
-        :startup_(root,access,native,request,topics,basic_effect_wire,max_ttl),topics_(topics),
+            const network::MqttTopics& topics,std::uint64_t max_ttl,std::uint64_t message_ttl=0) noexcept
+        :startup_(root,access,native,request,topics,basic_effect_wire,max_ttl,message_ttl),topics_(topics),
          config_(root,access,startup_.gate(),startup_.lane(),PresetDiscoveryWire{topics}),
          state_(root,access,startup_.gate(),startup_.lane()) {}
-    MqttInitialPublication(const Root&,Access&,NativeGate&,Request,const network::MqttTopics&&,std::uint64_t)=delete;
+    MqttInitialPublication(const Root&,Access&,NativeGate&,Request,const network::MqttTopics&&,std::uint64_t,std::uint64_t=0)=delete;
     MqttInitialPublication(const MqttInitialPublication&)=delete;
     MqttInitialPublication& operator=(const MqttInitialPublication&)=delete;
     [[nodiscard]] Phase phase() noexcept {return startup_.lane().phase();}
     [[nodiscard]] std::uint64_t session() noexcept {return startup_.gate().session();}
     [[nodiscard]] bool pending() noexcept {return startup_.lane().pending();}
+    [[nodiscard]] auto scheduling_time() noexcept {return startup_.lane().scheduling_time();}
     [[nodiscard]] Status begin() noexcept {
         auto& g=startup_.gate();return startup_.lane().begin(g.session(),g.deadline(),g.now_us());
     }
@@ -99,7 +100,7 @@ private:
     }
     [[nodiscard]] Status validate_fixed(network::PublicationView v) noexcept {
         const auto& g=startup_.gate();
-        if (v.ticket.session!=g.session() || v.expires_us!=g.deadline()) return Status::conflict;
+        if (v.ticket.session!=g.session() || !startup_.lane().matches_deadline(g.deadline(),v.expires_us)) return Status::conflict;
         if (phase()==Phase::offline)
             return v.kind==Kind::offline && v.version==network::PublicationVersion{} && v.payload=="offline"?Status::ok:Status::conflict;
         const auto version=g.version();if (!version || v.version!=*version) return Status::conflict;
