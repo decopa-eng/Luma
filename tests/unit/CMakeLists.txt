@@ -544,3 +544,8 @@ target_include_directories(mqtt_catalog_startup_test PRIVATE ../../firmware/main
 add_test(NAME mqtt_arrival_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_arrival_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Shared light and preset fragment owner, exercised by actual catalog startup test.
+add_test(NAME mqtt_command_fragments_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_command_fragments_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

@@ -127,11 +127,12 @@ private:
 // ready(session) must prove live command readiness; initial lease alone is
 // not steady-state. Root endpoint still owns live auth and admission/dispatch.
 // No payload identity, request ID, direct state mutation or broker response.
-template<std::size_t Capacity,class Root,class Gate> class MqttLightFragments;
+struct NoPresetFragmentRoute {};
+template<std::size_t Capacity,class Root,class Gate,class Preset=NoPresetFragmentRoute> class MqttLightFragments;
 
 template<class Root,class Gate>
 class MqttLightIngress final {
-    template<std::size_t,class,class> friend class MqttLightFragments;
+    template<std::size_t,class,class,class> friend class MqttLightFragments;
     using Status=contracts::Status;
 public:
     MqttLightIngress(Root& root,Gate& gate,const network::MqttTopics& topics,CommandPeer peer,
@@ -179,15 +180,16 @@ private:
     }
     // A fragment is not an application command. Capture a live stamp before
     // authorizing the fragment and ensure it stays current across callbacks.
-    [[nodiscard]] contracts::Result<contracts::ControlStamp> fragment_stamp(std::uint64_t session,std::string_view topic,bool retained) noexcept {
+    [[nodiscard]] contracts::Result<contracts::ControlStamp> fragment_stamp(std::uint64_t session,std::string_view topic,bool retained,
+            network::TopicRole role=network::TopicRole::light_set) noexcept {
         using R=contracts::Result<contracts::ControlStamp>;
         if (!epoch_ || !peer_.principal || !peer_.session || session!=peer_.session ||
             (peer_.transport!=ControlTransport::mqtt && peer_.transport!=ControlTransport::home_assistant)) return R::failure(Status::unauthorized);
         if (auto s=time();s!=Status::ok) return R::failure(s);
         const auto before=root_.intent();
-        const auto exact=topics_.topic(network::TopicRole::light_set);
+        const auto exact=topics_.topic(role);
         if (!exact.ok() || topic!=exact.get()->view() || !gate_.ready(session) ||
-            !gate_.permits_ingress(session,network::TopicRole::light_set,topic)) return R::failure(Status::unauthorized);
+            !gate_.permits_ingress(session,role,topic)) return R::failure(Status::unauthorized);
         if (retained) return R::failure(Status::invalid);
         if (!before || before->stamp.epoch!=epoch_) return R::failure(Status::conflict);
         const auto after=root_.intent();

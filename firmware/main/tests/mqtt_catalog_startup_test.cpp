@@ -1,6 +1,7 @@
 #include "mqtt_initial_publication.hpp"
 #include "mqtt_preset_ingress.hpp"
 #include "mqtt_light_ingress.hpp"
+#include "mqtt_command_fragments.hpp"
 #include "applied_light_observation.hpp"
 #include "ledger_light_commit.hpp"
 #include "luma/control/light_scene_owner.hpp"
@@ -24,27 +25,33 @@ constexpr CatalogRequest request{{ControlTransport::home_assistant,1,10},7,100,{
 // Native policy and medium fixtures, not TLS, durable storage or TX proof.
 struct Gate {
     Owner owner{7,200,{1,2,3},300};
-    std::uint64_t now{1};bool commands{},scope{true},catalog{true},quiescent{};
-    std::uint64_t now_us() const noexcept {return now;}
+    std::uint64_t now{1};bool commands{},scope{true},catalog{true},quiescent{},preset_scope{true};
+    bool transient_catalog_rollback{};mutable bool old_sample{};
+    std::uint64_t now_us() const noexcept {if(old_sample) {old_sample=false;return 19;}return now;}
     std::uint64_t epoch() const noexcept {return 7;}
     bool verified(std::uint64_t s,const MqttTopics&) const noexcept {return s==10;}
     bool closed(std::uint64_t s) const noexcept {return s==10 && quiescent;}
     bool ready(std::uint64_t s) const noexcept {return s==10 && commands;}
-    bool permits_ingress(std::uint64_t s,TopicRole,std::string_view) const noexcept {return ready(s) && scope;}
+    bool permits_ingress(std::uint64_t s,TopicRole r,std::string_view) const noexcept {return ready(s) && scope && (r!=TopicRole::preset_set || preset_scope);}
     bool permits_publish(const CatalogRequest& r,K) const noexcept {return r.peer.principal==1 && r.peer.session==10 && scope;}
     bool permits_publish(std::uint64_t s,K,std::string_view) const noexcept {return s==10 && scope;}
     bool permits_subscribe(std::uint64_t s,TopicRole,std::string_view) const noexcept {return s==10 && scope;}
-    bool permits(const CatalogRequest& r,CatalogAction) const noexcept {return r.peer.principal==1 && r.peer.session==10 && catalog;}
+    bool permits(const CatalogRequest& r,CatalogAction a) const noexcept {
+        if(transient_catalog_rollback && a==CatalogAction::select) old_sample=true;
+        return r.peer.principal==1 && r.peer.session==10 && catalog;
+    }
     bool write_ready(const CatalogRequest&) const noexcept {return true;}
 };
 struct Medium {
     Gate& gate;Cat::Bytes data{Cat::empty()};const void* owner{};std::uint64_t generation{1};
-    bool off_on_read{},lost_ack{};unsigned reads{};
+    bool off_on_read{},lost_ack{},rollback_on_read{},deny_on_read{};unsigned reads{};
     bool claim(const void* p) noexcept {if(owner) return false;owner=p;return true;}
     void release(const void* p) noexcept {if(owner==p) owner=nullptr;}
     Status read(const void* p,Cat::Bytes& b,std::uint64_t& g) noexcept {
         if(owner!=p) return Status::unauthorized;
         ++reads;b=data;g=generation;
+        if(rollback_on_read) gate.now=1;
+        if(deny_on_read) gate.preset_scope=false;
         if(off_on_read) {auto s=gate.owner.snapshot().stamp;(void)gate.owner.apply({PowerIntent::off,{},{}},{s.epoch,s.off_fence,s.revision});off_on_read=false;}
         return ok;
     }
@@ -140,6 +147,16 @@ struct Fixture {
     bool bound() noexcept {return subscribed() && startup.bind()==ok;}
     bool configured() noexcept {return bound() && pub() && pub();}
 };
+using Shared=MqttCommandFragments<256,Root,Access,Gate>;
+struct SharedFixture : Fixture {
+    Shared fragments;
+    explicit SharedFixture(const MqttTopics& t) noexcept :Fixture(t),fragments(root,gate,t,request.peer,7,100,{access,request.catalog}) {}
+    LightFragmentReceipt push(std::uint64_t ordinal,TopicRole role,std::size_t total,std::size_t offset,std::string_view bytes,
+            ControlStamp arrival,bool retained=false) noexcept {
+        const auto name=role==TopicRole::preset_set?preset_topic.view():light_topic.view();
+        return fragments.push_at_arrival(10,ordinal,name,retained,total,offset,bytes,arrival);
+    }
+};
 int main() {
     auto made=MqttTopics::make({1},"homeassistant");CHECK(made.ok());const auto& topics=*made.get();
     {Fixture f(topics);CHECK(f.init() && f.select("preset-0001")==Status::unauthorized);
@@ -171,5 +188,55 @@ int main() {
      CHECK(f.root.boundary()==Status::conflict && f.root.reported_selection(11,1).empty());}
     {Fixture f(topics);CHECK(f.init());f.gate.commands=true;CHECK(f.select("preset-0001")==ok && f.root.queue.dispatch(1)==ok);
      f.medium.lost_ack=true;CHECK(f.edit()==Status::timeout && f.root.boundary()==Status::unauthorized && f.root.reported_selection(11,1).empty());}
-    std::printf("%u actual catalog/startup integration checks (Root/medium/native/boundary fixtures)\n",checks);
+    const auto previous=checks;
+    constexpr std::string_view token="preset-0001",manual="Manual",light=R"({"brightness":42})";
+    for(std::size_t cut=1;cut<token.size();++cut) {
+        SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;
+        const auto stamp=f.gate.owner.snapshot().stamp;const auto reads=f.medium.reads;
+        auto a=f.push(1,TopicRole::preset_set,token.size(),0,token.substr(0,cut),stamp);
+        CHECK(a.status==ok && !a.complete && f.fragments.pending() && f.medium.reads==reads && f.root.queue.size()==0);
+        auto b=f.push(1,TopicRole::preset_set,token.size(),cut,token.substr(cut),stamp);
+        CHECK(b.status==ok && b.complete && !f.fragments.pending() && f.root.queue.size()==1);
+        CHECK(f.root.queue.dispatch(1)==ok && f.root.boundary()==ok && f.root.reported_selection(11,1)==PresetReference{11,1,1});
+        auto next=f.gate.owner.snapshot().stamp;
+        CHECK(f.push(2,TopicRole::light_set,light.size(),0,light,next).status==ok && f.root.queue.dispatch(1)==ok && f.gate.owner.snapshot().preferred_brightness==42);
+        next=f.gate.owner.snapshot().stamp;
+        CHECK(f.push(3,TopicRole::preset_set,manual.size(),0,manual,next).status==ok && f.root.queue.dispatch(1)==ok && f.root.boundary()==ok && f.root.reported_selection(11,1).empty());
+    }
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token.substr(0,2),s).status==ok);
+     CHECK(f.push(1,TopicRole::light_set,token.size(),2,token.substr(2),s).status==Status::conflict && !f.fragments.pending() && f.root.queue.size()==0);
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token,s).status==Status::conflict);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     CHECK(f.push(1,TopicRole::light_set,light.size(),0,light.substr(0,2),s).status==ok);
+     CHECK(f.push(2,TopicRole::preset_set,token.size(),0,token,s).status==Status::conflict && !f.fragments.pending());}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;const auto reads=f.medium.reads;
+     CHECK(f.push(1,TopicRole::preset_set,18,0,"x",s).status==Status::invalid && !f.fragments.pending());
+     CHECK(f.push(2,TopicRole::preset_set,token.size(),0,token,s,true).status==Status::invalid && f.medium.reads==reads);
+     CHECK(f.push(3,TopicRole::preset_set,token.size(),0,token.substr(0,2),s).status==ok);
+     f.gate.preset_scope=false;CHECK(f.fragments.service()==Status::unauthorized && !f.fragments.pending());}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.medium.off_on_read=true;CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token,s).status==Status::conflict && f.root.queue.size()==0);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.medium.deny_on_read=true;CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token,s).status==Status::unauthorized && f.root.queue.size()==0);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=20;f.medium.rollback_on_read=true;
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token,s).status==Status::conflict && f.root.queue.size()==0);
+     f.gate.now=21;CHECK(f.push(2,TopicRole::light_set,light.size(),0,light,s).status==Status::conflict);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token.substr(0,2),s).status==ok);
+     f.medium.lost_ack=true;CHECK(f.edit()==Status::timeout);
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),2,token.substr(2),s).status==Status::busy && f.root.queue.size()==0);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token.substr(0,2),s).status==ok);
+     f.fragments.disconnect();CHECK(f.push(1,TopicRole::preset_set,token.size(),2,token.substr(2),s).status==Status::conflict && !f.fragments.pending());}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=30;CHECK(f.access.snapshot_selection(f.root,request).ok());
+     f.gate.now=20;CHECK(f.push(1,TopicRole::light_set,light.size(),0,light,s).status==Status::conflict && f.root.queue.size()==0);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=20;f.gate.transient_catalog_rollback=true;const auto reads=f.medium.reads;
+     CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token,s).status==Status::conflict && f.medium.reads==reads && f.root.queue.size()==0);
+     f.gate.transient_catalog_rollback=false;f.gate.now=21;
+     CHECK(f.push(2,TopicRole::light_set,light.size(),0,light,s).status==Status::conflict);}
+    std::printf("%u actual catalog/startup integration checks + %u shared fragment checks (Root/medium/native/boundary fixtures); light-only=%zu B, shared=%zu B\n",previous,checks-previous,sizeof(MqttLightFragments<256,Root,Gate>),sizeof(Shared));
 }

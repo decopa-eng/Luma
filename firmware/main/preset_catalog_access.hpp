@@ -78,6 +78,13 @@ public:
     PresetCatalogAccess(const PresetCatalogAccess&)=delete;
     PresetCatalogAccess& operator=(const PresetCatalogAccess&)=delete;
 
+    // Same monotonic domain as transport admission; owner-task observations only.
+    [[nodiscard]] bool clock_faulted() const noexcept {return clock_fault_;}
+    [[nodiscard]] std::uint64_t clock_high_water() const noexcept {return last_;}
+    // Trusted serialized owner passes an already observed sample in the
+    // same clock domain; never lower the floor or clear a sticky fault.
+    void advance_clock_floor(std::uint64_t observed) noexcept {if (observed>last_) last_=observed;}
+
     struct NoAdditionalSelectGate {
         Status operator()() const noexcept {return Status::ok;}
     };
