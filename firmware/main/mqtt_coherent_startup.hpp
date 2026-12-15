@@ -5,6 +5,9 @@
 
 namespace luma::app {
 
+template<std::size_t MaxPayload,class Root,class Access,class NativeGate,class Request,class Resolve>
+class MqttCoherentStartup;
+
 // Single serialized cold owner, one immutable request/session/deadline.
 // NativeGate is trusted and must provide actual verified session/scope/close
 // proof. Access owns catalog reads and authorization. All callbacks are
@@ -88,6 +91,16 @@ public:
         return Status::ok;
     }
 private:
+    template<std::size_t,class,class,class,class,class> friend class MqttCoherentStartup;
+    // Called only by the typed owner before an explicit offline refresh.
+    // Keep all clock history and the immutable request (including catalog).
+    [[nodiscard]] Status refresh_allowed() noexcept {
+        if (!expected_) return Status::conflict;
+        if (auto s=time();s!=Status::ok) return s;
+        if (!all_scopes()) return Status::unauthorized;
+        return time();
+    }
+    void clear_snapshot() noexcept {expected_.reset();}
     [[nodiscard]] Version version_of(const Snapshot& s) const noexcept {
         return {s.light.stamp.epoch,s.light.stamp.revision,request_.catalog.epoch,request_.catalog.generation,
             s.light.stamp.off_fence,s.selected};
@@ -179,6 +192,13 @@ public:
     [[nodiscard]] Status bind() noexcept {
         if (lane_.phase()!=network::BootstrapPhase::light_config || lane_.pending()) return Status::conflict;
         return guard_.bind();
+    }
+    [[nodiscard]] Status refresh() noexcept {
+        if (lane_.phase()!=network::BootstrapPhase::ready || lane_.pending()) return Status::conflict;
+        if (auto s=guard_.refresh_allowed();s!=Status::ok) {lane_.disconnect();return s;}
+        const auto s=lane_.refresh(guard_.session(),guard_.now_us());
+        if (s==Status::ok) guard_.clear_snapshot();
+        return s;
     }
     [[nodiscard]] Status stage_light(std::span<char> scratch) noexcept {
         if (lane_.phase()!=network::BootstrapPhase::light_state) return Status::conflict;

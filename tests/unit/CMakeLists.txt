@@ -554,3 +554,7 @@ add_test(NAME mqtt_command_fragments_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME mqtt_startup_root_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_startup_root_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+add_test(NAME mqtt_refresh_root_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_refresh_root_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

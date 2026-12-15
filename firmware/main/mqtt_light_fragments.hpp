@@ -38,6 +38,12 @@ public:
     [[nodiscard]] bool pending() const noexcept {return total_!=0;}
     [[nodiscard]] bool closed() const noexcept {return closed_;}
     void disconnect() noexcept {clear();closed_=true;}
+    // Trusted receive high-water fence. Drop assembly without resetting the
+    // session, ordinal history, or shared monotonic clock. No wire caller.
+    [[nodiscard]] Status discard_through(std::uint64_t ordinal) noexcept {
+        if (closed_ || ordinal<ordinal_) return Status::conflict;
+        clear();ordinal_=ordinal;return Status::ok;
+    }
     [[nodiscard]] Status service() noexcept {
         if (closed_) return Status::conflict;
         const auto status=service_live();

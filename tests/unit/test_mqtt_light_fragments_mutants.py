@@ -16,7 +16,7 @@ ingress = 'mqtt_light_ingress.hpp'
 test = app / 'tests/mqtt_light_fragments_test.cpp'
 mutants = (
     ('session identity', header, 'session!=ingress_.peer_.session', 'false'),
-    ('old ordinal', header, 'ordinal<ordinal_', 'false'),
+    ('old ordinal', header, 'if (closed_ || !ordinal || ordinal<ordinal_) return {Status::conflict};', 'if (closed_ || !ordinal) return {Status::conflict};'),
     ('no completed replay', header, 'else if (!pending()) return {Status::conflict};', 'else if (false) return {Status::conflict};'),
     ('no interleaving', header, 'if (pending() || offset) return reject(Status::conflict);', 'if (pending()) clear();\n            if (offset) return reject(Status::conflict);'),
     ('capacity', header, 'total>Capacity || ', ''),

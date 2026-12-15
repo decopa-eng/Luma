@@ -5,11 +5,12 @@
 
 namespace luma::app {
 
-// Serialized bootstrap-only composition. One immutable peer/catalog/deadline
+// Serialized bootstrap and explicit bounded refresh composition. One immutable peer/catalog/deadline
 // binds publication and checked command assembly. A successful final online
 // ACK is necessary, not sufficient: reobserve the coherent startup lease and
-// live native authority at ingress. Any changed snapshot closes the bootstrap
-// candidate; this is not steady-state availability or native close proof.
+// live native authority at ingress. Changed snapshots close unless a trusted
+// owner explicitly starts refresh before the old lease is checked. Not native
+// close proof or general steady-state availability.
 // Native adapter must separately revoke queued-command authority on disconnect.
 // Gate callbacks are same-domain, bounded, serialized and non-reentrant;
 // readiness reobservations are cold-path work, not a per-frame operation.
@@ -46,7 +47,29 @@ public:
     [[nodiscard]] Phase phase() noexcept {return startup_.phase();}
     [[nodiscard]] bool fragment_pending() const noexcept {return fragments_.pending();}
     [[nodiscard]] Status begin() noexcept {return fragments_.closed()?Status::conflict:fence(startup_.begin());}
-    [[nodiscard]] Status bind() noexcept {return fence(startup_.bind());}
+    [[nodiscard]] Status bind() noexcept {
+        const auto s=fence(startup_.bind());
+        if (refreshing_ && s!=Status::ok && phase()==Phase::light_config) disconnect();
+        return s;
+    }
+    // Trusted serialized native owner must supply its receive high-water at
+    // both boundaries. No command observed during refresh is replayable after
+    // resume. This does not extend the session lease or prove native capture.
+    [[nodiscard]] Status refresh(std::uint64_t arrival_floor) noexcept {
+        if (refreshing_ || phase()!=Phase::ready) return Status::conflict;
+        if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
+        if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
+        const auto s=fence(startup_.refresh());
+        if (s==Status::ok) refreshing_=true;
+        else disconnect();
+        return s;
+    }
+    [[nodiscard]] Status resume(std::uint64_t arrival_floor) noexcept {
+        if (!refreshing_ || phase()!=Phase::ready) return Status::conflict;
+        if (!gate_.ready(startup_.session())) {disconnect();return Status::conflict;}
+        if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
+        refreshing_=false;return Status::ok;
+    }
     [[nodiscard]] Status stage(std::span<char> scratch={}) noexcept {return fence(startup_.stage(scratch));}
     template<class Port> [[nodiscard]] Status send(Port& port) noexcept {return fence(startup_.send(port));}
     [[nodiscard]] Status ack(network::PublicationTicket t,std::uint16_t packet) noexcept {return fence(startup_.ack(t,packet));}
@@ -58,6 +81,7 @@ public:
         if (auto s=fence(startup_.service());s!=Status::ok) return s;
         if (phase()!=Phase::ready) return Status::ok;
         if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
+        if (refreshing_) return Status::ok;
         const auto status=fragments_.service();
         if (status!=Status::ok) disconnect();
         return status;
@@ -67,7 +91,7 @@ public:
     [[nodiscard]] LightFragmentReceipt push_at_arrival(std::uint64_t session,std::uint64_t ordinal,
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
             contracts::ControlStamp arrival) noexcept {
-        if (phase()!=Phase::ready) return {Status::unauthorized};
+        if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
         const auto r=fragments_.push_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
@@ -79,6 +103,7 @@ private:
     Startup startup_;
     IngressGate gate_;
     Fragments fragments_;
+    bool refreshing_{};
 };
 
 } // namespace luma::app

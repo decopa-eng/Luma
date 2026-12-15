@@ -35,6 +35,7 @@ public:
         auto& g=startup_.gate();return startup_.lane().begin(g.session(),g.deadline(),g.now_us());
     }
     [[nodiscard]] Status bind() noexcept {return startup_.bind();}
+    [[nodiscard]] Status refresh() noexcept {return startup_.refresh();}
     [[nodiscard]] Status service() noexcept {
         auto& g=startup_.gate();return startup_.lane().service(g.session(),g.now_us());
     }

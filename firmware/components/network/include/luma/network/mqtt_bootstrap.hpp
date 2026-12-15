@@ -53,8 +53,25 @@ public:
         if (now>=expires || expires-now>max_ttl_) return Status::timeout;
         if (!gate_.verified(session,topics_)) return Status::unauthorized;
         if (auto s=lane_.begin(session,now);s!=Status::ok) return s;
-        session_=session;expires_=expires;bound_=false;version_={};phase_=Phase::offline;
+        session_=session;expires_=expires;bound_=false;refreshing_=false;version_={};phase_=Phase::offline;
         return live();
+    }
+    // Explicit bounded refresh inside the existing immutable session lease.
+    // The old applied snapshot may already be stale. Do not call fresh()
+    // here: first send retained offline, then bind a new coherent snapshot.
+    // Keep sequence/clock and the already acknowledged subscriptions; never
+    // restart the lane or reuse a subscription ticket within this session.
+    [[nodiscard]] Status refresh(std::uint64_t session,std::uint64_t now) noexcept {
+        if (!active() || session!=session_ || phase_!=Phase::ready || pending()) return Status::conflict;
+        if (auto s=check(now);s!=Status::ok) return s;
+        if (auto s=live();s!=Status::ok) return s;
+        if (auto s=scope(Kind::offline);s!=Status::ok) return s;
+        if (auto s=live();s!=Status::ok) return s;
+        const auto handoff=gate_.now_us();
+        if (auto s=check(handoff);s!=Status::ok) return s;
+        if (auto s=lane_.service(session,handoff);s!=Status::ok) return fail(s);
+        bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
+        return Status::ok;
     }
     // Not a native disconnect. Preserve the old session until actual close
     // and retransmission/callback quiescence are proven by the trusted port.
@@ -247,6 +264,7 @@ private:
         return phase_==Phase::light_sub?TopicRole::light_set:phase_==Phase::preset_sub?TopicRole::preset_set:TopicRole::birth;
     }
     void advance() noexcept {
+        if (phase_==Phase::offline && refreshing_) {phase_=Phase::light_config;refreshing_=false;return;}
         phase_=static_cast<Phase>(static_cast<unsigned>(phase_)+1U);
     }
     const MqttTopics& topics_;Gate& gate_;MqttPublication<MaxPayload> lane_;
@@ -254,7 +272,7 @@ private:
     std::uint64_t session_{},expires_{},last_{};
     PublicationVersion version_{};
     std::uint16_t subscription_packet_{};
-    Phase phase_{Phase::closed};bool bound_{},clock_fault_{};
+    Phase phase_{Phase::closed};bool bound_{},clock_fault_{},refreshing_{};
 };
 
 } // namespace luma::network
