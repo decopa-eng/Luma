@@ -79,6 +79,13 @@ public:
         for (std::size_t i=0;i<size_;++i) bytes_[i]=payload[i];
         phase_=Phase::staged;return Status::ok;
     }
+    // Native publish has not been called for staged bytes. Never erase a
+    // submitted ticket or rewind the sequence/clock.
+    [[nodiscard]] Status discard_unsent(std::uint64_t session,std::uint64_t now) noexcept {
+        if (!active_ || session!=session_ || phase_==Phase::sent) return Status::conflict;
+        if (auto s=service(session,now);s!=Status::ok) return s;
+        clear();return Status::ok;
+    }
     template<class Validate,class Port>
     [[nodiscard]] Status send(std::uint64_t session,std::uint64_t now,Validate& validate,Port& port) noexcept {
         static_assert(noexcept(validate(view())) && noexcept(port.publish(view())));

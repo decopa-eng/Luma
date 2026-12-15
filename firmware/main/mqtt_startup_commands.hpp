@@ -85,6 +85,17 @@ public:
         else disconnect();
         return s;
     }
+    // Explicit trusted repair before a stale send/service check. Keep ingress
+    // suspended; never cancel an outstanding native publication.
+    [[nodiscard]] Status repair_states(std::uint64_t arrival_floor) noexcept {
+        if (!refreshing_ || (phase()!=Phase::light_state && phase()!=Phase::preset_state)) return Status::conflict;
+        if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
+        if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
+        const auto s=fence(startup_.repair_states());
+        if (s==Status::ok) cadence_cycle_=false; // caller drives full refresh
+        else disconnect();
+        return s;
+    }
     [[nodiscard]] Status resume(std::uint64_t arrival_floor) noexcept {
         if (!refreshing_ || phase()!=Phase::ready) return Status::conflict;
         if (!gate_.ready(startup_.session())) {disconnect();return Status::conflict;}

@@ -344,6 +344,67 @@ static int startup_root_cases() {
         }
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),469);
     }
+    // Repair at a proven local boundary: no outstanding native submission.
+    for (unsigned mode=0;mode<15;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),480);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),481);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000,{20,100}};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,482);
+        const auto old=port.ticket;
+        auto pub=[&]() noexcept {return c.stage(scratch)==ok && c.send(port)==ok && c.ack(port.ticket,9)==ok;};
+        auto push=[&](std::uint64_t ord) noexcept {
+            return c.push_at_arrival(10,ord,preset.get()->view(),false,preset_bytes.size(),0,preset_bytes,f.root.intent()->stamp);
+        };
+        if (mode>=13) {
+            auto ep=f.root.endpoint({rest,1,10});CHECK(ep,508);
+            CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,f.root.intent()->stamp.revision,on},1).status==ok,509);
+            CHECK(f.root.dispatch()==ok && f.root.commit_scene(80)==ok,510);
+        } else CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,483);
+        CHECK((mode==0?c.service_cadenced(1,port,scratch):c.refresh_states(1))==ok && c.phase()==BootstrapPhase::light_state,484);
+        if (mode==1 || mode==2 || mode==5 || mode==10 || mode>=13) CHECK(c.stage(scratch)==ok,485);
+        if (mode==2) CHECK(c.send(port)==ok,486);
+        if (mode==3 || mode==11 || mode==12) CHECK(pub() && c.phase()==BootstrapPhase::preset_state,487);
+        if (mode==3 || mode==12) CHECK(c.stage(scratch)==ok,506);
+        if (mode==12) CHECK(c.send(port)==ok,507);
+        if (mode>=13) {
+            auto ep=f.root.endpoint({rest,1,10});CHECK(ep,511);
+            CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,f.root.intent()->stamp.revision,off},2).status==ok,512);
+            if (mode==13) CHECK(f.root.step()==ok && f.finish(),513);
+        } else if (mode!=9) CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,488);
+        if (mode==4) gate.scope=false;
+        if (mode==5) f.b.now=20;
+        if (mode==6) CHECK(f.access.create(f.request(0),*p.get()).ok(),489);
+        if (mode==8) gate.live=false;
+        const auto sends=port.sends;
+        const auto status=c.repair_states(mode==7?0:2);
+        if (mode==0 || mode==1 || mode==3 || mode==10 || mode==11 || mode==13) {
+            CHECK(status==ok && c.phase()==BootstrapPhase::offline && port.sends==sends,490);
+            CHECK(push(3).status==Status::unauthorized && c.resume(3)==Status::conflict,491);
+            CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.payload()=="offline" && port.subs==3,492);
+            const auto skipped=mode==0?0U:mode==3?2U:1U;
+            CHECK(port.ticket.sequence==old.sequence+skipped+1,493);
+            CHECK(c.ack({10,port.ticket.sequence-1},9)==Status::conflict && c.phase()==BootstrapPhase::offline,494);
+            CHECK(c.ack(port.ticket,9)==ok && c.bind()==ok && pub() && pub(),495);
+            CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.payload().find("\"state\":\"OFF\"")!=std::string_view::npos && c.ack(port.ticket,9)==ok,514);
+            CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.payload()=="Manual" && c.ack(port.ticket,9)==ok && pub(),496);
+            CHECK(c.phase()==BootstrapPhase::ready && push(3).status==Status::unauthorized && c.resume(3)==ok,497);
+            CHECK(push(3).status==Status::conflict && !f.root.intent()->requested_on,498);
+            if (mode==10) {
+                CHECK(f.select(1,2).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,499);
+                CHECK(c.refresh_states(3)==ok && f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,500);
+                CHECK(c.repair_states(4)==Status::conflict && c.phase()==BootstrapPhase::close_required,501);
+            }
+        } else {
+            CHECK(status==(mode==4 || mode==8?Status::unauthorized:mode==5?Status::timeout:mode==14?Status::busy:Status::conflict),502);
+            CHECK(c.phase()==BootstrapPhase::close_required && port.sends==sends && push(3).status==Status::unauthorized,503);
+            if (mode==2 || mode==12) CHECK(c.ack(port.ticket,9)==Status::conflict,504);
+            if (mode==14) CHECK(f.root.step()==ok && f.finish(),515);
+        }
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),505);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }

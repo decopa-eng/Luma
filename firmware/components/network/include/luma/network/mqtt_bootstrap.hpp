@@ -66,7 +66,7 @@ public:
         if (!gate_.verified(session,topics_)) return Status::unauthorized;
         if (auto s=lane_.begin(session,now);s!=Status::ok) return s;
         session_=session;expires_=expires;bound_=false;refreshing_=false;version_={};phase_=Phase::offline;
-        state_only_=false;
+        state_only_=false;repair_used_=false;
         return live();
     }
     // Explicit bounded refresh inside the existing immutable session lease.
@@ -103,6 +103,24 @@ public:
         if (auto s=check(handoff);s!=Status::ok) return s;
         if (auto s=lane_.service(session,handoff);s!=Status::ok) return fail(s);
         version_=version;state_only_=true;phase_=Phase::light_state;
+        return Status::ok;
+    }
+    // One explicit repair per immutable session, only for a suspended state
+    // pair. Offline-first also repairs a previously matched light-state ACK.
+    [[nodiscard]] Status repair_states(std::uint64_t session,PublicationVersion version,std::uint64_t now) noexcept {
+        if (!active() || session!=session_ || !bound_ || !state_only_ || repair_used_ ||
+            (phase_!=Phase::light_state && phase_!=Phase::preset_state)) return Status::conflict;
+        if (auto s=check(now);s!=Status::ok) return s;
+        if (auto s=live();s!=Status::ok) return s;
+        if (version.runtime_epoch!=version_.runtime_epoch || version.catalog_epoch!=version_.catalog_epoch ||
+            version.generation!=version_.generation) return fail(Status::conflict);
+        if (auto s=scope(Kind::offline);s!=Status::ok) return s;
+        if (auto s=gate_.fresh(session,version);s!=Status::ok) return fail(s);
+        if (auto s=live();s!=Status::ok) return s;
+        const auto handoff=gate_.now_us();
+        if (auto s=check(handoff);s!=Status::ok) return s;
+        if (auto s=lane_.discard_unsent(session,handoff);s!=Status::ok) return fail(s);
+        repair_used_=true;state_only_=false;bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
         return Status::ok;
     }
     // Not a native disconnect. Preserve the old session until actual close
@@ -316,7 +334,7 @@ private:
     std::uint64_t session_{},expires_{},last_{};
     PublicationVersion version_{};
     std::uint16_t subscription_packet_{};
-    Phase phase_{Phase::closed};bool bound_{},clock_fault_{},refreshing_{},state_only_{};
+    Phase phase_{Phase::closed};bool bound_{},clock_fault_{},refreshing_{},state_only_{},repair_used_{};
 };
 
 } // namespace luma::network

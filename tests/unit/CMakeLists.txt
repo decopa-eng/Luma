@@ -569,3 +569,7 @@ add_test(NAME mqtt_cadence_root_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME mqtt_message_deadline_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_message_deadline_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+add_test(NAME mqtt_repair_root_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_repair_root_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

@@ -123,5 +123,23 @@ int main() {
     CHECK(out.begin(12,12)==Status::ok && stage(12,12,15)==Status::ok);
     CHECK(out.service(12,11)==Status::conflict && !out.active());
     CHECK(out.begin(13,20)==Status::conflict);
+    // A locally staged message can be discarded, but its sequence is burned.
+    {MqttPublication<32> lane(20);Gate g;Port p;
+     CHECK(lane.begin(1,1)==Status::ok);
+     CHECK(lane.stage(1,PublicationKind::preset_state,g.live,g.payload,5,1)==Status::ok);
+     CHECK(lane.discard_unsent(2,2)==Status::conflict && lane.pending());
+     CHECK(lane.discard_unsent(1,2)==Status::ok && lane.active() && !lane.pending() && p.calls==0);
+     CHECK(lane.stage(1,PublicationKind::preset_state,g.live,g.payload,5,2)==Status::ok);
+     CHECK(lane.send(1,2,g,p)==Status::ok && p.ticket.sequence==2);
+     CHECK(lane.discard_unsent(1,2)==Status::conflict && lane.pending());
+     CHECK(lane.ack({1,1},9,2,g)==Status::conflict && lane.pending());
+     CHECK(lane.ack(p.ticket,9,2,g)==Status::ok);
+     CHECK(lane.discard_unsent(1,2)==Status::ok && !lane.pending());
+     CHECK(lane.stage(1,PublicationKind::preset_state,g.live,g.payload,5,2)==Status::ok);
+     CHECK(lane.discard_unsent(1,5)==Status::timeout && !lane.active());}
+    {MqttPublication<32> lane(20);Gate g;
+     CHECK(lane.begin(1,3)==Status::ok && lane.stage(1,PublicationKind::preset_state,g.live,g.payload,8,3)==Status::ok);
+     CHECK(lane.discard_unsent(1,2)==Status::conflict && !lane.active());
+     CHECK(lane.begin(2,3)==Status::conflict);}
     std::printf("%u checks; publication32=%zu publication4096=%zu\n",checks,sizeof(out),sizeof(MqttPublication<4096>));
 }

@@ -222,6 +222,16 @@ public:
         if (status!=Status::ok) lane_.disconnect();
         return status;
     }
+    [[nodiscard]] Status repair_states() noexcept {
+        auto changed=guard_.prepare_states();
+        if (!changed.ok() || !*changed.get()) {
+            lane_.disconnect();return changed.ok()?Status::conflict:changed.status();
+        }
+        const auto s=lane_.repair_states(guard_.session(),*guard_.version(),guard_.now_us());
+        if (s==Status::ok) guard_.clear_snapshot();
+        else lane_.disconnect();
+        return s;
+    }
     [[nodiscard]] Status stage_light(std::span<char> scratch) noexcept {
         if (lane_.phase()!=network::BootstrapPhase::light_state) return Status::conflict;
         if (lane_.pending()) return Status::busy;
