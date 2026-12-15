@@ -102,6 +102,21 @@ public:
             bool retained,std::size_t total,std::size_t offset,std::string_view bytes,contracts::ControlStamp arrival) noexcept {
         return push_impl(session,ordinal,topic,retained,total,offset,bytes,arrival);
     }
+    // ESP-MQTT-style continuation may omit the topic. Recover only from
+    // this owner's already admitted role, never from a previous message or a
+    // new ordinal. Explicit topics still undergo the original exact checks.
+    // Native owner supplies captured session/ordinal/retain/arrival metadata.
+    [[nodiscard]] LightFragmentReceipt push_native_at_arrival(std::uint64_t session,std::uint64_t ordinal,
+            std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
+            contracts::ControlStamp arrival) noexcept requires presets {
+        if (topic.empty() && offset && pending() && !closed_ &&
+            session==ingress_.peer_.session && ordinal==ordinal_) {
+            const auto exact=ingress_.topics_.topic(role_);
+            if (!exact.ok()) return reject(exact.status());
+            return push_at_arrival(session,ordinal,exact.get()->view(),retained,total,offset,bytes,arrival);
+        }
+        return push_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
+    }
 private:
     [[nodiscard]] LightFragmentReceipt push_impl(std::uint64_t session,std::uint64_t ordinal,std::string_view topic,
             bool retained,std::size_t total,std::size_t offset,std::string_view bytes,

@@ -191,6 +191,16 @@ public:
         const auto r=fragments_.push_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
+    // Native event boundary: only continuation topic omission is normalized.
+    // First-fragment arrival is still captured by the trusted native owner;
+    // no reconstruction of a current ControlStamp at dequeue time.
+    [[nodiscard]] LightFragmentReceipt push_native_at_arrival(std::uint64_t session,std::uint64_t ordinal,
+            std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
+            contracts::ControlStamp arrival) noexcept {
+        if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
+        const auto r=fragments_.push_native_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
+        (void)fence(r.status);return r;
+    }
 private:
     [[nodiscard]] Status fence(Status status) noexcept {
         if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;birth_pending_=false;}

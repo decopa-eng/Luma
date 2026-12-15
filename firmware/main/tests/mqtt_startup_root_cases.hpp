@@ -573,6 +573,70 @@ static int startup_root_cases() {
         }
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),603);
     }
+    // Real Root native event-shaped command boundary; no ESP-MQTT fixture
+    // claims actual capture. Omitted continuation topic is role-derived only.
+    for (unsigned mode=0;mode<12;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),610);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),611);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000,{20,100}};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,612);
+        const auto arrival=f.root.intent()->stamp;
+        const bool is_light=mode==0 || mode==4 || mode==6 || mode==7 || mode==10;
+        const auto bytes=is_light?on_bytes:preset_bytes;
+        const auto topic=is_light?light.get()->view():preset.get()->view();
+        auto push=[&](std::uint64_t session,std::uint64_t ord,std::string_view name,std::size_t offset,
+                std::size_t count,ControlStamp stamp,bool retained=false) noexcept {
+            return c.push_native_at_arrival(session,ord,name,retained,bytes.size(),offset,bytes.substr(offset,count),stamp);
+        };
+        if (mode==2) {
+            CHECK(push(10,1,{},0,3,arrival).status==Status::unauthorized && !c.fragment_pending(),613);
+            CHECK(push(10,1,topic,0,3,arrival).status==Status::conflict,614);
+        } else {
+            CHECK(push(10,2,topic,0,3,arrival).status==ok && c.fragment_pending(),615);
+            if (mode==3) {
+                CHECK(push(11,2,{},3,bytes.size()-3,arrival).status==Status::unauthorized && c.fragment_pending(),616);
+                CHECK(push(10,1,{},3,bytes.size()-3,arrival).status==Status::conflict && c.fragment_pending(),617);
+            }
+            if (mode==4) {
+                CHECK(push(10,2,preset.get()->view(),3,bytes.size()-3,arrival).status!=ok && !c.fragment_pending(),618);
+            } else if (mode==5) {
+                CHECK(push(10,3,{},3,bytes.size()-3,arrival).status==Status::conflict && !c.fragment_pending(),619);
+                CHECK(push(10,2,{},3,bytes.size()-3,arrival).status==Status::conflict,620);
+            } else if (mode==6) {
+                auto wrong=arrival;++wrong.revision;
+                CHECK(push(10,2,{},3,bytes.size()-3,wrong).status==Status::conflict && !c.fragment_pending(),621);
+            } else if (mode==7) {
+                CHECK(push(10,2,{},3,bytes.size()-3,arrival,true).status==Status::invalid && !c.fragment_pending(),622);
+            } else if (mode==8) {
+                CHECK(c.refresh(2)==ok && !c.fragment_pending(),623);
+                CHECK(push(10,2,{},3,bytes.size()-3,arrival).status==Status::unauthorized,624);
+            } else if (mode==9) {
+                CHECK(push(10,2,{},4,bytes.size()-4,arrival).status==Status::conflict && !c.fragment_pending(),625);
+            } else if (mode==10) {
+                auto ep=f.root.endpoint({rest,1,10});CHECK(ep,626);
+                CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,arrival.revision,off},1).status==ok,627);
+                CHECK(push(10,2,{},3,bytes.size()-3,arrival).status!=ok && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,628);
+                CHECK(f.root.step()==ok && f.finish(),629);
+            } else if (mode==11) {
+                gate.scope=false;
+                CHECK(push(10,2,{},3,bytes.size()-3,arrival).status!=ok && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,630);
+            } else {
+                CHECK(push(10,2,{},3,2,arrival).status==ok && c.fragment_pending(),631);
+                const auto receipt=push(10,2,{},5,bytes.size()-5,arrival);
+                CHECK(receipt.status==ok && receipt.complete && !c.fragment_pending(),632);
+                CHECK(push(10,2,{},5,bytes.size()-5,arrival).status==Status::conflict,633);
+                CHECK(!f.root.intent()->requested_on && f.root.dispatch()==ok && c.phase()==BootstrapPhase::ready,634);
+                CHECK(f.root.commit_scene(is_light?80:0)==ok,635);
+                CHECK(f.root.intent()->requested_on==is_light,636);
+                if (!is_light) CHECK(f.root.reported_selection(req.catalog.epoch,req.catalog.generation).id==1,637);
+            }
+        }
+        if (mode>=2 && mode!=3) CHECK(!f.root.intent()->requested_on,638);
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),639);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }

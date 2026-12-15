@@ -581,3 +581,7 @@ add_test(NAME mqtt_ack_repair_root_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME mqtt_birth_root_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_birth_root_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+add_test(NAME mqtt_native_fragment_root_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_native_fragment_root_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
