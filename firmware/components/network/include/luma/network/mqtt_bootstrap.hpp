@@ -54,6 +54,7 @@ public:
         if (!gate_.verified(session,topics_)) return Status::unauthorized;
         if (auto s=lane_.begin(session,now);s!=Status::ok) return s;
         session_=session;expires_=expires;bound_=false;refreshing_=false;version_={};phase_=Phase::offline;
+        state_only_=false;
         return live();
     }
     // Explicit bounded refresh inside the existing immutable session lease.
@@ -71,6 +72,25 @@ public:
         if (auto s=check(handoff);s!=Status::ok) return s;
         if (auto s=lane_.service(session,handoff);s!=Status::ok) return fail(s);
         bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
+        return Status::ok;
+    }
+    // A typed owner has already observed the new coherent state under the
+    // same catalog. No discovery or availability publication is needed.
+    // Retain the lane sequence, subscriptions, clock and session expiry.
+    [[nodiscard]] Status refresh_states(std::uint64_t session,PublicationVersion version,std::uint64_t now) noexcept {
+        if (!active() || session!=session_ || phase_!=Phase::ready || pending() || !bound_) return Status::conflict;
+        if (auto s=check(now);s!=Status::ok) return s;
+        if (auto s=live();s!=Status::ok) return s;
+        if (version.runtime_epoch!=version_.runtime_epoch || version.catalog_epoch!=version_.catalog_epoch ||
+            version.generation!=version_.generation) return fail(Status::conflict);
+        if (auto s=scope(Kind::light_state);s!=Status::ok) return s;
+        if (auto s=scope(Kind::preset_state);s!=Status::ok) return s;
+        if (auto s=gate_.fresh(session,version);s!=Status::ok) return fail(s);
+        if (auto s=live();s!=Status::ok) return s;
+        const auto handoff=gate_.now_us();
+        if (auto s=check(handoff);s!=Status::ok) return s;
+        if (auto s=lane_.service(session,handoff);s!=Status::ok) return fail(s);
+        version_=version;state_only_=true;phase_=Phase::light_state;
         return Status::ok;
     }
     // Not a native disconnect. Preserve the old session until actual close
@@ -265,6 +285,7 @@ private:
     }
     void advance() noexcept {
         if (phase_==Phase::offline && refreshing_) {phase_=Phase::light_config;refreshing_=false;return;}
+        if (phase_==Phase::preset_state && state_only_) {phase_=Phase::ready;state_only_=false;return;}
         phase_=static_cast<Phase>(static_cast<unsigned>(phase_)+1U);
     }
     const MqttTopics& topics_;Gate& gate_;MqttPublication<MaxPayload> lane_;
@@ -272,7 +293,7 @@ private:
     std::uint64_t session_{},expires_{},last_{};
     PublicationVersion version_{};
     std::uint16_t subscription_packet_{};
-    Phase phase_{Phase::closed};bool bound_{},clock_fault_{},refreshing_{};
+    Phase phase_{Phase::closed};bool bound_{},clock_fault_{},refreshing_{},state_only_{};
 };
 
 } // namespace luma::network

@@ -200,6 +200,66 @@ static int startup_root_cases() {
         }
         gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),378);
     }
+    for (unsigned mode=0;mode<9;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),390);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),391);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,392);
+        const auto old=port.ticket;
+        auto push=[&](std::uint64_t ord,std::size_t offset,std::size_t count) noexcept {
+            return c.push_at_arrival(10,ord,preset.get()->view(),false,preset_bytes.size(),offset,preset_bytes.substr(offset,count),f.root.intent()->stamp);
+        };
+        if (mode==0) {
+            CHECK(c.refresh_states(0)==ok && c.phase()==BootstrapPhase::ready && port.sends==6 && c.resume(0)==Status::conflict,393);
+            CHECK(c.service()==ok && push(1,0,preset_bytes.size()).status==ok,394);
+        } else if (mode==1) {
+            CHECK(f.access.create(f.request(0),*p.get()).ok(),395);
+            CHECK(c.refresh_states(0)==Status::conflict && c.phase()==BootstrapPhase::close_required,396);
+        } else if (mode==2) {
+            gate.scope=false;
+            CHECK(c.refresh_states(0)==Status::unauthorized && c.phase()==BootstrapPhase::close_required,397);
+        } else {
+            CHECK(push(1,0,3).status==ok && c.fragment_pending(),398);
+            if(mode==8) {
+                auto ep=f.root.endpoint({rest,1,10});CHECK(ep,399);
+                CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,f.root.intent()->stamp.revision,on},1).status==ok,400);
+                CHECK(f.root.dispatch()==ok && f.root.commit_scene(80)==ok,401);
+            } else {
+                CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,402);
+            }
+            CHECK(c.refresh_states(1)==ok && c.phase()==BootstrapPhase::light_state && !c.fragment_pending(),403);
+            CHECK(push(2,0,preset_bytes.size()).status==Status::unauthorized && c.resume(2)==Status::conflict,404);
+            CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.ticket.sequence>old.sequence && port.kind==PublicationKind::light_state,405);
+            CHECK(port.payload().find(mode==8?"\"state\":\"ON\"":"\"state\":\"OFF\"")!=std::string_view::npos,406);
+            CHECK(c.ack(old,9)==Status::conflict && c.phase()==BootstrapPhase::light_state,407);
+            if (mode==3) {
+                CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,408);
+                CHECK(c.ack(port.ticket,9)==Status::conflict && c.phase()==BootstrapPhase::close_required,409);
+            } else if (mode==4) {
+                f.b.now=req.expires_us;
+                CHECK(c.ack(port.ticket,9)==Status::timeout && c.phase()==BootstrapPhase::close_required,410);
+                f.b.now-=1;
+            } else {
+                CHECK(c.ack(port.ticket,9)==ok && c.phase()==BootstrapPhase::preset_state,411);
+                CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.kind==PublicationKind::preset_state && port.payload()==(mode==8?"Manual":"preset-0001"),412);
+                CHECK(c.ack(port.ticket,9)==ok && c.phase()==BootstrapPhase::ready && port.sends==8 && port.subs==3,413);
+                CHECK(push(2,0,preset_bytes.size()).status==Status::unauthorized,414);
+                if (mode==5) {
+                    gate.live=false;CHECK(c.resume(2)==Status::conflict && c.phase()==BootstrapPhase::close_required,415);
+                } else if (mode==6) {
+                    CHECK(c.resume(0)==Status::conflict && c.phase()==BootstrapPhase::close_required,416);
+                } else {
+                    CHECK(c.resume(2)==ok && c.service()==ok,417);
+                    CHECK(push(2,0,preset_bytes.size()).status==Status::conflict,418);
+                    CHECK(c.refresh_states(2)==ok && c.phase()==BootstrapPhase::ready && port.sends==8,419);
+                    CHECK(push(3,0,preset_bytes.size()).status==ok && f.root.dispatch()==ok && f.root.commit_scene(mode==8?80:0)==ok,420);
+                }
+            }
+        }
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),421);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }

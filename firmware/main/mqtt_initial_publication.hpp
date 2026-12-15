@@ -36,6 +36,7 @@ public:
     }
     [[nodiscard]] Status bind() noexcept {return startup_.bind();}
     [[nodiscard]] Status refresh() noexcept {return startup_.refresh();}
+    [[nodiscard]] Status refresh_states() noexcept {return startup_.refresh_states();}
     [[nodiscard]] Status service() noexcept {
         auto& g=startup_.gate();return startup_.lane().service(g.session(),g.now_us());
     }

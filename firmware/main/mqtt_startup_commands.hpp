@@ -64,6 +64,19 @@ public:
         else disconnect();
         return s;
     }
+    // Normal applied-state refresh: no availability or discovery writes.
+    // Coalesce observations before binding. The trusted caller still fences
+    // buffered ingress even on an unchanged-state no-op. If state changes
+    // after binding, existing freshness checks fail closed; no blind retry.
+    [[nodiscard]] Status refresh_states(std::uint64_t arrival_floor) noexcept {
+        if (refreshing_ || phase()!=Phase::ready) return Status::conflict;
+        if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
+        if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
+        const auto s=fence(startup_.refresh_states());
+        if (s==Status::ok) refreshing_=phase()!=Phase::ready;
+        else disconnect();
+        return s;
+    }
     [[nodiscard]] Status resume(std::uint64_t arrival_floor) noexcept {
         if (!refreshing_ || phase()!=Phase::ready) return Status::conflict;
         if (!gate_.ready(startup_.session())) {disconnect();return Status::conflict;}

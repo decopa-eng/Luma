@@ -101,6 +101,19 @@ private:
         return time();
     }
     void clear_snapshot() noexcept {expected_.reset();}
+    // Replace only the latest applied state, never the advertised options.
+    // A failed observation leaves the old snapshot untouched. The caller
+    // must fence the session on failure before it can accept any commands.
+    [[nodiscard]] contracts::Result<bool> prepare_states() noexcept {
+        using B=contracts::Result<bool>;
+        if (!expected_) return B::failure(Status::conflict);
+        auto observed=observe();if (!observed.ok()) return B::failure(observed.status());
+        const auto& next=*observed.get();
+        if (next.count!=expected_->count || next.ids!=expected_->ids) return B::failure(Status::conflict);
+        if (next.selected==expected_->selected && contracts::same_report(next.light,expected_->light))
+            return B::success(false);
+        expected_.emplace(std::move(*observed.get()));return B::success(true);
+    }
     [[nodiscard]] Version version_of(const Snapshot& s) const noexcept {
         return {s.light.stamp.epoch,s.light.stamp.revision,request_.catalog.epoch,request_.catalog.generation,
             s.light.stamp.off_fence,s.selected};
@@ -199,6 +212,15 @@ public:
         const auto s=lane_.refresh(guard_.session(),guard_.now_us());
         if (s==Status::ok) guard_.clear_snapshot();
         return s;
+    }
+    [[nodiscard]] Status refresh_states() noexcept {
+        if (lane_.phase()!=network::BootstrapPhase::ready || lane_.pending()) return Status::conflict;
+        auto changed=guard_.prepare_states();
+        if (!changed.ok()) {lane_.disconnect();return changed.status();}
+        if (!*changed.get()) return lane_.service(guard_.session(),guard_.now_us());
+        const auto status=lane_.refresh_states(guard_.session(),*guard_.version(),guard_.now_us());
+        if (status!=Status::ok) lane_.disconnect();
+        return status;
     }
     [[nodiscard]] Status stage_light(std::span<char> scratch) noexcept {
         if (lane_.phase()!=network::BootstrapPhase::light_state) return Status::conflict;
