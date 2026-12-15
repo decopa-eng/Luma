@@ -29,6 +29,7 @@ public:
     MqttInitialPublication(const MqttInitialPublication&)=delete;
     MqttInitialPublication& operator=(const MqttInitialPublication&)=delete;
     [[nodiscard]] Phase phase() noexcept {return startup_.lane().phase();}
+    [[nodiscard]] std::uint64_t session() noexcept {return startup_.gate().session();}
     [[nodiscard]] bool pending() noexcept {return startup_.lane().pending();}
     [[nodiscard]] Status begin() noexcept {
         auto& g=startup_.gate();return startup_.lane().begin(g.session(),g.deadline(),g.now_us());

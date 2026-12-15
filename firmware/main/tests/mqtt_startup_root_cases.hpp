@@ -1,0 +1,137 @@
+#pragma once
+
+// Actual RuntimeRoot, RuntimeControl, PresetCatalogAccess and bounded startup
+// + shared fragment composition. Native transport, clock and medium fixtures
+// do not certify TLS, durable storage, broker ACKs or optical state.
+#include "mqtt_startup_commands.hpp"
+
+struct StartupRootGate {
+    RefFixture& f;
+    bool live{true},scope{true},quiescent{};
+    std::uint64_t now_us() const noexcept {return f.b.now;}
+    bool verified(std::uint64_t session,const luma::network::MqttTopics&) const noexcept {return live && session==10;}
+    bool closed(std::uint64_t session) const noexcept {return session==10 && quiescent;}
+    bool ready(std::uint64_t session) const noexcept {return live && f.auth.live && session==10;}
+    bool permits_publish(const CatalogRequest& r,luma::network::PublicationKind) const noexcept {
+        return scope && r.peer.principal==1 && r.peer.session==10 && r.peer.transport==ha;
+    }
+    bool permits_publish(std::uint64_t session,luma::network::PublicationKind,std::string_view) const noexcept {return scope && session==10;}
+    bool permits_subscribe(std::uint64_t session,luma::network::TopicRole,std::string_view) const noexcept {return scope && session==10;}
+    bool permits_ingress(std::uint64_t session,luma::network::TopicRole,std::string_view) const noexcept {return scope && session==10;}
+};
+struct StartupRootPort {
+    luma::network::PublicationTicket ticket{};
+    luma::network::SubscriptionTicket sub{};
+    luma::network::PublicationKind kind{};
+    std::array<char,1200> bytes{};
+    std::size_t size{};
+    unsigned sends{},subs{};
+    Result<std::uint16_t> publish(std::string_view,luma::network::PublicationView v) noexcept {
+        if (v.payload.size()>bytes.size() || !v.retain || v.qos!=1) return Result<std::uint16_t>::failure(Status::invalid);
+        ++sends;ticket=v.ticket;kind=v.kind;size=v.payload.size();
+        for (std::size_t i=0;i<size;++i) bytes[i]=v.payload[i];
+        return Result<std::uint16_t>::success(std::uint16_t{9});
+    }
+    Result<std::uint16_t> subscribe(std::string_view,luma::network::SubscriptionTicket t,unsigned qos) noexcept {
+        ++subs;sub=t;return qos==1?Result<std::uint16_t>::success(std::uint16_t{9}):Result<std::uint16_t>::failure(Status::invalid);
+    }
+    std::string_view payload() const noexcept {return {bytes.data(),size};}
+};
+using StartupRootCommands=MqttStartupCommands<1200,256,RefRoot,RefAccess,StartupRootGate>;
+static int startup_root_cases() {
+    using namespace luma::network;
+    auto made=MqttTopics::make({1},"homeassistant");CHECK(made.ok(),302);
+    const auto& topics=*made.get();
+    auto light=topics.topic(TopicRole::light_set),preset=topics.topic(TopicRole::preset_set);
+    CHECK(light.ok() && preset.ok(),303);
+    constexpr std::string_view on_bytes=R"({"state":"ON"})",preset_bytes="preset-0001",manual_bytes="Manual";
+    auto drive=[](StartupRootCommands& c,StartupRootPort& port,std::span<char> scratch) noexcept {
+        auto pub=[&]() noexcept {return c.stage(scratch)==ok && c.send(port)==ok && c.ack(port.ticket,9)==ok;};
+        if(c.begin()!=ok || !pub()) return false;
+        for(unsigned i=0;i<3;++i) if(c.subscribe(port)!=ok || c.suback(port.sub,9,1)!=ok) return false;
+        return c.bind()==ok && pub() && pub() && pub() && pub() && c.stage(scratch)==ok && c.send(port)==ok;
+    };
+    for(unsigned mode=0;mode<9;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),304);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),305);
+        if(mode==1) CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,306);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};std::array<char,1200> scratch{};
+        const auto arrival=f.root.intent()->stamp;
+        auto push=[&](std::uint64_t ord,std::string_view topic,std::string_view all,std::size_t offset,std::size_t count,ControlStamp stamp,bool retained=false) noexcept {
+            return c.push_at_arrival(10,ord,topic,retained,all.size(),offset,all.substr(offset,count),stamp);
+        };
+        CHECK(push(1,light.get()->view(),on_bytes,0,on_bytes.size(),arrival).status==Status::unauthorized && !c.fragment_pending(),307);
+        CHECK(drive(c,port,scratch) && c.phase()==BootstrapPhase::online && port.sends==6 && port.subs==3 && port.payload()=="online",308);
+        CHECK(push(1,light.get()->view(),on_bytes,0,on_bytes.size(),arrival).status==Status::unauthorized && !f.root.intent()->requested_on,309);
+        CHECK(c.ack(port.ticket,8)==Status::conflict && c.phase()==BootstrapPhase::online,310);
+        CHECK(c.ack(port.ticket,9)==ok && c.phase()==BootstrapPhase::ready,311);
+        if(mode==0 || mode==1) {
+            const auto bytes=mode==0?preset_bytes:manual_bytes;
+            CHECK(push(1,preset.get()->view(),bytes,0,3,arrival).status==ok && c.fragment_pending(),312);
+            const auto r=push(1,preset.get()->view(),bytes,3,bytes.size()-3,arrival);
+            CHECK(r.status==ok && r.complete && !c.fragment_pending(),313);
+            CHECK(!f.root.intent()->requested_on && f.root.reported_selection(req.catalog.epoch,req.catalog.generation).id==(mode==0?0U:1U),314);
+            CHECK(f.root.dispatch()==ok && f.root.commit_scene(0)==ok,315);
+            CHECK(!f.root.intent()->requested_on && f.root.reported_selection(req.catalog.epoch,req.catalog.generation).id==(mode==0?1U:0U),316);
+            CHECK(c.service()==Status::conflict && c.phase()==BootstrapPhase::close_required,317);
+        } else if(mode==2) {
+            CHECK(push(1,light.get()->view(),on_bytes,0,5,arrival).status==ok && c.fragment_pending(),318);
+            auto ep=f.root.endpoint({rest,1,10});CHECK(ep,319);
+            CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,arrival.revision,off},1).status==ok,320);
+            const auto r=push(1,light.get()->view(),on_bytes,5,on_bytes.size()-5,arrival);
+            CHECK(r.status!=ok && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required && !f.root.intent()->requested_on,321);
+            CHECK(f.root.step()==ok && f.finish(),322);
+        } else if(mode==3) {
+            CHECK(push(1,light.get()->view(),on_bytes,0,on_bytes.size(),arrival,true).status==Status::invalid && !c.fragment_pending(),323);
+            CHECK(push(2,light.get()->view(),on_bytes,0,5,arrival).status==ok && c.fragment_pending(),324);
+            gate.scope=false;
+            CHECK(push(2,light.get()->view(),on_bytes,5,on_bytes.size()-5,arrival).status!=ok && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,325);
+        } else if (mode<6) {
+            CHECK(push(1,light.get()->view(),on_bytes,0,5,arrival).status==ok && c.fragment_pending(),331);
+            const auto r=push(1,light.get()->view(),on_bytes,5,on_bytes.size()-5,arrival);
+            CHECK(r.status==ok && r.complete && !c.fragment_pending() && !f.root.intent()->requested_on,332);
+            if (mode==4) {
+                CHECK(f.root.dispatch()==ok && f.root.intent()->requested_on,333);
+                CHECK(f.root.commit_scene(80)==ok,334);
+                const auto report=f.root.applied_light_report(f.root.epoch());
+                CHECK(report.ok() && report.get()->lit && report.get()->lit->effective_brightness==80,335);
+                CHECK(c.service()==Status::conflict && c.phase()==BootstrapPhase::close_required,336);
+            } else {
+                // Real queued command auth is independent of the bootstrap
+                // owner. Native authority revocation is modeled explicitly.
+                gate.live=false;f.auth.live=false;c.disconnect();
+                CHECK(f.root.dispatch()==Status::unauthorized && !f.root.intent()->requested_on,337);
+            }
+        } else if (mode==6) {
+            CHECK(push(1,light.get()->view(),on_bytes,0,5,arrival).status==ok && c.fragment_pending(),338);
+            auto ep=f.root.endpoint({rest,1,10});CHECK(ep,339);
+            CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,arrival.revision,off},1).status==ok,340);
+            CHECK(c.service()==Status::busy && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,341);
+            CHECK(f.root.step()==ok && f.finish(),342);
+        } else if (mode==7) {
+            f.auth.live=false;
+            CHECK(push(1,light.get()->view(),on_bytes,0,5,arrival).status==Status::unauthorized && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,343);
+        } else {
+            f.auth.live=false;
+            CHECK(c.service()==Status::unauthorized && c.phase()==BootstrapPhase::close_required,344);
+        }
+        CHECK(c.confirm_closed(10)==Status::busy,326);
+        CHECK(c.confirm_closed(11)==Status::conflict,327);
+        gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && c.phase()==BootstrapPhase::closed,328);
+        CHECK(push(3,light.get()->view(),on_bytes,0,on_bytes.size(),f.root.intent()->stamp).status==Status::unauthorized,329);
+        CHECK(c.begin()!=ok && c.phase()==BootstrapPhase::closed,348);
+        CHECK(f.retire(),330);
+    }
+    {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),345);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};
+        c.disconnect();
+        CHECK(c.begin()==Status::conflict && c.phase()==BootstrapPhase::closed,346);
+        CHECK(f.retire(),347);
+    }
+    std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
+    return 0;
+}

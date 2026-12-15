@@ -549,3 +549,8 @@ add_test(NAME mqtt_arrival_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME mqtt_command_fragments_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_command_fragments_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Real Root bootstrap/checked shared fragment composition, exact negative probes.
+add_test(NAME mqtt_startup_root_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_startup_root_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

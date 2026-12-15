@@ -4,6 +4,7 @@
 // after the existing real RefFixture definitions. Host transport fixtures only.
 #include "mqtt_preset_publication.hpp"
 #include "applied_light_root_cases.hpp"
+#include "mqtt_startup_root_cases.hpp"
 
 struct RootMqttGate {
     RefFixture& fixture;
@@ -92,5 +93,6 @@ static int mqtt_preset_root_cases() {
         CHECK(f.retire(),275);
     }
     std::puts("33 actual root/catalog MQTT bridge groups (host port only)");
-    return applied_light_root_cases();
+    if (const auto s=applied_light_root_cases();s!=0) return s;
+    return startup_root_cases();
 }

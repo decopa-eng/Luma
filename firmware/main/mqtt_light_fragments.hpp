@@ -36,6 +36,7 @@ public:
     MqttLightFragments(const MqttLightFragments&)=delete;
     MqttLightFragments& operator=(const MqttLightFragments&)=delete;
     [[nodiscard]] bool pending() const noexcept {return total_!=0;}
+    [[nodiscard]] bool closed() const noexcept {return closed_;}
     void disconnect() noexcept {clear();closed_=true;}
     [[nodiscard]] Status service() noexcept {
         if (closed_) return Status::conflict;
