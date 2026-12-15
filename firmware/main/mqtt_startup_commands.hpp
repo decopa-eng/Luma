@@ -2,6 +2,7 @@
 
 #include "mqtt_initial_publication.hpp"
 #include "mqtt_command_fragments.hpp"
+#include "mqtt_native_receive.hpp"
 
 namespace luma::app {
 
@@ -54,6 +55,15 @@ public:
     MqttStartupCommands& operator=(const MqttStartupCommands&)=delete;
     [[nodiscard]] Phase phase() noexcept {return startup_.phase();}
     [[nodiscard]] bool fragment_pending() const noexcept {return fragments_.pending();}
+    // Serialized, synchronous native capture path. Native owner must use
+    // this exclusively for DATA and carry its floor through refresh/repair.
+    // Borrowed spans are not retained; no callback or native session proof.
+    [[nodiscard]] std::uint64_t native_receive_floor() const noexcept {return fragments_.receive_floor();}
+    [[nodiscard]] LightFragmentReceipt receive_native_data(const NativeMqttData& e) noexcept {
+        const auto push=[this](auto... args) noexcept {return push_native_data_at_arrival(args...);};
+        return native_receive_.receive(startup_.session(),phase()==Phase::ready && !refreshing_,
+            fragments_,e,push,[this]() noexcept {disconnect();});
+    }
     [[nodiscard]] Status begin() noexcept {return fragments_.closed()?Status::conflict:fence(startup_.begin());}
     [[nodiscard]] Status bind() noexcept {
         const auto s=fence(startup_.bind());
@@ -227,6 +237,7 @@ private:
     Startup startup_;
     IngressGate gate_;
     Fragments fragments_;
+    MqttNativeReceive native_receive_;
     const std::uint64_t refresh_interval_;
     std::uint64_t last_poll_{};
     bool refreshing_{},polled_{},cadence_cycle_{},birth_pending_{};

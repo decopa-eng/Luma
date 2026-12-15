@@ -36,6 +36,17 @@ public:
     MqttLightFragments(const MqttLightFragments&)=delete;
     MqttLightFragments& operator=(const MqttLightFragments&)=delete;
     [[nodiscard]] bool pending() const noexcept {return total_!=0;}
+    // Synchronous capture reads the same owner's ordinal and stamp.
+    [[nodiscard]] std::uint64_t receive_floor() const noexcept {return ordinal_;}
+    [[nodiscard]] std::optional<contracts::ControlStamp> observe_arrival() noexcept requires presets {
+        const auto intent=ingress_.root_.intent();
+        if (!intent || intent->stamp.epoch!=ingress_.epoch_) return {};
+        return intent->stamp;
+    }
+    [[nodiscard]] std::optional<contracts::ControlStamp> pending_arrival() const noexcept requires presets {
+        if (!pending()) return {};
+        return stamp_;
+    }
     [[nodiscard]] bool closed() const noexcept {return closed_;}
     void disconnect() noexcept {clear();closed_=true;}
     // Trusted receive high-water fence. Drop assembly without resetting the

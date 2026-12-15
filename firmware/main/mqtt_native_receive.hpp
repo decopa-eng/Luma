@@ -1,0 +1,87 @@
+#pragma once
+
+#include "luma/contracts/control_stamp.hpp"
+#include <span>
+
+namespace luma::app {
+
+// Synchronous borrowed event. Spans describe independently established
+// readable extents, NOT lengths blindly cast from signed SDK metadata.
+// A future native adapter must prove those extents, session and serialization.
+// Packet id is normalized to zero for QoS0; QoS1 uses a nonzero uint16 id.
+struct NativeMqttData {
+    std::uint64_t session;
+    int packet_id,qos;
+    std::span<const char> topic,data;
+    int topic_len,data_len,total,offset;
+    bool retained;
+};
+
+// One command receive boundary for the existing fragment owner. The owner
+// retains the ordinal floor and original stamp; this class keeps only the
+// identity of an admitted native continuation. No payload, queue or clock.
+// Do not mix legacy externally stamped ingress into a native message.
+class MqttNativeReceive final {
+    using Status=contracts::Status;
+    using Stamp=contracts::ControlStamp;
+public:
+    MqttNativeReceive()=default;
+    MqttNativeReceive(const MqttNativeReceive&)=delete;
+    MqttNativeReceive& operator=(const MqttNativeReceive&)=delete;
+    template<class Fragments,class Push,class Close>
+    [[nodiscard]] auto receive(std::uint64_t session,bool active,Fragments& fragments,
+            const NativeMqttData& e,Push push,Close close) noexcept
+            -> decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{})) {
+        using Receipt=decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{}));
+        if (!session || e.session!=session) return Receipt{Status::unauthorized};
+        if (fragments.closed()) return Receipt{Status::conflict};
+        const auto floor=fragments.receive_floor();
+        const bool new_ordinal=e.offset==0;
+        if (new_ordinal && floor==UINT64_MAX) {
+            clear();close();return Receipt{Status::resource_limit};
+        }
+        const auto ordinal=floor+static_cast<std::uint64_t>(new_ordinal);
+        if (!active) {
+            // A message observed while suspended is never reconstructed on
+            // resume. First events consume the same owner's high-water.
+            clear();
+            if (new_ordinal || fragments.pending()) {
+                if (auto s=fragments.discard_through(ordinal);s!=Status::ok) {
+                    close();return Receipt{s};
+                }
+            }
+            return Receipt{Status::unauthorized};
+        }
+        if (!new_ordinal && !fragments.pending()) {clear();return Receipt{e.offset<0?Status::invalid:Status::conflict};}
+        // Capture before the first readiness/scope callback, not at dequeue.
+        // Continuations use the original owner-held stamp, never a new one.
+        const auto arrival=new_ordinal?fragments.observe_arrival():fragments.pending_arrival();
+        const bool identity=new_ordinal || (native_floor_==floor && native_floor_ &&
+            packet_==e.packet_id && qos_==e.qos);
+        if (new_ordinal) clear();
+        if (!identity || !metadata(e)) {
+            clear();
+            // Same EV106 malformed-fragment path; no pointer dereference.
+            return push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,arrival.value_or(Stamp{}));
+        }
+        const auto r=push(session,ordinal,e.topic.data(),e.topic_len,e.retained,e.total,e.offset,
+            e.data.data(),e.data_len,arrival.value_or(Stamp{}));
+        if (r.status==Status::ok && fragments.pending()) {
+            native_floor_=ordinal;packet_=static_cast<std::uint16_t>(e.packet_id);qos_=static_cast<std::uint8_t>(e.qos);
+        } else clear();
+        return r;
+    }
+private:
+    [[nodiscard]] static bool metadata(const NativeMqttData& e) noexcept {
+        return ((e.qos==0 && e.packet_id==0) || (e.qos==1 && e.packet_id>0 && e.packet_id<=UINT16_MAX)) &&
+            e.topic_len>=0 && e.topic_len<=96 && static_cast<std::size_t>(e.topic_len)<=e.topic.size() &&
+            e.total>0 && e.offset>=0 && e.offset<=e.total && e.data_len>0 && e.data_len<=e.total-e.offset &&
+            static_cast<std::size_t>(e.data_len)<=e.data.size();
+    }
+    void clear() noexcept {native_floor_=0;packet_=0;qos_=0;}
+    std::uint64_t native_floor_{}; // identity binding, not a second issuer
+    std::uint16_t packet_{};
+    std::uint8_t qos_{};
+};
+
+} // namespace luma::app

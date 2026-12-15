@@ -589,3 +589,6 @@ add_test(NAME mqtt_native_fragment_root_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME mqtt_native_data_root_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_native_data_root_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+luma_contract_test(mqtt_native_receive_test mqtt_native_receive_test.cpp)
+target_include_directories(mqtt_native_receive_test PRIVATE ../../firmware/main)

@@ -688,6 +688,62 @@ static int startup_root_cases() {
         if (mode>=2 && mode!=3) CHECK(!f.root.intent()->requested_on,657);
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),658);
     }
+    // Synchronous native capture against actual Root; native SDK and broker
+    // remain fixtures. This group requires full source host execution.
+    for (unsigned mode=0;mode<8;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),659);
+        auto encoded=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(encoded.ok() && f.access.create(f.request(0),*encoded.get()).ok(),660);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};
+        std::array<char,1200> scratch{};
+        const auto body=mode==4?on_bytes:preset_bytes;
+        const auto route=mode==4?light.get()->view():preset.get()->view();
+        const auto size=static_cast<int>(body.size());
+        NativeMqttData head{10,42,1,{route.data(),route.size()},{body.data(),3},static_cast<int>(route.size()),3,size,0,false};
+        NativeMqttData tail{10,42,1,{}, {body.data()+3,body.size()-3},0,size-3,size,3,false};
+        if (mode==0) {
+            CHECK(c.receive_native_data(head).status==Status::unauthorized && c.native_receive_floor()==1,661);
+        }
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,662);
+        if (mode==0) CHECK(c.receive_native_data(tail).status==Status::conflict && c.native_receive_floor()==1,663);
+        const auto prior=c.native_receive_floor();
+        CHECK(c.receive_native_data(head).status==ok && c.fragment_pending() && c.native_receive_floor()==prior+1,664);
+        if (mode==1) {
+            tail.session=11;
+            CHECK(c.receive_native_data(tail).status==Status::unauthorized && c.fragment_pending() && c.native_receive_floor()==prior+1,665);
+            tail.session=10;
+        }
+        if (mode<2) {
+            const auto receipt=c.receive_native_data(tail);
+            CHECK(receipt.status==ok && receipt.complete && !c.fragment_pending() && c.native_receive_floor()==prior+1,666);
+            CHECK(!f.root.intent()->requested_on && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,667);
+            CHECK(f.root.reported_selection(req.catalog.epoch,req.catalog.generation).id==1,668);
+        } else if (mode==2 || mode==3) {
+            if (mode==2) ++tail.packet_id;
+            else tail.data=tail.data.first(1);
+            CHECK(c.receive_native_data(tail).status==Status::invalid && !c.fragment_pending() && c.native_receive_floor()==prior+1,669);
+            CHECK(c.receive_native_data(tail).status==Status::conflict,670);
+        } else if (mode==4) {
+            const auto original=f.root.intent()->stamp;
+            auto ep=f.root.endpoint({rest,1,10});CHECK(ep,671);
+            CHECK(ep->submit({{rest,1,10},CommandOperation::light,f.root.epoch(),req.expires_us,original.revision,off},1).status==ok,672);
+            CHECK(c.receive_native_data(tail).status!=ok && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,673);
+            CHECK(f.root.step()==ok && f.finish(),674);
+        } else if (mode==5) {
+            gate.scope=false;
+            CHECK(c.receive_native_data(tail).status!=ok && !c.fragment_pending() && c.phase()==BootstrapPhase::close_required,675);
+        } else if (mode==6) {
+            CHECK(c.refresh(c.native_receive_floor())==ok && !c.fragment_pending(),676);
+            CHECK(c.receive_native_data(head).status==Status::unauthorized && c.native_receive_floor()==prior+2,677);
+            CHECK(c.receive_native_data(tail).status==Status::unauthorized && c.native_receive_floor()==prior+2,678);
+        } else {
+            CHECK(c.receive_native_data(head).status==Status::conflict && !c.fragment_pending() && c.native_receive_floor()==prior+2,679);
+            CHECK(c.receive_native_data(tail).status==Status::conflict,680);
+        }
+        CHECK(!f.root.intent()->requested_on,681);
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),682);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }
