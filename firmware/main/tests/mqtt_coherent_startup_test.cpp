@@ -175,5 +175,6 @@ int main() {
     {Fixture f(topics);CHECK(f.subscribed());f.access.ids.count=0;CHECK(f.startup.bind()==ok);}
     {Fixture f(topics);CHECK(f.subscribed());f.access.ids.count=32;for(std::size_t i=0;i<32;++i) f.access.ids.ids[i]=static_cast<std::uint32_t>(i+1);CHECK(f.startup.bind()==ok);}
     {Request r;r.peer.transport=Transport::rest;Fixture f(topics,r);CHECK(f.lane().begin(10,100,1)==Status::unauthorized && f.access.reads==0);}
+    {Fixture f(topics);CHECK(!f.startup.gate().retired_publication({10,1},9,"unused"));}
     std::printf("%u checks; coherent gate=%zu B; startup=%zu B\n",checks,sizeof(MqttCoherentGate<Root,Access,Native,Request>),sizeof(Startup));
 }

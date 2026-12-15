@@ -65,6 +65,13 @@ public:
     }
     // One-shot bind. No rebinding after changed/denied/ambiguous state. The
     // owner must close and repair retained state before creating a new owner.
+    // No native retirement proof is available unless the trusted adapter
+    // implements this exact noexcept query. A missing proof is a veto.
+    [[nodiscard]] bool retired_publication(network::PublicationTicket ticket,std::uint16_t packet,std::string_view topic) noexcept {
+        if constexpr (requires { {gate_.retired_publication(ticket,packet,topic)} noexcept; }) {
+            return ticket.session==session() && gate_.retired_publication(ticket,packet,topic);
+        } else return false;
+    }
     [[nodiscard]] Status bind() noexcept {
         if (expected_) return Status::busy;
         auto observed=observe();if (!observed.ok()) return observed.status();
@@ -228,6 +235,17 @@ public:
             lane_.disconnect();return changed.ok()?Status::conflict:changed.status();
         }
         const auto s=lane_.repair_states(guard_.session(),*guard_.version(),guard_.now_us());
+        if (s==Status::ok) guard_.clear_snapshot();
+        else lane_.disconnect();
+        return s;
+    }
+    [[nodiscard]] Status repair_ack(network::PublicationTicket ticket,std::uint16_t packet) noexcept {
+        if (!lane_.matches_ack(ticket,packet)) return Status::conflict;
+        auto changed=guard_.prepare_states();
+        if (!changed.ok() || !*changed.get()) {
+            lane_.disconnect();return changed.ok()?Status::conflict:changed.status();
+        }
+        const auto s=lane_.repair_ack(ticket,packet,*guard_.version(),guard_.now_us());
         if (s==Status::ok) guard_.clear_snapshot();
         else lane_.disconnect();
         return s;

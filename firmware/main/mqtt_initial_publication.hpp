@@ -39,6 +39,12 @@ public:
     [[nodiscard]] Status refresh() noexcept {return startup_.refresh();}
     [[nodiscard]] Status refresh_states() noexcept {return startup_.refresh_states();}
     [[nodiscard]] Status repair_states() noexcept {return startup_.repair_states();}
+    [[nodiscard]] bool matches_ack(network::PublicationTicket ticket,std::uint16_t packet) noexcept {
+        return startup_.lane().matches_ack(ticket,packet);
+    }
+    [[nodiscard]] Status repair_ack(network::PublicationTicket ticket,std::uint16_t packet) noexcept {
+        return startup_.repair_ack(ticket,packet);
+    }
     [[nodiscard]] Status service() noexcept {
         auto& g=startup_.gate();return startup_.lane().service(g.session(),g.now_us());
     }

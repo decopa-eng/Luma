@@ -123,6 +123,48 @@ public:
         repair_used_=true;state_only_=false;bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
         return Status::ok;
     }
+    // Explicit receipt-only recovery. Never advance the obsolete state pair.
+    // The trusted gate must prove retirement of the exact native publication
+    // (including retransmission ownership), not merely receipt of a PUBACK.
+    [[nodiscard]] bool matches_ack(PublicationTicket ticket,std::uint16_t packet) const noexcept {
+        return active() && lane_.matches_ack(ticket,packet);
+    }
+    [[nodiscard]] Status repair_ack(PublicationTicket ticket,std::uint16_t packet,
+            PublicationVersion next,std::uint64_t now) noexcept {
+        if (!matches_ack(ticket,packet)) return Status::conflict;
+        if (!bound_ || !state_only_ || repair_used_ ||
+            (phase_!=Phase::light_state && phase_!=Phase::preset_state)) return fail(Status::conflict);
+        if (next.runtime_epoch!=version_.runtime_epoch || next.catalog_epoch!=version_.catalog_epoch ||
+            next.generation!=version_.generation) return fail(Status::conflict);
+        if (auto s=check(now);s!=Status::ok) return s;
+        if (auto s=live();s!=Status::ok) return s;
+        const auto deadline=lane_.publication_deadline();
+        auto receipt=[&](PublicationView view) noexcept {
+            // Lane owns borrowed bytes during this callback. No fail(),
+            // disconnect() or phase mutation until the callback returns.
+            if (!expects(view.kind) || view.ticket!=ticket || view.version!=version_ ||
+                view.expires_us!=deadline || deadline>expires_) return Status::conflict;
+            if (!clock(gate_.now_us())) return Status::conflict;
+            if (last_>=deadline) return Status::timeout;
+            const auto role=MqttTopics::publication_role(view.kind);
+            if (!role.ok()) return role.status();
+            const auto topic=topics_.topic(*role.get());
+            if (!topic.ok()) return topic.status();
+            if (!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,view.kind,topic.get()->view())) return Status::unauthorized;
+            if (!gate_.retired_publication(ticket,packet,topic.get()->view())) return Status::conflict;
+            if (auto s=gate_.fresh(session_,next);s!=Status::ok) return s;
+            if (!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,view.kind,topic.get()->view())) return Status::unauthorized;
+            if (!clock(gate_.now_us())) return Status::conflict;
+            return last_<deadline?Status::ok:Status::timeout;
+        };
+        const auto s=lane_.ack(ticket,packet,now,receipt);
+        if (s!=Status::ok) return fail(s);
+        if (auto status=scope(Kind::offline);status!=Status::ok) return status;
+        if (auto status=live();status!=Status::ok) return status;
+        if (last_>=deadline) return fail(Status::timeout);
+        repair_used_=true;state_only_=false;bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
+        return Status::ok;
+    }
     // Not a native disconnect. Preserve the old session until actual close
     // and retransmission/callback quiescence are proven by the trusted port.
     void disconnect() noexcept {
