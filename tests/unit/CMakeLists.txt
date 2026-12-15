@@ -516,3 +516,10 @@ target_include_directories(mqtt_initial_publication_test PRIVATE ../../firmware/
 add_test(NAME mqtt_initial_publication_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_initial_publication_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Cold bounded MQTT light commands via common owner admission.
+luma_contract_test(mqtt_light_ingress_test ../../firmware/main/tests/mqtt_light_ingress_test.cpp)
+target_include_directories(mqtt_light_ingress_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/network/include ../../firmware/components/effects/include ../../firmware/components/domain/include ../../firmware/components/resources/include)
+add_test(NAME mqtt_light_ingress_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_light_ingress_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
