@@ -530,3 +530,10 @@ target_include_directories(mqtt_light_fragments_test PRIVATE ../../firmware/main
 add_test(NAME mqtt_light_fragments_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_light_fragments_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Checked MQTT preset/Manual admission through actual catalog access.
+luma_contract_test(mqtt_preset_ingress_test ../../firmware/main/tests/mqtt_preset_ingress_test.cpp)
+target_include_directories(mqtt_preset_ingress_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/network/include ../../firmware/components/resources/include ../../firmware/components/storage/include)
+add_test(NAME mqtt_preset_ingress_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_preset_ingress_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

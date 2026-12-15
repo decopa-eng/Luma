@@ -78,12 +78,17 @@ public:
     PresetCatalogAccess(const PresetCatalogAccess&)=delete;
     PresetCatalogAccess& operator=(const PresetCatalogAccess&)=delete;
 
+    struct NoAdditionalSelectGate {
+        Status operator()() const noexcept {return Status::ok;}
+    };
+
     // Explicit selection resolves an owned immutable scene, then invokes the
     // existing common endpoint. Catalog auth is rechecked after cold IO.
     // The normal gateway owns light auth, revision, TTL, dedup and OFF fences.
-    template<class Root>
+    template<class Root,class FinalGate=NoAdditionalSelectGate>
     [[nodiscard]] AdmissionReceipt select(Root& root,CatalogRequest request,
-            std::optional<std::uint64_t> light_revision,std::uint64_t request_id) noexcept {
+            std::optional<std::uint64_t> light_revision,std::uint64_t request_id,FinalGate final_gate={}) noexcept {
+        static_assert(noexcept(final_gate()));
         if (auto s=check(request,CatalogAction::select);s!=Status::ok) return {s};
         const bool native=is_native(request.peer.transport);
         if (native!=static_cast<bool>(request_id) || (native && !light_revision)) return {Status::invalid};
@@ -100,6 +105,7 @@ public:
         // not preempt the gateway's historical native replay with a stale
         // light-revision check, or retain a second intent snapshot.
         if constexpr (ReferenceSlots==0) {
+            if (auto s=final_gate();s!=Status::ok) return {s};
             return endpoint->submit_preset(*bytes.get(),request.expires_us,light_revision,request_id);
         } else {
             // Explicit tagged path: no fallback to untagged submit_preset.
@@ -112,15 +118,17 @@ public:
             if (*current.get()!=request.catalog) return {Status::conflict};
             const OwnerCommand command{request.peer,CommandOperation::light,request.runtime_epoch,request.expires_us,
                 light_revision,scene.get()->patch(),{request.catalog.epoch,request.catalog.generation,request.preset_id}};
+            if (auto s=final_gate();s!=Status::ok) return {s};
             return submit_reference(*endpoint,command,request_id);
         }
     }
 
     // Explicit Manual is a typed association command, not a zero-ID preset
     // lookup or a synthesized light patch. Same queue/replay/witness budget.
-    template<class Root>
+    template<class Root,class FinalGate=NoAdditionalSelectGate>
     [[nodiscard]] AdmissionReceipt select_manual(Root& root,CatalogRequest request,
-            std::optional<std::uint64_t> light_revision,std::uint64_t request_id) noexcept {
+            std::optional<std::uint64_t> light_revision,std::uint64_t request_id,FinalGate final_gate={}) noexcept {
+        static_assert(noexcept(final_gate()));
         if constexpr (ReferenceSlots==0) return {Status::unsupported};
         if (auto s=check(request,CatalogAction::manual);s!=Status::ok) return {s};
         const bool native=is_native(request.peer.transport);
@@ -132,6 +140,7 @@ public:
         if (*current.get()!=request.catalog) return {Status::conflict};
         const OwnerCommand command{request.peer,CommandOperation::preset_manual,request.runtime_epoch,request.expires_us,
             light_revision,{}, {request.catalog.epoch,request.catalog.generation,0}};
+        if (auto s=final_gate();s!=Status::ok) return {s};
         return submit_reference(*endpoint,command,request_id);
     }
 
@@ -145,6 +154,38 @@ public:
         auto id=PresetOptionToken::decode(token);if (!id.ok()) return {id.status()};
         request.preset_id=*id.get();
         return request.preset_id?select(root,request,{},0):select_manual(root,request,{},0);
+    }
+
+    // Transport-facing checked absolute selection. The arrival stamp is
+    // trusted owner metadata, not wire data. Check after cold resolution and
+    // the final live transport callback, including OFF without revision change.
+    // Retain the observed revision in the typed command for queued dispatch.
+    template<class Root,class Authorize>
+    [[nodiscard]] AdmissionReceipt select_option_checked(Root& root,CatalogRequest request,std::string_view token,
+            contracts::ControlStamp expected,Authorize authorize) noexcept {
+        static_assert(noexcept(authorize()));
+        if constexpr (ReferenceSlots==0) return {Status::unsupported};
+        else {
+            if (request.preset_id || (request.peer.transport!=ControlTransport::home_assistant &&
+                request.peer.transport!=ControlTransport::mqtt)) return {Status::invalid};
+            if (!expected.epoch || expected.epoch!=request.runtime_epoch) return {Status::conflict};
+            auto id=PresetOptionToken::decode(token);if (!id.ok()) return {id.status()};
+            request.preset_id=*id.get();
+            const auto fresh=[&]() noexcept {
+                const auto live=root.intent();
+                return live?contracts::check_expectation(live->stamp,{expected.epoch,expected.off_fence,expected.revision}):Status::conflict;
+            };
+            if (auto s=fresh();s!=Status::ok) return {s};
+            const auto final_gate=[&]() noexcept {
+                if (auto s=authorize();s!=Status::ok) return s;
+                const auto current=store_.stamp();
+                if (!current.ok()) return current.status();
+                if (*current.get()!=request.catalog) return Status::conflict;
+                return fresh();
+            };
+            return request.preset_id?select(root,request,expected.revision,0,final_gate):
+                select_manual(root,request,expected.revision,0,final_gate);
+        }
     }
 
     // Owner-task in-memory revalidation for admission/dispatch and future
