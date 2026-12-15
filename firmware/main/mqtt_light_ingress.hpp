@@ -127,8 +127,11 @@ private:
 // ready(session) must prove live command readiness; initial lease alone is
 // not steady-state. Root endpoint still owns live auth and admission/dispatch.
 // No payload identity, request ID, direct state mutation or broker response.
+template<std::size_t Capacity,class Root,class Gate> class MqttLightFragments;
+
 template<class Root,class Gate>
 class MqttLightIngress final {
+    template<std::size_t,class,class> friend class MqttLightFragments;
     using Status=contracts::Status;
 public:
     MqttLightIngress(Root& root,Gate& gate,const network::MqttTopics& topics,CommandPeer peer,
@@ -138,6 +141,11 @@ public:
     MqttLightIngress(const MqttLightIngress&)=delete;
     MqttLightIngress& operator=(const MqttLightIngress&)=delete;
     [[nodiscard]] Status submit(std::uint64_t session,std::string_view topic,std::string_view payload,bool retained) noexcept {
+        return submit_impl(session,topic,payload,retained,{});
+    }
+private:
+    [[nodiscard]] Status submit_impl(std::uint64_t session,std::string_view topic,std::string_view payload,bool retained,
+            std::optional<contracts::ControlStamp> expected) noexcept {
         static_assert(noexcept(gate_.ready(session)) && noexcept(gate_.now_us()) && noexcept(root_.intent()) && noexcept(root_.endpoint(peer_)));
         if (!epoch_ || !peer_.principal || !peer_.session || session!=peer_.session ||
             (peer_.transport!=ControlTransport::mqtt && peer_.transport!=ControlTransport::home_assistant)) return Status::unauthorized;
@@ -148,6 +156,7 @@ public:
         if (*role.get()!=network::TopicRole::light_set) return Status::unsupported;
         const auto intent=root_.intent();
         if (!intent || intent->stamp.epoch!=epoch_) return Status::conflict;
+        if (expected && contracts::check_expectation(intent->stamp,{expected->epoch,expected->off_fence,expected->revision})!=Status::ok) return Status::conflict;
         auto patch=MqttLightCommand::decode(payload,intent->effect);
         if (!patch.ok()) return patch.status();
         auto endpoint=root_.endpoint(peer_);if (!endpoint) return Status::conflict;
@@ -159,7 +168,24 @@ public:
         static_assert(noexcept(endpoint->submit(command,0)));
         return endpoint->submit(command,0).status;
     }
-private:
+    // A fragment is not an application command. Capture a live stamp before
+    // authorizing the fragment and ensure it stays current across callbacks.
+    [[nodiscard]] contracts::Result<contracts::ControlStamp> fragment_stamp(std::uint64_t session,std::string_view topic,bool retained) noexcept {
+        using R=contracts::Result<contracts::ControlStamp>;
+        if (!epoch_ || !peer_.principal || !peer_.session || session!=peer_.session ||
+            (peer_.transport!=ControlTransport::mqtt && peer_.transport!=ControlTransport::home_assistant)) return R::failure(Status::unauthorized);
+        if (auto s=time();s!=Status::ok) return R::failure(s);
+        const auto before=root_.intent();
+        if (!before || before->stamp.epoch!=epoch_) return R::failure(Status::conflict);
+        const auto exact=topics_.topic(network::TopicRole::light_set);
+        if (!exact.ok() || topic!=exact.get()->view() || !gate_.ready(session) ||
+            !gate_.permits_ingress(session,network::TopicRole::light_set,topic)) return R::failure(Status::unauthorized);
+        if (retained) return R::failure(Status::invalid);
+        const auto after=root_.intent();
+        if (!after || contracts::check_expectation(after->stamp,{before->stamp.epoch,before->stamp.off_fence,before->stamp.revision})!=Status::ok) return R::failure(Status::conflict);
+        if (auto s=time();s!=Status::ok) return R::failure(s);
+        return R::success(contracts::ControlStamp{before->stamp});
+    }
     [[nodiscard]] Status time() noexcept {
         const auto now=gate_.now_us();
         if (clock_fault_ || now<last_) {clock_fault_=true;return Status::conflict;}

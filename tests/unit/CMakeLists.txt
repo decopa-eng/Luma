@@ -523,3 +523,10 @@ target_include_directories(mqtt_light_ingress_test PRIVATE ../../firmware/main .
 add_test(NAME mqtt_light_ingress_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_light_ingress_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Complete fragmented light message through the existing common admission.
+luma_contract_test(mqtt_light_fragments_test ../../firmware/main/tests/mqtt_light_fragments_test.cpp)
+target_include_directories(mqtt_light_fragments_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/network/include ../../firmware/components/effects/include ../../firmware/components/domain/include ../../firmware/components/resources/include)
+add_test(NAME mqtt_light_fragments_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_light_fragments_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
