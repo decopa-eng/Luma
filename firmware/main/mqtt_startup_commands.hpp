@@ -96,6 +96,19 @@ public:
         else disconnect();
         return s;
     }
+    // Explicit receipt for repair only. An unmatched callback is inert,
+    // including its supplied floor. An exact but unproven receipt closes.
+    [[nodiscard]] Status ack_repair(network::PublicationTicket ticket,std::uint16_t packet,
+            std::uint64_t arrival_floor) noexcept {
+        if (!refreshing_ || !startup_.matches_ack(ticket,packet) ||
+            (phase()!=Phase::light_state && phase()!=Phase::preset_state)) return Status::conflict;
+        if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
+        if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
+        const auto s=fence(startup_.ack_repair(ticket,packet));
+        if (s==Status::ok) cadence_cycle_=false;
+        else disconnect();
+        return s;
+    }
     [[nodiscard]] Status resume(std::uint64_t arrival_floor) noexcept {
         if (!refreshing_ || phase()!=Phase::ready) return Status::conflict;
         if (!gate_.ready(startup_.session())) {disconnect();return Status::conflict;}

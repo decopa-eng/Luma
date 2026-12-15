@@ -37,6 +37,15 @@ public:
     [[nodiscard]] bool verified(std::uint64_t session,const network::MqttTopics& topics) const noexcept {
         return valid_request() && session==request_.peer.session && &topics==&topics_ && gate_.verified(session,topics);
     }
+    // Optional native evidence, absent by default. The implementation must
+    // bind the original receipt and prove no queued retransmit for it.
+    [[nodiscard]] bool publication_retired(network::PublicationTicket ticket,std::uint16_t packet,
+            std::string_view topic) noexcept {
+        if constexpr (requires { gate_.publication_retired(ticket,packet,topic); }) {
+            static_assert(noexcept(gate_.publication_retired(ticket,packet,topic)));
+            return ticket.session==request_.peer.session && gate_.publication_retired(ticket,packet,topic);
+        } else return false;
+    }
     [[nodiscard]] bool closed(std::uint64_t session) const noexcept {
         return session==request_.peer.session && gate_.closed(session);
     }
@@ -228,6 +237,17 @@ public:
             lane_.disconnect();return changed.ok()?Status::conflict:changed.status();
         }
         const auto s=lane_.repair_states(guard_.session(),*guard_.version(),guard_.now_us());
+        if (s==Status::ok) guard_.clear_snapshot();
+        else lane_.disconnect();
+        return s;
+    }
+    [[nodiscard]] Status ack_repair(network::PublicationTicket ticket,std::uint16_t packet) noexcept {
+        if (!lane_.matches_ack(ticket,packet)) return Status::conflict;
+        auto changed=guard_.prepare_states();
+        if (!changed.ok() || !*changed.get()) {
+            lane_.disconnect();return changed.ok()?Status::conflict:changed.status();
+        }
+        const auto s=lane_.ack_repair(ticket,packet,*guard_.version(),guard_.now_us());
         if (s==Status::ok) guard_.clear_snapshot();
         else lane_.disconnect();
         return s;

@@ -176,5 +176,10 @@ int main() {
      // Expire during the final live check after matched ACK validation.
      f.gate.advance_verify_at=f.gate.verified_checks+3;
      CHECK(f.ack()==Status::timeout && f.boot.phase()==P::close_required);}
+    // A matched PUBACK alone is not proof that native retransmits retired.
+    {Fixture f(t,10);CHECK(f.published() && f.pub(K::online,"online"));
+     f.gate.allow_any_version=true;auto newer=version;++newer.revision;
+     CHECK(f.boot.refresh_states(10,newer,1)==ok && f.stage(K::light_state,"light state",newer)==ok && f.send()==ok);
+     ++newer.revision;CHECK(f.boot.ack_repair(f.port.ticket,9,newer,1)==Status::conflict && f.boot.phase()==P::close_required);}
     std::printf("%u checks; bootstrap<32>=%zu B, lane<32>=%zu B, bootstrap<1200>=%zu B\n",checks,sizeof(MqttBootstrap<32,Gate>),sizeof(MqttPublication<32>),sizeof(MqttBootstrap<1200,Gate>));
 }

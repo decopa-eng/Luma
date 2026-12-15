@@ -21,7 +21,7 @@ mutants = (
     ('subscription qos', 'granted_qos!=1', 'granted_qos>1'),
     ('same version', 'bound_ && version!=version_', 'false'),
     ('publication freshness', 'if (bound_) {if (auto s=gate_.fresh(session_,version_);s!=Status::ok) return s;}', '(void)bound_;'),
-    ('ACK scope', '!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,view.kind,topic.get()->view())', '!gate_.verified(session_,topics_)'),
+    ('ACK scope', '\n        if (!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,view.kind,topic.get()->view()))', '\n        if (!gate_.verified(session_,topics_))'),
     ('post-validation deadline', 'return last_<expires_?Status::ok:Status::timeout;', 'return last_<=expires_?Status::ok:Status::timeout;'),
     ('native close proof', 'if (!gate_.closed(session)) return Status::busy;', '(void)session;'),
     ('online ACK readiness', 'phase_==Phase::ready && session==session_', '(phase_==Phase::ready || phase_==Phase::online) && session==session_'),

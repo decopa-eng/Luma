@@ -55,6 +55,11 @@ public:
     MqttPublication& operator=(const MqttPublication&)=delete;
     [[nodiscard]] bool active() const noexcept {return active_;}
     [[nodiscard]] bool pending() const noexcept {return phase_!=Phase::idle;}
+    // Read-only preflight: unmatched events cannot consume receive floors or
+    // alter the bound coherent observation in the typed repair owner.
+    [[nodiscard]] bool matches_ack(PublicationTicket ticket,std::uint16_t packet) const noexcept {
+        return active_ && phase_==Phase::sent && ticket==view().ticket && packet==packet_;
+    }
     [[nodiscard]] std::uint64_t publication_deadline() const noexcept {return expires_;}
     [[nodiscard]] bool matches_deadline(std::uint64_t session_deadline,std::uint64_t message_deadline) const noexcept {
         return message_deadline==session_deadline && message_deadline==expires_;

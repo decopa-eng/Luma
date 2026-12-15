@@ -8,6 +8,18 @@
 struct StartupRootGate {
     RefFixture& f;
     bool live{true},scope{true},quiescent{};
+    luma::network::PublicationTicket retired_ticket{};
+    std::uint16_t retired_packet{};
+    std::string_view retired_topic{};
+    bool terminal{},advance_retirement{},revoke_retirement{},rollback_retirement{};
+    unsigned retirement_checks{};
+    bool publication_retired(luma::network::PublicationTicket ticket,std::uint16_t packet,std::string_view topic) noexcept {
+        ++retirement_checks;
+        if (advance_retirement) f.b.now=20;
+        if (revoke_retirement) scope=false;
+        if (rollback_retirement) f.b.now=0;
+        return terminal && ticket==retired_ticket && packet==retired_packet && topic==retired_topic;
+    }
     std::uint64_t now_us() const noexcept {return f.b.now;}
     bool verified(std::uint64_t session,const luma::network::MqttTopics&) const noexcept {return live && session==10;}
     bool closed(std::uint64_t session) const noexcept {return session==10 && quiescent;}
@@ -404,6 +416,72 @@ static int startup_root_cases() {
             if (mode==14) CHECK(f.root.step()==ok && f.finish(),515);
         }
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),505);
+    }
+    // Native receipt retirement is a separate trusted fixture fact, not
+    // inferred from a matched packet or normal PUBACK. Keep ingress closed.
+    for (unsigned mode=0;mode<18;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),520);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),521);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000,{20,100}};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,522);
+        auto pub=[&]() noexcept {return c.stage(scratch)==ok && c.send(port)==ok && c.ack(port.ticket,9)==ok;};
+        auto push=[&](std::uint64_t ord) noexcept {
+            return c.push_at_arrival(10,ord,preset.get()->view(),false,preset_bytes.size(),0,preset_bytes,f.root.intent()->stamp);
+        };
+        CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,523);
+        CHECK(c.service_cadenced(1,port,scratch)==ok && c.phase()==BootstrapPhase::light_state,524);
+        if (mode==1) CHECK(pub() && c.phase()==BootstrapPhase::preset_state,525);
+        CHECK(c.stage(scratch)==ok,526);
+        if (mode==12) {
+            CHECK(c.ack_repair({10,7},9,99)==Status::conflict && c.phase()==BootstrapPhase::light_state && gate.retirement_checks==0,527);
+        }
+        CHECK(c.send(port)==ok,528);
+        const auto sent=port.ticket;const auto sends=port.sends;
+        const auto exact=topics.topic(mode==1?TopicRole::preset_state:TopicRole::light_state);CHECK(exact.ok(),529);
+        gate.retired_ticket=sent;gate.retired_packet=9;gate.retired_topic=exact.get()->view();gate.terminal=mode!=2;
+        if (mode!=3) CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,530);
+        // Unmatched ACKs must be inert even with a bogus receive cutoff.
+        CHECK(c.ack_repair({10,sent.sequence-1},9,99)==Status::conflict &&
+              c.ack_repair(sent,8,99)==Status::conflict && c.ack_repair({11,sent.sequence},9,99)==Status::conflict &&
+              gate.retirement_checks==0 && port.sends==sends,531);
+        if (mode==4) gate.scope=false;
+        if (mode==5) f.b.now=20;
+        if (mode==6) CHECK(f.access.create(f.request(0),*p.get()).ok(),532);
+        if (mode==7) gate.live=false;
+        if (mode==8) gate.retired_packet=8;
+        if (mode==9) gate.retired_topic="wrong/topic";
+        if (mode==10) gate.advance_retirement=true;
+        if (mode==15) gate.revoke_retirement=true;
+        if (mode==16) {f.b.now=10;gate.rollback_retirement=true;}
+        if (mode==17) f.auth.live=false;
+        if (mode==13) {f.b.now=10;CHECK(c.service()==Status::conflict && c.phase()==BootstrapPhase::close_required,543);}
+        if (mode==14) {
+            // A stale normal ACK still closes even with terminal proof.
+            CHECK(c.ack(sent,9)==Status::conflict && c.phase()==BootstrapPhase::close_required && gate.retirement_checks==0,544);
+        } else if (mode!=13) {
+            const auto status=c.ack_repair(sent,9,mode==11?0:2);
+            if (mode==0 || mode==1 || mode==12) {
+                CHECK(status==ok && c.phase()==BootstrapPhase::offline && gate.retirement_checks==1 && port.sends==sends,533);
+                CHECK(push(3).status==Status::unauthorized && c.resume(3)==Status::conflict,534);
+                CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.payload()=="offline" && port.ticket.sequence==sent.sequence+1,535);
+                CHECK(c.ack_repair(sent,9,99)==Status::conflict && c.ack(sent,9)==Status::conflict,536);
+                CHECK(c.ack(port.ticket,9)==ok && c.bind()==ok && pub() && pub() && pub(),537);
+                CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.payload()=="Manual" && c.ack(port.ticket,9)==ok && pub(),538);
+                CHECK(c.phase()==BootstrapPhase::ready && push(3).status==Status::unauthorized && c.resume(3)==ok && port.subs==3,539);
+                CHECK(push(3).status==Status::conflict && !f.root.intent()->requested_on,540);
+                // The same shared budget prevents a second ACK repair.
+                CHECK(f.select(1,2).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok && c.refresh_states(3)==ok,545);
+                CHECK(c.stage(scratch)==ok && c.send(port)==ok && f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,546);
+                gate.retired_ticket=port.ticket;CHECK(c.ack_repair(port.ticket,9,4)==Status::conflict && c.phase()==BootstrapPhase::close_required,547);
+            } else {
+                CHECK(status==(mode==4 || mode==7 || mode==15 || mode==17?Status::unauthorized:mode==5 || mode==10?Status::timeout:Status::conflict),541);
+                CHECK(c.phase()==BootstrapPhase::close_required && port.sends==sends && push(3).status==Status::unauthorized,542);
+            }
+        }
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),548);
     }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;

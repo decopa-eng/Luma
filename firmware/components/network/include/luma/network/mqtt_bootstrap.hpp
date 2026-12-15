@@ -123,6 +123,54 @@ public:
         repair_used_=true;state_only_=false;bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
         return Status::ok;
     }
+    [[nodiscard]] bool matches_ack(PublicationTicket ticket,std::uint16_t packet) const noexcept {
+        return lane_.matches_ack(ticket,packet);
+    }
+    // Consume an exact terminal native receipt for an obsolete state-only
+    // publication, never as a normal fresh ACK. The trusted gate must prove
+    // this specific submission cannot be retransmitted after the receipt.
+    // No native adapter proof is inferred from packet identity or PUBACK alone.
+    [[nodiscard]] Status ack_repair(PublicationTicket ticket,std::uint16_t packet,
+            PublicationVersion latest,std::uint64_t now) noexcept {
+        if (!matches_ack(ticket,packet)) return Status::conflict;
+        if (!active() || !bound_ || !state_only_ || repair_used_ ||
+            (phase_!=Phase::light_state && phase_!=Phase::preset_state)) return fail(Status::conflict);
+        if (latest.runtime_epoch!=version_.runtime_epoch || latest.catalog_epoch!=version_.catalog_epoch ||
+            latest.generation!=version_.generation) return fail(Status::conflict);
+        // The sent lane already owns the exact immutable bytes validated at
+        // submission. Validate identity, current coherent authority and the
+        // external retirement proof, not old snapshot freshness. Never call
+        // normal advance() on this path.
+        const auto deadline=lane_.publication_deadline();
+        auto terminal=[&](PublicationView view) noexcept -> Status {
+            if (!expects(view.kind) || view.version!=version_ || view.ticket!=ticket ||
+                view.expires_us!=deadline || deadline>expires_) return Status::conflict;
+            if (!clock(now)) return Status::conflict;
+            const auto role=MqttTopics::publication_role(view.kind);
+            if (!role.ok()) return role.status();
+            const auto topic=topics_.topic(*role.get());
+            if (!topic.ok()) return topic.status();
+            if (!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,view.kind,topic.get()->view()))
+                return Status::unauthorized;
+            if constexpr (requires { gate_.publication_retired(ticket,packet,topic.get()->view()); }) {
+                static_assert(noexcept(gate_.publication_retired(ticket,packet,topic.get()->view())));
+                if (!gate_.publication_retired(ticket,packet,topic.get()->view())) return Status::conflict;
+            } else return Status::conflict;
+            if (auto s=gate_.fresh(session_,latest);s!=Status::ok) return s;
+            const auto offline=topics_.topic(TopicRole::availability);
+            if (!offline.ok()) return offline.status();
+            if (!gate_.verified(session_,topics_) || !gate_.permits_publish(session_,Kind::offline,offline.get()->view()))
+                return Status::unauthorized;
+            if (!clock(gate_.now_us())) return Status::conflict;
+            return last_<deadline && last_<expires_?Status::ok:Status::timeout;
+        };
+        const auto status=lane_.ack(ticket,packet,now,terminal);
+        if (status!=Status::ok) return fail(status);
+        if (auto s=live();s!=Status::ok) return s;
+        if (last_>=deadline) return fail(Status::timeout);
+        repair_used_=true;state_only_=false;bound_=false;version_={};refreshing_=true;phase_=Phase::offline;
+        return Status::ok;
+    }
     // Not a native disconnect. Preserve the old session until actual close
     // and retransmission/callback quiescence are proven by the trusted port.
     void disconnect() noexcept {
