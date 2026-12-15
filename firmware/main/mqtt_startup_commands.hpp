@@ -201,6 +201,24 @@ public:
         const auto r=fragments_.push_native_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
+    // Signed native event lengths must be validated before constructing views.
+    // Non-null pointers still require caller-owned readable extents for this
+    // synchronous call. Session/ordinal/arrival are trusted capture metadata.
+    [[nodiscard]] LightFragmentReceipt push_native_data_at_arrival(std::uint64_t session,std::uint64_t ordinal,
+            const char* topic,int topic_len,bool retained,int total,int offset,const char* data,int data_len,
+            contracts::ControlStamp arrival) noexcept {
+        if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
+        if (topic_len<0 || topic_len>96 || (topic_len && !topic) ||
+            total<=0 || static_cast<std::size_t>(total)>Capacity || offset<0 || offset>total ||
+            data_len<=0 || !data || data_len>total-offset) {
+            // Use the existing invalid-fragment path: preserve stale identity
+            // rejection, consume a new ordinal, clear a current assembly.
+            return push_at_arrival(session,ordinal,{},retained,0,0,{},arrival);
+        }
+        const auto name=topic_len?std::string_view{topic,static_cast<std::size_t>(topic_len)}:std::string_view{};
+        return push_native_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),
+            static_cast<std::size_t>(offset),{data,static_cast<std::size_t>(data_len)},arrival);
+    }
 private:
     [[nodiscard]] Status fence(Status status) noexcept {
         if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;birth_pending_=false;}

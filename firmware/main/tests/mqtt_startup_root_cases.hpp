@@ -637,6 +637,57 @@ static int startup_root_cases() {
         if (mode>=2 && mode!=3) CHECK(!f.root.intent()->requested_on,638);
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),639);
     }
+    // Native signed data event boundary. Malformed lengths must not create
+    // views; old identities remain inert and a rejected current ordinal burns.
+    for (unsigned mode=0;mode<15;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),640);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),641);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};
+        std::array<char,1200> scratch{};
+        const auto stamp=f.root.intent()->stamp;
+        const auto bytes=mode==0?on_bytes:preset_bytes;
+        const auto name=mode==0?light.get()->view():preset.get()->view();
+        const auto n=static_cast<int>(bytes.size());
+        const auto t=static_cast<int>(name.size());
+        auto push=[&](std::uint64_t session,std::uint64_t ord,const char* topic,int len,int total,int offset,
+                const char* data,int size) noexcept {
+            return c.push_native_data_at_arrival(session,ord,topic,len,false,total,offset,data,size,stamp);
+        };
+        CHECK(push(10,1,nullptr,-1,-1,-1,nullptr,-1).status==Status::unauthorized,642);
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,643);
+        if (mode==2) {
+            CHECK(push(10,1,nullptr,1,n,0,bytes.data(),3).status==Status::invalid && !c.fragment_pending(),644);
+            CHECK(push(10,1,name.data(),t,n,0,bytes.data(),3).status==Status::conflict,645);
+        } else {
+            CHECK(push(10,2,name.data(),t,n,0,bytes.data(),3).status==ok && c.fragment_pending(),646);
+            if (mode==3) {
+                CHECK(push(11,2,nullptr,-1,-1,-1,nullptr,-1).status==Status::unauthorized && c.fragment_pending(),647);
+                CHECK(push(10,1,nullptr,-1,-1,-1,nullptr,-1).status==Status::conflict && c.fragment_pending(),648);
+            }
+            if (mode==14) {
+                CHECK(c.refresh(2)==ok && !c.fragment_pending(),649);
+                CHECK(push(10,3,nullptr,0,n,3,bytes.data()+3,n-3).status==Status::unauthorized,650);
+            } else if (mode>=4) {
+                const int topic_len=mode==4?-1:mode==5?97:0;
+                const int total=mode==6?-1:mode==7?257:n;
+                const int offset=mode==8?-1:mode==9?n+1:3;
+                const int size=mode==10?-1:mode==11?0:mode==12?n: n-3;
+                const char* data=mode==13?nullptr:bytes.data()+3;
+                CHECK(push(10,2,nullptr,topic_len,total,offset,data,size).status==Status::invalid && !c.fragment_pending(),651);
+                CHECK(push(10,2,name.data(),t,n,0,bytes.data(),3).status==Status::conflict,652);
+            } else {
+                const auto received=push(10,2,nullptr,0,n,3,bytes.data()+3,n-3);
+                CHECK(received.status==ok && received.complete && !c.fragment_pending(),653);
+                CHECK(!f.root.intent()->requested_on && f.root.dispatch()==ok,654);
+                CHECK(f.root.commit_scene(mode==0?80:0)==ok && f.root.intent()->requested_on==(mode==0),655);
+                if (mode!=0) CHECK(f.root.reported_selection(req.catalog.epoch,req.catalog.generation).id==1,656);
+            }
+        }
+        if (mode>=2 && mode!=3) CHECK(!f.root.intent()->requested_on,657);
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),658);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }

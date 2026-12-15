@@ -14,7 +14,8 @@ app = root / 'firmware/main'
 components = root / 'firmware/components'
 mutants = (
     ('explicit opt in', 'mqtt_startup_commands.hpp',
-     'if (!refresh_interval_) return Status::invalid;', '(void)refresh_interval_;', 433),
+     'if (!refresh_interval_) return Status::invalid;\n        if (cadence_cycle_) {',
+     '(void)refresh_interval_;\n        if (cadence_cycle_) {', 433),
     ('cadence cooldown', 'mqtt_startup_commands.hpp',
      'if (polled_ && (*now.get()-last_poll_)<refresh_interval_) return service();',
      '(void)polled_;', 471),

@@ -14,8 +14,8 @@ app = root / 'firmware/main'
 components = root / 'firmware/components'
 mutants = (
     ('suspended ingress', 'mqtt_startup_commands.hpp',
-     'if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};',
-     'if (phase()!=Phase::ready) return {Status::unauthorized};', 369),
+     'if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};\n        const auto r=fragments_.push_at_arrival',
+     'if (phase()!=Phase::ready) return {Status::unauthorized};\n        const auto r=fragments_.push_at_arrival', 369),
     ('live resume gate', 'mqtt_startup_commands.hpp',
      'if (!gate_.ready(startup_.session())) {disconnect();return Status::conflict;}',
      '(void)startup_.session();', 370),
