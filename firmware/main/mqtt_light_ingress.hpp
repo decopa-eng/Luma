@@ -143,6 +143,12 @@ public:
     [[nodiscard]] Status submit(std::uint64_t session,std::string_view topic,std::string_view payload,bool retained) noexcept {
         return submit_impl(session,topic,payload,retained,{});
     }
+    // Buffered native events must retain the trusted arrival observation.
+    // The synchronous submit overload is only for immediate owner delivery.
+    [[nodiscard]] Status submit_at_arrival(std::uint64_t session,std::string_view topic,std::string_view payload,bool retained,
+            contracts::ControlStamp arrival) noexcept {
+        return submit_impl(session,topic,payload,retained,arrival);
+    }
 private:
     [[nodiscard]] Status submit_impl(std::uint64_t session,std::string_view topic,std::string_view payload,bool retained,
             std::optional<contracts::ControlStamp> expected) noexcept {
@@ -150,11 +156,14 @@ private:
         if (!epoch_ || !peer_.principal || !peer_.session || session!=peer_.session ||
             (peer_.transport!=ControlTransport::mqtt && peer_.transport!=ControlTransport::home_assistant)) return Status::unauthorized;
         if (auto s=time();s!=Status::ok) return s;
+        // Capture before the first live readiness/scope callback. Do not
+        // reinterpret an old command after an intervening OFF or revision.
+        const auto intent=root_.intent();
         if (!gate_.ready(session)) return Status::unauthorized;
         auto role=topics_.ingress(session,topic,payload,retained,gate_);
         if (!role.ok()) return role.status();
         if (*role.get()!=network::TopicRole::light_set) return Status::unsupported;
-        const auto intent=root_.intent();
+        // Do not reveal owner availability or freshness to a denied route.
         if (!intent || intent->stamp.epoch!=epoch_) return Status::conflict;
         if (expected && contracts::check_expectation(intent->stamp,{expected->epoch,expected->off_fence,expected->revision})!=Status::ok) return Status::conflict;
         auto patch=MqttLightCommand::decode(payload,intent->effect);
@@ -176,11 +185,11 @@ private:
             (peer_.transport!=ControlTransport::mqtt && peer_.transport!=ControlTransport::home_assistant)) return R::failure(Status::unauthorized);
         if (auto s=time();s!=Status::ok) return R::failure(s);
         const auto before=root_.intent();
-        if (!before || before->stamp.epoch!=epoch_) return R::failure(Status::conflict);
         const auto exact=topics_.topic(network::TopicRole::light_set);
         if (!exact.ok() || topic!=exact.get()->view() || !gate_.ready(session) ||
             !gate_.permits_ingress(session,network::TopicRole::light_set,topic)) return R::failure(Status::unauthorized);
         if (retained) return R::failure(Status::invalid);
+        if (!before || before->stamp.epoch!=epoch_) return R::failure(Status::conflict);
         const auto after=root_.intent();
         if (!after || contracts::check_expectation(after->stamp,{before->stamp.epoch,before->stamp.off_fence,before->stamp.revision})!=Status::ok) return R::failure(Status::conflict);
         if (auto s=time();s!=Status::ok) return R::failure(s);

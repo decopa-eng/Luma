@@ -38,9 +38,12 @@ struct Root {
 };
 struct Gate {
     Root& root;bool allowed{true},live{true};unsigned scopes{},ready_checks{};
-    unsigned deny_at{},expire_at{},rollback_at{},off_at{};
+    unsigned deny_at{},expire_at{},rollback_at{},off_at{},off_ready_at{};
     std::uint64_t now_us() const noexcept {return root.now;}
-    bool ready(std::uint64_t session) noexcept {++ready_checks;return live && session==10;}
+    bool ready(std::uint64_t session) noexcept {
+        if(++ready_checks==off_ready_at) {auto s=root.owner.snapshot().stamp;(void)root.owner.apply({PowerIntent::off,{},{}},{s.epoch,s.off_fence,s.revision});}
+        return live && session==10;
+    }
     bool permits_ingress(std::uint64_t session,TopicRole,std::string_view) noexcept {
         ++scopes;
         if(scopes==expire_at) root.now=100;
@@ -126,5 +129,18 @@ int main() {
     {Fixture f(topics,{ControlTransport::mqtt,0,10});CHECK(f.send(full)==Status::unauthorized && f.root.calls==0);}
     {Fixture f(topics);CHECK(f.send(R"({"brightness":99})")==ok && f.send(full)==ok && f.root.dispatch()==ok);
      CHECK(f.root.dispatch()==Status::conflict && !f.root.owner.snapshot().requested_on && f.root.owner.snapshot().preferred_brightness==99);}
+    {Fixture f(topics);f.gate.off_at=1;CHECK(f.send(full)==Status::conflict && f.root.calls==0 && f.root.owner.snapshot().stamp.revision==0);}
+    {Fixture f(topics);const auto arrival=f.root.owner.snapshot().stamp;
+     CHECK(f.ingress.submit_at_arrival(10,f.light.view(),full,false,arrival)==ok && f.root.dispatch()==ok);}
+    {Fixture f(topics);const auto arrival=f.root.owner.snapshot().stamp;
+     CHECK(f.root.owner.apply({PowerIntent::off,{},{}},{arrival.epoch,arrival.off_fence,arrival.revision})==ok);
+     CHECK(f.ingress.submit_at_arrival(10,f.light.view(),full,false,arrival)==Status::conflict && f.root.calls==0);}
+    {Fixture f(topics);const auto arrival=f.root.owner.snapshot().stamp;
+     CHECK(f.root.owner.apply({{},33,{}},{arrival.epoch,arrival.off_fence,arrival.revision})==ok);
+     CHECK(f.ingress.submit_at_arrival(10,f.light.view(),full,false,arrival)==Status::conflict && f.root.calls==0);}
+    {Fixture f(topics);f.gate.off_ready_at=1;CHECK(f.send(full)==Status::conflict && f.root.calls==0);}
+    {Fixture f(topics);f.root.available=false;CHECK(f.ingress.submit(10,"wrong",full,false)==Status::unauthorized && f.root.calls==0);}
+    {Fixture f(topics);auto stale=f.root.owner.snapshot().stamp;++stale.off_fence;f.gate.allowed=false;
+     CHECK(f.ingress.submit_at_arrival(10,f.light.view(),full,false,stale)==Status::unauthorized && f.root.calls==0);}
     std::printf("%u checks; parser=%zu B; ingress=%zu B\n",checks,sizeof(MqttLightCommand),sizeof(Ingress));
 }

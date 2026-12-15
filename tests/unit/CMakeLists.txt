@@ -537,3 +537,10 @@ target_include_directories(mqtt_preset_ingress_test PRIVATE ../../firmware/main 
 add_test(NAME mqtt_preset_ingress_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_preset_ingress_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
+# Initial publication and checked ingress using actual catalog and scene owners.
+luma_contract_test(mqtt_catalog_startup_test ../../firmware/main/tests/mqtt_catalog_startup_test.cpp)
+target_include_directories(mqtt_catalog_startup_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/network/include ../../firmware/components/resources/include ../../firmware/components/storage/include ../../firmware/components/effects/include ../../firmware/components/domain/include)
+add_test(NAME mqtt_arrival_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_arrival_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")

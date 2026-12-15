@@ -27,7 +27,8 @@ struct Root {
 };
 struct Gate {
     Root& root;bool live{true},allowed{true};unsigned scopes{},off_at{},expire_at{},deny_at{};
-    std::uint64_t now_us() const noexcept {return root.now;}
+    mutable unsigned clock_reads{};unsigned off_on_clock{};
+    std::uint64_t now_us() const noexcept {if(++clock_reads==off_on_clock) (void)root.off();return root.now;}
     bool ready(std::uint64_t session) const noexcept {return live && session==10;}
     bool permits_ingress(std::uint64_t session,TopicRole,std::string_view) noexcept {
         ++scopes;if(scopes==off_at) (void)root.off();if(scopes==expire_at) root.now=100;
@@ -113,5 +114,23 @@ int main() {
      CHECK(f.push(1,4096,0,{bytes.data(),2048}).status==ok);
      CHECK(f.push(1,4096,2048,{bytes.data()+2048,2048}).status==ok && f.root.calls==1);
      CHECK(f.push(2,4097,0,full).status==Status::invalid);}
+    {Fixture f(topics);auto arrival=f.root.owner.snapshot().stamp;CHECK(f.root.off());
+     auto r=f.ingress.push_at_arrival(10,1,f.topic.view(),false,full.size(),0,full,arrival);
+     CHECK(r.status==Status::conflict && !r.complete && f.root.calls==0 && !f.ingress.pending());}
+    {Fixture f(topics);const auto arrival=f.root.owner.snapshot().stamp;
+     auto r=f.ingress.push_at_arrival(10,1,f.topic.view(),false,full.size(),0,full.substr(0,5),arrival);
+     CHECK(r.status==ok && !r.complete);
+     r=f.ingress.push_at_arrival(10,1,f.topic.view(),false,full.size(),5,full.substr(5),arrival);
+     CHECK(r.status==ok && r.complete && f.root.calls==1);}
+    {Fixture f(topics);const auto arrival=f.root.owner.snapshot().stamp;
+     CHECK(f.ingress.push_at_arrival(10,1,f.topic.view(),false,full.size(),0,full.substr(0,5),arrival).status==ok);
+     auto wrong=arrival;++wrong.revision;
+     auto r=f.ingress.push_at_arrival(10,1,f.topic.view(),false,full.size(),5,full.substr(5),wrong);
+     CHECK(r.status==Status::conflict && !r.complete && !f.ingress.pending() && f.root.calls==0);}
+    {Fixture f(topics);f.gate.off_on_clock=3;auto r=f.push(1,full.size(),0,full);
+     CHECK(r.status==Status::conflict && r.complete && f.root.calls==0);}
+    {Fixture f(topics);f.root.available=false;
+     auto r=f.ingress.push(10,1,"wrong",false,full.size(),0,full);
+     CHECK(r.status==Status::unauthorized && !r.complete && f.root.calls==0);}
     std::printf("%u checks; fragments<256>=%zu B; fragments<4096>=%zu B\n",checks,sizeof(MqttLightFragments<256,Root,Gate>),sizeof(MqttLightFragments<4096,Root,Gate>));
 }

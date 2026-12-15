@@ -40,6 +40,18 @@ public:
     }
     [[nodiscard]] LightFragmentReceipt push(std::uint64_t session,std::uint64_t ordinal,std::string_view topic,
             bool retained,std::size_t total,std::size_t offset,std::string_view bytes) noexcept {
+        return push_impl(session,ordinal,topic,retained,total,offset,bytes,{});
+    }
+    // Buffered delivery supplies the original first-fragment observation
+    // on every fragment. It must not be reconstructed at dequeue time.
+    [[nodiscard]] LightFragmentReceipt push_at_arrival(std::uint64_t session,std::uint64_t ordinal,std::string_view topic,
+            bool retained,std::size_t total,std::size_t offset,std::string_view bytes,contracts::ControlStamp arrival) noexcept {
+        return push_impl(session,ordinal,topic,retained,total,offset,bytes,arrival);
+    }
+private:
+    [[nodiscard]] LightFragmentReceipt push_impl(std::uint64_t session,std::uint64_t ordinal,std::string_view topic,
+            bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
+            std::optional<contracts::ControlStamp> arrival) noexcept {
         if (!session || session!=ingress_.peer_.session) return {Status::unauthorized};
         if (closed_ || !ordinal || ordinal<ordinal_) return {Status::conflict};
         if (ordinal>ordinal_) {
@@ -51,6 +63,8 @@ public:
         if (pending() && (total!=total_ || offset!=used_)) return reject(Status::conflict);
         auto observed=ingress_.fragment_stamp(session,topic,retained);
         if (!observed.ok()) return reject(observed.status());
+        if (arrival && contracts::check_expectation(*observed.get(),{arrival->epoch,arrival->off_fence,arrival->revision})!=Status::ok)
+            return reject(Status::conflict);
         if (!pending()) {stamp_=*observed.get();total_=static_cast<std::uint16_t>(total);}
         else if (!same(*observed.get())) return reject(Status::conflict);
         for (char c:bytes) buffer_[used_++]=c;
@@ -60,7 +74,6 @@ public:
         const auto status=ingress_.submit_impl(session,topic,{buffer_.data(),used_},retained,stamp_);
         clear();return {status,true};
     }
-private:
     [[nodiscard]] bool same(contracts::ControlStamp stamp) const noexcept {
         return contracts::check_expectation(stamp,{stamp_.epoch,stamp_.off_fence,stamp_.revision})==Status::ok;
     }
