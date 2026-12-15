@@ -27,12 +27,16 @@ struct Gate {
     Owner owner{7,200,{1,2,3},300};
     std::uint64_t now{1};bool commands{},scope{true},catalog{true},quiescent{},preset_scope{true};
     bool transient_catalog_rollback{};mutable bool old_sample{};
+    unsigned ingress_checks{},advance_on_ingress{};
     std::uint64_t now_us() const noexcept {if(old_sample) {old_sample=false;return 19;}return now;}
     std::uint64_t epoch() const noexcept {return 7;}
     bool verified(std::uint64_t s,const MqttTopics&) const noexcept {return s==10;}
     bool closed(std::uint64_t s) const noexcept {return s==10 && quiescent;}
     bool ready(std::uint64_t s) const noexcept {return s==10 && commands;}
-    bool permits_ingress(std::uint64_t s,TopicRole r,std::string_view) const noexcept {return ready(s) && scope && (r!=TopicRole::preset_set || preset_scope);}
+    bool permits_ingress(std::uint64_t s,TopicRole r,std::string_view) noexcept {
+        if (++ingress_checks==advance_on_ingress) now=40;
+        return ready(s) && scope && (r!=TopicRole::preset_set || preset_scope);
+    }
     bool permits_publish(const CatalogRequest& r,K) const noexcept {return r.peer.principal==1 && r.peer.session==10 && scope;}
     bool permits_publish(std::uint64_t s,K,std::string_view) const noexcept {return s==10 && scope;}
     bool permits_subscribe(std::uint64_t s,TopicRole,std::string_view) const noexcept {return s==10 && scope;}
@@ -238,5 +242,31 @@ int main() {
      CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token,s).status==Status::conflict && f.medium.reads==reads && f.root.queue.size()==0);
      f.gate.transient_catalog_rollback=false;f.gate.now=21;
      CHECK(f.push(2,TopicRole::light_set,light.size(),0,light,s).status==Status::conflict);}
+    // All clock observations by the shared owner, not only cold preset
+    // selection, must become a floor for subsequent catalog observations.
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=30;CHECK(f.push(1,TopicRole::light_set,light.size(),0,light,s).status==ok);
+     CHECK(f.access.clock_high_water()==30);f.gate.now=20;
+     CHECK(f.access.snapshot_selection(f.root,request).status()==Status::conflict && f.access.clock_faulted());}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=30;CHECK(f.push(1,TopicRole::preset_set,token.size(),0,token.substr(0,2),s).status==ok);
+     CHECK(f.access.clock_high_water()==30);f.gate.now=20;
+     CHECK(f.access.snapshot_selection(f.root,request).status()==Status::conflict && f.access.clock_faulted());}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.now=30;CHECK(f.fragments.service()==ok);
+     CHECK(f.access.clock_high_water()==30);f.gate.now=20;
+     CHECK(f.access.snapshot_selection(f.root,request).status()==Status::conflict && f.access.clock_faulted());}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=20;CHECK(f.push(1,TopicRole::light_set,light.size(),0,light.substr(0,2),s).status==ok);
+     f.gate.now=30;CHECK(f.fragments.service()==ok && f.access.clock_high_water()==30);
+     f.gate.now=25;CHECK(f.access.snapshot_selection(f.root,request).status()==Status::conflict);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;f.gate.scope=false;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=30;CHECK(f.push(1,TopicRole::light_set,light.size(),0,light,s).status==Status::unauthorized && f.root.queue.size()==0);
+     CHECK(f.access.clock_high_water()==30);f.gate.now=20;
+     CHECK(f.access.snapshot_selection(f.root,request).status()==Status::conflict);}
+    {SharedFixture f(topics);CHECK(f.init());f.gate.commands=true;auto s=f.gate.owner.snapshot().stamp;
+     f.gate.now=30;f.gate.advance_on_ingress=3;
+     CHECK(f.push(1,TopicRole::light_set,light.size(),0,light,s).status==ok);
+     CHECK(f.gate.now==40 && f.access.clock_high_water()==40);f.gate.now=35;
+     CHECK(f.access.snapshot_selection(f.root,request).status()==Status::conflict);}
     std::printf("%u actual catalog/startup integration checks + %u shared fragment checks (Root/medium/native/boundary fixtures); light-only=%zu B, shared=%zu B\n",previous,checks-previous,sizeof(MqttLightFragments<256,Root,Gate>),sizeof(Shared));
 }

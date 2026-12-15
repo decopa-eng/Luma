@@ -12,6 +12,8 @@ app = a.root.resolve() / 'firmware/main'
 components = app.parent / 'components'
 header = 'mqtt_light_fragments.hpp'
 mutants = (
+    ('push floor handoff', 'const auto receipt=push_live(session,topic,retained,total,offset,bytes,arrival);\n        publish_clock_floor();', 'const auto receipt=push_live(session,topic,retained,total,offset,bytes,arrival);'),
+    ('service floor handoff', 'const auto status=service_live();\n        publish_clock_floor();', 'const auto status=service_live();'),
     ('role continuity', 'if (pending() && role!=role_) return reject(Status::conflict);', '(void)role;'),
     ('preset total cap', 'if (role==Role::preset_set && total>17) return reject(Status::invalid);', '(void)total;'),
     ('service role', 'const auto topic=ingress_.topics_.topic(role_);\n        if (!topic.ok()) return reject(topic.status()).status;\n        auto observed=ingress_.fragment_stamp(ingress_.peer_.session,topic.get()->view(),false,role_);', 'const auto topic=ingress_.topics_.topic(Role::light_set);\n        if (!topic.ok()) return reject(topic.status()).status;\n        auto observed=ingress_.fragment_stamp(ingress_.peer_.session,topic.get()->view(),false,Role::light_set);'),

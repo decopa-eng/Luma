@@ -39,6 +39,12 @@ public:
     void disconnect() noexcept {clear();closed_=true;}
     [[nodiscard]] Status service() noexcept {
         if (closed_) return Status::conflict;
+        const auto status=service_live();
+        publish_clock_floor();
+        return status;
+    }
+private:
+    [[nodiscard]] Status service_live() noexcept {
         sync_catalog_clock();
         if (!pending()) return ingress_.time();
         const auto topic=ingress_.topics_.topic(role_);
@@ -48,6 +54,7 @@ public:
         if (!same(*observed.get())) return reject(Status::conflict).status;
         return Status::ok;
     }
+public:
     [[nodiscard]] LightFragmentReceipt push(std::uint64_t session,std::uint64_t ordinal,std::string_view topic,
             bool retained,std::size_t total,std::size_t offset,std::string_view bytes) noexcept requires (!presets) {
         return push_impl(session,ordinal,topic,retained,total,offset,bytes,{});
@@ -68,6 +75,13 @@ private:
             ordinal_=ordinal;
             if (pending() || offset) return reject(Status::conflict);
         } else if (!pending()) return {Status::conflict};
+        const auto receipt=push_live(session,topic,retained,total,offset,bytes,arrival);
+        publish_clock_floor();
+        return receipt;
+    }
+    [[nodiscard]] LightFragmentReceipt push_live(std::uint64_t session,std::string_view topic,
+            bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
+            std::optional<contracts::ControlStamp> arrival) noexcept {
         sync_catalog_clock();
         if (!total || total>Capacity || offset>total || bytes.empty() || bytes.size()>total-offset)
             return reject(Status::invalid);
@@ -109,6 +123,14 @@ private:
             } else status=ingress_.submit_impl(session,topic,{buffer_.data(),used_},retained,stamp_);
         } else status=ingress_.submit_impl(session,topic,{buffer_.data(),used_},retained,stamp_);
         clear();return {status,true};
+    }
+    // Publish only the actually observed high-water, without sampling again.
+    // Do this after each live operation, including failure and idle service.
+    // The catalog retains its own sticky clock fault; no network status is
+    // imposed on local commands. The pre-select floor transfer is still needed
+    // before cold callbacks can observe an older clock.
+    void publish_clock_floor() noexcept {
+        if constexpr (presets) preset_.advance_clock_floor(ingress_.last_);
     }
     // Catalog may observe rollback before the final transport callback.
     // Carry that sticky fault/high-water into the shared transport clock.
