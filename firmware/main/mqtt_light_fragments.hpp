@@ -44,6 +44,36 @@ public:
         if (closed_ || ordinal<ordinal_) return Status::conflict;
         clear();ordinal_=ordinal;return Status::ok;
     }
+    // Complete non-command birth on the same trusted receive ordinal stream.
+    // Never interleave with, discard, or reinterpret a pending command.
+    [[nodiscard]] Status birth_at_arrival(std::uint64_t session,std::uint64_t ordinal,
+            std::string_view topic,std::string_view payload) noexcept requires presets {
+        if (session!=ingress_.peer_.session || !session) return Status::unauthorized;
+        if (closed_ || !ordinal || ordinal<=ordinal_) return Status::conflict;
+        if (pending()) return Status::busy;
+        const auto exact=ingress_.topics_.topic(Role::birth);
+        if (!exact.ok() || topic!=exact.get()->view()) return Status::unauthorized;
+        if (payload!="online") return Status::invalid;
+        if (!ingress_.gate_.ready(session)) return Status::unauthorized;
+        if (auto s=birth_authority();s!=Status::ok) return s;
+        ordinal_=ordinal;return Status::ok;
+    }
+    // Recheck the deferred birth scope without requiring the old snapshot to
+    // remain fresh. The owner independently checks native session and refresh.
+    [[nodiscard]] Status birth_authority() noexcept requires presets {
+        if (closed_) return Status::conflict;
+        sync_catalog_clock();
+        auto status=ingress_.time();
+        if (status==Status::ok) {
+            const auto exact=ingress_.topics_.topic(Role::birth);
+            if (!exact.ok() || !ingress_.gate_.permits_ingress(ingress_.peer_.session,Role::birth,exact.get()->view()))
+                status=Status::unauthorized;
+            else status=ingress_.time();
+        }
+        publish_clock_floor();
+        if (status==Status::timeout || status==Status::conflict) disconnect();
+        return status;
+    }
     [[nodiscard]] Status service() noexcept {
         if (closed_) return Status::conflict;
         const auto status=service_live();

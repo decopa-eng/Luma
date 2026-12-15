@@ -68,7 +68,7 @@ public:
         if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
         if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
         const auto s=fence(startup_.refresh());
-        if (s==Status::ok) refreshing_=true;
+        if (s==Status::ok) {refreshing_=true;birth_pending_=false;}
         else disconnect();
         return s;
     }
@@ -92,7 +92,7 @@ public:
         if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
         if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
         const auto s=fence(startup_.repair_states());
-        if (s==Status::ok) cadence_cycle_=false; // caller drives full refresh
+        if (s==Status::ok) {cadence_cycle_=false;birth_pending_=false;} // caller drives full refresh
         else disconnect();
         return s;
     }
@@ -105,7 +105,7 @@ public:
         if (!gate_.native_ready(startup_.session())) return fence(Status::unauthorized);
         if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
         const auto s=fence(startup_.ack_repair(ticket,packet));
-        if (s==Status::ok) cadence_cycle_=false;
+        if (s==Status::ok) {cadence_cycle_=false;birth_pending_=false;}
         else disconnect();
         return s;
     }
@@ -114,6 +114,21 @@ public:
         if (!gate_.ready(startup_.session())) {disconnect();return Status::conflict;}
         if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
         refreshing_=false;cadence_cycle_=false;return Status::ok;
+    }
+    // Complete birth only, normalized by the trusted serialized native owner.
+    // Retained online is a notification, never a control command. The same
+    // receive stream fences old commands; no payload or extra buffer is kept.
+    [[nodiscard]] Status birth_at_arrival(std::uint64_t session,std::uint64_t ordinal,
+            std::string_view topic,std::string_view payload) noexcept {
+        if (!refresh_interval_) return Status::invalid;
+        if (phase()!=Phase::ready || refreshing_) return Status::unauthorized;
+        const auto s=fence(fragments_.birth_at_arrival(session,ordinal,topic,payload));
+        if (fragments_.closed()) {disconnect();return s;}
+        if (s!=Status::ok) return s;
+        if (!gate_.native_ready(session)) return fence(Status::unauthorized);
+        auto now=startup_.scheduling_time();
+        if (!now.ok()) return fence(now.status());
+        birth_pending_=true;return Status::ok;
     }
     [[nodiscard]] Status stage(std::span<char> scratch={}) noexcept {return fence(startup_.stage(scratch));}
     template<class Port> [[nodiscard]] Status send(Port& port) noexcept {return fence(startup_.send(port));}
@@ -157,11 +172,17 @@ public:
         if (!now.ok()) return fence(now.status());
         if (polled_ && (*now.get()-last_poll_)<refresh_interval_) return service();
         last_poll_=*now.get();polled_=true;
+        if (birth_pending_) {
+            // One coalesced notification takes priority at the same rate
+            // boundary. Caller drives the existing full offline-first cycle.
+            if (auto s=fragments_.birth_authority();s!=Status::ok) {disconnect();return s;}
+            return refresh(arrival_floor);
+        }
         const auto s=refresh_states(arrival_floor);
         if (s==Status::ok) cadence_cycle_=phase()!=Phase::ready;
         return s;
     }
-    void disconnect() noexcept {fragments_.disconnect();startup_.disconnect();cadence_cycle_=false;}
+    void disconnect() noexcept {fragments_.disconnect();startup_.disconnect();cadence_cycle_=false;birth_pending_=false;}
     [[nodiscard]] Status confirm_closed(std::uint64_t session) noexcept {return startup_.confirm_closed(session);}
     [[nodiscard]] LightFragmentReceipt push_at_arrival(std::uint64_t session,std::uint64_t ordinal,
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
@@ -172,7 +193,7 @@ public:
     }
 private:
     [[nodiscard]] Status fence(Status status) noexcept {
-        if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;}
+        if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;birth_pending_=false;}
         return status;
     }
     Startup startup_;
@@ -180,7 +201,7 @@ private:
     Fragments fragments_;
     const std::uint64_t refresh_interval_;
     std::uint64_t last_poll_{};
-    bool refreshing_{},polled_{},cadence_cycle_{};
+    bool refreshing_{},polled_{},cadence_cycle_{},birth_pending_{};
 };
 
 } // namespace luma::app

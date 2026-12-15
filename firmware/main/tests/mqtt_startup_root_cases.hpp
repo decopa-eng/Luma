@@ -7,7 +7,7 @@
 
 struct StartupRootGate {
     RefFixture& f;
-    bool live{true},scope{true},quiescent{};
+    bool live{true},scope{true},quiescent{},birth_scope{true};
     luma::network::PublicationTicket retired_ticket{};
     std::uint16_t retired_packet{};
     std::string_view retired_topic{};
@@ -29,7 +29,7 @@ struct StartupRootGate {
     }
     bool permits_publish(std::uint64_t session,luma::network::PublicationKind,std::string_view) const noexcept {return scope && session==10;}
     bool permits_subscribe(std::uint64_t session,luma::network::TopicRole,std::string_view) const noexcept {return scope && session==10;}
-    bool permits_ingress(std::uint64_t session,luma::network::TopicRole,std::string_view) const noexcept {return scope && session==10;}
+    bool permits_ingress(std::uint64_t session,luma::network::TopicRole role,std::string_view) const noexcept {return scope && session==10 && (role!=luma::network::TopicRole::birth || birth_scope);}
 };
 struct StartupRootPort {
     luma::network::PublicationTicket ticket{};
@@ -494,6 +494,84 @@ static int startup_root_cases() {
             }
         }
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),548);
+    }
+    // Birth is only a coalesced publication hint, not a light command.
+    for (unsigned mode=0;mode<12;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),570);
+        auto p=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(p.ok() && f.access.create(f.request(0),*p.get()).ok(),571);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000,{20,mode==8?0U:100U}};
+        std::array<char,1200> scratch{};
+        auto birth=topics.topic(TopicRole::birth);CHECK(birth.ok(),572);
+        auto notify=[&](std::uint64_t ord) noexcept {return c.birth_at_arrival(10,ord,birth.get()->view(),"online");};
+        auto tick=[&](std::uint64_t floor) noexcept {return c.service_cadenced(floor,port,scratch);};
+        auto pub=[&]() noexcept {return c.stage(scratch)==ok && c.send(port)==ok && c.ack(port.ticket,9)==ok;};
+        auto push=[&](std::uint64_t ord,std::size_t offset,std::size_t count) noexcept {
+            return c.push_at_arrival(10,ord,preset.get()->view(),false,preset_bytes.size(),offset,preset_bytes.substr(offset,count),f.root.intent()->stamp);
+        };
+        CHECK(notify(1)==(mode==8?Status::invalid:Status::unauthorized),573);
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,574);
+        if (mode==8) CHECK(notify(1)==Status::invalid && port.sends==6,575);
+        else {
+            CHECK(tick(0)==ok && port.sends==6 && c.phase()==BootstrapPhase::ready,576);
+            CHECK(c.birth_at_arrival(11,99,birth.get()->view(),"online")==Status::unauthorized,577);
+            CHECK(c.birth_at_arrival(10,99,light.get()->view(),"online")==Status::unauthorized,578);
+            CHECK(c.birth_at_arrival(10,99,birth.get()->view(),"offline")==Status::invalid,579);
+            gate.birth_scope=false;CHECK(notify(99)==Status::unauthorized,580);gate.birth_scope=true;
+            CHECK(notify(1)==ok && notify(1)==Status::conflict && notify(2)==ok,581);
+            CHECK(push(2,0,preset_bytes.size()).status==Status::conflict,582);
+            if (mode==1) {
+                CHECK(push(3,0,3).status==ok && c.fragment_pending(),583);
+                CHECK(notify(4)==Status::busy && c.fragment_pending(),584);
+                f.b.now=100;CHECK(tick(4)==ok && c.fragment_pending() && port.sends==6,585);
+                CHECK(push(3,3,preset_bytes.size()-3).status==ok && !c.fragment_pending(),586);
+                CHECK(f.root.dispatch()==ok && f.root.commit_scene(0)==ok,587);
+            } else if (mode==2) gate.birth_scope=false;
+            else if (mode==3) gate.live=false;
+            else if (mode==4) f.b.now=req.expires_us;
+            else if (mode==5) {f.b.now=50;CHECK(tick(2)==ok,588);f.b.now=49;}
+            else if (mode==6) CHECK(f.access.create(f.request(0),*p.get()).ok(),589);
+            if (mode==0 || mode==7) {f.b.now=99;CHECK(tick(2)==ok && port.sends==6 && c.phase()==BootstrapPhase::ready,590);}
+            if (mode!=4 && mode!=5) f.b.now=100;
+            unsigned sent_before=6;
+            Status status;
+            if (mode==9) status=c.refresh(4);
+            else if (mode>=10) {
+                CHECK(f.select(1,1).status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok && c.refresh_states(4)==ok,604);
+                if (mode==11) {
+                    CHECK(c.stage(scratch)==ok && c.send(port)==ok,605);
+                    sent_before=7;
+                }
+                CHECK(f.access.select_option(f.root,req,"Manual").status==ok && f.root.dispatch()==ok && f.root.commit_scene(0)==ok,606);
+                if (mode==11) {
+                    auto exact=topics.topic(TopicRole::light_state);CHECK(exact.ok(),607);
+                    gate.terminal=true;gate.retired_ticket=port.ticket;gate.retired_packet=9;gate.retired_topic=exact.get()->view();
+                    status=c.ack_repair(port.ticket,9,4);
+                } else status=c.repair_states(4);
+            } else status=tick(mode==7?1:4);
+            if (mode==0 || mode==1 || mode==6 || mode>=9) {
+                CHECK(status==ok && c.phase()==BootstrapPhase::offline && port.sends==sent_before,591);
+                CHECK(notify(5)==Status::unauthorized && push(5,0,preset_bytes.size()).status==Status::unauthorized,592);
+                const auto old=port.ticket;
+                CHECK(c.stage(scratch)==ok && c.send(port)==ok && port.payload()=="offline" && port.ticket.sequence==old.sequence+1,593);
+                CHECK(c.ack(old,9)==Status::conflict && c.ack(port.ticket,9)==ok,594);
+                if (mode==6) CHECK(c.bind()==Status::conflict && c.phase()==BootstrapPhase::close_required,595);
+                else {
+                    CHECK(c.bind()==ok && pub() && pub() && pub() && pub() && pub(),596);
+                    CHECK(c.phase()==BootstrapPhase::ready && port.sends==sent_before+6 && port.subs==3 && c.resume(5)==ok,597);
+                    CHECK(!f.root.intent()->requested_on && notify(5)==Status::conflict,598);
+                    CHECK(f.root.reported_selection(req.catalog.epoch,req.catalog.generation).id==(mode==1?1U:0U),599);
+                    // Both original notifications were coalesced, no repeat cycle.
+                    f.b.now=200;CHECK(tick(5)==ok && c.phase()==BootstrapPhase::ready && port.sends==sent_before+6,600);
+                }
+            } else {
+                CHECK(status==(mode==2 || mode==3?Status::unauthorized:mode==4?Status::timeout:Status::conflict),601);
+                CHECK(c.phase()==BootstrapPhase::close_required && port.sends==6 && !f.root.intent()->requested_on,602);
+            }
+            if (mode==4) f.b.now-=1;
+        }
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),603);
     }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
