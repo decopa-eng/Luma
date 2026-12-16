@@ -34,11 +34,22 @@ public:
     // before touching the fragment floor. Rejection is strictly inert.
     [[nodiscard]] Status admit_legacy(std::uint64_t expected_session,std::uint64_t event_session) noexcept {
         if (!expected_session || event_session!=expected_session) return Status::unauthorized;
-        if (mode_==Mode::native) return Status::conflict;
+        if (mode_==Mode::native || mode_==Mode::retired) return Status::conflict;
         mode_=Mode::legacy;
         return Status::ok;
     }
     [[nodiscard]] bool native_owned() const noexcept {return mode_==Mode::native;}
+    // Local callback retirement is NOT native transport quiescence. A
+    // surviving callback must not resurrect a closed session or its packet
+    // binding. Only the trusted transport can later prove no callbacks run.
+    [[nodiscard]] Status retire(std::uint64_t expected_session,
+            std::uint64_t event_session) noexcept {
+        if (!expected_session || event_session!=expected_session) return Status::unauthorized;
+        if (mode_==Mode::retired) return Status::conflict;
+        close_local();return Status::ok;
+    }
+    void close_local() noexcept {clear();mode_=Mode::retired;}
+    [[nodiscard]] bool callbacks_retired() const noexcept {return mode_==Mode::retired;}
     // A complete HA birth event uses the SAME receive floor as commands.
     // The trusted caller dispatches only a complete event for the known HA
     // birth topic; it must not call this for command fragments or other topics.
@@ -48,7 +59,7 @@ public:
     [[nodiscard]] Status receive_birth(std::uint64_t session,bool active,Fragments& fragments,
             const NativeMqttData& e,Notify notify,Close close) noexcept {
         if (!session || e.session!=session) return Status::unauthorized;
-        if (fragments.closed() || mode_==Mode::legacy) return Status::conflict;
+        if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Status::conflict;
         mode_=Mode::native;
         const auto floor=fragments.receive_floor();
         if (floor==UINT64_MAX) {clear();close();return Status::resource_limit;}
@@ -94,7 +105,7 @@ public:
             -> decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{})) {
         using Receipt=decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{}));
         if (!session || e.session!=session) return Receipt{Status::unauthorized};
-        if (fragments.closed() || mode_==Mode::legacy) return Receipt{Status::conflict};
+        if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Receipt{Status::conflict};
         mode_=Mode::native;
         const auto floor=fragments.receive_floor();
         const bool new_ordinal=e.offset==0;
@@ -143,7 +154,7 @@ private:
             static_cast<std::size_t>(e.topic_len)<=e.topic.size() &&
             static_cast<std::size_t>(e.data_len)<=e.data.size();
     }
-    enum class Mode : std::uint8_t { unbound, legacy, native };
+    enum class Mode : std::uint8_t { unbound, legacy, native, retired };
     [[nodiscard]] static bool metadata(const NativeMqttData& e) noexcept {
         return ((e.qos==0 && e.packet_id==0) || (e.qos==1 && e.packet_id>0 && e.packet_id<=UINT16_MAX)) &&
             e.topic_len>=0 && e.topic_len<=96 && static_cast<std::size_t>(e.topic_len)<=e.topic.size() &&

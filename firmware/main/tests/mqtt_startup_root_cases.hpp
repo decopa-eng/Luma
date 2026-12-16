@@ -877,6 +877,69 @@ static int startup_root_cases() {
         CHECK(!f.root.intent()->requested_on,723);
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),724);
     }
+    // EV109: actual owner-local retirement/wrong session/late callback proof.
+    // Transport quiescence is still a separate native gate fact, not modeled
+    // as a side effect of this local close. Root tests NOT RUN until checkout.
+    for (unsigned mode=0;mode<6;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),725);
+        auto image=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(image.ok() && f.access.create(f.request(0),*image.get()).ok(),726);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};
+        StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000,{20,100}};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,727);
+        CHECK(!c.native_callbacks_retired() && c.native_receive_floor()==0,728);
+        const auto topic=preset.get()->view();
+        const int n=static_cast<int>(preset_bytes.size());
+        NativeMqttData first{10,42,1,{topic.data(),topic.size()},
+            {preset_bytes.data(),3},static_cast<int>(topic.size()),3,n,0,false};
+        NativeMqttData tail{10,42,1,{},{preset_bytes.data()+3,preset_bytes.size()-3},
+            0,n-3,n,3,false};
+        if (mode==0) {
+            CHECK(c.receive_native_data(first).status==ok && c.fragment_pending() &&
+                c.native_receive_floor()==1,729);
+            CHECK(c.retire_native_callbacks(11)==Status::unauthorized && c.fragment_pending() &&
+                !c.native_callbacks_retired() && c.native_receive_floor()==1,730);
+        } else if (mode==1) {
+            CHECK(c.retire_native_callbacks(0)==Status::unauthorized &&
+                !c.native_callbacks_retired() && c.native_receive_floor()==0,731);
+        } else if (mode==2) {
+            CHECK(c.push_at_arrival(10,1,topic,false,preset_bytes.size(),0,
+                preset_bytes.substr(0,3),f.root.intent()->stamp).status==ok &&
+                c.fragment_pending() && c.native_receive_floor()==1,732);
+        } else if (mode==3) {
+            auto exact=topics.topic(TopicRole::birth);CHECK(exact.ok(),733);
+            const auto birth_topic=exact.get()->view();
+            constexpr std::string_view online="online";
+            NativeMqttData birth{10,57,1,{birth_topic.data(),birth_topic.size()},
+                {online.data(),online.size()},static_cast<int>(birth_topic.size()),6,6,0,true};
+            CHECK(c.receive_native_birth(birth)==ok && c.native_receive_floor()==1,734);
+        }
+        if (mode==5) {
+            gate.live=false;
+            const auto probe=c.service();(void)probe;
+            CHECK(c.native_callbacks_retired() && c.phase()==BootstrapPhase::close_required,743);
+        }
+        if (mode==4 || mode==5) {
+            if (mode==4) c.disconnect();
+            CHECK(c.native_callbacks_retired() && c.retire_native_callbacks(10)==Status::conflict,735);
+        } else {
+            const auto before=c.native_receive_floor();
+            CHECK(c.retire_native_callbacks(10)==ok && c.native_callbacks_retired() &&
+                !c.fragment_pending() && c.native_receive_floor()==before,736);
+            CHECK(c.retire_native_callbacks(10)==Status::conflict,737);
+        }
+        const auto readback=c.native_receive_floor();
+        CHECK(c.receive_native_data(first).status==Status::conflict &&
+            c.receive_native_data(tail).status==Status::conflict &&
+            c.native_receive_floor()==readback,738);
+        CHECK(c.receive_native_birth({10,88,1,{}, {},0,0,6,0,true})==Status::conflict &&
+            c.native_receive_floor()==readback,739);
+        CHECK(c.confirm_closed(11)==Status::conflict && c.confirm_closed(10)==Status::busy,740);
+        CHECK(!f.root.intent()->requested_on,742);
+        gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),741);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }

@@ -212,7 +212,24 @@ public:
         if (s==Status::ok) cadence_cycle_=phase()!=Phase::ready;
         return s;
     }
-    void disconnect() noexcept {fragments_.disconnect();startup_.disconnect();cadence_cycle_=false;birth_pending_=false;}
+    // Serializable, session-matched LOCAL callback-retirement request.
+    // This does not claim native unsubscribe, socket stop, transport ACK,
+    // physical quiescence or safe destruction. confirm_closed(session) still
+    // requires the gate's separately verified native quiescence proof.
+    [[nodiscard]] Status retire_native_callbacks(std::uint64_t session) noexcept {
+        if (const auto status=native_receive_.retire(startup_.session(),session);
+            status!=Status::ok) return status;
+        disconnect();return Status::ok;
+    }
+    [[nodiscard]] bool native_callbacks_retired() const noexcept {
+        return native_receive_.callbacks_retired();
+    }
+    // Every local close latches native ingress, even if the transport still
+    // has a queued or in-flight callback. No reset/reseed on refresh/resume.
+    void disconnect() noexcept {
+        native_receive_.close_local();fragments_.disconnect();startup_.disconnect();
+        cadence_cycle_=false;birth_pending_=false;
+    }
     [[nodiscard]] Status confirm_closed(std::uint64_t session) noexcept {return startup_.confirm_closed(session);}
     [[nodiscard]] LightFragmentReceipt push_at_arrival(std::uint64_t session,std::uint64_t ordinal,
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
@@ -263,7 +280,10 @@ private:
         (void)fence(r.status);return r;
     }
     [[nodiscard]] Status fence(Status status) noexcept {
-        if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;birth_pending_=false;}
+        if (phase()==Phase::close_required) {
+            native_receive_.close_local();fragments_.disconnect();
+            cadence_cycle_=false;birth_pending_=false;
+        }
         return status;
     }
     Startup startup_;

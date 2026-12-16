@@ -38,7 +38,7 @@ struct Fragments {
 #define CHECK(x,n) do {if (!(x)) {std::fprintf(stderr,"assertion %d\n",n);return n;}} while(false)
 int main() {
     constexpr std::string_view name="command",payload="abcdef";
-    for (unsigned mode=0;mode<22;++mode) {
+    for (unsigned mode=0;mode<29;++mode) {
         Fragments f;MqttNativeReceive capture;
         NativeMqttData first{10,42,1,{name.data(),name.size()},{payload.data(),3},7,3,6,0,false};
         NativeMqttData next{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
@@ -113,18 +113,54 @@ int main() {
         } else if (mode==20) {
             CHECK(receive(first,false).status==Status::unauthorized && capture.native_owned() && f.floor==1,38);
             CHECK(capture.admit_legacy(10,10)==Status::conflict && f.floor==1 && f.pushes==0,39);
-        } else {
+        } else if (mode==21) {
             CHECK(capture.admit_legacy(10,11)==Status::unauthorized && !capture.native_owned() && f.floor==0,40);
             CHECK(capture.admit_legacy(0,0)==Status::unauthorized && !capture.native_owned(),41);
             CHECK(receive(first).status==Status::ok && f.pending() && f.floor==1,42);
             CHECK(capture.admit_legacy(10,11)==Status::unauthorized && capture.native_owned() && f.pending(),43);
             CHECK(receive(next).complete && f.floor==1,44);
+        } else if (mode==22) {
+            CHECK(!capture.callbacks_retired() && capture.retire(10,11)==Status::unauthorized &&
+                !capture.callbacks_retired() && f.floor==0,45);
+            CHECK(receive(first).status==Status::ok && f.pending() && f.floor==1,46);
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired(),47);
+            CHECK(receive(next).status==Status::conflict && f.pending() && f.floor==1 && f.pushes==1,48);
+        } else if (mode==23) {
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired() && f.floor==0,49);
+            CHECK(receive(first).status==Status::conflict && f.floor==0 && f.pushes==0 && f.reads==0,50);
+            CHECK(capture.admit_legacy(10,10)==Status::conflict,51);
+            CHECK(capture.retire(10,10)==Status::conflict && capture.callbacks_retired(),52);
+        } else if (mode==24) {
+            CHECK(capture.retire(0,0)==Status::unauthorized && !capture.callbacks_retired(),53);
+            CHECK(capture.retire(10,0)==Status::unauthorized && !capture.callbacks_retired(),54);
+            CHECK(receive(first).status==Status::ok && f.pending(),55);
+            capture.close_local();CHECK(capture.callbacks_retired() && f.pending(),56);
+            CHECK(receive(next).status==Status::conflict && f.pushes==1 && f.floor==1,57);
+        } else if (mode==25) {
+            CHECK(capture.admit_legacy(10,10)==Status::ok,58);
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired(),59);
+            CHECK(capture.admit_legacy(10,10)==Status::conflict && f.floor==0,60);
+            CHECK(receive(first).status==Status::conflict && f.floor==0,61);
+        } else if (mode==26) {
+            CHECK(receive(first,false).status==Status::unauthorized && f.floor==1,62);
+            CHECK(capture.retire(10,11)==Status::unauthorized && !capture.callbacks_retired(),63);
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired() && f.floor==1,64);
+            CHECK(receive(first).status==Status::conflict && f.floor==1,65);
+        } else if (mode==27) {
+            CHECK(receive(first).status==Status::ok && f.floor==1,66);
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired(),67);
+            CHECK(capture.retire(10,11)==Status::unauthorized && capture.callbacks_retired(),68);
+            CHECK(receive(first).status==Status::conflict && f.reads==1 && f.floor==1,69);
+        } else {
+            capture.close_local();CHECK(capture.callbacks_retired(),70);
+            CHECK(receive(next).status==Status::conflict && f.floor==0 && f.pushes==0,71);
+            CHECK(capture.admit_legacy(10,10)==Status::conflict,72);
         }
     }
     // EV108: real production capture helper, complete HA birth uses the SAME
     // command receive floor; this is a narrow fixture, not an ESP-MQTT broker.
     constexpr std::string_view birth_topic="homeassistant/status",online="online";
-    for (unsigned mode=0;mode<22;++mode) {
+    for (unsigned mode=0;mode<25;++mode) {
         Fragments f;MqttNativeReceive capture;
         NativeMqttData birth{10,42,1,{birth_topic.data(),birth_topic.size()},
             {online.data(),online.size()},static_cast<int>(birth_topic.size()),6,6,0,true};
@@ -240,10 +276,23 @@ int main() {
         case 20:
             birth.topic_len=97;
             CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,137);break;
-        default:
+        case 21:
             birth.data_len=-1;
             CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,138);break;
+        case 22:
+            CHECK(on_birth(birth)==Status::ok && f.floor==1 && notices==1,139);
+            CHECK(capture.retire(10,11)==Status::unauthorized && capture.native_owned(),140);
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired(),141);
+            CHECK(on_birth(birth)==Status::conflict && f.floor==1 && notices==1,142);break;
+        case 23:
+            CHECK(capture.retire(10,10)==Status::ok && capture.callbacks_retired(),143);
+            CHECK(on_birth(birth)==Status::conflict && notices==0 && f.floor==0,144);
+            CHECK(capture.admit_legacy(10,10)==Status::conflict,145);break;
+        default:
+            CHECK(on_birth(birth,false)==Status::unauthorized && f.floor==1,146);
+            capture.close_local();CHECK(capture.callbacks_retired(),147);
+            CHECK(on_birth(birth)==Status::conflict && f.floor==1 && notices==0,148);break;
         }
     }
-    std::printf("production native receive capture interface: 22 command + 22 birth groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    std::printf("production native receive capture interface: 29 command + 25 birth groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }
