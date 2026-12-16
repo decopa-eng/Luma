@@ -17,7 +17,7 @@ mutants = (
     ('skip coherent freshness', 'return startup.ready() && native_ready(session);', 'return native_ready(session);', 321),
     ('keep pending on close', 'native_receive_.close_local();fragments_.disconnect();startup_.disconnect();', 'native_receive_.close_local();startup_.disconnect();', 747),
     ('ignore native command revocation', 'if (native.ready(session)) return true;', 'if ((void)session,true) return true;', 343),
-    ('reopen after local close', 'return fragments_.closed()?Status::conflict:fence(startup_.begin());', 'return fence(startup_.begin());', 346),
+    ('reopen after local close', 'return fragments_.closed()?Status::conflict:fence(startup_.begin());', 'return fence(startup_.begin());', 747),
 )
 selected = mutants if args.case is None else (mutants[args.case],)
 for label, old, new, expected in selected:

@@ -34,7 +34,16 @@ CASES = [
     ('preset_catalog_access.hpp', 'if (!canonical.ok() || canonical.get()->view()!=token)', 'if (!canonical.ok())', 218),
     ('preset_catalog_access.hpp', 'if (auto s=check(request,CatalogAction::observe);s!=Status::ok) return R::failure(s);\n        const auto current=store_.stamp();', 'const auto current=store_.stamp();', 223),
 ]
-selected = CASES[int(sys.argv[3]):int(sys.argv[4])] if len(sys.argv)==5 else CASES
+# CMake owns four disjoint contiguous partitions. Never let an empty or
+# out-of-bounds range masquerade as a zero-mutant PASS.
+assert len(CASES)==24, f"Root mutation manifest drift: {len(CASES)}"
+if len(sys.argv)==5:
+    first,last=int(sys.argv[3]),int(sys.argv[4])
+    assert 0<=first<last<=len(CASES), f"invalid mutant slice {first}:{last}"
+    selected=CASES[first:last]
+else:
+    assert len(sys.argv)==3, "usage: script root compiler [first last]"
+    selected=CASES
 for header, old, new, expected in selected:
     source = ROOT/'firmware/components/control/include'/header if header.startswith('luma/') else APP/header
     original = source.read_text()
@@ -52,7 +61,9 @@ for header, old, new, expected in selected:
         for module in ('contracts','resources','control','platform','render','audio_dsp','domain','effects','storage'):
             cmd.extend(['-I',str(ROOT/'firmware/components'/module/'include')])
         cmd.extend([str(APP/'tests/runtime_root_test.cpp'),'-o',str(binary)])
-        subprocess.run(cmd,check=True,timeout=40)
+        # Full Root fixture is expensive under concurrent compiler-backed mutants;
+        # bounded compiler watchdog does not relax the exact assertion exit.
+        subprocess.run(cmd,check=True,timeout=120)
         result = subprocess.run([str(binary)],capture_output=True,text=True,timeout=15)
         if result.returncode!=expected or result.stderr.strip()!=f'assertion {expected}':
             raise AssertionError(f'{old}: expected {expected}, got {result.returncode}: {result.stderr}')

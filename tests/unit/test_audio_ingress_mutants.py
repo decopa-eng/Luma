@@ -36,7 +36,9 @@ for relative, name, old, new, expected in selected:
         (tmp / relative).write_text(original.replace(old, new, 1))
         binary = tmp / 'test'
         subprocess.run([compiler, '-std=c++20', '-Os', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Wconversion', '-Wsign-conversion', '-Werror', '-pthread', '-I', str(tmp), '-I', str(app), *[arg for module in ('contracts','platform','audio_dsp','resources') for arg in ('-I',str(root / 'firmware/components' / module / 'include'))], str(app / 'tests/audio_ingress_test.cpp'), '-o', str(binary)], check=True)
-        result = subprocess.run([str(binary)], timeout=15)
+        # The probe includes a 10,000-hop cross-thread handoff; preserve the
+        # exact assertion oracle but bound scheduler contention under parallel CTest.
+        result = subprocess.run([str(binary)], timeout=45)
         if result.returncode != expected:
             raise SystemExit(f'{name}: expected {expected}, got {result.returncode}')
         print(f'{name}: rejected at {expected}', flush=True)

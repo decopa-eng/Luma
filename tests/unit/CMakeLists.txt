@@ -246,9 +246,15 @@ add_test(NAME runtime_control_mutants COMMAND "${Python3_EXECUTABLE}"
 luma_contract_test(runtime_root_test ../../firmware/main/tests/runtime_root_test.cpp)
 target_include_directories(runtime_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/storage/include)
 target_link_libraries(runtime_root_test PRIVATE Threads::Threads)
-add_test(NAME runtime_root_mutants COMMAND "${Python3_EXECUTABLE}"
-    "${LUMA_ROOT}/tests/unit/test_runtime_root_mutants.py"
-    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+# Keep all 24 exact Root mutants, but bound compile-heavy groups so each
+# compiler-backed CTest remains independently auditable under CI contention.
+foreach(_root_first 0 6 12 18)
+    math(EXPR _root_last "${_root_first} + 6")
+    add_test(NAME runtime_root_mutants_${_root_first}_${_root_last}
+        COMMAND "${Python3_EXECUTABLE}"
+        "${LUMA_ROOT}/tests/unit/test_runtime_root_mutants.py"
+        "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}" "${_root_first}" "${_root_last}")
+endforeach()
 
 # Host-only generated-slot renderer, exact pacing and root audio/scene faults.
 luma_contract_test(generated_render_test generated_render_test.cpp)

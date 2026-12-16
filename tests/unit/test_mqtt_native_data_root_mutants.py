@@ -14,11 +14,11 @@ app = root / 'firmware/main'
 components = root / 'firmware/components'
 mutants = (
     ('reject malformed current ordinal through owner', 'mqtt_startup_commands.hpp',
-     'return push_at_arrival(session,ordinal,{},retained,0,0,{},arrival);',
-     'return {Status::invalid};', 645),
+     'const auto r=fragments_.push_at_arrival(session,ordinal,{},retained,0,0,{},arrival);',
+     'const auto r=LightFragmentReceipt{Status::invalid};', 645),
     ('normalize omitted native continuation only through checked owner', 'mqtt_startup_commands.hpp',
-     'return push_native_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),',
-     'return push_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),', 653),
+     'const auto r=fragments_.push_native_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),',
+     'const auto r=fragments_.push_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),', 653),
 )
 selected = mutants if args.case is None else (mutants[args.case],)
 for label, header, old, new, expected in selected:

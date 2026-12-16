@@ -13,7 +13,7 @@ def main():
     cases = (
         ("boot blackout bypass", "armed_ || blackout_ ||", "armed_ ||", 1),
         ("stale source accepted", "source!=*live ||", "", 4),
-        ("lost owned codes", "data_[i]=codes[i]", "data_[i]={}", 5),
+        ("lost owned codes", "out[i]=codes[i]", "out[i]={}", 5),
         ("stale scene dispatched", "if (active_->admission!=*live)", "if (false)", 13),
         ("resource revocation bypass", "live->resource_generation!=arm_stamp_.resource_generation", "false", 26),
         ("failed send not quarantined", "(void)lease_.complete({token,Status::driver_fault});", "", 29),
