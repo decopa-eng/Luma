@@ -10,6 +10,7 @@ struct Fragments {
     std::uint64_t floor{};
     ControlStamp current{1,2,3},original{},forwarded{};
     bool assembling{},shut{},change_on_push{},no_intent{},malformed{};
+    bool missing_pending_stamp{},arrival_close{},arrival_retire{},arrival_advance{},arrival_wrap{};
     enum class DropFault : std::uint8_t { none, skip, overrun, rewind, pending, fail, retire };
     DropFault drop_fault{};
     MqttNativeReceive* retire_owner{};
@@ -18,8 +19,17 @@ struct Fragments {
     bool closed() const noexcept {return shut;}
     bool pending() const noexcept {return assembling;}
     std::uint64_t receive_floor() const noexcept {return floor;}
-    std::optional<ControlStamp> observe_arrival() noexcept {++reads;return no_intent?std::nullopt:std::optional{current};}
-    std::optional<ControlStamp> pending_arrival() const noexcept {return assembling?std::optional{original}:std::nullopt;}
+    std::optional<ControlStamp> observe_arrival() noexcept {
+        ++reads;
+        if (arrival_close) shut=true;
+        if (arrival_retire && retire_owner) retire_owner->close_local();
+        if (arrival_advance) ++floor;
+        if (arrival_wrap) floor=UINT64_MAX;
+        return no_intent?std::nullopt:std::optional{current};
+    }
+    std::optional<ControlStamp> pending_arrival() const noexcept {
+        return assembling && !missing_pending_stamp?std::optional{original}:std::nullopt;
+    }
     Status discard_through(std::uint64_t n) noexcept {
         ++discards;
         switch (drop_fault) {
@@ -109,7 +119,7 @@ int main() {
             CHECK(receive(next).status==Status::conflict,25);
         } else if (mode==15) {
             f.no_intent=true;
-            CHECK(receive(first).status==Status::conflict && f.forwarded.epoch==0 && f.floor==1,26);
+            CHECK(receive(first).status==Status::conflict && f.floor==1 && f.pushes==0 && f.discards==1,26);
         } else if (mode==16) {
             first.topic_len=8;
             CHECK(receive(first).status==Status::invalid && f.malformed && f.floor==1,27);
@@ -573,5 +583,102 @@ int main() {
                 callback_calls==prev_calls,510+static_cast<int>(mode));
         }
     }
-    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact + 16 discard-lease + 20 receipt-coherence groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    // EV114: missing immutable arrival must never be replaced with Stamp{}.
+    // A zero-valued root stamp makes the former fallback falsely acceptable.
+    // Separate post-observation retirement/ordinal checks prohibit a push
+    // after synchronous closure or concurrent-domain mutation.
+    for (unsigned mode=0;mode<24;++mode) {
+        Fragments f;MqttNativeReceive capture;
+        NativeMqttData first{10,42,1,{name.data(),name.size()},
+            {payload.data(),3},7,3,6,0,false};
+        NativeMqttData tail{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
+        auto close=[&]() noexcept {++f.closes;f.shut=true;f.assembling=false;};
+        auto push=[&](auto...args) noexcept {return f.push(args...);};
+        auto receive=[&](const NativeMqttData& e,bool active=true) noexcept {
+            return capture.receive(10,active,f,e,push,close);
+        };
+        if (mode<=9) {
+            f.no_intent=true;
+            if (mode==1 || mode==9) f.current={0,0,0};
+            if (mode==2) f.drop_fault=Fragments::DropFault::skip;
+            if (mode==3) f.drop_fault=Fragments::DropFault::overrun;
+            if (mode==4) f.drop_fault=Fragments::DropFault::rewind;
+            if (mode==5) f.drop_fault=Fragments::DropFault::pending;
+            if (mode==6) f.drop_fault=Fragments::DropFault::fail;
+            if (mode==7) {f.drop_fault=Fragments::DropFault::retire;f.retire_owner=&capture;}
+            if (mode==8) f.floor=UINT64_MAX-1;
+            const auto result=receive(first);
+            CHECK(result.status==(mode==6?Status::resource_limit:Status::conflict) &&
+                f.pushes==0 && f.reads==1 && f.discards==1,
+                600+static_cast<int>(mode));
+            if (mode>=2 && mode<=6) {
+                CHECK(f.closes==1 && f.shut && !f.pending(),610+static_cast<int>(mode));
+            } else if (mode==7) {
+                CHECK(capture.callbacks_retired() && f.closes==0 && f.floor==1,617);
+                CHECK(receive(first).status==Status::conflict && f.reads==1,618);
+            } else if (mode==8) {
+                CHECK(f.floor==UINT64_MAX && f.closes==0,619);
+                CHECK(receive(first).status==Status::resource_limit && f.closes==1,620);
+            } else if (mode==9) {
+                f.no_intent=false;f.current={1,2,3};
+                CHECK(receive(first).status==Status::ok && f.floor==2 && f.pending() &&
+                    f.pushes==1 && f.reads==2,621);
+            } else {
+                CHECK(f.floor==1 && !f.pending() && f.closes==0,622+static_cast<int>(mode));
+                CHECK(receive(tail).status==Status::conflict && f.pushes==0,626+static_cast<int>(mode));
+            }
+        } else if (mode<=16) {
+            CHECK(receive(first).status==Status::ok && f.pending() && f.floor==1,630+static_cast<int>(mode));
+            f.missing_pending_stamp=true;
+            if (mode==11) f.drop_fault=Fragments::DropFault::skip;
+            if (mode==12) f.drop_fault=Fragments::DropFault::overrun;
+            if (mode==13) f.drop_fault=Fragments::DropFault::fail;
+            if (mode==14) {f.drop_fault=Fragments::DropFault::retire;f.retire_owner=&capture;}
+            const auto result=receive(tail);
+            CHECK(result.status==(mode==13?Status::resource_limit:Status::conflict) &&
+                f.pushes==1 && f.discards==1 && f.reads==1,640+static_cast<int>(mode));
+            if (mode==11 || mode==12 || mode==13) {
+                CHECK(f.closes==1 && f.shut,650+static_cast<int>(mode));
+            } else if (mode==14) {
+                CHECK(capture.callbacks_retired() && f.closes==0 && !f.pending(),654);
+            } else {
+                CHECK(!f.pending() && f.floor==1 && f.closes==0,660+static_cast<int>(mode));
+                if (mode==15) {
+                    f.missing_pending_stamp=false;
+                    CHECK(receive(first).status==Status::ok && f.floor==2 && f.pushes==2,665);
+                }
+            }
+        } else if (mode<=20) {
+            if (mode==17) {f.arrival_retire=true;f.retire_owner=&capture;}
+            if (mode==18) f.arrival_close=true;
+            if (mode==19) f.arrival_advance=true;
+            if (mode==20) f.arrival_wrap=true;
+            const auto result=receive(first);
+            CHECK(result.status==Status::conflict && f.pushes==0 && f.reads==1 && f.discards==0,
+                670+static_cast<int>(mode));
+            if (mode==17) CHECK(capture.callbacks_retired() && f.closes==0,677);
+            if (mode==18) CHECK(f.shut && f.closes==0 && f.floor==0,678);
+            if (mode==19) CHECK(f.floor==1 && f.closes==1 && f.shut,679);
+            if (mode==20) CHECK(f.floor==UINT64_MAX && f.closes==1 && f.shut,680);
+        } else if (mode==21) {
+            f.no_intent=true;
+            first.session=11;
+            CHECK(receive(first).status==Status::unauthorized && f.discards==0 &&
+                f.pushes==0 && f.reads==0 && f.floor==0,681);
+            first.session=10;
+            CHECK(receive(first).status==Status::conflict && f.discards==1 && f.floor==1,682);
+        } else if (mode==22) {
+            f.no_intent=true;
+            CHECK(receive(first,false).status==Status::unauthorized && f.discards==1 &&
+                f.reads==0 && f.pushes==0 && f.floor==1,683);
+        } else {
+            f.no_intent=true;
+            CHECK(receive(first).status==Status::conflict && f.floor==1 && f.discards==1,684);
+            f.no_intent=false;
+            CHECK(receive(first).status==Status::ok && f.floor==2 && f.reads==2 &&
+                f.pushes==1 && f.pending() && f.closes==0,685);
+            CHECK(receive(tail).complete && !f.pending() && f.pushes==2,686);
+        }
+    }
+    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact + 16 discard-lease + 20 receipt-coherence + 24 arrival-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }

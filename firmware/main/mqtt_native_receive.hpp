@@ -139,13 +139,30 @@ public:
         // Capture before the first readiness/scope callback, not at dequeue.
         // Continuations use the original owner-held stamp, never a new one.
         const auto arrival=new_ordinal?fragments.observe_arrival():fragments.pending_arrival();
+        // An arrival observer may synchronously fail/revoke the local lease.
+        // Do not invoke a command push after that veto, or after an unexpected
+        // receive-floor change *during* capture (even if push would reject).
+        if (mode_!=Mode::native || fragments.closed()) {clear();return Receipt{Status::conflict};}
+        if (fragments.receive_floor()!=floor) {
+            clear();close();return Receipt{Status::conflict};
+        }
+        // There is no immutable original ControlStamp to bind if observation
+        // failed. Never fabricate an all-zero stamp: a zero-valued scene stamp
+        // could accidentally match it. Consume only this owner's ordinal and
+        // clear any pending assembly; do not sample arrival again or replay.
+        if (!arrival) {
+            clear();
+            if (const auto dropped=discard_checked(fragments,ordinal,close);dropped!=Status::ok)
+                return Receipt{dropped};
+            return Receipt{Status::conflict};
+        }
         const bool identity=new_ordinal || (native_floor_==floor && native_floor_ &&
             packet_==e.packet_id && qos_==e.qos);
         if (new_ordinal) clear();
         if (!identity || !metadata(e)) {
             clear();
             // Same EV106 malformed-fragment path; no pointer dereference.
-            const auto bad=push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,arrival.value_or(Stamp{}));
+            const auto bad=push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,*arrival);
             if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
             // The issuer owns exactly this ordinal. A foreign/reentrant hook
             // must not advance or rewind the receive floor during this push,
@@ -162,7 +179,7 @@ public:
             return bad;
         }
         const auto r=push(session,ordinal,e.topic.data(),e.topic_len,e.retained,e.total,e.offset,
-            e.data.data(),e.data_len,arrival.value_or(Stamp{}));
+            e.data.data(),e.data_len,*arrival);
         // A synchronous security/revoke callback may have closed the owner.
         // Never report OK or bind a continuation after local retirement.
         if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
