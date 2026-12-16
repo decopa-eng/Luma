@@ -598,3 +598,8 @@ target_include_directories(mqtt_native_observation_test PRIVATE ../../firmware/m
 
 luma_contract_test(mqtt_native_birth_failure_test mqtt_native_birth_failure_test.cpp)
 target_include_directories(mqtt_native_birth_failure_test PRIVATE ../../firmware/main)
+
+luma_contract_test(mqtt_native_callback_reentrancy_test mqtt_native_callback_reentrancy_test.cpp)
+target_include_directories(mqtt_native_callback_reentrancy_test PRIVATE ../../firmware/main)
+add_test(NAME mqtt_native_callback_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_native_callback_mutants.py" "${CMAKE_CXX_COMPILER}")
