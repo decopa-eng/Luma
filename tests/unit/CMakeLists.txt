@@ -592,3 +592,6 @@ add_test(NAME mqtt_native_data_root_mutants COMMAND "${Python3_EXECUTABLE}"
 
 luma_contract_test(mqtt_native_receive_test mqtt_native_receive_test.cpp)
 target_include_directories(mqtt_native_receive_test PRIVATE ../../firmware/main)
+
+luma_contract_test(mqtt_native_observation_test mqtt_native_observation_test.cpp)
+target_include_directories(mqtt_native_observation_test PRIVATE ../../firmware/main)

@@ -138,11 +138,18 @@ public:
         if (!new_ordinal && !fragments.pending()) {clear();return Receipt{e.offset<0?Status::invalid:Status::conflict};}
         // Capture before the first readiness/scope callback, not at dequeue.
         // Continuations use the original owner-held stamp, never a new one.
+        // Remember the original assembly ownership before a synchronous
+        // observation hook. The original stamp must not be bound to a
+        // different assembly even when the ordinal remains unchanged.
+        const bool pending_before=fragments.pending();
         const auto arrival=new_ordinal?fragments.observe_arrival():fragments.pending_arrival();
         // An arrival observer may synchronously fail/revoke the local lease.
         // Do not invoke a command push after that veto, or after an unexpected
         // receive-floor change *during* capture (even if push would reject).
         if (mode_!=Mode::native || fragments.closed()) {clear();return Receipt{Status::conflict};}
+        if (fragments.pending()!=pending_before) {
+            clear();close();return Receipt{Status::conflict};
+        }
         if (fragments.receive_floor()!=floor) {
             clear();close();return Receipt{Status::conflict};
         }
