@@ -377,5 +377,49 @@ int main() {
             CHECK(receive_plain(command).status==Status::conflict && f.floor==0,245);
         }
     }
-    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    // EV111: the callback's receive-floor readback is a postcondition for
+    // every command push, including a completed command and malformed path.
+    // Model deliberately compromised synchronous downstream hooks; this
+    // does NOT claim the real Root/SDK can be driven in this isolated fixture.
+    for (unsigned mode=0;mode<10;++mode) {
+        Fragments f;MqttNativeReceive capture;
+        NativeMqttData first{10,42,1,{name.data(),name.size()},
+            {payload.data(),3},static_cast<int>(name.size()),3,6,0,false};
+        NativeMqttData tail{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
+        if (mode==2 || mode==3) {first.total=3;first.data_len=3;}
+        if (mode==5 || mode==7) first.data_len=4; // positive metadata reject
+        auto push=[&](auto... args) noexcept {
+            const auto r=f.push(args...);
+            const bool change=(mode<=5 || (mode>=8 && f.pushes==2));
+            if (change) {
+                if (mode==1 || mode==3 || mode==9) f.floor=0;
+                else if (mode==4) f.floor=UINT64_MAX;
+                else ++f.floor;
+            }
+            return r;
+        };
+        auto close=[&]() noexcept {++f.closes;f.shut=true;f.assembling=false;};
+        auto receive=[&](const NativeMqttData& e) noexcept {
+            return capture.receive(10,true,f,e,push,close);
+        };
+        if (mode>=8) {
+            CHECK(receive(first).status==Status::ok && f.floor==1 && f.pending() &&
+                f.closes==0 && f.pushes==1,246+static_cast<int>(mode));
+            CHECK(receive(tail).status==Status::conflict && f.closes==1 &&
+                f.shut && f.pushes==2 && !f.pending(),256+static_cast<int>(mode));
+        } else if (mode<=5) {
+            CHECK(receive(first).status==Status::conflict && f.closes==1 &&
+                f.shut && f.pushes==1 && !f.pending(),266+static_cast<int>(mode));
+            CHECK(receive(first).status==Status::conflict && f.pushes==1 && f.closes==1,
+                276+static_cast<int>(mode));
+            if (mode==5) CHECK(f.malformed,286);
+        } else if (mode==6) {
+            CHECK(receive(first).status==Status::ok && f.floor==1 && f.pending(),287);
+            CHECK(receive(tail).complete && f.floor==1 && f.closes==0,288);
+        } else {
+            CHECK(receive(first).status==Status::invalid && f.floor==1 &&
+                f.malformed && f.closes==0,289);
+        }
+    }
+    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }

@@ -148,6 +148,12 @@ public:
             // Same EV106 malformed-fragment path; no pointer dereference.
             const auto bad=push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,arrival.value_or(Stamp{}));
             if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
+            // The issuer owns exactly this ordinal. A foreign/reentrant hook
+            // must not advance or rewind the receive floor during this push,
+            // even when the command payload was rejected as malformed.
+            if (fragments.receive_floor()!=ordinal) {
+                close();return Receipt{Status::conflict};
+            }
             return bad;
         }
         const auto r=push(session,ordinal,e.topic.data(),e.topic_len,e.retained,e.total,e.offset,
@@ -155,6 +161,14 @@ public:
         // A synchronous security/revoke callback may have closed the owner.
         // Never report OK or bind a continuation after local retirement.
         if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
+        // An accepted fragment may complete immediately (no pending assembly)
+        // or stay pending; either way, ownership of the exact ordinal must
+        // survive the synchronous push/authorization callback. Do not save a
+        // stale packet binding or report success if that callback altered the
+        // receive floor behind the issuer's back.
+        if (fragments.receive_floor()!=ordinal) {
+            close();return Receipt{Status::conflict};
+        }
         if (r.status==Status::ok && fragments.pending()) {
             native_floor_=ordinal;packet_=static_cast<std::uint16_t>(e.packet_id);qos_=static_cast<std::uint8_t>(e.qos);
         } else clear();
