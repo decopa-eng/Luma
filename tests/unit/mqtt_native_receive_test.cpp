@@ -504,5 +504,74 @@ int main() {
                 f.discards==3 && f.closes==0 && notify_calls==1,357);
         }
     }
-    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact + 16 discard-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    // EV113: receipt/assembly postcondition against an untrusted *behavior*
+    // from the synchronous downstream hook, on the SAME production boundary.
+    // The real MqttLightFragments owner has a `LightFragmentReceipt::complete`
+    // contract: complete means delivered to ingress, not physically applied.
+    // A false receipt cannot leave a stale packet/first-fragment owner live.
+    for (unsigned mode=0;mode<20;++mode) {
+        Fragments f;MqttNativeReceive capture;
+        NativeMqttData first{10,42,1,{name.data(),name.size()},
+            {payload.data(),3},7,3,6,0,false};
+        NativeMqttData tail{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
+        const bool complete_first=mode>=6 && mode<=10;
+        const bool malformed_first=mode>=11 && mode<=14;
+        const bool continuation=mode>=15;
+        if (complete_first) first.total=3;
+        if (malformed_first) first.data_len=4; // signed metadata exceeds span
+        unsigned callback_calls{};
+        auto push=[&](auto... args) noexcept {
+            ++callback_calls;
+            auto r=f.push(args...);
+            if (!continuation || callback_calls==2) {
+                switch(mode) {
+                case 1:case 5: r.complete=true;break;
+                case 2: r.status=Status::unauthorized;break;
+                case 3: r.status=Status::invalid;break;
+                case 4:case 8:case 10:case 14:case 17:
+                    f.assembling=(mode!=4);break;
+                case 7:case 15: r.complete=false;break;
+                case 9:case 18: r.status=Status::invalid;break;
+                case 19: r.status=Status::invalid;f.assembling=true;break;
+                case 12: r.status=Status::ok;break;
+                case 13: r.complete=true;break;
+                default: break;
+                }
+            }
+            return r;
+        };
+        auto close=[&]() noexcept {++f.closes;f.shut=true;f.assembling=false;};
+        auto receive=[&](const NativeMqttData& e) noexcept {
+            return capture.receive(10,true,f,e,push,close);
+        };
+        if (continuation) {
+            const auto first_receipt=receive(first);
+            CHECK(first_receipt.status==Status::ok && !first_receipt.complete &&
+                f.floor==1 && f.pending() && f.closes==0 && callback_calls==1,
+                400+static_cast<int>(mode));
+        }
+        const auto result=receive(continuation?tail:first);
+        const bool accepted=(mode==0 || mode==6 || mode==16);
+        const bool allowed_error=(mode==9 || mode==11 || mode==18);
+        if (accepted) {
+            CHECK(result.status==Status::ok && f.closes==0 && !f.shut &&
+                result.complete==(!f.pending()) && f.floor==1,
+                420+static_cast<int>(mode));
+            if (mode==0) {
+                CHECK(receive(tail).status==Status::ok && !f.pending() && f.closes==0,
+                    450);
+            }
+        } else if (allowed_error) {
+            CHECK(result.status==Status::invalid && f.closes==0 && !f.shut &&
+                f.floor==1 && !f.pending(),460+static_cast<int>(mode));
+            if (mode==11) CHECK(f.malformed && callback_calls==1,471);
+        } else {
+            CHECK(result.status==Status::conflict && f.closes==1 && f.shut &&
+                !f.pending() && f.floor==1,480+static_cast<int>(mode));
+            const auto prev_calls=callback_calls;
+            CHECK(receive(first).status==Status::conflict && f.closes==1 &&
+                callback_calls==prev_calls,510+static_cast<int>(mode));
+        }
+    }
+    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact + 16 discard-lease + 20 receipt-coherence groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }

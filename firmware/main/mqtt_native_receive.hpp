@@ -153,6 +153,12 @@ public:
             if (fragments.receive_floor()!=ordinal) {
                 close();return Receipt{Status::conflict};
             }
+            // This callback was deliberately invoked with invalid metadata.
+            // It must reject without leaving a pending assembly; a false OK
+            // or an advertised complete command is not a safe rejection.
+            if (bad.status==Status::ok || bad.complete || fragments.pending()) {
+                close();return Receipt{Status::conflict};
+            }
             return bad;
         }
         const auto r=push(session,ordinal,e.topic.data(),e.topic_len,e.retained,e.total,e.offset,
@@ -168,7 +174,19 @@ public:
         if (fragments.receive_floor()!=ordinal) {
             close();return Receipt{Status::conflict};
         }
-        if (r.status==Status::ok && fragments.pending()) {
+        // The receipt's complete flag describes a message delivered to
+        // ingress, not a physical LED/HA acknowledgment. Still, the existing
+        // fragment owner must agree about the assembly lifetime: success is
+        // either incomplete+pending or complete+not-pending. Any failure must
+        // leave no pending assembly, even if a faulty callback said otherwise.
+        // Otherwise a stale first-fragment stamp/packet could survive an
+        // apparently rejected message and be resumed under another event.
+        const bool pending=fragments.pending();
+        if ((r.status==Status::ok && r.complete==pending) ||
+                (r.status!=Status::ok && pending)) {
+            clear();close();return Receipt{Status::conflict};
+        }
+        if (r.status==Status::ok && pending) {
             native_floor_=ordinal;packet_=static_cast<std::uint16_t>(e.packet_id);qos_=static_cast<std::uint8_t>(e.qos);
         } else clear();
         return r;
