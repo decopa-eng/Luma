@@ -855,7 +855,12 @@ static int startup_root_cases() {
             CHECK(!f.root.intent()->requested_on && f.root.dispatch()==ok &&
                 f.root.commit_scene(0)==ok,717);
         } else {
-            CHECK(c.receive_native_birth(birth)==ok && c.native_receive_floor()==before+1,718);
+            // An invalid or denied birth attempt consumes its own receive
+            // ordinal. Check this accepted retry against the *live* floor,
+            // never the pre-rejection value captured above.
+            const auto retry_before=c.native_receive_floor();
+            CHECK(c.receive_native_birth(birth)==ok &&
+                c.native_receive_floor()==retry_before+1,718);
             if (mode==6) {
                 CHECK(c.birth_at_arrival(10,before+2,birth_topic,online)==Status::conflict &&
                     c.native_receive_floor()==before+1,719);
