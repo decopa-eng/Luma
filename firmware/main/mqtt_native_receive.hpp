@@ -99,6 +99,9 @@ public:
             }
             return Status::ok;
         }
+        // A failing notification might also have synchronously retired the
+        // capture owner. Never advance its receive floor after that veto.
+        if (mode_!=Mode::native) return Status::conflict;
         if (!fragments.closed()) {
             const auto dropped=fragments.discard_through(ordinal);
             if (dropped!=Status::ok) {close();return dropped;}

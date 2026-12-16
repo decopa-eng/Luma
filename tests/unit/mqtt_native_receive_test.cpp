@@ -297,7 +297,7 @@ int main() {
     // EV110: synchronous callback lease must exclude accidental nested native
     // callbacks and must not report success after a synchronous local revoke.
     // Uses the actual production header, but still not an actual Root/SDK test.
-    for (unsigned mode=0;mode<9;++mode) {
+    for (unsigned mode=0;mode<10;++mode) {
         Fragments f;MqttNativeReceive capture;
         NativeMqttData command{10,42,1,{name.data(),name.size()},
             {payload.data(),3},7,3,6,0,false};
@@ -358,7 +358,7 @@ int main() {
             CHECK(capture.receive_birth(10,true,f,birth,notifying,close)==Status::conflict &&
                 capture.callbacks_retired() && f.floor==1 && birth_calls==2,240);
             CHECK(receive_plain(command).status==Status::conflict && f.floor==1 && push_calls==0,241);
-        } else {
+        } else if (mode==8) {
             command.data_len=4; // independently established extent is 3.
             auto closing_bad=[&](auto... args) noexcept {
                 capture.close_local();return plain_push(args...);
@@ -367,7 +367,15 @@ int main() {
             CHECK(got.status==Status::conflict && capture.callbacks_retired() &&
                 f.floor==1 && f.malformed && push_calls==1,242);
             CHECK(receive_plain(command).status==Status::conflict && f.floor==1 && push_calls==1,243);
+        } else {
+            auto notifying=[&](std::uint64_t, std::uint64_t,
+                    std::string_view, std::string_view) noexcept {
+                ++birth_calls;capture.close_local();return Status::unauthorized;
+            };
+            CHECK(capture.receive_birth(10,true,f,birth,notifying,close)==Status::conflict &&
+                capture.callbacks_retired() && birth_calls==1 && f.floor==0 && f.discards==0,244);
+            CHECK(receive_plain(command).status==Status::conflict && f.floor==0,245);
         }
     }
-    std::printf("production native receive capture interface: 29 command + 25 birth + 9 callback-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }
