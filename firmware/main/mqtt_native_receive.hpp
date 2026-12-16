@@ -20,7 +20,8 @@ struct NativeMqttData {
 // One command receive boundary for the existing fragment owner. The owner
 // retains the ordinal floor and original stamp; this class keeps only the
 // identity of an admitted native continuation. No payload, queue or clock.
-// Do not mix legacy externally stamped ingress into a native message.
+// An owner lifetime binds to exactly one command ingress route: native or
+// legacy externally stamped. Even after an assembly completes, no switching.
 class MqttNativeReceive final {
     using Status=contracts::Status;
     using Stamp=contracts::ControlStamp;
@@ -28,13 +29,22 @@ public:
     MqttNativeReceive()=default;
     MqttNativeReceive(const MqttNativeReceive&)=delete;
     MqttNativeReceive& operator=(const MqttNativeReceive&)=delete;
+    // Every externally stamped command entry must claim legacy ownership
+    // before touching the fragment floor. Rejection is strictly inert.
+    [[nodiscard]] Status admit_legacy() noexcept {
+        if (mode_==Mode::native) return Status::conflict;
+        mode_=Mode::legacy;
+        return Status::ok;
+    }
+    [[nodiscard]] bool native_owned() const noexcept {return mode_==Mode::native;}
     template<class Fragments,class Push,class Close>
     [[nodiscard]] auto receive(std::uint64_t session,bool active,Fragments& fragments,
             const NativeMqttData& e,Push push,Close close) noexcept
             -> decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{})) {
         using Receipt=decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{}));
         if (!session || e.session!=session) return Receipt{Status::unauthorized};
-        if (fragments.closed()) return Receipt{Status::conflict};
+        if (fragments.closed() || mode_==Mode::legacy) return Receipt{Status::conflict};
+        mode_=Mode::native;
         const auto floor=fragments.receive_floor();
         const bool new_ordinal=e.offset==0;
         if (new_ordinal && floor==UINT64_MAX) {
@@ -72,6 +82,7 @@ public:
         return r;
     }
 private:
+    enum class Mode : std::uint8_t { unbound, legacy, native };
     [[nodiscard]] static bool metadata(const NativeMqttData& e) noexcept {
         return ((e.qos==0 && e.packet_id==0) || (e.qos==1 && e.packet_id>0 && e.packet_id<=UINT16_MAX)) &&
             e.topic_len>=0 && e.topic_len<=96 && static_cast<std::size_t>(e.topic_len)<=e.topic.size() &&
@@ -79,6 +90,7 @@ private:
             static_cast<std::size_t>(e.data_len)<=e.data.size();
     }
     void clear() noexcept {native_floor_=0;packet_=0;qos_=0;}
+    Mode mode_{};
     std::uint64_t native_floor_{}; // identity binding, not a second issuer
     std::uint16_t packet_{};
     std::uint8_t qos_{};

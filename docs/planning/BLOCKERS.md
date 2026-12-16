@@ -113,3 +113,5 @@ EV-HOST-098 / B02,B09: owner ZIP exact tree419 blobs verified, host source intak
 
 
 EV-HOST-107 / B02,B09: previous exact complete source ZIP/build dirs unavailable in new runtime, Files search empty, direct Git DNS exit128/direct ZIP unavailable. Narrow production header interface fixture and isolated CMake/CTest passed, real Root integration/full registry/guard/reference Node tests NOT RUN. Restore exact tracked ZIP or authenticated checkout, verify blobs/tree and repeat actual affected host regressions; native SDK/target qualification remains separate. No blocker closed. See [EV-HOST-107](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-107B / B02,B09: original exact partial evidence ZIP recoverable/verified, but complete 443-file source ZIP and full host build folders unavailable in current runtime; direct Git/ZIP DNS blocked. Native/legacy exclusion source and isolated direct tests PASS; real Root test, full CTest/Guard/Node, native SDK/targets/HIL NOT RUN. No blocker closed. See [EV-HOST-107B](../validation/EVIDENCE_INDEX.md).

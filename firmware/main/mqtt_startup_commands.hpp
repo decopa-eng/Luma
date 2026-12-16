@@ -60,7 +60,7 @@ public:
     // Borrowed spans are not retained; no callback or native session proof.
     [[nodiscard]] std::uint64_t native_receive_floor() const noexcept {return fragments_.receive_floor();}
     [[nodiscard]] LightFragmentReceipt receive_native_data(const NativeMqttData& e) noexcept {
-        const auto push=[this](auto... args) noexcept {return push_native_data_at_arrival(args...);};
+        const auto push=[this](auto... args) noexcept {return push_native_data_checked(args...);};
         return native_receive_.receive(startup_.session(),phase()==Phase::ready && !refreshing_,
             fragments_,e,push,[this]() noexcept {disconnect();});
     }
@@ -198,6 +198,7 @@ public:
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
             contracts::ControlStamp arrival) noexcept {
         if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
+        if (native_receive_.admit_legacy()!=Status::ok) return {Status::conflict};
         const auto r=fragments_.push_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
@@ -208,6 +209,7 @@ public:
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
             contracts::ControlStamp arrival) noexcept {
         if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
+        if (native_receive_.admit_legacy()!=Status::ok) return {Status::conflict};
         const auto r=fragments_.push_native_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
@@ -218,18 +220,28 @@ public:
             const char* topic,int topic_len,bool retained,int total,int offset,const char* data,int data_len,
             contracts::ControlStamp arrival) noexcept {
         if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
+        if (native_receive_.admit_legacy()!=Status::ok) return {Status::conflict};
+        return push_native_data_checked(session,ordinal,topic,topic_len,retained,total,offset,data,data_len,arrival);
+    }
+private:
+    // The native capture owner enters here without calling the legacy entry.
+    [[nodiscard]] LightFragmentReceipt push_native_data_checked(std::uint64_t session,std::uint64_t ordinal,
+            const char* topic,int topic_len,bool retained,int total,int offset,const char* data,int data_len,
+            contracts::ControlStamp arrival) noexcept {
+        if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
         if (topic_len<0 || topic_len>96 || (topic_len && !topic) ||
             total<=0 || static_cast<std::size_t>(total)>Capacity || offset<0 || offset>total ||
             data_len<=0 || !data || data_len>total-offset) {
             // Use the existing invalid-fragment path: preserve stale identity
             // rejection, consume a new ordinal, clear a current assembly.
-            return push_at_arrival(session,ordinal,{},retained,0,0,{},arrival);
+            const auto r=fragments_.push_at_arrival(session,ordinal,{},retained,0,0,{},arrival);
+            (void)fence(r.status);return r;
         }
         const auto name=topic_len?std::string_view{topic,static_cast<std::size_t>(topic_len)}:std::string_view{};
-        return push_native_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),
+        const auto r=fragments_.push_native_at_arrival(session,ordinal,name,retained,static_cast<std::size_t>(total),
             static_cast<std::size_t>(offset),{data,static_cast<std::size_t>(data_len)},arrival);
+        (void)fence(r.status);return r;
     }
-private:
     [[nodiscard]] Status fence(Status status) noexcept {
         if (phase()==Phase::close_required) {fragments_.disconnect();cadence_cycle_=false;birth_pending_=false;}
         return status;

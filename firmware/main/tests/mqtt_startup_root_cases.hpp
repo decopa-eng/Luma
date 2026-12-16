@@ -744,6 +744,47 @@ static int startup_root_cases() {
         CHECK(!f.root.intent()->requested_on,681);
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),682);
     }
+    // EV107B: native capture and legacy stamped command APIs must never
+    // cross over during the immutable startup owner's lifetime.
+    for (unsigned mode=0;mode<3;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),683);
+        auto encoded=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(encoded.ok() && f.access.create(f.request(0),*encoded.get()).ok(),684);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,685);
+        const auto stamp=f.root.intent()->stamp;
+        const auto topic=light.get()->view();
+        const auto n=static_cast<int>(on_bytes.size());
+        const auto t=static_cast<int>(topic.size());
+        NativeMqttData head{10,42,1,{topic.data(),topic.size()},{on_bytes.data(),3},t,3,n,0,false};
+        NativeMqttData tail{10,42,1,{}, {on_bytes.data()+3,on_bytes.size()-3},0,n-3,n,3,false};
+        if (mode==0) {
+            CHECK(c.receive_native_data(head).status==ok && c.fragment_pending() && c.native_receive_floor()==1,686);
+            CHECK(c.push_at_arrival(10,1,topic,false,on_bytes.size(),3,on_bytes.substr(3),stamp).status==Status::conflict &&
+                c.fragment_pending() && c.native_receive_floor()==1,687);
+            CHECK(c.push_native_data_at_arrival(10,1,nullptr,0,false,n,3,on_bytes.data()+3,n-3,stamp).status==Status::conflict &&
+                c.fragment_pending(),688);
+            CHECK(c.receive_native_data(tail).complete,689);
+        } else {
+            if (mode==1)
+                CHECK(c.push_at_arrival(10,1,topic,false,on_bytes.size(),0,on_bytes.substr(0,3),stamp).status==ok,690);
+            else
+                CHECK(c.push_native_data_at_arrival(10,1,topic.data(),t,false,n,0,on_bytes.data(),3,stamp).status==ok,691);
+            CHECK(c.fragment_pending() && c.native_receive_floor()==1,692);
+            CHECK(c.receive_native_data(tail).status==Status::conflict &&
+                c.receive_native_data(head).status==Status::conflict &&
+                c.fragment_pending() && c.native_receive_floor()==1,693);
+            const auto done=mode==1
+                ?c.push_at_arrival(10,1,topic,false,on_bytes.size(),3,on_bytes.substr(3),stamp)
+                :c.push_native_data_at_arrival(10,1,nullptr,0,false,n,3,on_bytes.data()+3,n-3,stamp);
+            CHECK(done.status==ok && done.complete && !c.fragment_pending(),694);
+        }
+        CHECK(!f.root.intent()->requested_on && f.root.dispatch()==ok &&
+            f.root.commit_scene(80)==ok && f.root.intent()->requested_on,695);
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),696);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }
