@@ -10,6 +10,9 @@ struct Fragments {
     std::uint64_t floor{};
     ControlStamp current{1,2,3},original{},forwarded{};
     bool assembling{},shut{},change_on_push{},no_intent{},malformed{};
+    enum class DropFault : std::uint8_t { none, skip, overrun, rewind, pending, fail, retire };
+    DropFault drop_fault{};
+    MqttNativeReceive* retire_owner{};
     unsigned reads{},pushes{},discards{},closes{};
     int used{},total{};
     bool closed() const noexcept {return shut;}
@@ -17,7 +20,20 @@ struct Fragments {
     std::uint64_t receive_floor() const noexcept {return floor;}
     std::optional<ControlStamp> observe_arrival() noexcept {++reads;return no_intent?std::nullopt:std::optional{current};}
     std::optional<ControlStamp> pending_arrival() const noexcept {return assembling?std::optional{original}:std::nullopt;}
-    Status discard_through(std::uint64_t n) noexcept {++discards;floor=n;assembling=false;return Status::ok;}
+    Status discard_through(std::uint64_t n) noexcept {
+        ++discards;
+        switch (drop_fault) {
+        case DropFault::skip: return Status::ok;
+        case DropFault::overrun: floor=n+1;assembling=false;return Status::ok;
+        case DropFault::rewind: floor=0;assembling=false;return Status::ok;
+        case DropFault::pending: floor=n;assembling=true;return Status::ok;
+        case DropFault::fail: return Status::resource_limit;
+        case DropFault::retire:
+            if (retire_owner) retire_owner->close_local();
+            floor=n;assembling=false;return Status::ok;
+        default: floor=n;assembling=false;return Status::ok;
+        }
+    }
     Receipt reject(Status s) noexcept {assembling=false;return {s};}
     Receipt push(std::uint64_t,std::uint64_t n,const char* topic,int topic_len,bool retained,int size,int offset,
             const char* data,int count,ControlStamp stamp) noexcept {
@@ -421,5 +437,72 @@ int main() {
                 f.malformed && f.closes==0,289);
         }
     }
-    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    // EV112: a successful discard return is not evidence that a command
+    // assembly was cleared or the fragment owner's receive ordinal reached
+    // the exact issued value. Verify both for birth and suspended commands.
+    // This is an adversarial narrow fixture, not actual native Root/SDK.
+    for (unsigned mode=0;mode<16;++mode) {
+        Fragments f;MqttNativeReceive capture;
+        NativeMqttData command{10,42,1,{name.data(),name.size()},
+            {payload.data(),3},7,3,6,0,false};
+        NativeMqttData tail{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
+        NativeMqttData birth{10,73,1,{birth_topic.data(),birth_topic.size()},
+            {online.data(),online.size()},static_cast<int>(birth_topic.size()),6,6,0,true};
+        unsigned notify_calls{};
+        auto close=[&]() noexcept {++f.closes;f.shut=true;f.assembling=false;};
+        auto pushing=[&](auto... args) noexcept {return f.push(args...);};
+        auto notifying=[&](std::uint64_t,std::uint64_t,std::string_view,std::string_view) noexcept {
+            ++notify_calls;return Status::unauthorized;
+        };
+        auto command_receive=[&](const NativeMqttData& e,bool active) noexcept {
+            return capture.receive(10,active,f,e,pushing,close);
+        };
+        auto birth_receive=[&](const NativeMqttData& e,bool active) noexcept {
+            return capture.receive_birth(10,active,f,e,notifying,close);
+        };
+        using D=Fragments::DropFault;
+        if (mode==0 || mode==5 || mode==8 || mode==11) f.drop_fault=D::skip;
+        if (mode==1 || mode==6 || mode==9) f.drop_fault=D::overrun;
+        if (mode==2 || mode==7) f.drop_fault=D::pending;
+        if (mode==3 || mode==10) f.drop_fault=D::rewind;
+        if (mode==4 || mode==12) f.drop_fault=D::fail;
+        if (mode==13) {f.drop_fault=D::retire;f.retire_owner=&capture;}
+        if (mode<=4) {
+            CHECK(birth_receive(birth,false)==(mode==4?Status::resource_limit:Status::conflict) &&
+                f.discards==1 && f.closes==1 && f.shut && notify_calls==0,300+static_cast<int>(mode));
+            CHECK(birth_receive(birth,true)==Status::conflict && f.discards==1,310+static_cast<int>(mode));
+        } else if (mode==5 || mode==6) {
+            birth.total=7;
+            CHECK(birth_receive(birth,true)==Status::conflict && f.discards==1 &&
+                f.shut && f.closes==1 && notify_calls==0,320+static_cast<int>(mode));
+        } else if (mode==7 || mode==8) {
+            CHECK(birth_receive(birth,true)==Status::conflict && f.discards==1 &&
+                f.shut && f.closes==1 && notify_calls==1,330+static_cast<int>(mode));
+        } else if (mode>=9 && mode<=12) {
+            CHECK(command_receive(command,false).status==
+                (mode==12?Status::resource_limit:Status::conflict) &&
+                f.discards==1 && f.shut && f.closes==1 && f.reads==0 && f.pushes==0,
+                340+static_cast<int>(mode));
+        } else if (mode==13) {
+            CHECK(birth_receive(birth,false)==Status::conflict &&
+                capture.callbacks_retired() && f.discards==1 && f.closes==0,
+                350);
+            CHECK(birth_receive(birth,false)==Status::conflict && f.discards==1,351);
+        } else if (mode==14) {
+            CHECK(command_receive(command,true).status==Status::ok && f.pending() && f.floor==1,352);
+            CHECK(command_receive(tail,false).status==Status::unauthorized &&
+                !f.pending() && f.floor==1 && f.discards==1 && f.closes==0,353);
+            CHECK(command_receive(tail,true).status==Status::conflict && f.discards==1,354);
+        } else {
+            CHECK(birth_receive(birth,false)==Status::unauthorized && f.floor==1 &&
+                f.discards==1 && f.closes==0 && notify_calls==0,355);
+            birth.total=7;
+            CHECK(birth_receive(birth,true)==Status::invalid && f.floor==2 &&
+                f.discards==2 && f.closes==0 && notify_calls==0,356);
+            birth.total=6;
+            CHECK(birth_receive(birth,true)==Status::unauthorized && f.floor==3 &&
+                f.discards==3 && f.closes==0 && notify_calls==1,357);
+        }
+    }
+    std::printf("production native receive capture interface: 29 command + 25 birth + 10 callback-lease + 10 floor-exact + 16 discard-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }

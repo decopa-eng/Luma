@@ -73,14 +73,14 @@ public:
         const auto ordinal=floor+1;
         if (!active) {
             clear();
-            const auto dropped=fragments.discard_through(ordinal);
-            if (dropped!=Status::ok) {close();return dropped;}
+            const auto dropped=discard_checked(fragments,ordinal,close);
+            if (dropped!=Status::ok) return dropped;
             return Status::unauthorized;
         }
         clear();
         if (!birth_metadata(e)) {
-            const auto dropped=fragments.discard_through(ordinal);
-            if (dropped!=Status::ok) {close();return dropped;}
+            const auto dropped=discard_checked(fragments,ordinal,close);
+            if (dropped!=Status::ok) return dropped;
             return Status::invalid;
         }
         // Safe only because metadata verifies signed lengths against the
@@ -103,8 +103,8 @@ public:
         // capture owner. Never advance its receive floor after that veto.
         if (mode_!=Mode::native) return Status::conflict;
         if (!fragments.closed()) {
-            const auto dropped=fragments.discard_through(ordinal);
-            if (dropped!=Status::ok) {close();return dropped;}
+            const auto dropped=discard_checked(fragments,ordinal,close);
+            if (dropped!=Status::ok) return dropped;
         }
         return result;
     }
@@ -130,9 +130,8 @@ public:
             // resume. First events consume the same owner's high-water.
             clear();
             if (new_ordinal || fragments.pending()) {
-                if (auto s=fragments.discard_through(ordinal);s!=Status::ok) {
-                    close();return Receipt{s};
-                }
+                if (auto s=discard_checked(fragments,ordinal,close);s!=Status::ok)
+                    return Receipt{s};
             }
             return Receipt{Status::unauthorized};
         }
@@ -175,6 +174,22 @@ public:
         return r;
     }
 private:
+    // Check actual discard ownership, not only its success return. Every
+    // successful discard must advance to exactly the issued receive ordinal
+    // AND clear the previous command assembly. No second issuer/queue/clock.
+    // This is a synchronous same-domain postcondition, not a cross-task lock
+    // or a claim of native transport quiescence.
+    template<class Fragments,class Close>
+    [[nodiscard]] Status discard_checked(Fragments& fragments,std::uint64_t ordinal,
+            Close& close) noexcept {
+        const auto result=fragments.discard_through(ordinal);
+        if (mode_!=Mode::native || fragments.closed()) return Status::conflict;
+        if (result!=Status::ok) {close();return result;}
+        if (fragments.receive_floor()!=ordinal || fragments.pending()) {
+            close();return Status::conflict;
+        }
+        return Status::ok;
+    }
     // Short synchronous ownership lease; this guards against accidental
     // nested callbacks from a scope/clock hook. Not a cross-task lock,
     // interrupt primitive or native transport in-flight drain certificate.
