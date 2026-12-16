@@ -60,6 +60,9 @@ public:
             const NativeMqttData& e,Notify notify,Close close) noexcept {
         if (!session || e.session!=session) return Status::unauthorized;
         if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Status::conflict;
+        if (callback_active_) return Status::busy;
+        callback_active_=true;
+        CallbackExit on_exit{callback_active_};
         mode_=Mode::native;
         const auto floor=fragments.receive_floor();
         if (floor==UINT64_MAX) {clear();close();return Status::resource_limit;}
@@ -86,6 +89,9 @@ public:
         const auto data=std::string_view{e.data.data(),static_cast<std::size_t>(e.data_len)};
         const auto result=notify(session,ordinal,topic,data);
         if (result==Status::ok) {
+            // A callback can synchronously revoke/close the owner before it
+            // returns. Its reported OK must never revive a retired session.
+            if (mode_!=Mode::native || fragments.closed()) return Status::conflict;
             // A successful owner callback must have consumed the exact ordinal.
             // Missing evidence is terminal, never a reusable receive identity.
             if (fragments.receive_floor()!=ordinal || fragments.pending()) {
@@ -106,6 +112,9 @@ public:
         using Receipt=decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{}));
         if (!session || e.session!=session) return Receipt{Status::unauthorized};
         if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Receipt{Status::conflict};
+        if (callback_active_) return Receipt{Status::busy};
+        callback_active_=true;
+        CallbackExit on_exit{callback_active_};
         mode_=Mode::native;
         const auto floor=fragments.receive_floor();
         const bool new_ordinal=e.offset==0;
@@ -134,16 +143,31 @@ public:
         if (!identity || !metadata(e)) {
             clear();
             // Same EV106 malformed-fragment path; no pointer dereference.
-            return push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,arrival.value_or(Stamp{}));
+            const auto bad=push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,arrival.value_or(Stamp{}));
+            if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
+            return bad;
         }
         const auto r=push(session,ordinal,e.topic.data(),e.topic_len,e.retained,e.total,e.offset,
             e.data.data(),e.data_len,arrival.value_or(Stamp{}));
+        // A synchronous security/revoke callback may have closed the owner.
+        // Never report OK or bind a continuation after local retirement.
+        if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
         if (r.status==Status::ok && fragments.pending()) {
             native_floor_=ordinal;packet_=static_cast<std::uint16_t>(e.packet_id);qos_=static_cast<std::uint8_t>(e.qos);
         } else clear();
         return r;
     }
 private:
+    // Short synchronous ownership lease; this guards against accidental
+    // nested callbacks from a scope/clock hook. Not a cross-task lock,
+    // interrupt primitive or native transport in-flight drain certificate.
+    struct CallbackExit {
+        bool& active;
+        explicit CallbackExit(bool& value) noexcept : active(value) {}
+        ~CallbackExit() noexcept { active=false; }
+        CallbackExit(const CallbackExit&)=delete;
+        CallbackExit& operator=(const CallbackExit&)=delete;
+    };
     [[nodiscard]] static bool birth_metadata(const NativeMqttData& e) noexcept {
         // EV104 accepts only the exact six-byte `online` hint. The existing
         // birth authority validates the payload contents and exact topic.
@@ -163,6 +187,7 @@ private:
     }
     void clear() noexcept {native_floor_=0;packet_=0;qos_=0;}
     Mode mode_{};
+    bool callback_active_{};
     std::uint64_t native_floor_{}; // identity binding, not a second issuer
     std::uint16_t packet_{};
     std::uint8_t qos_{};

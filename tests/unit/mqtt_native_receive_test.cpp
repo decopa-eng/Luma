@@ -294,5 +294,80 @@ int main() {
             CHECK(on_birth(birth)==Status::conflict && f.floor==1 && notices==0,148);break;
         }
     }
-    std::printf("production native receive capture interface: 29 command + 25 birth groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    // EV110: synchronous callback lease must exclude accidental nested native
+    // callbacks and must not report success after a synchronous local revoke.
+    // Uses the actual production header, but still not an actual Root/SDK test.
+    for (unsigned mode=0;mode<9;++mode) {
+        Fragments f;MqttNativeReceive capture;
+        NativeMqttData command{10,42,1,{name.data(),name.size()},
+            {payload.data(),3},7,3,6,0,false};
+        NativeMqttData tail{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
+        NativeMqttData birth{10,73,1,{birth_topic.data(),birth_topic.size()},
+            {online.data(),online.size()},static_cast<int>(birth_topic.size()),6,6,0,true};
+        unsigned push_calls{},birth_calls{};
+        Status nested=Status::ok;
+        auto close=[&]() noexcept {++f.closes;f.shut=true;f.assembling=false;};
+        auto plain_push=[&](auto... args) noexcept {++push_calls;return f.push(args...);};
+        auto plain_birth=[&](std::uint64_t, std::uint64_t ordinal,
+                std::string_view, std::string_view) noexcept {
+            ++birth_calls;f.floor=ordinal;return Status::ok;
+        };
+        auto receive_plain=[&](const NativeMqttData& e) noexcept {
+            return capture.receive(10,true,f,e,plain_push,close);
+        };
+        auto birth_plain=[&]() noexcept {return capture.receive_birth(10,true,f,birth,plain_birth,close);};
+        if (mode==0 || mode==1 || mode==2 || mode==3 || mode==6) {
+            auto pushing=[&](auto... args) noexcept {
+                if (mode==0) nested=receive_plain(command).status;
+                if (mode==1) nested=birth_plain();
+                if (mode==2) capture.close_local();
+                if (mode==3) {auto wrong=command;wrong.session=11;nested=receive_plain(wrong).status;}
+                if (mode==6) nested=capture.retire(10,10);
+                return plain_push(args...);
+            };
+            const auto first=capture.receive(10,true,f,command,pushing,close);
+            if (mode==0 || mode==1) {
+                CHECK(nested==Status::busy && first.status==Status::ok && f.floor==1 &&
+                    push_calls==1 && birth_calls==0 && f.reads==1 && f.pending(),200+static_cast<int>(mode));
+                CHECK(receive_plain(tail).complete && f.floor==1 && push_calls==2,208+static_cast<int>(mode));
+            } else if (mode==3) {
+                CHECK(nested==Status::unauthorized && first.status==Status::ok && f.pending() && f.floor==1,203);
+                CHECK(receive_plain(tail).complete,213);
+            } else {
+                CHECK(first.status==Status::conflict && capture.callbacks_retired() &&
+                    f.floor==1 && push_calls==1,204+static_cast<int>(mode));
+                CHECK(receive_plain(tail).status==Status::conflict && f.floor==1 && push_calls==1,214+static_cast<int>(mode));
+            }
+        } else if (mode==4 || mode==5) {
+            auto notifying=[&](std::uint64_t session,std::uint64_t ordinal,
+                    std::string_view topic,std::string_view bytes) noexcept {
+                ++birth_calls;
+                if (mode==4) nested=receive_plain(command).status;
+                else nested=birth_plain();
+                return plain_birth(session,ordinal,topic,bytes);
+            };
+            CHECK(capture.receive_birth(10,true,f,birth,notifying,close)==Status::ok &&
+                nested==Status::busy && f.floor==1 && push_calls==0 && birth_calls==2,220+static_cast<int>(mode));
+            CHECK(receive_plain(command).status==Status::ok && f.floor==2 && f.pending(),230+static_cast<int>(mode));
+        } else if (mode==7) {
+            auto notifying=[&](std::uint64_t session,std::uint64_t ordinal,
+                    std::string_view topic,std::string_view bytes) noexcept {
+                ++birth_calls;capture.close_local();
+                return plain_birth(session,ordinal,topic,bytes);
+            };
+            CHECK(capture.receive_birth(10,true,f,birth,notifying,close)==Status::conflict &&
+                capture.callbacks_retired() && f.floor==1 && birth_calls==2,240);
+            CHECK(receive_plain(command).status==Status::conflict && f.floor==1 && push_calls==0,241);
+        } else {
+            command.data_len=4; // independently established extent is 3.
+            auto closing_bad=[&](auto... args) noexcept {
+                capture.close_local();return plain_push(args...);
+            };
+            const auto got=capture.receive(10,true,f,command,closing_bad,close);
+            CHECK(got.status==Status::conflict && capture.callbacks_retired() &&
+                f.floor==1 && f.malformed && push_calls==1,242);
+            CHECK(receive_plain(command).status==Status::conflict && f.floor==1 && push_calls==1,243);
+        }
+    }
+    std::printf("production native receive capture interface: 29 command + 25 birth + 9 callback-lease groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }
