@@ -789,6 +789,94 @@ static int startup_root_cases() {
             f.root.commit_scene(80)==ok && f.root.intent()->requested_on,695);
         c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),696);
     }
+    // EV108: complete native HA birth shares the single command receive floor,
+    // immutable route, session and existing EV104 publication hint owner.
+    // Authored real RuntimeRoot test; requires complete host checkout to run.
+    for (unsigned mode=0;mode<11;++mode) {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),700);
+        auto preset_image=ScenePresetCodec::encode(ScenePreset{100,{255,0,0},{}},1);
+        CHECK(preset_image.ok() && f.access.create(f.request(0),*preset_image.get()).ok(),701);
+        auto request=f.request(0);request.peer.transport=ha;
+        StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,request,topics,100000,{20,100}};
+        std::array<char,1200> scratch{};
+        auto exact=topics.topic(TopicRole::birth);CHECK(exact.ok(),702);
+        const auto birth_topic=exact.get()->view();
+        constexpr std::string_view online="online";
+        NativeMqttData birth{10,42,1,{birth_topic.data(),birth_topic.size()},
+            {online.data(),online.size()},static_cast<int>(birth_topic.size()),6,6,0,true};
+        if (mode==0) {
+            CHECK(c.receive_native_birth(birth)==Status::unauthorized && c.native_receive_floor()==1,703);
+        }
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok,704);
+        const auto before=c.native_receive_floor();
+        if (mode==2) {
+            birth.session=11;
+            CHECK(c.receive_native_birth(birth)==Status::unauthorized && c.native_receive_floor()==before,705);
+            birth.session=10;
+        } else if (mode==3) {
+            birth.total=7;
+            CHECK(c.receive_native_birth(birth)==Status::invalid && c.native_receive_floor()==before+1,706);
+            birth.total=6;
+        } else if (mode==4) {
+            birth.topic=birth.topic.first(2);
+            CHECK(c.receive_native_birth(birth)==Status::invalid && c.native_receive_floor()==before+1,707);
+            birth.topic={birth_topic.data(),birth_topic.size()};
+        } else if (mode==5) {
+            CHECK(c.birth_at_arrival(10,1,birth_topic,online)==ok && c.native_receive_floor()==1,708);
+            CHECK(c.receive_native_birth(birth)==Status::conflict && c.native_receive_floor()==1,709);
+        } else if (mode==8) {
+            gate.birth_scope=false;
+            CHECK(c.receive_native_birth(birth)==Status::unauthorized && c.native_receive_floor()==before+1,710);
+            gate.birth_scope=true;
+        } else if (mode==9) {
+            constexpr std::string_view not_online="onlinx";
+            birth.data={not_online.data(),not_online.size()};
+            CHECK(c.receive_native_birth(birth)==Status::invalid && c.native_receive_floor()==before+1,711);
+            birth.data={online.data(),online.size()};
+        } else if (mode==10) {
+            birth.qos=0;birth.packet_id=0;birth.retained=false;
+        }
+        if (mode==5) {
+            CHECK(!f.root.intent()->requested_on,712);
+        } else if (mode==7) {
+            const auto command=preset.get()->view();
+            NativeMqttData first{10,73,1,{command.data(),command.size()},
+                {preset_bytes.data(),3},static_cast<int>(command.size()),3,
+                static_cast<int>(preset_bytes.size()),0,false};
+            NativeMqttData final{10,73,1,{},{preset_bytes.data()+3,preset_bytes.size()-3},
+                0,static_cast<int>(preset_bytes.size()-3),static_cast<int>(preset_bytes.size()),3,false};
+            CHECK(c.receive_native_data(first).status==ok && c.fragment_pending() &&
+                c.native_receive_floor()==1,713);
+            CHECK(c.receive_native_birth(birth)==Status::busy && c.fragment_pending() &&
+                c.native_receive_floor()==1,714);
+            CHECK(c.receive_native_data(final).complete && !c.fragment_pending(),715);
+            CHECK(c.receive_native_birth(birth)==ok && c.native_receive_floor()==2,716);
+            CHECK(!f.root.intent()->requested_on && f.root.dispatch()==ok &&
+                f.root.commit_scene(0)==ok,717);
+        } else {
+            CHECK(c.receive_native_birth(birth)==ok && c.native_receive_floor()==before+1,718);
+            if (mode==6) {
+                CHECK(c.birth_at_arrival(10,before+2,birth_topic,online)==Status::conflict &&
+                    c.native_receive_floor()==before+1,719);
+            }
+            if (mode==1) {
+                const auto command=preset.get()->view();
+                NativeMqttData first{10,73,1,{command.data(),command.size()},
+                    {preset_bytes.data(),3},static_cast<int>(command.size()),3,
+                    static_cast<int>(preset_bytes.size()),0,false};
+                NativeMqttData final{10,73,1,{},{preset_bytes.data()+3,preset_bytes.size()-3},
+                    0,static_cast<int>(preset_bytes.size()-3),static_cast<int>(preset_bytes.size()),3,false};
+                CHECK(c.receive_native_data(first).status==ok && c.fragment_pending() &&
+                    c.native_receive_floor()==before+2,720);
+                CHECK(c.receive_native_data(final).complete && !c.fragment_pending(),721);
+                CHECK(f.root.dispatch()==ok && f.root.commit_scene(0)==ok &&
+                    f.root.reported_selection(request.catalog.epoch,request.catalog.generation).id==1,722);
+            }
+        }
+        CHECK(!f.root.intent()->requested_on,723);
+        c.disconnect();gate.quiescent=true;CHECK(c.confirm_closed(10)==ok && f.retire(),724);
+    }
     std::printf("actual Root startup/shared fragment integration; owner=%zu bytes (host only)\n",sizeof(StartupRootCommands));
     return 0;
 }

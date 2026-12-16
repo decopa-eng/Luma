@@ -121,5 +121,129 @@ int main() {
             CHECK(receive(next).complete && f.floor==1,44);
         }
     }
-    std::printf("production native receive capture interface: 22 groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    // EV108: real production capture helper, complete HA birth uses the SAME
+    // command receive floor; this is a narrow fixture, not an ESP-MQTT broker.
+    constexpr std::string_view birth_topic="homeassistant/status",online="online";
+    for (unsigned mode=0;mode<22;++mode) {
+        Fragments f;MqttNativeReceive capture;
+        NativeMqttData birth{10,42,1,{birth_topic.data(),birth_topic.size()},
+            {online.data(),online.size()},static_cast<int>(birth_topic.size()),6,6,0,true};
+        NativeMqttData command{10,73,1,{name.data(),name.size()},
+            {payload.data(),3},static_cast<int>(name.size()),3,6,0,false};
+        NativeMqttData tail{10,73,1,{}, {payload.data()+3,3},0,3,6,3,false};
+        unsigned notices{};Status callback_status=Status::ok;bool suppress_consume=false;
+        bool callback_close=false;
+        auto notify=[&](std::uint64_t session,std::uint64_t ordinal,std::string_view topic,
+                std::string_view bytes) noexcept {
+            ++notices;
+            if (session!=10 || topic!=birth_topic || bytes!="online") return Status::unauthorized;
+            if (callback_close) {f.shut=true;return Status::timeout;}
+            if (callback_status!=Status::ok) return callback_status;
+            if (!suppress_consume) f.floor=ordinal;
+            return Status::ok;
+        };
+        auto on_birth=[&](NativeMqttData event,bool active=true) noexcept {
+            return capture.receive_birth(10,active,f,event,notify,
+                [&]() noexcept {++f.closes;f.shut=true;f.assembling=false;});
+        };
+        auto on_command=[&](const NativeMqttData& e,bool active=true) noexcept {
+            return capture.receive(10,active,f,e,[&](auto... args) noexcept {return f.push(args...);},
+                [&]() noexcept {++f.closes;f.shut=true;f.assembling=false;});
+        };
+        switch(mode) {
+        case 0:
+            CHECK(on_birth(birth)==Status::ok && f.floor==1 && notices==1 && capture.native_owned(),100);
+            CHECK(on_command(command).status==Status::ok && f.floor==2 && f.assembling && f.reads==1,101);
+            CHECK(on_command(tail).complete && f.floor==2,102);
+            CHECK(on_birth(birth)==Status::ok && f.floor==3 && notices==2,103);
+            break;
+        case 1:
+            birth.qos=0;birth.packet_id=0;birth.retained=false;
+            CHECK(on_birth(birth)==Status::ok && notices==1 && f.floor==1,104);break;
+        case 2:
+            birth.session=11;
+            CHECK(on_birth(birth)==Status::unauthorized && f.floor==0 && notices==0 && !capture.native_owned(),105);
+            birth.session=10;
+            CHECK(on_birth(birth)==Status::ok && f.floor==1,106);break;
+        case 3:
+            CHECK(on_birth(birth,false)==Status::unauthorized && f.floor==1 && notices==0 && capture.native_owned(),107);
+            CHECK(on_birth(birth)==Status::ok && f.floor==2 && notices==1,108);break;
+        case 4:
+            CHECK(on_command(command).status==Status::ok && f.assembling && f.floor==1,109);
+            CHECK(on_birth(birth)==Status::busy && f.assembling && f.floor==1 && notices==0,110);
+            CHECK(on_command(tail).complete && f.floor==1,111);
+            CHECK(on_birth(birth)==Status::ok && f.floor==2,112);break;
+        case 5:
+            CHECK(capture.admit_legacy(10,10)==Status::ok,113);
+            CHECK(on_birth(birth)==Status::conflict && notices==0 && f.floor==0,114);break;
+        case 6:
+            f.floor=UINT64_MAX;
+            CHECK(on_birth(birth)==Status::resource_limit && f.closes==1 && notices==0 && f.floor==UINT64_MAX,115);
+            CHECK(on_birth(birth)==Status::conflict,116);break;
+        case 7:
+            birth.topic=birth.topic.first(3);
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0 && f.discards==1,117);
+            CHECK(on_command(command).status==Status::ok && f.floor==2,118);break;
+        case 8:
+            birth.data=birth.data.first(3);
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,119);break;
+        case 9:
+            birth.offset=1;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,120);break;
+        case 10:
+            birth.total=7;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,121);break;
+        case 11:
+            birth.qos=1;birth.packet_id=0;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,122);break;
+        case 12:
+            birth.qos=2;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,123);break;
+        case 13:
+            callback_status=Status::unauthorized;
+            CHECK(on_birth(birth)==Status::unauthorized && f.floor==1 && f.discards==1 && notices==1,124);
+            CHECK(on_birth(birth)==Status::unauthorized && f.floor==2 && notices==2,125);break;
+        case 14:
+            suppress_consume=true;
+            CHECK(on_birth(birth)==Status::conflict && f.closes==1 && notices==1 && f.floor==0,126);
+            CHECK(on_command(command).status==Status::conflict,127);break;
+        case 15:
+            callback_close=true;
+            CHECK(on_birth(birth)==Status::timeout && f.shut && f.floor==0 && notices==1,128);break;
+        case 16:
+            birth.topic_len=0;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,129);
+            birth.topic_len=static_cast<int>(birth_topic.size());
+            CHECK(on_birth(birth)==Status::ok && f.floor==2,130);break;
+        case 17:
+            birth.packet_id=70000;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,131);
+            CHECK(capture.admit_legacy(10,10)==Status::conflict && f.floor==1,132);break;
+        case 18: {
+            constexpr std::string_view wrong_topic="homeassistant/unknown";
+            birth.topic={wrong_topic.data(),wrong_topic.size()};
+            birth.topic_len=static_cast<int>(wrong_topic.size());
+            CHECK(on_birth(birth)==Status::unauthorized && f.floor==1 && notices==1,133);
+            birth.topic={birth_topic.data(),birth_topic.size()};
+            birth.topic_len=static_cast<int>(birth_topic.size());
+            CHECK(on_birth(birth)==Status::ok && f.floor==2 && notices==2,134);
+            break;
+        }
+        case 19: {
+            constexpr std::string_view wrong_payload="onlino";
+            birth.data={wrong_payload.data(),wrong_payload.size()};
+            CHECK(on_birth(birth)==Status::unauthorized && f.floor==1 && notices==1,135);
+            birth.data={online.data(),online.size()};
+            CHECK(on_birth(birth)==Status::ok && f.floor==2 && notices==2,136);
+            break;
+        }
+        case 20:
+            birth.topic_len=97;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,137);break;
+        default:
+            birth.data_len=-1;
+            CHECK(on_birth(birth)==Status::invalid && f.floor==1 && notices==0,138);break;
+        }
+    }
+    std::printf("production native receive capture interface: 22 command + 22 birth groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }

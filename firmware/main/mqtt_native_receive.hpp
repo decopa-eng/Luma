@@ -2,6 +2,7 @@
 
 #include "luma/contracts/control_stamp.hpp"
 #include <span>
+#include <string_view>
 
 namespace luma::app {
 
@@ -38,6 +39,55 @@ public:
         return Status::ok;
     }
     [[nodiscard]] bool native_owned() const noexcept {return mode_==Mode::native;}
+    // A complete HA birth event uses the SAME receive floor as commands.
+    // The trusted caller dispatches only a complete event for the known HA
+    // birth topic; it must not call this for command fragments or other topics.
+    // Existing typed birth authority still verifies the exact topic/payload,
+    // scopes, clock, pending assembly and refresh state. No copied payload.
+    template<class Fragments,class Notify,class Close>
+    [[nodiscard]] Status receive_birth(std::uint64_t session,bool active,Fragments& fragments,
+            const NativeMqttData& e,Notify notify,Close close) noexcept {
+        if (!session || e.session!=session) return Status::unauthorized;
+        if (fragments.closed() || mode_==Mode::legacy) return Status::conflict;
+        mode_=Mode::native;
+        const auto floor=fragments.receive_floor();
+        if (floor==UINT64_MAX) {clear();close();return Status::resource_limit;}
+        // Preserve EV104: an interleaved birth must not replace an admitted
+        // command assembly or its original stamp. Interleaving is not a
+        // supported native stream; its adapter must quarantine the event.
+        if (fragments.pending()) return Status::busy;
+        const auto ordinal=floor+1;
+        if (!active) {
+            clear();
+            const auto dropped=fragments.discard_through(ordinal);
+            if (dropped!=Status::ok) {close();return dropped;}
+            return Status::unauthorized;
+        }
+        clear();
+        if (!birth_metadata(e)) {
+            const auto dropped=fragments.discard_through(ordinal);
+            if (dropped!=Status::ok) {close();return dropped;}
+            return Status::invalid;
+        }
+        // Safe only because metadata verifies signed lengths against the
+        // independently established readable spans before constructing views.
+        const auto topic=std::string_view{e.topic.data(),static_cast<std::size_t>(e.topic_len)};
+        const auto data=std::string_view{e.data.data(),static_cast<std::size_t>(e.data_len)};
+        const auto result=notify(session,ordinal,topic,data);
+        if (result==Status::ok) {
+            // A successful owner callback must have consumed the exact ordinal.
+            // Missing evidence is terminal, never a reusable receive identity.
+            if (fragments.receive_floor()!=ordinal || fragments.pending()) {
+                close();return Status::conflict;
+            }
+            return Status::ok;
+        }
+        if (!fragments.closed()) {
+            const auto dropped=fragments.discard_through(ordinal);
+            if (dropped!=Status::ok) {close();return dropped;}
+        }
+        return result;
+    }
     template<class Fragments,class Push,class Close>
     [[nodiscard]] auto receive(std::uint64_t session,bool active,Fragments& fragments,
             const NativeMqttData& e,Push push,Close close) noexcept
@@ -83,6 +133,16 @@ public:
         return r;
     }
 private:
+    [[nodiscard]] static bool birth_metadata(const NativeMqttData& e) noexcept {
+        // EV104 accepts only the exact six-byte `online` hint. The existing
+        // birth authority validates the payload contents and exact topic.
+        return ((e.qos==0 && e.packet_id==0) ||
+                (e.qos==1 && e.packet_id>0 && e.packet_id<=UINT16_MAX)) &&
+            e.offset==0 && e.total==6 && e.data_len==6 &&
+            e.topic_len>0 && e.topic_len<=96 &&
+            static_cast<std::size_t>(e.topic_len)<=e.topic.size() &&
+            static_cast<std::size_t>(e.data_len)<=e.data.size();
+    }
     enum class Mode : std::uint8_t { unbound, legacy, native };
     [[nodiscard]] static bool metadata(const NativeMqttData& e) noexcept {
         return ((e.qos==0 && e.packet_id==0) || (e.qos==1 && e.packet_id>0 && e.packet_id<=UINT16_MAX)) &&

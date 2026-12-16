@@ -125,10 +125,29 @@ public:
         if (auto s=fragments_.discard_through(arrival_floor);s!=Status::ok) {disconnect();return s;}
         refreshing_=false;cadence_cycle_=false;return Status::ok;
     }
-    // Complete birth only, normalized by the trusted serialized native owner.
-    // Retained online is a notification, never a control command. The same
-    // receive stream fences old commands; no payload or extra buffer is kept.
+    // SDK-shaped complete birth shares the native command capture's issuer.
+    // Signed length and independently proven borrowed extents are checked
+    // before constructing views, then EV104 authority/coalescing is reused.
+    // The native caller MUST dispatch only a fully normalized HA birth event.
+    [[nodiscard]] Status receive_native_birth(const NativeMqttData& e) noexcept {
+        const auto notify=[this](std::uint64_t session,std::uint64_t ordinal,
+                std::string_view topic,std::string_view payload) noexcept {
+            return birth_checked(session,ordinal,topic,payload);
+        };
+        return native_receive_.receive_birth(startup_.session(),phase()==Phase::ready && !refreshing_,
+            fragments_,e,notify,[this]() noexcept {disconnect();});
+    }
+    // The existing trusted externally ordinal-stamped birth path is retained
+    // for non-native adapters; it may not bypass an already-native owner.
     [[nodiscard]] Status birth_at_arrival(std::uint64_t session,std::uint64_t ordinal,
+            std::string_view topic,std::string_view payload) noexcept {
+        if (!refresh_interval_) return Status::invalid;
+        if (phase()!=Phase::ready || refreshing_) return Status::unauthorized;
+        if (const auto route=native_receive_.admit_legacy(startup_.session(),session);route!=Status::ok) return route;
+        return birth_checked(session,ordinal,topic,payload);
+    }
+private:
+    [[nodiscard]] Status birth_checked(std::uint64_t session,std::uint64_t ordinal,
             std::string_view topic,std::string_view payload) noexcept {
         if (!refresh_interval_) return Status::invalid;
         if (phase()!=Phase::ready || refreshing_) return Status::unauthorized;
@@ -140,6 +159,7 @@ public:
         if (!now.ok()) return fence(now.status());
         birth_pending_=true;return Status::ok;
     }
+public:
     [[nodiscard]] Status stage(std::span<char> scratch={}) noexcept {return fence(startup_.stage(scratch));}
     template<class Port> [[nodiscard]] Status send(Port& port) noexcept {return fence(startup_.send(port));}
     [[nodiscard]] Status ack(network::PublicationTicket t,std::uint16_t packet) noexcept {return fence(startup_.ack(t,packet));}
