@@ -590,16 +590,16 @@ add_test(NAME mqtt_native_data_root_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_native_data_root_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
 
-luma_contract_test(mqtt_native_receive_test mqtt_native_receive_test.cpp)
+luma_contract_test(mqtt_native_receive_test ../../firmware/main/tests/mqtt_native_receive_test.cpp)
 target_include_directories(mqtt_native_receive_test PRIVATE ../../firmware/main)
 
-luma_contract_test(mqtt_native_observation_test mqtt_native_observation_test.cpp)
+luma_contract_test(mqtt_native_observation_test ../../firmware/main/tests/mqtt_native_observation_test.cpp)
 target_include_directories(mqtt_native_observation_test PRIVATE ../../firmware/main)
 
-luma_contract_test(mqtt_native_birth_failure_test mqtt_native_birth_failure_test.cpp)
+luma_contract_test(mqtt_native_birth_failure_test ../../firmware/main/tests/mqtt_native_birth_failure_test.cpp)
 target_include_directories(mqtt_native_birth_failure_test PRIVATE ../../firmware/main)
 
-luma_contract_test(mqtt_native_callback_reentrancy_test mqtt_native_callback_reentrancy_test.cpp)
+luma_contract_test(mqtt_native_callback_reentrancy_test ../../firmware/main/tests/mqtt_native_callback_reentrancy_test.cpp)
 target_include_directories(mqtt_native_callback_reentrancy_test PRIVATE ../../firmware/main)
 add_test(NAME mqtt_native_callback_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_native_callback_mutants.py" "${CMAKE_CXX_COMPILER}")

@@ -137,6 +137,25 @@ static int startup_root_cases() {
         CHECK(c.begin()!=ok && c.phase()==BootstrapPhase::closed,348);
         CHECK(f.retire(),330);
     }
+    // An explicit local shutdown after a partially admitted native/legacy
+    // command must revoke BOTH the shared fragment buffer and native capture.
+    // The independent transport's quiescence remains unproven here.
+    {
+        RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),744);
+        auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};StartupRootPort port;
+        StartupRootCommands c{f.root,f.access,gate,req,topics,100000};
+        std::array<char,1200> scratch{};
+        CHECK(drive(c,port,scratch) && c.ack(port.ticket,9)==ok &&
+            c.phase()==BootstrapPhase::ready,745);
+        const auto stamp=f.root.intent()->stamp;
+        CHECK(c.push_at_arrival(10,1,light.get()->view(),false,on_bytes.size(),0,
+            on_bytes.substr(0,5),stamp).status==ok && c.fragment_pending(),746);
+        c.disconnect();
+        CHECK(!c.fragment_pending() && c.native_callbacks_retired() &&
+            c.phase()==BootstrapPhase::close_required && c.begin()==Status::conflict,747);
+        gate.quiescent=true;
+        CHECK(c.confirm_closed(10)==ok && f.retire(),748);
+    }
     {
         RefFixture f;CHECK(f.start()==ok && f.root.step()==ok && f.finish(),345);
         auto req=f.request(0);req.peer.transport=ha;StartupRootGate gate{f};

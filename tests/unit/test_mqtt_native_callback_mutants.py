@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HEADER = ROOT / "firmware/main/mqtt_native_receive.hpp"
-TEST = ROOT / "tests/unit/mqtt_native_callback_reentrancy_test.cpp"
+TEST = ROOT / "firmware/main/tests/mqtt_native_callback_reentrancy_test.cpp"
 CONTRACTS = ROOT / "firmware/components/contracts/include"
 
 # (label, exact original substring, replacement, required failing assertion)
