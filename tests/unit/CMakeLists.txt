@@ -595,3 +595,6 @@ target_include_directories(mqtt_native_receive_test PRIVATE ../../firmware/main)
 
 luma_contract_test(mqtt_native_observation_test mqtt_native_observation_test.cpp)
 target_include_directories(mqtt_native_observation_test PRIVATE ../../firmware/main)
+
+luma_contract_test(mqtt_native_birth_failure_test mqtt_native_birth_failure_test.cpp)
+target_include_directories(mqtt_native_birth_failure_test PRIVATE ../../firmware/main)

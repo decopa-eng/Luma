@@ -103,6 +103,16 @@ public:
         // capture owner. Never advance its receive floor after that veto.
         if (mode_!=Mode::native) return Status::conflict;
         if (!fragments.closed()) {
+            // A failed notification may have enrolled another command or
+            // moved the fragment floor before it returned. Discarding now
+            // would erase that assembly or rewrite the newer receive ordinal.
+            // A legal birth handler may already have consumed *this* ordinal
+            // before a later scope/clock check failed, so permit either the
+            // pre-notify floor or exactly the issued birth ordinal.
+            const auto observed=fragments.receive_floor();
+            if (fragments.pending() || (observed!=floor && observed!=ordinal)) {
+                clear();close();return Status::conflict;
+            }
             const auto dropped=discard_checked(fragments,ordinal,close);
             if (dropped!=Status::ok) return dropped;
         }
