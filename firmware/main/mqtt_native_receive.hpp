@@ -60,7 +60,8 @@ public:
             const NativeMqttData& e,Notify notify,Close close_hook) noexcept {
         auto close=terminal_closer(close_hook);
         if (!session || e.session!=session) return Status::unauthorized;
-        if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Status::conflict;
+        if (fragments.closed()) {close_local();return Status::conflict;}
+        if (mode_==Mode::legacy || mode_==Mode::retired) return Status::conflict;
         if (callback_active_) return Status::busy;
         callback_active_=true;
         CallbackExit on_exit{callback_active_};
@@ -92,7 +93,8 @@ public:
         if (result==Status::ok) {
             // A callback can synchronously revoke/close the owner before it
             // returns. Its reported OK must never revive a retired session.
-            if (mode_!=Mode::native || fragments.closed()) return Status::conflict;
+            if (mode_!=Mode::native) return Status::conflict;
+            if (fragments.closed()) {close_local();return Status::conflict;}
             // A successful owner callback must have consumed the exact ordinal.
             // Missing evidence is terminal, never a reusable receive identity.
             if (fragments.receive_floor()!=ordinal || fragments.pending()) {
@@ -103,20 +105,22 @@ public:
         // A failing notification might also have synchronously retired the
         // capture owner. Never advance its receive floor after that veto.
         if (mode_!=Mode::native) return Status::conflict;
-        if (!fragments.closed()) {
-            // A failed notification may have enrolled another command or
-            // moved the fragment floor before it returned. Discarding now
-            // would erase that assembly or rewrite the newer receive ordinal.
-            // A legal birth handler may already have consumed *this* ordinal
-            // before a later scope/clock check failed, so permit either the
-            // pre-notify floor or exactly the issued birth ordinal.
-            const auto observed=fragments.receive_floor();
-            if (fragments.pending() || (observed!=floor && observed!=ordinal)) {
-                clear();close();return Status::conflict;
-            }
-            const auto dropped=discard_checked(fragments,ordinal,close);
-            if (dropped!=Status::ok) return dropped;
+        if (fragments.closed()) {
+            close_local(); // Honor the notifier's error; no second discard/close.
+            return result;
         }
+        // A failed notification may have enrolled another command or
+        // moved the fragment floor before it returned. Discarding now
+        // would erase that assembly or rewrite the newer receive ordinal.
+        // A legal birth handler may already have consumed *this* ordinal
+        // before a later scope/clock check failed, so permit either the
+        // pre-notify floor or exactly the issued birth ordinal.
+        const auto observed=fragments.receive_floor();
+        if (fragments.pending() || (observed!=floor && observed!=ordinal)) {
+            clear();close();return Status::conflict;
+        }
+        const auto dropped=discard_checked(fragments,ordinal,close);
+        if (dropped!=Status::ok) return dropped;
         return result;
     }
     template<class Fragments,class Push,class Close>
@@ -126,7 +130,8 @@ public:
         auto close=terminal_closer(close_hook);
         using Receipt=decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{}));
         if (!session || e.session!=session) return Receipt{Status::unauthorized};
-        if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Receipt{Status::conflict};
+        if (fragments.closed()) {close_local();return Receipt{Status::conflict};}
+        if (mode_==Mode::legacy || mode_==Mode::retired) return Receipt{Status::conflict};
         if (callback_active_) return Receipt{Status::busy};
         callback_active_=true;
         CallbackExit on_exit{callback_active_};
@@ -158,7 +163,8 @@ public:
         // An arrival observer may synchronously fail/revoke the local lease.
         // Do not invoke a command push after that veto, or after an unexpected
         // receive-floor change *during* capture (even if push would reject).
-        if (mode_!=Mode::native || fragments.closed()) {clear();return Receipt{Status::conflict};}
+        if (mode_!=Mode::native) {clear();return Receipt{Status::conflict};}
+        if (fragments.closed()) {close_local();return Receipt{Status::conflict};}
         if (fragments.pending()!=pending_before) {
             clear();close();return Receipt{Status::conflict};
         }
@@ -182,7 +188,8 @@ public:
             clear();
             // Same EV106 malformed-fragment path; no pointer dereference.
             const auto bad=push(session,ordinal,nullptr,0,e.retained,0,0,nullptr,0,*arrival);
-            if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
+            if (mode_!=Mode::native) return Receipt{Status::conflict};
+            if (fragments.closed()) {close_local();return Receipt{Status::conflict};}
             // The issuer owns exactly this ordinal. A foreign/reentrant hook
             // must not advance or rewind the receive floor during this push,
             // even when the command payload was rejected as malformed.
@@ -201,7 +208,8 @@ public:
             e.data.data(),e.data_len,*arrival);
         // A synchronous security/revoke callback may have closed the owner.
         // Never report OK or bind a continuation after local retirement.
-        if (mode_!=Mode::native || fragments.closed()) return Receipt{Status::conflict};
+        if (mode_!=Mode::native) return Receipt{Status::conflict};
+        if (fragments.closed()) {close_local();return Receipt{Status::conflict};}
         // An accepted fragment may complete immediately (no pending assembly)
         // or stay pending; either way, ownership of the exact ordinal must
         // survive the synchronous push/authorization callback. Do not save a
@@ -249,7 +257,8 @@ private:
     [[nodiscard]] Status discard_checked(Fragments& fragments,std::uint64_t ordinal,
             Close& close) noexcept {
         const auto result=fragments.discard_through(ordinal);
-        if (mode_!=Mode::native || fragments.closed()) return Status::conflict;
+        if (mode_!=Mode::native) return Status::conflict;
+        if (fragments.closed()) {close_local();return Status::conflict;}
         if (result!=Status::ok) {close();return result;}
         if (fragments.receive_floor()!=ordinal || fragments.pending()) {
             close();return Status::conflict;

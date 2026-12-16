@@ -14,6 +14,7 @@ struct CallbackOwner {
     std::uint64_t floor{};
     bool pending_{},closed_{};
     unsigned observe_mode{},observations{},discards{};
+    bool close_on_discard{};
     [[nodiscard]] std::uint64_t receive_floor() const noexcept {return floor;}
     [[nodiscard]] bool pending() const noexcept {return pending_;}
     [[nodiscard]] bool closed() const noexcept {return closed_;}
@@ -22,6 +23,7 @@ struct CallbackOwner {
         if (observe_mode==1) ++floor; // A foreign issuer took the receive ordinal.
         if (observe_mode==2) pending_=true; // An assembly appeared in a callback.
         if (observe_mode==3) return {}; // No immutable arrival stamp exists.
+        if (observe_mode==4) closed_=true; // Owner closes during stamp observation.
         return ControlStamp{1,7,0};
     }
     [[nodiscard]] std::optional<ControlStamp> pending_arrival() const noexcept {
@@ -31,7 +33,9 @@ struct CallbackOwner {
     [[nodiscard]] Status discard_through(std::uint64_t ordinal) noexcept {
         ++discards;
         if (closed_ || ordinal<floor) return Status::conflict;
-        floor=ordinal;pending_=false;return Status::ok;
+        floor=ordinal;pending_=false;
+        if (close_on_discard) closed_=true;
+        return Status::ok;
     }
 };
 struct CallbackReceipt { Status status; bool complete{}; };
@@ -281,6 +285,75 @@ int main() {
         CHECK(capture.receive_birth(10,true,owner,birth,notify,close)==Status::conflict &&
             nested==Status::conflict && capture.callbacks_retired() &&
             closes==1 && notifications==1 && owner.floor==0,40);
+    }
+    // Owner-initiated closure must latch local native retirement even when
+    // the external close hook was never invoked and the fragment owner is
+    // later erroneously reset. No transport quiescence is implied.
+    for (unsigned mode=0;mode<6;++mode) {
+        CallbackOwner owner;MqttNativeReceive capture;
+        unsigned pushes{},notifies{},closes{};
+        auto close=[&]() noexcept {++closes;}; // inert transport hook
+        auto notify=[&](std::uint64_t,std::uint64_t ordinal,std::string_view,
+                std::string_view) noexcept {
+            ++notifies;owner.floor=ordinal;owner.closed_=true;
+            return mode==0?Status::ok:Status::invalid;
+        };
+        auto push=[&](std::uint64_t,std::uint64_t ordinal,const char*,int,
+                bool,int,int,const char*,int,ControlStamp) noexcept -> CallbackReceipt {
+            ++pushes;owner.floor=ordinal;owner.closed_=true;
+            return mode==2?CallbackReceipt{Status::ok,true}:CallbackReceipt{Status::invalid};
+        };
+        Status got=Status::invalid;
+        switch (mode) {
+        case 0: case 1:
+            got=capture.receive_birth(10,true,owner,birth,notify,close);
+            break;
+        case 2:
+            got=capture.receive(10,true,owner,command,push,close).status;
+            break;
+        case 3: {
+            auto bad=command;bad.qos=2; // malformed-fragment push path
+            got=capture.receive(10,true,owner,bad,push,close).status;
+            break;
+        }
+        case 4:
+            owner.observe_mode=4;
+            got=capture.receive(10,true,owner,command,push,close).status;
+            break;
+        default:
+            owner.close_on_discard=true;
+            auto bad=birth;bad.qos=2;
+            got=capture.receive_birth(10,true,owner,bad,notify,close);
+            break;
+        }
+        CHECK(got==(mode==1?Status::invalid:Status::conflict) &&
+            capture.callbacks_retired() && closes==0 && owner.closed_,
+            41+static_cast<int>(mode));
+        owner.closed_=false;owner.floor=0;
+        CHECK(capture.receive_birth(10,true,owner,birth,notify,close)==Status::conflict &&
+            !owner.closed_ && owner.floor==0 && closes==0,
+            47+static_cast<int>(mode));
+    }
+    // An already closed owner must be latched without claiming a new receive
+    // ordinal, even if capture had never been bound before the closure.
+    {
+        CallbackOwner owner;MqttNativeReceive capture;owner.closed_=true;
+        unsigned calls{};
+        const auto notify=[&](auto...) noexcept {++calls;return Status::ok;};
+        const auto close=[&]() noexcept {++calls;};
+        CHECK(capture.receive_birth(10,true,owner,birth,notify,close)==Status::conflict &&
+            capture.callbacks_retired() && calls==0 && owner.floor==0,53);
+    }
+    {
+        CallbackOwner owner;MqttNativeReceive capture;owner.closed_=true;
+        unsigned calls{};
+        auto push=[&](std::uint64_t,std::uint64_t,const char*,int,bool,int,int,
+                const char*,int,ControlStamp) noexcept -> CallbackReceipt {
+            ++calls;return {Status::ok,true};
+        };
+        auto close=[&]() noexcept {++calls;};
+        CHECK(capture.receive(10,true,owner,command,push,close).status==Status::conflict &&
+            capture.callbacks_retired() && calls==0 && owner.floor==0,54);
     }
     std::printf("native receive callback reentrancy: %u adversarial checks, owner=%zu B host-only\n",
         checks,sizeof(MqttNativeReceive));
