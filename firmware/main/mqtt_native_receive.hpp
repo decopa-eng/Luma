@@ -57,7 +57,8 @@ public:
     // scopes, clock, pending assembly and refresh state. No copied payload.
     template<class Fragments,class Notify,class Close>
     [[nodiscard]] Status receive_birth(std::uint64_t session,bool active,Fragments& fragments,
-            const NativeMqttData& e,Notify notify,Close close) noexcept {
+            const NativeMqttData& e,Notify notify,Close close_hook) noexcept {
+        auto close=terminal_closer(close_hook);
         if (!session || e.session!=session) return Status::unauthorized;
         if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Status::conflict;
         if (callback_active_) return Status::busy;
@@ -120,8 +121,9 @@ public:
     }
     template<class Fragments,class Push,class Close>
     [[nodiscard]] auto receive(std::uint64_t session,bool active,Fragments& fragments,
-            const NativeMqttData& e,Push push,Close close) noexcept
+            const NativeMqttData& e,Push push,Close close_hook) noexcept
             -> decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{})) {
+        auto close=terminal_closer(close_hook);
         using Receipt=decltype(push(session,session,nullptr,0,false,0,0,nullptr,0,Stamp{}));
         if (!session || e.session!=session) return Receipt{Status::unauthorized};
         if (fragments.closed() || mode_==Mode::legacy || mode_==Mode::retired) return Receipt{Status::conflict};
@@ -226,6 +228,18 @@ public:
         return r;
     }
 private:
+    // Every terminal close revokes this same-domain capture BEFORE invoking
+    // the external close hook, which may be inert or synchronously reentrant.
+    // Its execution is not native unsubscribe/STOP/drain/quiescence proof.
+    // Keep the existing close() call sites and typed error results, including
+    // the checked-discard path; no extra persistent member/queue/clock.
+    template<class Close>
+    [[nodiscard]] auto terminal_closer(Close& close_hook) noexcept {
+        return [this,&close_hook]() noexcept {
+            close_local();
+            close_hook();
+        };
+    }
     // Check actual discard ownership, not only its success return. Every
     // successful discard must advance to exactly the issued receive ordinal
     // AND clear the previous command assembly. No second issuer/queue/clock.

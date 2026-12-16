@@ -35,6 +35,10 @@ MUTATIONS = (
      "if ((fragments.receive_floor()!=ordinal || fragments.pending()) && false) {\n                close();return Status::conflict;", 26),
     ("invalid_birth_qos_allowed", "((e.qos==0 && e.packet_id==0) ||\n                (e.qos==1 && e.packet_id>0 && e.packet_id<=UINT16_MAX)) &&",
      "((e.qos>=0 && e.packet_id>=0)) &&", 20),
+    ("terminal_retirement_elided", "return [this,&close_hook]() noexcept {\n            close_local();\n            close_hook();",
+     "return [&close_hook]() noexcept {\n            close_hook();", 32),
+    ("terminal_retirement_delayed", "return [this,&close_hook]() noexcept {\n            close_local();\n            close_hook();",
+     "return [this,&close_hook]() noexcept {\n            close_hook();\n            close_local();", 40),
 )
 
 def main() -> int:

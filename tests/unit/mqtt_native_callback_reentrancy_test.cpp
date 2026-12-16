@@ -238,6 +238,50 @@ int main() {
             capture.receive_birth(10,true,owner,birth,notify,close)==Status::conflict &&
             owner.floor==0 && notifications==0 && closes==0,31);
     }
+    // Terminal rejection must retire the local capture owner itself, even
+    // when an external close hook only requests transport shutdown. Simulate
+    // a faulty/late external reset of the fragment owner: it must not permit
+    // another command/birth ordinal on this one-shot capture instance.
+    for (unsigned mode=0;mode<4;++mode) {
+        CallbackOwner owner;MqttNativeReceive capture;unsigned closes{},pushes{},notifications{};
+        auto close=[&]() noexcept {++closes;}; // intentionally does not retire the capture
+        auto notify=[&](std::uint64_t,std::uint64_t,std::string_view,
+                std::string_view) noexcept {
+            ++notifications;return Status::ok; // dishonest success: no ordinal consumed
+        };
+        auto push=[&](std::uint64_t,std::uint64_t,const char*,int,bool,int,int,
+                const char*,int,ControlStamp) noexcept -> CallbackReceipt {
+            ++pushes;return {Status::ok,true}; // dishonest success: no ordinal consumed
+        };
+        if (mode<2) owner.floor=UINT64_MAX;
+        const Status got=(mode==0 || mode==2)
+            ?capture.receive_birth(10,true,owner,birth,notify,close)
+            :capture.receive(10,true,owner,command,push,close).status;
+        CHECK(got==(mode<2?Status::resource_limit:Status::conflict) &&
+            closes==1 && capture.callbacks_retired() && !owner.closed_,32+static_cast<int>(mode));
+        owner.floor=0;
+        CHECK(capture.receive_birth(10,true,owner,birth,notify,close)==Status::conflict &&
+            closes==1 && !owner.pending_ && owner.floor==0,36+static_cast<int>(mode));
+    }
+    // A terminal close hook may synchronously reenter. Retirement must be
+    // visible before that hook runs, not after it, or nested calls can report
+    // only the transient callback-busy state without a durable revocation.
+    {
+        CallbackOwner owner;MqttNativeReceive capture;
+        unsigned closes{},notifications{};Status nested=Status::invalid;
+        auto notify=[&](std::uint64_t,std::uint64_t,std::string_view,
+                std::string_view) noexcept {
+            ++notifications;return Status::ok;
+        };
+        auto close=[&]() noexcept {
+            ++closes;
+            nested=capture.receive_birth(10,true,owner,birth,notify,
+                []() noexcept {});
+        };
+        CHECK(capture.receive_birth(10,true,owner,birth,notify,close)==Status::conflict &&
+            nested==Status::conflict && capture.callbacks_retired() &&
+            closes==1 && notifications==1 && owner.floor==0,40);
+    }
     std::printf("native receive callback reentrancy: %u adversarial checks, owner=%zu B host-only\n",
         checks,sizeof(MqttNativeReceive));
 }
