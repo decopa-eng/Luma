@@ -38,7 +38,7 @@ struct Fragments {
 #define CHECK(x,n) do {if (!(x)) {std::fprintf(stderr,"assertion %d\n",n);return n;}} while(false)
 int main() {
     constexpr std::string_view name="command",payload="abcdef";
-    for (unsigned mode=0;mode<21;++mode) {
+    for (unsigned mode=0;mode<22;++mode) {
         Fragments f;MqttNativeReceive capture;
         NativeMqttData first{10,42,1,{name.data(),name.size()},{payload.data(),3},7,3,6,0,false};
         NativeMqttData next{10,42,1,{}, {payload.data()+3,3},0,3,6,3,false};
@@ -103,17 +103,23 @@ int main() {
             CHECK(receive(next).status==Status::conflict && f.floor==5,30);
             CHECK(receive(first).status==Status::ok && f.floor==6,31);
         } else if (mode==18) {
-            CHECK(capture.admit_legacy()==Status::ok,32);
+            CHECK(capture.admit_legacy(10,10)==Status::ok,32);
             CHECK(receive(first).status==Status::conflict && !f.pending() && f.floor==0 && f.reads==0 && f.pushes==0,33);
-            CHECK(capture.admit_legacy()==Status::ok,34);
+            CHECK(capture.admit_legacy(10,10)==Status::ok,34);
         } else if (mode==19) {
             CHECK(receive(first).status==Status::ok && capture.native_owned(),35);
-            CHECK(capture.admit_legacy()==Status::conflict && f.pending() && f.floor==1 && f.pushes==1,36);
-            CHECK(receive(next).complete && capture.admit_legacy()==Status::conflict,37);
-        } else {
+            CHECK(capture.admit_legacy(10,10)==Status::conflict && f.pending() && f.floor==1 && f.pushes==1,36);
+            CHECK(receive(next).complete && capture.admit_legacy(10,10)==Status::conflict,37);
+        } else if (mode==20) {
             CHECK(receive(first,false).status==Status::unauthorized && capture.native_owned() && f.floor==1,38);
-            CHECK(capture.admit_legacy()==Status::conflict && f.floor==1 && f.pushes==0,39);
+            CHECK(capture.admit_legacy(10,10)==Status::conflict && f.floor==1 && f.pushes==0,39);
+        } else {
+            CHECK(capture.admit_legacy(10,11)==Status::unauthorized && !capture.native_owned() && f.floor==0,40);
+            CHECK(capture.admit_legacy(0,0)==Status::unauthorized && !capture.native_owned(),41);
+            CHECK(receive(first).status==Status::ok && f.pending() && f.floor==1,42);
+            CHECK(capture.admit_legacy(10,11)==Status::unauthorized && capture.native_owned() && f.pending(),43);
+            CHECK(receive(next).complete && f.floor==1,44);
         }
     }
-    std::printf("production native receive capture interface: 21 groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
+    std::printf("production native receive capture interface: 22 groups, cursor=%zu event=%zu bytes (host only)\n",sizeof(MqttNativeReceive),sizeof(NativeMqttData));
 }

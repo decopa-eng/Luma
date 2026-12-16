@@ -767,12 +767,16 @@ static int startup_root_cases() {
             CHECK(c.push_native_data_at_arrival(10,1,nullptr,0,false,n,3,on_bytes.data()+3,n-3,stamp).status==Status::conflict &&
                 c.fragment_pending(),688);
             CHECK(c.receive_native_data(tail).complete,689);
+            CHECK(c.push_at_arrival(11,1,topic,false,on_bytes.size(),3,on_bytes.substr(3),stamp).status==Status::unauthorized &&
+                c.native_receive_floor()==1,697);
         } else {
             if (mode==1)
                 CHECK(c.push_at_arrival(10,1,topic,false,on_bytes.size(),0,on_bytes.substr(0,3),stamp).status==ok,690);
             else
                 CHECK(c.push_native_data_at_arrival(10,1,topic.data(),t,false,n,0,on_bytes.data(),3,stamp).status==ok,691);
             CHECK(c.fragment_pending() && c.native_receive_floor()==1,692);
+            CHECK(c.push_at_arrival(11,1,topic,false,on_bytes.size(),3,on_bytes.substr(3),stamp).status==Status::unauthorized &&
+                c.fragment_pending() && c.native_receive_floor()==1,698);
             CHECK(c.receive_native_data(tail).status==Status::conflict &&
                 c.receive_native_data(head).status==Status::conflict &&
                 c.fragment_pending() && c.native_receive_floor()==1,693);

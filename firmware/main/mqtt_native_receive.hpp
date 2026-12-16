@@ -31,7 +31,8 @@ public:
     MqttNativeReceive& operator=(const MqttNativeReceive&)=delete;
     // Every externally stamped command entry must claim legacy ownership
     // before touching the fragment floor. Rejection is strictly inert.
-    [[nodiscard]] Status admit_legacy() noexcept {
+    [[nodiscard]] Status admit_legacy(std::uint64_t expected_session,std::uint64_t event_session) noexcept {
+        if (!expected_session || event_session!=expected_session) return Status::unauthorized;
         if (mode_==Mode::native) return Status::conflict;
         mode_=Mode::legacy;
         return Status::ok;

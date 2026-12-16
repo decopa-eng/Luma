@@ -198,7 +198,7 @@ public:
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
             contracts::ControlStamp arrival) noexcept {
         if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
-        if (native_receive_.admit_legacy()!=Status::ok) return {Status::conflict};
+        if (const auto route=native_receive_.admit_legacy(startup_.session(),session);route!=Status::ok) return {route};
         const auto r=fragments_.push_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
@@ -209,7 +209,7 @@ public:
             std::string_view topic,bool retained,std::size_t total,std::size_t offset,std::string_view bytes,
             contracts::ControlStamp arrival) noexcept {
         if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
-        if (native_receive_.admit_legacy()!=Status::ok) return {Status::conflict};
+        if (const auto route=native_receive_.admit_legacy(startup_.session(),session);route!=Status::ok) return {route};
         const auto r=fragments_.push_native_at_arrival(session,ordinal,topic,retained,total,offset,bytes,arrival);
         (void)fence(r.status);return r;
     }
@@ -220,7 +220,7 @@ public:
             const char* topic,int topic_len,bool retained,int total,int offset,const char* data,int data_len,
             contracts::ControlStamp arrival) noexcept {
         if (phase()!=Phase::ready || refreshing_) return {Status::unauthorized};
-        if (native_receive_.admit_legacy()!=Status::ok) return {Status::conflict};
+        if (const auto route=native_receive_.admit_legacy(startup_.session(),session);route!=Status::ok) return {route};
         return push_native_data_checked(session,ordinal,topic,topic_len,retained,total,offset,data,data_len,arrival);
     }
 private:
