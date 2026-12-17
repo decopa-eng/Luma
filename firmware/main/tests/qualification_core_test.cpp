@@ -4,6 +4,8 @@ using namespace luma::contracts;
 namespace q=luma::app::qualification;
 #define CHECK(x,n) do {if (!(x)) {std::fprintf(stderr,"assertion %d\n",n);return n;}} while(false)
 int main() {
+    // C3 is an explicitly historical portability label for the pure host core.
+    // Native entry and physical board qualification are esp32 only (ADR0080).
     constexpr auto targets=std::array{ReferenceTarget::esp32,ReferenceTarget::esp32c3};
     auto bytes=ScenePresetCodec::encode(q::reference_scene(),q::pixels);CHECK(bytes.ok(),1);
     auto a=q::run(targets[0],*bytes.get(),q::reference_elapsed_us),b=q::run(targets[1],*bytes.get(),q::reference_elapsed_us);
@@ -24,5 +26,5 @@ int main() {
         auto repeat=q::run(t,*bytes.get(),q::reference_elapsed_us);CHECK(repeat.ok() && *repeat.get()==*a.get(),11);
     }
     CHECK(q::run(static_cast<ReferenceTarget>(99),*bytes.get(),0).status()==Status::invalid,12);
-    std::puts("qualification core: both reference labels, exact limited red oracle, invalid inputs and deterministic frame PASS");
+    std::puts("qualification core: active esp32 and historical C3 portability labels, exact limited red oracle, invalid inputs and deterministic frame PASS");
 }

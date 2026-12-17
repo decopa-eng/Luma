@@ -40,6 +40,20 @@ int main() {
         }
         ++cases;
     }
+    // Active board IDs have equal nominal ESP32 inventory; generic C3 remains
+    // a historic portability fixture and cannot be admitted as DEV-02.
+    for (unsigned n = 0; n < 256; ++n) {
+        auto r = DeviceCapabilities::for_reference_board(static_cast<ReferenceBoardId>(n));
+        if (n > 1) {
+            if (r.ok() || r.get() || r.status() != Status::invalid) return 7;
+        } else {
+            if (!r.ok() || !r.get() || r.get()->target() != ReferenceTarget::esp32 ||
+                r.get()->nominal().flash_bytes != 4194304U || r.get()->nominal().sram_bytes != 532480U ||
+                r.get()->nominal().max_mhz != 240U || r.get()->nominal().cores != 2U ||
+                r.get()->qualified_pins() || r.get()->heap_observation()) return 8;
+        }
+        ++cases;
+    }
     std::printf("device capabilities: %u cases PASS\n", cases);
     return 0;
 }

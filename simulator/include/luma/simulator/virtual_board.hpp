@@ -5,12 +5,10 @@
 
 namespace luma::simulator {
 
-enum class ReferenceProfile : std::uint8_t { dev01, dev02 };
+using ReferenceProfile = contracts::ReferenceBoardId;
 struct BoardProbe {
     ReferenceProfile profile;
-    contracts::ReferenceTarget target;
-    std::uint8_t major, minor;
-    std::uint32_t flash_bytes;
+    contracts::ChipFlashProbe chip_flash;
 };
 
 // Synthetic identity fixture, not hardware attestation or OTA compatibility.
@@ -30,16 +28,11 @@ public:
         observation_.reset();
         if (epoch == 0 || epoch <= epoch_) return Status::conflict;
         epoch_ = epoch;
-        using T = contracts::ReferenceTarget;
-        if (profile_ != ReferenceProfile::dev01 && profile_ != ReferenceProfile::dev02)
-            return Status::invalid;
-        const auto target = profile_ == ReferenceProfile::dev01 ? T::esp32 : T::esp32c3;
-        const auto major = profile_ == ReferenceProfile::dev01 ? 3U : 1U;
-        if (observed.profile != profile_ || observed.target != target ||
-            observed.major != major || observed.minor != 1 || observed.flash_bytes != 4194304)
-            return Status::unsupported;
-        auto reference = contracts::DeviceCapabilities::reference(target);
+        auto reference = contracts::DeviceCapabilities::for_reference_board(profile_);
         if (!reference.ok()) return reference.status();
+        if (observed.profile != profile_ ||
+            !contracts::reported_probe_matches(profile_, observed.chip_flash))
+            return Status::unsupported;
         caps_ = *reference.get();
         return Status::ok;
     }

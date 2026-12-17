@@ -56,8 +56,11 @@ int main() {
             image_revision_candidate_for(bad, {ChipFamily::esp32, 300, 301})) return 11;
         ++cases;
     }
-    for (const ImageRevisionBounds image : std::array<ImageRevisionBounds, 7>{
+    for (const ImageRevisionBounds image : std::array<ImageRevisionBounds, 10>{
          ImageRevisionBounds{ChipFamily::esp32, 300, 301},
+         ImageRevisionBounds{ChipFamily::esp32, 300, 399},
+         ImageRevisionBounds{ChipFamily::esp32, 300, 65535},
+         ImageRevisionBounds{ChipFamily::esp32, 300, 0},
          ImageRevisionBounds{ChipFamily::esp32, 300, 300},
          ImageRevisionBounds{ChipFamily::esp32, 301, 301},
          ImageRevisionBounds{ChipFamily::esp32, 299, 301},
@@ -65,7 +68,7 @@ int main() {
          ImageRevisionBounds{ChipFamily::esp32c3, 300, 301},
          ImageRevisionBounds{ChipFamily::unknown, 300, 301}}) {
         const bool expect = image.target == ChipFamily::esp32 &&
-            image.minimum_full == 300 && image.maximum_full == 301;
+            image.minimum_full == 300 && image.maximum_full >= 301;
         if (common_image_revision_candidate(image) != expect) return 12;
         ++cases;
     }

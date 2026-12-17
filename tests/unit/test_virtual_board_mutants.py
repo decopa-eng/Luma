@@ -8,22 +8,36 @@ import tempfile
 def main():
     root = pathlib.Path(sys.argv[1]).resolve(strict=True)
     compiler = pathlib.Path(sys.argv[2]).absolute()
-    relative = "luma/simulator/virtual_board.hpp"
-    original = (root / "simulator/include" / relative).read_text(encoding="utf-8")
+    board_rel = "luma/simulator/virtual_board.hpp"
+    profile_rel = "luma/contracts/reference_board_profile.hpp"
+    sources = {
+        board_rel: (root / "simulator/include" / board_rel).read_text(encoding="utf-8"),
+        profile_rel: (root / "firmware/components/contracts/include" / profile_rel).read_text(encoding="utf-8"),
+    }
     cases = (
-        ("wrong target", "observed.target != target ||", "", 2),
-        ("wrong revision", "observed.minor != 1 || ", "", 4),
-        ("epoch reuse", "epoch <= epoch_", "epoch < epoch_", 7),
-        ("GPIO veto bypass", "return Status::unsupported;\n    }\nprivate:", "return Status::ok;\n    }\nprivate:", 9),
-        ("expired observation", "now - sampled_at_ > max_age_us", "(void(max_age_us), false)", 10),
-        ("invalid sample retains old", "observation_.reset();\n        if (!caps_ || sample.epoch", "if (!caps_ || sample.epoch", 12),
+        (profile_rel, "wrong family", "probe.family == ref.family && ", "", 2),
+        (profile_rel, "wrong major revision", "probe.revision_full == ref.revision_full",
+         "probe.revision_full % 100U == ref.revision_full % 100U", 3),
+        (profile_rel, "wrong minor revision", "probe.revision_full == ref.revision_full",
+         "probe.revision_full / 100U == ref.revision_full / 100U", 4),
+        (profile_rel, "wrong flash capacity", "probe.flash_bytes == ref.flash_bytes && ", "", 5),
+        (board_rel, "wrong profile", "observed.profile != profile_ ||\n            ", "", 6),
+        (profile_rel, "wrong JEDEC", "probe.jedec == ref.jedec &&", "", 18),
+        (profile_rel, "wrong crystal", "probe.crystal_khz == ref.crystal_khz", "true", 19),
+        (board_rel, "epoch reuse", "epoch <= epoch_", "epoch < epoch_", 7),
+        (board_rel, "GPIO veto bypass", "return Status::unsupported;\n    }\nprivate:",
+         "return Status::ok;\n    }\nprivate:", 9),
+        (board_rel, "expired observation", "now - sampled_at_ > max_age_us", "(void(max_age_us), false)", 10),
+        (board_rel, "invalid sample retains old", "observation_.reset();\n        if (!caps_ || sample.epoch",
+         "if (!caps_ || sample.epoch", 12),
     )
     with tempfile.TemporaryDirectory(prefix="luma-board-mutants-") as temp:
-        work = pathlib.Path(temp)
-        header = work / relative
-        header.parent.mkdir(parents=True)
-        binary = work / "probe"
-        for name, anchor, replacement, expected in cases:
+        for index, (relative, name, anchor, replacement, expected) in enumerate(cases):
+            work = pathlib.Path(temp) / str(index)
+            header = work / relative
+            header.parent.mkdir(parents=True)
+            binary = work / "probe"
+            original = sources[relative]
             if original.count(anchor) != 1:
                 raise AssertionError(f"{name}: missing/ambiguous anchor")
             header.write_text(original.replace(anchor, replacement), encoding="utf-8")

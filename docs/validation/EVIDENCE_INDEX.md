@@ -1610,3 +1610,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 ## EV-HW-0080B — ADR0080 reconciliation / PARTIAL HOST_EXECUTION
 
 [Detailed evidence and test/blob ledger](EV-HW-0080B-adr0080-reconciliation.md): baseline `69c653bc29a09ffb00f92987f69f9b57e7e3828a`; selected Python 12/12, four baseline negative controls, 9/10 exact audit mutants killed (one Git sandbox ERROR; no complete PASS), 2/2 runner preflight negatives, real Node 3/3; two-board revision range, exact current CSV pin and active esp32 CLI scope corrected. No current full host/CMake/SDK/HIL/CI/WLED/release qualification or task DONE; VirtualBoard historical DEV-02 assumption still open.
+
+## EV-HW-0080C — shared reference board source integration / STATIC REVIEW
+
+[Evidence and exact Git blob ledger](EV-HW-0080C-reference-board-integration.md): 287/287 pinned source files reviewed by blob identity, VirtualBoard delegates to shared ESP32 chip/flash/profile contract; distinct active DeviceCapabilities board factory and native qualification common-image static assertion. Local 2/2 profile-literal and 11/11 mutant-anchor static checks; existing Node synthetic DSP model executed PASS. C++ build/test/mutation/guard/actual SDK/HIL and release tests NOT RUN. No gate promotion. Historical generic OTA C3 fixtures intentionally preserved pending active board-bound native composition proof.

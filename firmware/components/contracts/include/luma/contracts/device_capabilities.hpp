@@ -1,6 +1,7 @@
 #pragma once
 
 #include "luma/contracts/result.hpp"
+#include "luma/contracts/reference_board_profile.hpp"
 #include <cstdint>
 #include <optional>
 
@@ -32,8 +33,10 @@ struct QualifiedPins {
 
 class DeviceCapabilities final {
 public:
-    // Only the two current reference inventories; neither has qualified pins.
+    // Generic SoC inventories for portable/legacy fixtures; not physical board IDs.
     [[nodiscard]] static constexpr auto reference(ReferenceTarget target) noexcept;
+    // ADR0080: the two physical board IDs share esp32 nominal inventory. No GPIO grant.
+    [[nodiscard]] static constexpr auto for_reference_board(ReferenceBoardId id) noexcept;
     [[nodiscard]] constexpr ReferenceTarget target() const noexcept { return target_; }
     [[nodiscard]] constexpr NominalResources nominal() const noexcept { return nominal_; }
     // Fail closed: no candidate or guessed pin numbers reach hardware consumers.
@@ -58,6 +61,11 @@ constexpr auto DeviceCapabilities::reference(ReferenceTarget target) noexcept {
             return Result<DeviceCapabilities>::success(DeviceCapabilities(target, {4194304, 409600, 160, 1}));
         default: return Result<DeviceCapabilities>::failure(Status::invalid);
         }
+    }
+
+constexpr auto DeviceCapabilities::for_reference_board(ReferenceBoardId id) noexcept {
+        if (!reference_board_candidate(id)) return Result<DeviceCapabilities>::failure(Status::invalid);
+        return reference(ReferenceTarget::esp32);
     }
 
 constexpr auto DeviceCapabilities::with_heap_observation(HeapObservation sample) const noexcept {

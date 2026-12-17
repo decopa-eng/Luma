@@ -1,4 +1,5 @@
 #include "qualification_core.hpp"
+#include "luma/contracts/reference_board_profile.hpp"
 #include "sdkconfig.h"
 #include "esp_log.h"
 #include <cinttypes>
@@ -19,15 +20,21 @@ static_assert(__cplusplus == 202002L, "qualification must use C++20");
 #if defined(CONFIG_ESP_REV_NEW_CHIP_TEST) || defined(CONFIG_SPIRAM) || defined(CONFIG_COMPILER_CXX_EXCEPTIONS) || defined(CONFIG_COMPILER_CXX_RTTI)
 #error "unexpected qualification configuration"
 #endif
-#if defined(CONFIG_IDF_TARGET_ESP32) && !defined(CONFIG_IDF_TARGET_ESP32C3)
-static_assert(CONFIG_ESP32_REV_MIN_FULL == 300 || CONFIG_ESP32_REV_MIN_FULL == 301);
-constexpr auto target=luma::contracts::ReferenceTarget::esp32;
-#elif defined(CONFIG_IDF_TARGET_ESP32C3) && !defined(CONFIG_IDF_TARGET_ESP32)
-static_assert(CONFIG_ESP32C3_REV_MIN_FULL == 101);
-constexpr auto target=luma::contracts::ReferenceTarget::esp32c3;
-#else
-#error "unsupported qualification target"
+#if !defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32C3)
+#error "ADR0080: active native qualification target must be esp32"
 #endif
+#if !defined(CONFIG_ESP32_REV_MIN_FULL) || !defined(CONFIG_ESP_REV_MIN_FULL) || !defined(CONFIG_ESP_REV_MAX_FULL)
+#error "ADR0080: resolved silicon revision bounds required"
+#endif
+static_assert(CONFIG_ESP_REV_MIN_FULL == CONFIG_ESP32_REV_MIN_FULL &&
+              CONFIG_ESP_REV_MIN_FULL >= 0 && CONFIG_ESP_REV_MAX_FULL >= CONFIG_ESP_REV_MIN_FULL &&
+              CONFIG_ESP_REV_MAX_FULL <= 65535, "valid resolved revision bounds required");
+static_assert(luma::contracts::common_image_revision_candidate({
+                  luma::contracts::ChipFamily::esp32,
+                  static_cast<std::uint16_t>(CONFIG_ESP_REV_MIN_FULL),
+                  static_cast<std::uint16_t>(CONFIG_ESP_REV_MAX_FULL)}),
+              "both reference revisions 3.0 and 3.1 must be eligible");
+constexpr auto target=luma::contracts::ReferenceTarget::esp32;
 
 // No GPIO, LED, mic, Wi-Fi, flash, OTA validity or provisioning operation.
 // This entry intentionally cannot run the product. Do not flash this image.
