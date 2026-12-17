@@ -1,3 +1,5 @@
+> **ADR0080 correction:** Both physically available boards are ESP32-D0WD-V3 rev3.1/rev3.0. Chip/flash user transcript improves identity evidence but does not close B03/B04/B05/B10 or authorize flash. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # LUMA — Açık engeller ve kararlar
 
 2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
@@ -8,7 +10,7 @@ Plan kaydı engelleri kapatmaz. Risk asıl kaydı [R01–38](../research/RISK_RE
 |---|---|---|---|---|
 | B01 | CLOSED — başlangıç geliştirme/build yetkisi | WP02–13 | 2026-12-13 açık kullanıcı talimatı; kapsam ve kalite kapıları korunur | Yetkili host/build çalışmaları |
 | B02 | SDK/toolchain/component lock ve gerçek araç erişimi | WP02/03, T01–08 | Geliştirme ortamı ve kaynak/hash/ABI gerçek build | Contract ve fixture tasarımı |
-| B03 | DEV-02 fiziksel kart/pin/order code ve yedek | WP05, A01/A29/A30 | Cihaz bazlı pasif kimlik, foto/pin, iki 4MiB backup ve hash | Fail-closed host profil |
+| B03 | DEV-02 fiziksel PCB/pin/eFuse/güç ve yedek; chip/rev/JEDEC kullanıcı esptool verisi var | WP05, A01/A29/A30 | 2026-12-17 chip/rev/flash U kanıtı sonrası ayrı foto/PCB/pin/eFuse/güç, iki 4MiB backup ve hash | Fail-closed host profil |
 | B04 | DEV-01 bildirilen çift yedek gerçek dosya/restore doğrulaması | WP05, A29 | Yerel manifest, ayrı yetkili restore; bildirilen SHA eşitliği dosya doğrulaması değil | Host recovery model |
 | B05 | LED/mic lotu, PSU/kablo/level shift ve bağımsız koruma, lab/instrument | WP05/06/07/13, A02/A04/A14/A25/A27 | Yetkili fiziksel setup, güvenli ölçüm | Virtual LED/mic/fault fixtures |
 | B06 | TLS trust bootstrap, time/CA/ownership | WP04/09/10, A07/A20 | Güvenli pairing/trust tasarımı ve gerçek test; plaintext fallback yok | Threat model |
