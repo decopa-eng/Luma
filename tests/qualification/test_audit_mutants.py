@@ -31,6 +31,14 @@ CASES = [
      'if False:', 'test_actual_git_checkout', 'Rejected not raised'),
     (B, 'receipt overwrite permitted', '.open("x", encoding="utf-8")', '.open("w", encoding="utf-8")',
      'test_receipt_no_overwrite_or_failed_pass', 'FileExistsError not raised'),
+    (A, 'SDK response file duplicate accepted', 'len(matches) == 1 and matches[0] not in seen',
+     'len(matches) == 1', 'test_sdk_response_rejects_unknown_nested_and_ambiguous', 'Rejected not raised'),
+    (A, 'SDK response file nesting accepted', 'any(part.startswith("@") for part in a.split(","))',
+     'False', 'test_sdk_response_rejects_unknown_nested_and_ambiguous', 'Rejected not raised'),
+    (A, 'SDK response file hash change ignored', 'hashes.setdefault(rel, digest) == digest',
+     'bool(hashes.setdefault(rel, digest))', 'test_sdk_response_file_expansion', 'Rejected not raised'),
+    (A, 'SDK response file order changed', 'expanded.extend(flags)', 'expanded[1:1] = flags',
+     'test_sdk_response_preserves_effective_flags', 'Rejected not raised'),
 ]
 for path, name, old, new, method, expected in CASES:
     with tempfile.TemporaryDirectory(prefix='luma-audit-mutant-') as d:

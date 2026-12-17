@@ -247,6 +247,81 @@ class OutputAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(a.Rejected, "flash file map duplicate/type"):
                 f.audit()
 
+    def test_sdk_response_file_expansion(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Fixture(Path(d).resolve(), "esp32")
+            # Exact path roles from pinned v6.1.1 toolchain.cmake, inert flags.
+            cxx = b'-std=gnu++26\n-fno-exceptions\n-DLABEL="two words"\n'
+            ld = b'-Wl,--gc-sections\n'
+            f.write("toolchain/cxxflags", cxx)
+            f.write("toolchain/ldflags", ld)
+            cxx_arg = "@" + str(f.build / "toolchain/cxxflags")
+            ld_arg = "@" + str(f.build / "toolchain/ldflags")
+            for row in f.rows:
+                row["arguments"].insert(1, cxx_arg)
+            f.write("compile_commands.json", json.dumps(f.rows).encode())
+            f.link = shlex.join([str(f.compiler), cxx_arg, ld_arg, "-o", a.PROJECT + ".elf"])
+            r = f.audit()
+            self.assertEqual(r["compile"]["translation_units"], 2)
+            self.assertEqual(r["sha256"]["toolchain/cxxflags"], hashlib.sha256(cxx).hexdigest())
+            self.assertEqual(r["sha256"]["toolchain/ldflags"], hashlib.sha256(ld).hexdigest())
+            self.assertFalse(r["flash_authorized"])
+            # New raw bytes must not be silently substituted across observations.
+            with self.assertRaisesRegex(a.Rejected, "SDK response file changed during audit"):
+                a.verify_compiles(json.dumps(f.rows), f.target, f.root, build=f.build,
+                                  response_hashes={"toolchain/cxxflags": "different hash"})
+            f.write("toolchain/ldflags", b'-Wl,-T,esp32c3.rom.test.ld\n')
+            with self.assertRaisesRegex(a.Rejected, "wrong target ROM in map/link plan"):
+                f.audit()
+
+    def test_sdk_response_rejects_unknown_nested_and_ambiguous(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Fixture(Path(d).resolve(), "esp32")
+            rel = "toolchain/cxxflags"
+            arg = "@" + str(f.build / rel)
+            f.write(rel, b'-Os\n')
+            for flags, reason in [(["@args.rsp"], "unsupported compile command"),
+                                  (["@toolchain/ldflags"], "unsupported compile command"),
+                                  (["@toolchain/../toolchain/cxxflags"], "unsupported compile command"),
+                                  ([arg, arg], "unsupported compile command"),
+                                  (["-Wl,@args.rsp"], "unsupported compile command")]:
+                rows = copy.deepcopy(f.rows)
+                rows[0]["arguments"][1:1] = flags
+                with self.subTest(flags=flags), self.assertRaisesRegex(a.Rejected, reason):
+                    a.verify_compiles(json.dumps(rows), f.target, f.root, build=f.build, response_hashes={})
+            rows = copy.deepcopy(f.rows)
+            rows[0]["arguments"].insert(1, arg)
+            for raw, reason in [(b'@other.rsp\n', "unsupported compile command"),
+                                (b'&&\n', "unsupported compile command"),
+                                (b'-Wl,@other.rsp\n', "unsupported compile command"),
+                                (b'\\-Os\n', "unsupported SDK response-file syntax"),
+                                (b'-Os\x00\n', "unsupported SDK response-file syntax"),
+                                (b'"unterminated\n', "unsupported SDK response-file quoting")]:
+                f.write(rel, raw)
+                with self.subTest(raw=raw), self.assertRaisesRegex(a.Rejected, reason):
+                    a.verify_compiles(json.dumps(rows), f.target, f.root, build=f.build, response_hashes={})
+            f.write(rel, b'')  # SDK explicitly creates empty flag files too.
+            self.assertEqual(a.verify_compiles(json.dumps(rows), f.target, f.root, build=f.build,
+                                               response_hashes={"toolchain/cxxflags": hashlib.sha256(b'').hexdigest()})
+                             ["translation_units"], 2)
+
+    def test_sdk_response_preserves_effective_flags(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Fixture(Path(d).resolve(), "esp32")
+            rel = "toolchain/cxxflags"
+            rows = copy.deepcopy(f.rows)
+            # A late response must not hide a standard/optimization override.
+            rows[0]["arguments"].append("@" + str(f.build / rel))
+            for raw, reason in [(b'-std=gnu++26\n', "effective C\\+\\+ standard"),
+                                (b'-O2\n', "effective optimization"),
+                                (b'-fexceptions\n', "unsafe C\\+\\+ flags"),
+                                (b'-frtti\n', "unsafe C\\+\\+ flags"),
+                                (b'-flto\n', "unsafe C\\+\\+ flags"),
+                                (b'-xc\n', "explicit language override")]:
+                f.write(rel, raw)
+                with self.subTest(raw=raw), self.assertRaisesRegex(a.Rejected, reason):
+                    a.verify_compiles(json.dumps(rows), f.target, f.root, build=f.build, response_hashes={})
+
     def test_actual_git_checkout(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d).resolve()

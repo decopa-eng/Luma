@@ -54,7 +54,7 @@ def git_blob(data):
     return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
 
 
-def read_local(root, rel, limit):
+def read_local(root, rel, limit, *, allow_empty=False):
     """Reject symlink escapes and oversized/missing outputs before reading."""
     candidate = root / rel
     require(not Path(rel).is_absolute() and ".." not in Path(rel).parts, f"artifact path: {rel}")
@@ -63,7 +63,7 @@ def read_local(root, rel, limit):
     require(path.is_relative_to(root) and path.is_file(), f"artifact path: {rel}")
     with path.open("rb") as stream:
         raw = stream.read(limit + 1)
-    require(0 < len(raw) <= limit, f"artifact size: {rel}")
+    require((allow_empty or len(raw) > 0) and len(raw) <= limit, f"artifact size: {rel}")
     return raw
 
 
@@ -114,7 +114,48 @@ def verify_config(raw, target):
     return rev, max_rev
 
 
-def verify_compiles(raw, target, source_root):
+def expand_sdk_response(argv, cwd, build, roles, hashes, kind):
+    """Expand only the pinned SDK's local toolchain flag files, in argv order.
+
+    ESP-IDF 6.1.1 toolchain.cmake inserts @<build>/toolchain/{cxxflags,ldflags}.
+    The SDK writes flags as text, not commands. Accept the unambiguous ASCII
+    quote/whitespace subset of GCC response-file syntax; reject backslash
+    escapes, nesting, arbitrary response paths, duplicate files and shell tokens.
+    This is a structural check of trusted build bytes, not execution attestation.
+    """
+    reason = f"unsupported {kind} command"
+    require(argv and not argv[0].startswith("@"), reason)
+    expanded = [argv[0]]
+    seen = set()
+    for arg in argv[1:]:
+        if not arg.startswith("@"):
+            expanded.append(arg)
+            continue
+        require(build is not None and hashes is not None and cwd == build, reason)
+        matches = [f"toolchain/{role}" for role in roles
+                   if arg in ("@" + str(build / "toolchain" / role), "@toolchain/" + role)]
+        require(len(matches) == 1 and matches[0] not in seen, reason)
+        rel = matches[0]
+        seen.add(rel)
+        raw = read_local(build, rel, 1024 * 1024, allow_empty=True)
+        require(all(b in (9, 10, 13) or 32 <= b <= 126 for b in raw) and b"\\" not in raw,
+                "unsupported SDK response-file syntax")
+        try:
+            flags = shlex.split(raw.decode("ascii"), comments=False, posix=True)
+        except ValueError as exc:
+            raise Rejected("unsupported SDK response-file quoting") from exc
+        require(all(flags), "unsupported SDK response-file syntax")
+        digest = sha(raw)
+        require(hashes.setdefault(rel, digest) == digest, "SDK response file changed during audit")
+        expanded.extend(flags)
+    # No second-level compiler/linker response, shell operators or implicit
+    # linker/assembler/preprocessor response files hidden in comma arguments.
+    require(not any(a in (";", "&&", "||", "|") or
+                    any(part.startswith("@") for part in a.split(",")) for a in expanded), reason)
+    return expanded
+
+
+def verify_compiles(raw, target, source_root, *, build=None, response_hashes=None):
     rows = strict_json(raw)
     require(isinstance(rows, list), "compile database shape")
     expected = {(source_root / "firmware/main" / name).resolve() for name in
@@ -132,7 +173,7 @@ def verify_compiles(raw, target, source_root):
         require(src in expected and src not in seen, "unexpected/duplicate firmware TU")
         argv = row.get("arguments") or shlex.split(row["command"])
         require(isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv), "compile arguments")
-        require(not any(a.startswith("@") or a in (";", "&&", "||", "|") for a in argv), "unsupported compile command")
+        argv = expand_sdk_response(argv, cwd, build, ("cxxflags",), response_hashes, "compile")
         # No command execution, wrappers or inferred toolchain from target label.
         compiler = (cwd / argv[0])
         require(compiler.is_absolute() and Path(argv[0]).is_absolute() and
@@ -270,7 +311,7 @@ def linker_paths(argv, option):
     return values
 
 
-def verify_map(raw, target, sdk, build, link_command, compile_info):
+def verify_map(raw, target, sdk, build, link_command, compile_info, *, response_hashes=None):
     # GCC-generated GNU maps list the input objects, not necessarily -T
     # scripts as LOAD records. Use the final generated Ninja link command
     # together with concrete map assignment evidence. This is NOT an
@@ -283,7 +324,7 @@ def verify_map(raw, target, sdk, build, link_command, compile_info):
         argv = argv[2:-2]
     require(argv and Path(argv[0]).is_absolute() and
             str(Path(argv[0]).resolve(strict=True)) in compile_info["compiler_sha256"], "link compiler mismatch")
-    require(not any(x.startswith("@") or x in ("&&", "||", ";", "|") for x in argv), "unsupported link command")
+    argv = expand_sdk_response(argv, build, build, ("cxxflags", "ldflags"), response_hashes, "link")
     require(argv.count("-o") == 1 and argv.index("-o") + 1 < len(argv) and
             (build / argv[argv.index("-o") + 1]).resolve() == build / (PROJECT + ".elf"), "link output mismatch")
     scripts = linker_paths(argv, "-T")
@@ -307,7 +348,7 @@ def verify_map(raw, target, sdk, build, link_command, compile_info):
             require(matches and int(matches[-1].group(1), 16) == value, f"ECO7 map symbol: {symbol}")
         return {"eco7_link_plan": True, "eco7_map_assignments": 2, "eco7_sha256": sha(blob),
                 "link_command_sha256": sha(link_command.encode()), "link_execution_attested": False}
-    require(not any("esp32c3.rom." in x for x in scripts + lines), "wrong target ROM in map/link plan")
+    require(not any("esp32c3.rom." in x for x in argv + lines), "wrong target ROM in map/link plan")
     return {"eco7_link_plan": "NA (esp32)", "link_command_sha256": sha(link_command.encode()),
             "link_execution_attested": False}
 
@@ -354,13 +395,15 @@ def audit(build, target, sdk, source_root=ROOT):
         return raw
     config = load("sdkconfig", 1024 * 1024)
     revision, max_revision = verify_config(config, target)
-    compiles = verify_compiles(load("compile_commands.json", 128 * 1024 * 1024), target, source_root)
+    compiles = verify_compiles(load("compile_commands.json", 128 * 1024 * 1024), target, source_root,
+                               build=build, response_hashes=hashes)
     entry = verify_elf(load(PROJECT + ".elf", 64 * 1024 * 1024), target)
     image = verify_image(load(PROJECT + ".bin", MAX_IMAGE), target, revision, max_revision, entry)
     csv_raw = read_local(source_root, "docs/research/DUAL_PARTITIONS_CANDIDATE.csv", 16384)
     partitions = verify_partitions(load("partition_table/partition-table.bin", 4096), csv_raw)
     link_command = collect_link_command(build)
-    link = verify_map(load(PROJECT + ".map", 64 * 1024 * 1024), target, sdk, build, link_command, compiles)
+    link = verify_map(load(PROJECT + ".map", 64 * 1024 * 1024), target, sdk, build, link_command, compiles,
+                      response_hashes=hashes)
     placement = verify_placement(load("flasher_args.json", 1024 * 1024), target, load)
     return {"schema": 1, "kind": "qualification-output-structural-audit-only", "target": target,
             "resolved_min_revision": revision, "resolved_max_revision": max_revision, "compile": compiles, "image": image,
