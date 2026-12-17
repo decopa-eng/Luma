@@ -55,7 +55,7 @@ def record_output_audit(out, target, sdk, source_identity, sdk_identity, *, sour
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=("esp32", "esp32c3"), required=True)
+    parser.add_argument("--target", choices=("esp32",), required=True)
     parser.add_argument("--output", type=Path, required=True, help="new parent/target build directory")
     parser.add_argument("--source-commit", required=True, help="exact full expected Luma Git commit SHA")
     args = parser.parse_args()
