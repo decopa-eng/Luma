@@ -1,3 +1,5 @@
+> **2026-12-17 ADR0080 active scope:** DEV-01 ESP32-D0WD-V3 rev3.1 and DEV-02 ESP32-D0WD-V3 rev3.0 are two physical boards, both target `esp32` (not C3). Owner esptool chip/flash readout only; no per-board GPIO/power/eFuse/backup or native build verified. Previous C3-specific toolchain notes are historical portability evidence. [ADR0080](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # Toolchain qualification and optimization protocol
 
 2026-12-13 · [ADR 0003](../adr/0003-sdk6-toolchain-qualification.md) · [Candidate manifest](toolchain-candidates.json). Review of supplied 13-section proposal: hardware parity, modern native drivers, measured optimization, bounded memory, safe ownership, hybrid DSP, tooling and reproducibility accepted; exact release selection conditional; mandatory C++26 rejected. No build or target result claimed.
@@ -29,7 +31,7 @@ Stage 1: A/B/C × 2 targets × -Os = 6 baseline builds. Stage 2: selected common
 |---|---|---|
 | T01 | Source/SDK commit, tool packages and hashes, submodules, per-target component lock, resolved sdkconfig, licenses/SBOM/advisories; real C++20 compiler flags/C ABI | A26 |
 | T02 | Picolibc vs Newlib ABI/reentrancy/errno/stdio/allocator and fallible paths; verify compatible vendor blobs; no unchecked incompatible prebuilt libraries | A25,A26 |
-| T03 | Target header/min/max, actual C3 ECO7 linker scripts/map, boot/partition generator, wrong-image rejection, no GPIO before qualification | A01,A10,A30 |
+| T03 | ESP32 header/min/max on both rev3.0 and rev3.1, actual board JEDEC/profile/boot 0x1000/partition generator, wrong-profile rejection, no GPIO before qualification | A01,A10,A30 |
 | T04 | Modern RMT/I2S, IRAM/DRAM transitive map, atomics, driver callback and TX ownership, safe maintenance barrier and actual waveform under Wi-Fi | A02,A04,A25 |
 | T05 | Managed MQTT/cJSON as applicable, WebSocket lifecycle, PSA TLS/cert/hostname/time and signed OTA compatibility, HA identity/replay/privacy | A07,A10,A20,A26 |
 | T06 | DSP fixed/float oracle, actual ESP-DSP path, scale/saturation, quiet/noise behavior, CPU and latency on both | A05,A25 |

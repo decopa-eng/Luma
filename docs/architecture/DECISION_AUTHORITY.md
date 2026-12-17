@@ -2,6 +2,8 @@
 
 2026-12-13 · Design governance · Development/build authorization granted separately; see B01. [Audit](DECISION_AUDIT_2026-12-13.md).
 
+> **2026-12-17 ADR0080 active scope:** DEV-01 ESP32-D0WD-V3 rev3.1 and DEV-02 ESP32-D0WD-V3 rev3.0 are two physical boards, both target `esp32` (not C3). Owner esptool chip/flash readout only; no per-board GPIO/power/eFuse/backup or native build verified. Previous C3-specific toolchain notes are historical portability evidence. [ADR0080](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 ## Source precedence
 1. Owner explicit current product scope, recorded constitution and approved ADR; changes affecting scope require owner approval.
 2. [Constitution](ARCHITECTURE_CONSTITUTION.md), [V5 dual baseline](../research/DUAL_PLATFORM_BASELINE.md), [LMA](MODULAR_ARCHITECTURE.md), [operational contracts](OPERATIONAL_CONTRACTS.md), [technology stack](TECHNOLOGY_STACK.md) and [ADR 0002](../adr/0002-cpp20-native-esp-idf.md). LMA clarifies V5 HA priority; cross-audit clarifies semantics without relaxing safety. Any unresolved conflict is open, not silently resolved by newest timestamp.
