@@ -15,6 +15,7 @@ target_compile_options(qualification_core_test PRIVATE -Os -fno-exceptions -fno-
 target_link_options(qualification_core_test PRIVATE -fsanitize=address,undefined)
 add_test(NAME qualification_core_test COMMAND qualification_core_test)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME qualification_native_header_manifest COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_native_header_manifest.py")
 add_test(NAME qualification_build_boundary COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_build_boundary.py")
 add_test(NAME qualification_reference_oracle COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/reference_oracle.py")
 add_test(NAME qualification_core_mutants COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_core_mutants.py" "${CMAKE_CXX_COMPILER}")
