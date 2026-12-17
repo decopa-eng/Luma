@@ -3,8 +3,7 @@
   "architecture": "LMA 2.0",
   "status": "design-not-implemented",
   "targets": [
-    "esp32",
-    "esp32c3"
+    "esp32"
   ],
   "dependencies": {
     "contracts": [],
@@ -101,5 +100,9 @@
       ]
     ]
   },
-  "source_checks_required": true
+  "source_checks_required": true,
+  "reference_boards": [
+    "LUMA-DEV-01",
+    "LUMA-DEV-02"
+  ]
 }

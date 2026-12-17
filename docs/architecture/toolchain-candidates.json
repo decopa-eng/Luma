@@ -2,8 +2,7 @@
   "schema_version": 1,
   "status": "candidate-not-qualified",
   "targets": [
-    "esp32",
-    "esp32c3"
+    "esp32"
   ],
   "production_source_cpp": 20,
   "preferred": {
@@ -68,5 +67,9 @@
     }
   ],
   "release_lock": null,
-  "qualification": "NOT RUN"
+  "qualification": "NOT RUN",
+  "reference_boards": [
+    "LUMA-DEV-01",
+    "LUMA-DEV-02"
+  ]
 }
