@@ -1614,3 +1614,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 ## EV-HW-0080C — shared reference board source integration / STATIC REVIEW
 
 [Evidence and exact Git blob ledger](EV-HW-0080C-reference-board-integration.md): 287/287 pinned source files reviewed by blob identity, VirtualBoard delegates to shared ESP32 chip/flash/profile contract; distinct active DeviceCapabilities board factory and native qualification common-image static assertion. Local 2/2 profile-literal and 11/11 mutant-anchor static checks; existing Node synthetic DSP model executed PASS. C++ build/test/mutation/guard/actual SDK/HIL and release tests NOT RUN. No gate promotion. Historical generic OTA C3 fixtures intentionally preserved pending active board-bound native composition proof.
+
+## EV-HOST-123 — Exact current source recovery / PARTIAL HOST_EXECUTION
+
+[Full source and test evidence](EV-HOST-123-exact-source-recovery.md): tested `a5c073c04aeb052270d31ca1f0f7871facea615e`, root `4e3db81a998499fff07711b60a04cbf576c5c353`; 470/470 blob and 69/69 tree IDs independently recalculated from local bytes, full ZIP CRC and 470 blob readback PASS (SHA256 ade96aa451ee5b03699d752625df993d39bc02ddad9711055b1dc51873c16c22). Four real Node CLIs, selected audit 12/12, actual local Git intake 11/11, independent qualification oracle, all 93 Python AST checks PASS; unchanged 470/470 SHA256 after execution. Current C++/mutants/guard/native SDK/physical/CI/release NOT RUN; full source obstacle resolved only for this exact snapshot.
