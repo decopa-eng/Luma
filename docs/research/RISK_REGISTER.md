@@ -1,8 +1,10 @@
+> **ADR0080 current hardware override (2026-12-17):** DEV-01 ESP32-D0WD-V3 rev3.1, DEV-02 ESP32-D0WD-V3 rev3.0, both ESP-IDF `esp32`, distinct physical profile/JEDEC and two-board HIL acceptance; earlier C3 references in legacy evidence are historical, **not** active device requirements. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # Luma — risk ve doğrulama kaydı
 
 > **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
 
-> **Active V5 scope:** [Dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [parity](PLATFORM_PARITY.md). DEV-01 esp32 and DEV-02 esp32c3 equally required; same product, 4MiB, no PSRAM requirement, 1D WS2812B, INMP441. Every actual product/target test NOT RUN. No hardware tier.
+> **Active V5 scope:** [Dual-platform baseline](DUAL_PLATFORM_BASELINE.md), [92-topic audit](DUAL_RESEARCH_AUDIT.md), [parity](PLATFORM_PARITY.md). DEV-01/DEV-02 physical ESP32-D0WD-V3 rev3.1/rev3.0 equally required (both IDF esp32); same product, 4MiB, no PSRAM requirement, 1D WS2812B, INMP441. Every actual product/target test NOT RUN. No hardware tier.
 
 Tarih: 2026-12-12. Araştırma girdisi: Luma main `e3919c19410512bd36c46628a38f047f77ffa17a`. Durum: kaynak temelli tasarım/karar önerisi; üretim onayı veya uygulanmış firmware değildir.
 Severity qualitative impact, not CVSS or measured probability. All OPEN until corresponding test/decision evidence. Owner = responsible future engineering discipline, not currently appointed person. User's restriction against bench tests/external experts applies to research scope; unresolved release risk is not waived.
@@ -12,7 +14,7 @@ Severity qualitative impact, not CVSS or measured probability. All OPEN until co
 | R01 | Both board/pin/lot or module provenance mismatch | Critical | Unqualified output disabled; manifest, board trace, waveform | A01,A02 |
 | R02 | Overcurrent/thermal/ground bounce | Critical | Independent DC fusing/cutoff, validated PSU/wire, no software-only protection | A14 |
 | R03 | LED holds frame after reset | High | Distinguish OE/data/power cutoff; independent fault veto | A14 |
-| R04 | Both non-DMA RMT refill/ISR starvation | High | Classic 64-word / C3 48-word blocks; IRQ/IRAM and I2S/Wi-Fi stress, finite admission | A02,A25 |
+| R04 | ESP32 non-DMA RMT refill/ISR starvation on both physical boards | High | ESP32 64-word hardware blocks, per-board IRQ/IRAM and I2S/Wi-Fi stress; IRQ/IRAM and I2S/Wi-Fi stress, finite admission | A02,A25 |
 | R05 | I2S gap/clock alignment/noise | High | Validate 64 clocks, contiguous sample, gap invalidation; safe ambient | A04,A05 |
 | R06 | PCM leakage/backfeed or false mute | Critical | No PCM logs/network, generation veto, acknowledged stop and physical option | A06 |
 | R07 | TLS trust/provisioning unresolved | Critical | Verify proof of possession and trusted channel; block admin if not | A07 |
@@ -33,21 +35,21 @@ Severity qualitative impact, not CVSS or measured probability. All OPEN until co
 | R22 | Preview/client flood | High | One shared subscriber initially, 32 RGB samples×5Hz, latest-only, drop preview first; second connection stress only | A15,A25 |
 | R23 | Incompatible rollback data/no eligible slot | Critical | Keep compatible generation and recovery-required, no downgrade bypass | A09,A10 |
 | R24 | Power estimation mistaken for measurement | High | Label estimate vs sensor, actual independent protection | A14 |
-| R25 | C3 single-core/soft-float contention | High | No core1, fixed-point candidate, bounded work and idle/IRQ budget, matched p99 tests | A05,A25,A28 |
-| R26 | C3 v1.1 ROM/revision mismatch or wrong target artifact | Critical | Explicit min101 candidate, ROM ECO7 linker evidence, separate artifacts and negative guards | A10,A26,A30 |
+| R25 | Two-board ESP32 CPU/DSP/ISR contention and real load asymmetry | High | No assumed 2-core speedup; fixed-point candidate, bounded work and per-core idle/IRQ budget, matched p99 tests | A05,A25,A28 |
+| R26 | ESP32 rev3.0/3.1 app-image compatibility or wrong board profile | Critical | Candidate minimum ESP32 rev3.0, exact image/header/JEDEC/profile checks with negative guards | A10,A26,A30 |
 | R27 | Cross-target feature divergence | High | Shared catalogue/schema/UI hash, release gate both, no Lite/product tiers | A28 |
 | R28 | Backup identity mixup or unverified DEV-02 backup | Critical | Device-bound local manifests, two 4MiB reads, hash/identity checks and separate flash approval | A29,A30 |
 
-Owner: R01–04/R16/R24 hardware+firmware, R05–06/R15/R21 audio/security/render, R07–09/R12/R13/R17/R23 security/state/release, R10/R11/R19/R22 firmware/network, R14/R18/R20 product/UI. DEV-01 identity known from transcript, DEV-02 identity from owner summary; C3 exact order code/PCB/pins/backup, wiring/lot/PSU, target builds, trust setup, dependency lock and physical measurement missing; document evidence alone cannot close. Record evidence URL/hash, selected profile, test environment, result, reviewer, residual risk and decision for each closure. No critical safety/security/privacy risk accepted by default. If external validation never available, supported product claims remain unverified and energization/release gates remain closed.
+Owner: R01–04/R16/R24 hardware+firmware, R05–06/R15/R21 audio/security/render, R07–09/R12/R13/R17/R23 security/state/release, R10/R11/R19/R22 firmware/network, R14/R18/R20 product/UI. Both chip/JEDEC identities now owner esptool transcript reports; actual PCB/pins/efuse/backup, wiring/lot/PSU, target builds, trust setup, dependency lock and physical measurement missing; document evidence alone cannot close. Record evidence URL/hash, selected profile, test environment, result, reviewer, residual risk and decision for each closure. No critical safety/security/privacy risk accepted by default. If external validation never available, supported product claims remain unverified and energization/release gates remain closed.
 
 Dual-platform delta: R12/R23 also cover 4MiB signed image size and absence of factory slot, wired eligible recovery. R04/R10 also cover cache-off flash maintenance barrier, no PSRAM dependence. R01/R15/R20 include explicit rejection of matrix/2D/3D and no extra hardware assumption. No risk closed by this design update.
 
-R25–R28 responsible disciplines: firmware/DSP/CI/release, product parity, and hardware/diagnostics. All 28 risks OPEN; mitigation design is not closure. No target-specific SKU. Source uncertainty on C3 AZ order code remains R01/R26; actual unknown pins block energization, not desk design.
+R25–R28 responsible disciplines: firmware/DSP/CI/release, product parity, and hardware/diagnostics. All 28 risks OPEN; mitigation design is not closure. No target-specific SKU. Old C3 AZ assignment superseded ADR0080; actual board/strap/flash provenance remains R01/R26; actual unknown pins block energization, not desk design.
 
 ## LMA risk delta — all OPEN
 | ID | Risk | Impact | Proposed mitigation | Gate |
 |---|---|---|---|---|
-| R29 | HA/TLS peak exhaustion C3 | High | Bounded outbox, actual peak budget | A20,A25,HA21 |
+| R29 | HA/TLS peak exhaustion on either ESP32 reference board | High | Bounded outbox, actual peak budget | A20,A25,HA21 |
 | R30 | Retained/duplicate commands energize output | Critical | Clean sessions, idempotence, safety veto | A20,HA13–16 |
 | R31 | Ghost/duplicate entities and identity | High | Stable UUID, cleanup/migration | A20,HA02,HA18,HA19,HA22,HA24 |
 | R32 | Architecture drift | High | Guard/source+CI negative fixtures | A26 |
@@ -65,7 +67,7 @@ No risk closed. Owner disciplines network/security, architecture/firmware.
 No risk is closed by this design audit. Severity qualitative, not a measured probability. R34–R38 owners: release/security, network/security, storage/OTA, architecture, hardware/quality.
 
 ## ADR 0003 risk refinement (existing IDs; all remain OPEN)
-SDK6 migration and experimental dialect risk mapped to R37/A26/A30; keep C++20, one SDK and pinned source/toolchain, no promotion without both targets. Picolibc ABI/allocator and new TLS/PSA plus managed MQTT peaks map to R25/R29/R34/A05/A20/A25/A26 as applicable; validate compatibility, dependencies and memory, no assumed savings. Cache-off/driver and C3 ROM changes map to A02/A30 and existing hardware/ownership risks. No new top-level risk IDs, no risk closed. See [qualification](../architecture/TOOLCHAIN_QUALIFICATION.md).
+SDK6 migration and experimental dialect risk mapped to R37/A26/A30; keep C++20, one SDK and pinned source/toolchain, no promotion without both targets. Picolibc ABI/allocator and new TLS/PSA plus managed MQTT peaks map to R25/R29/R34/A05/A20/A25/A26 as applicable; validate compatibility, dependencies and memory, no assumed savings. Cache-off/driver and ESP32 rev3.0/3.1 image/profile changes map to A02/A30 and existing hardware/ownership risks. No new top-level risk IDs, no risk closed. See [qualification](../architecture/TOOLCHAIN_QUALIFICATION.md).
 
 [Planning blocker register](../planning/BLOCKERS.md) complements this risk register, not a substitute. [Traceability](../planning/TRACEABILITY_MATRIX.md) assigns each R01–38 a lead WP discipline; all risks remain OPEN until corresponding evidence. No risk closed by planning.
 

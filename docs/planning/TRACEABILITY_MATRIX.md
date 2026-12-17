@@ -1,3 +1,5 @@
+> **ADR0080 current hardware override (2026-12-17):** DEV-01 ESP32-D0WD-V3 rev3.1, DEV-02 ESP32-D0WD-V3 rev3.0, both ESP-IDF `esp32`, distinct physical profile/JEDEC and two-board HIL acceptance; earlier C3 references in legacy evidence are historical, **not** active device requirements. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # LUMA — Gereksinim, görev, risk ve test izlenebilirliği
 
 2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
@@ -120,11 +122,11 @@
 | R22 | Preview/client flood | WP09 | A15,A25 |
 | R23 | Incompatible rollback data/no eligible slot | WP08 | A09,A10 |
 | R24 | Power estimation mistaken for measurement | WP05 | A14 |
-| R25 | C3 single-core/soft-float contention | WP07 | A05,A25,A28 |
-| R26 | C3 v1.1 ROM/revision mismatch or wrong target artifact | WP02 | A10,A26,A30 |
+| R25 | two ESP32 physical-board CPU/DSP/ISR contention | WP07 | A05,A25,A28 |
+| R26 | ESP32 rev3.0/3.1 image/header or wrong board profile | WP02 | A10,A26,A30 |
 | R27 | Cross-target feature divergence | WP13 | A28 |
 | R28 | Backup identity mixup or unverified DEV-02 backup | WP05 | A29,A30 |
-| R29 | HA/TLS peak exhaustion C3 | WP10 | A20,A25,HA21 |
+| R29 | HA/TLS peak exhaustion on either ESP32 reference board | WP10 | A20,A25,HA21 |
 | R30 | Retained/duplicate commands energize output | WP10 | A20,HA13–16 |
 | R31 | Ghost/duplicate entities and identity | WP10 | A20,HA02,HA18,HA19,HA22,HA24 |
 | R32 | Architecture drift | WP03 | A26 |
