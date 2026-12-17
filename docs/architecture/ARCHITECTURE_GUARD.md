@@ -6,7 +6,7 @@ Machine policy [dependency-policy.json](dependency-policy.json) initial normativ
 
 ADR 0002 guard requirements: inspect effective compile_commands.json per first-party C++ TU for C++20 (no later conflicting -std), C TUs not given C++ flags, resolved sdkconfig and compiler flags for exceptions/RTTI disabled, portable code free of SDK/target headers, no forbidden alloc/throw/RTTI/iostream/unbounded paths, C ABI symbols, no unsafe DMA lease release, no cache-off virtual calls. Host sanitizers + compile-negative fixtures + both real builds and map/size/DSP parity checks. Third-party SDK language flags not globally overridden. Check implementation requirements are NOT RUN. [Technology policy](TECHNOLOGY_STACK.md).
 
-Qualification checks for ADR 0003: candidate/selected SDK identities distinct, verify component lock per target, libc ABI and resolved CONFIG_LIBC_PICOLIBC, actual optimization and effective C++20 flags, no unsafe math/security flags, C3 revision header and ECO7 ROM map, managed dependency and WebSocket lifecycle fixtures. See [T01–T08](TOOLCHAIN_QUALIFICATION.md); not deployed CI.
+Qualification checks for ADR 0003: candidate/selected SDK identities distinct, verify component lock per target, libc ABI and resolved CONFIG_LIBC_PICOLIBC, actual optimization and effective C++20 flags, no unsafe math/security flags, ESP32 image revision header range for both rev3.0 and rev3.1 and verified linker/map (historical C3 ECO7 parser is not product qualification), managed dependency and WebSocket lifecycle fixtures. See [T01–T08](TOOLCHAIN_QUALIFICATION.md); not deployed CI.
 
 
 ## Initial executable host guard (partial, EV-HOST-004)

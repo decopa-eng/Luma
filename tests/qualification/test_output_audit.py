@@ -144,6 +144,10 @@ class OutputAuditTests(unittest.TestCase):
                 self.assertEqual(r["partitions"]["slot_bytes"], 0x1c0000)
                 self.assertEqual(r["placement"]["bootloader_offset"], 0x1000 if target == "esp32" else 0)
                 self.assertFalse(r["flash_authorized"])
+                self.assertEqual(r["active_product_target"], target == "esp32")
+                self.assertEqual(r["reference_board_revision_coverage"],
+                                 {"LUMA-DEV-01": 301, "LUMA-DEV-02": 300} if target == "esp32" else {})
+                self.assertEqual(r["reference_board_qualification"], "NOT RUN")
                 self.assertEqual(r["signed_padded_size_gate"], "NOT RUN")
                 self.assertEqual(r["product_qualification"], "NOT RUN")
                 self.assertEqual(r["sha256"][a.PROJECT + ".bin"], hashlib.sha256((f.build / (a.PROJECT + ".bin")).read_bytes()).hexdigest())
@@ -167,6 +171,38 @@ class OutputAuditTests(unittest.TestCase):
                 a.verify_config(base + key + b"=y\n", "esp32c3")
         with self.assertRaisesRegex(a.Rejected, "duplicate config"):
             a.verify_config(base + b"CONFIG_ESP_REV_MAX_FULL=199\n", "esp32c3")
+
+    def test_esp32_configuration_revisions(self):
+        for low, high in ((300, 301), (300, 399), (300, 65535)):
+            self.assertEqual(a.verify_config(cfg("esp32", low, high), "esp32"), (low, high))
+        for low, high in ((299, 399), (301, 399), (302, 399)):
+            with self.subTest(low=low, high=high), self.assertRaisesRegex(a.Rejected, "config minimum revision"):
+                a.verify_config(cfg("esp32", low, high), "esp32")
+        for low, high in ((300, 299), (300, 300), (300, 65536)):
+            with self.subTest(low=low, high=high), self.assertRaisesRegex(a.Rejected, "config generic revision range"):
+                a.verify_config(cfg("esp32", low, high), "esp32")
+
+    def test_esp32_image_revisions(self):
+        for low, high in ((300, 301), (300, 399), (300, 65535)):
+            report = a.verify_image(image(0, low, high), "esp32", low, high, ENTRY)
+            self.assertEqual((report["min_revision"], report["max_revision"]), (low, high))
+        for low, high in ((299, 399), (301, 399), (300, 300), (300, 299)):
+            with self.subTest(low=low, high=high), self.assertRaisesRegex(a.Rejected, "image chip/revision"):
+                a.verify_image(image(0, low, high), "esp32", low, high, ENTRY)
+        for chip, low, high in ((5, 300, 399), (0, 300, 301)):
+            with self.subTest(chip=chip, high=high), self.assertRaisesRegex(a.Rejected, "image chip/revision"):
+                a.verify_image(image(chip, low, high), "esp32", 300, 399, ENTRY)
+
+    def test_active_cli_scope(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = subprocess.run([sys.executable, str(ROOT / "tools/audit_qualification.py"),
+                                  "--target", "esp32c3", "--build", str(root / "absent"),
+                                  "--sdk", str(root / "absent-sdk")], capture_output=True, text=True, timeout=10)
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("invalid choice", run.stderr)
+            self.assertEqual(run.stdout, "")
+            self.assertFalse((root / "absent").exists())
 
     def test_compile_faults(self):
         with tempfile.TemporaryDirectory() as d:

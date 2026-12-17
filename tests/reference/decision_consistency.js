@@ -18,7 +18,7 @@ function checkDesign(f){
  assert(Object.keys(g).length===15&&Object.values(g).flat().length===32&&dag(g),"dependency DAG");
  const mat=rows(A+"DEPENDENCY_MATRIX.md",/^\| (?:contracts|domain|effects|audio_dsp|render|control|resources|lifecycle|storage|security|network|transport_adapters|platform|diagnostics|app) \|/);assert(mat.length===15,"matrix rows");for(const [k,s] of mat)assert(JSON.stringify(s==="—"?[]:s.split(", "))===JSON.stringify(g[k]),"matrix "+k);
  let cycleFixtures=0;for(const [a,b] of pol.graph_checks.cycle_fixtures){let x=JSON.parse(JSON.stringify(g));x[a].push(b);assert(!dag(x),"cycle fixture accepted");cycleFixtures++}
- const hw=JSON.parse(get(R+"REFERENCE_HARDWARE.json"));assert(hw.targets.map(x=>x.target).join(",")==="esp32,esp32"&&hw.targets.map(x=>x.revision).join(",")==="3.1,3.0"&&hw.targets.map(x=>x.jedec).join(",")==="852016,d84016"&&hw.targets.every(x=>x.flashBytes===4194304&&!x.psramRequired),"hw parity");assert(hw.targets[1].pins.qualified===false&&["led","bclk","ws","sd"].every(k=>hw.targets[1].pins[k]===null),"unknown DEV-02 pins");
+ const hw=JSON.parse(get(R+"REFERENCE_HARDWARE.json"));assert(hw.schemaVersion===3&&hw.targets.map(x=>x.id).join(",")==="LUMA-DEV-01,LUMA-DEV-02"&&hw.targets.map(x=>x.target).join(",")==="esp32,esp32"&&hw.targets.map(x=>x.revision).join(",")==="3.1,3.0"&&hw.targets.map(x=>x.jedec).join(",")==="852016,d84016"&&hw.targets.every(x=>x.flashBytes===4194304&&!x.psramRequired),"hw parity");assert(hw.targets[1].pins.qualified===false&&["led","bclk","ws","sd"].every(k=>hw.targets[1].pins[k]===null),"unknown DEV-02 pins");
  const parts=get(R+"DUAL_PARTITIONS_CANDIDATE.csv").split(/\r?\n/).filter(x=>x&&!x.startsWith("#")).map(x=>x.split(","));let prev=hw.common.partitionTableOffset+4096;const names=new Set(),apps=[];for(const [name,type,sub,off,size] of parts){const o=Number(off),z=Number(size),align=type==="app"?65536:4096;assert(!names.has(name)&&Number.isInteger(o)&&Number.isInteger(z)&&o>=prev&&o%align===0&&z>0&&z%align===0&&o+z<=hw.common.flashBytes,"partition "+name);names.add(name);prev=o+z;if(type==="app")apps.push(z)}
  assert(parts.length===7&&apps.length===2&&apps.every(x=>x===hw.common.slotBytes)&&Math.floor(apps[0]*.85)===hw.common.signedImageTargetMaxBytes,"slot ceiling");
  const mq=[...get(A+"MQTT_PROTOCOL.md").matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map(m=>JSON.parse(m[1]));assert(mq.length===2&&mq[0].schema==="json"&&mq[0].transition===false&&mq[0].retain===false&&mq[0].optimistic===false,"light example");assert(mq[1].options.includes("Manual")&&mq[1].retain===false&&mq[1].optimistic===false,"select example");assert(mq[0].unique_id!==mq[1].unique_id&&JSON.stringify(mq[0].device.identifiers)===JSON.stringify(mq[1].device.identifiers),"identity");
@@ -30,13 +30,15 @@ function negativeFixtures(f){
  ["missing research",x=>x[R+"DUAL_RESEARCH_AUDIT.md"]=x[R+"DUAL_RESEARCH_AUDIT.md"].replace(/^\|\[01\].*$/m,"")],
  ["downgrade F21",x=>x[R+"FEATURE_DECISIONS.md"]=x[R+"FEATURE_DECISIONS.md"].replace(/(^\| F21 .*?\| )P0/m,"$1P1")],
  ["score wrong",x=>x[R+"FEATURE_DECISIONS.md"]=x[R+"FEATURE_DECISIONS.md"].replace("| 18 | Yanlış pin","| 99 | Yanlış pin")],
+ ["obsolete DEV-02 C3 target",x=>{const h=JSON.parse(x[R+"REFERENCE_HARDWARE.json"]);h.targets[1].target="esp32c3";x[R+"REFERENCE_HARDWARE.json"]=JSON.stringify(h)}],
+ ["DEV-02 revision drift",x=>{const h=JSON.parse(x[R+"REFERENCE_HARDWARE.json"]);h.targets[1].revision="3.1";x[R+"REFERENCE_HARDWARE.json"]=JSON.stringify(h)}],
  ["DEV-02 pin guessed",x=>{const h=JSON.parse(x[R+"REFERENCE_HARDWARE.json"]);h.targets[1].pins.led=18;x[R+"REFERENCE_HARDWARE.json"]=JSON.stringify(h)}],
  ["overlap",x=>x[R+"DUAL_PARTITIONS_CANDIDATE.csv"]=x[R+"DUAL_PARTITIONS_CANDIDATE.csv"].replace("0x1E0000,0x1C0000","0x20000,0x1C0000")],
  ["transition advertised",x=>x[A+"MQTT_PROTOCOL.md"]=x[A+"MQTT_PROTOCOL.md"].replace('"transition": false','"transition": true')],
  ["cycle",x=>{const p=JSON.parse(x[A+"dependency-policy.json"]);p.dependencies.domain=["effects"];x[A+"dependency-policy.json"]=JSON.stringify(p)}],
  ["risk missing gate",x=>x[R+"RISK_REGISTER.md"]=x[R+"RISK_REGISTER.md"].replace("| A20,A25,HA21 |","| A99 |")]
  ];
- const expected=[" count/duplicate","phase P0","score F01","unknown DEV-02 pins","partition ota_1","light example","dependency DAG","risk gate A99"];
+ const expected=[" count/duplicate","phase P0","score F01","hw parity","hw parity","unknown DEV-02 pins","partition ota_1","light example","dependency DAG","risk gate A99"];
  return fixtures.map(([name,mutate],i)=>{const x={...f};mutate(x);if(JSON.stringify(x)===JSON.stringify(f))throw Error("fixture unchanged "+name);try{checkDesign(x)}catch(e){if(e.message!==expected[i])throw Error("unexpected rejection "+name+": "+e.message);return {name,rejected:true,reason:e.message}}throw Error("negative fixture accepted "+name)});
 }
 const fs=require('node:fs'),path=require('node:path');

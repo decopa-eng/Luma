@@ -11,6 +11,12 @@ B = 'tools/build_qualification.py'
 T = 'tests/qualification/test_output_audit.py'
 C = 'docs/research/DUAL_PARTITIONS_CANDIDATE.csv'
 CASES = [
+    (A, 'DEV-02 minimum revision omitted', 'require(rev in PROFILES[target][3], "config minimum revision")',
+     'require(True, "config minimum revision")', 'test_esp32_configuration_revisions', 'Rejected not raised'),
+    (A, 'DEV-01 upper coverage omitted', 'all(low <= board <= high for board in PROFILES[target][2])',
+     'True', 'test_esp32_image_revisions', 'Rejected not raised'),
+    (A, 'historical C3 enabled as active CLI target', 'choices=ACTIVE_TARGETS',
+     'choices=tuple(PROFILES)', 'test_active_cli_scope', '1 != 2'),
     (A, 'last C++ standard ignored', 'require(standards and standards[-1] == "-std=c++20", "effective C++ standard")',
      'require(bool(standards), "effective C++ standard")', 'test_compile_faults', 'Rejected not raised'),
     (A, 'image hash check omitted', 'require(hashlib.sha256(raw[:end]).digest() == raw[end:], "image simple hash mismatch")',

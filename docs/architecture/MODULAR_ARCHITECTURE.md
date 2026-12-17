@@ -25,7 +25,7 @@ Hedef repo ağacı (boş üretim klasörü açma):
 firmware/main/ # app composition root
 firmware/components/{contracts,domain,effects,audio_dsp,render,control,resources,lifecycle,storage,security,network,transport_adapters,platform,diagnostics}/
 firmware/components/transport_adapters/{rest,websocket,mqtt,home_assistant}/
-firmware/components/platform/{esp32,esp32c3,host}/
+firmware/components/platform/{esp32,host}/ # active esp32 target; historical C3 portability fixtures may remain
 firmware/{boards,configs}/
 web/{components,state,api,effects,preview,studio}/
 integrations/home_assistant/ # P2 native

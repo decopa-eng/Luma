@@ -8,11 +8,11 @@ Tarih: 2026-12-13. Durum: **kullanıcı tarafından onaylanan ürün yönü; tek
 
 ## 1. Kapsam ve karar önceliği
 
-Tek ürün, ortak efekt kütüphanesi ve kaynak kodu, ayrı esp32 ve esp32c3 build'leri. ESP32-D0WD-V3 rev3.1 (HW-394, 2 × 240 MHz azami, nominal 520 KiB SRAM) ve ESP32-C3 AZ rev1.1 (1 × 160 MHz azami, nominal 400 KiB SRAM, donanımsal FPU yok) eşit öncelikli. Her ikisi 4 MiB flash, PSRAM zorunlu değil. Saat/çekirdek/SRAM sayıları gerçek kullanılabilir bellek ya da benchmark değildir. C3 PCB/pin haritası henüz doğrulanmadı. 1D WS2812B şerit ve INMP441 yerel opt-in capture; 2D/3D/matrix/HUB75 kapsam dışı. Full/Lite ayrımı yok. Aynı efekt ID'leri, parametre semantiği, görsel karakter, preset formatı, web deneyimi ve kalite hedefleri; gerçek LED/FPS/katman kapasitesi ölçüme göre değişebilir. İki hedefin ortak güvenli minimumu esas alınır, donanıma özel optimizasyon aynı işlevin uygulamasıdır.
+Tek ürün, ortak efekt kütüphanesi ve kaynak kodu, tek ESP-IDF `esp32` hedefi ve iki ayrı fiziksel kart profili: ESP32-D0WD-V3 DEV-01 rev3.1 ve DEV-02 rev3.0 (ADR0080). Her ikisi 4 MiB flash, nominal 520 KiB SRAM, PSRAM zorunlu değil; FPU/ikinci çekirdek ortak algoritma şartı değil. Saat/çekirdek/SRAM gerçek kullanılabilir bellek ya da benchmark değildir. Her iki kartın PCB/pin haritası henüz doğrulanmadı. 1D WS2812B şerit ve INMP441 yerel opt-in capture; 2D/3D/matrix/HUB75 kapsam dışı. Full/Lite ayrımı yok. Aynı efekt ID'leri, parametre semantiği, görsel karakter, preset formatı, web deneyimi ve kalite hedefleri; gerçek LED/FPS/katman kapasitesi ölçüme göre değişebilir. İki kartın ortak güvenli minimumu esas alınır, donanıma özel optimizasyon aynı işlevin uygulamasıdır.
 
 WLED'nin iki kartta sorunsuz çalıştığı kullanıcı gözlemidir; sürüm, ayar ve test koşulları kayıtlı değildir. Luma için karşılaştırma tabanı, sayısal ölçüm değil. WLED'de zaten bulunan blend, metadata ve audio palette özellikleri özgünlük iddiası olarak pazarlanmaz. Başarı: estetik, kişiselleştirme, akıcılık, kaynak verimliliği, güvenilirlik ve aynı koşullarda WLED düzeyinde veya daha iyi ölçülebilir davranış; kanıtsız üstünlük yok.
 
-Bu belge [18–27 araştırmasının](18-27-effects-color-rendering.md) ürün sentezidir; tarihsel araştırma korunur. Efekt kapsamı bakımından tek hedefli HW-394 varsayımı ve S3/2D önerileri geçersiz; [HW394_BASELINE](HW394_BASELINE.md) içindeki güvenlik, maintenance barrier, kaynak admission ve klasik ESP32'ye özgü teknik bilgiler korunur. C3'e klasik RMT blok ayarı, pin, bootloader/partition offset veya heap rakamları otomatik taşınmaz. Projenin 01–92 çapraz donanım revizyonu ayrı iş akışıdır.
+Bu belge [18–27 araştırmasının](18-27-effects-color-rendering.md) ürün sentezidir; tarihsel araştırma korunur. Efekt kapsamı bakımından tek hedefli HW-394 varsayımı ve S3/2D önerileri geçersiz; [HW394_BASELINE](HW394_BASELINE.md) içindeki güvenlik, maintenance barrier, kaynak admission ve klasik ESP32'ye özgü teknik bilgiler korunur. Eski C3 araştırması tarihsel taşınabilirlik kaydıdır. Aynı SoC olsa da RMT kaynakları, pinler, heap ve kart güvenliği otomatik olarak doğrulanmış sayılmaz. Projenin 01–92 çapraz donanım revizyonu ayrı iş akışıdır.
 
 ## 2. Ürün bileşenleri
 
@@ -68,7 +68,7 @@ Dinamik geometrik 1D dalga/girişim (Interference, Oscillation, Wave Fusion) ayr
 
 ## 4. Paylaşılan animasyon çekirdeği
 
-Tekrarlanan algoritma yerine sinüs/osilatör, seed'li PRNG ve noise, bounded parçacık havuzu, 1D fizik (hız/sürtünme/çekim), 1D ısı yayılımı, gradient, envelope/easing, feedback/trail, girişim, spatial mapping ve audio mapping. Karmaşık etkiler ancak maliyeti ölçüldükten sonra. Parçacık ve state üst sınırı; tüm çiftler arası O(P²) işlem yerine bounded komşuluk veya alan yaklaşımı. Çözünürlük ve oktav/adım sayısı admission ile sınırlı. Doğruluk referansı float; hedefte Q16/LUT/saturating arithmetic yalnız hata, görsel fark ve performans karşılaştırmasıyla kabul. C3 için donanımsal FPU/SIMD varsayma, ESP32'de ikinci çekirdeği zorunlu kılma.
+Tekrarlanan algoritma yerine sinüs/osilatör, seed'li PRNG ve noise, bounded parçacık havuzu, 1D fizik (hız/sürtünme/çekim), 1D ısı yayılımı, gradient, envelope/easing, feedback/trail, girişim, spatial mapping ve audio mapping. Karmaşık etkiler ancak maliyeti ölçüldükten sonra. Parçacık ve state üst sınırı; tüm çiftler arası O(P²) işlem yerine bounded komşuluk veya alan yaklaşımı. Çözünürlük ve oktav/adım sayısı admission ile sınırlı. Doğruluk referansı float; hedefte Q16/LUT/saturating arithmetic yalnız hata, görsel fark ve performans karşılaştırmasıyla kabul. Ortak algoritma FPU/SIMD veya ikinci çekirdeğe bağımlı olmasın; backend optimizasyonu ölçümle kabul edilir.
 
 Render akışı:
 1. State owner: immutable scene snapshot + monotonic timestamp + ortak audio snapshot.
@@ -125,7 +125,7 @@ Analitik WS2812B model (800 kbit/s nominal, RGB24, örnek 300 µs reset; gerçek
 | 1000 | 30.30 | 33.00 | 6000 | 12000 |
 | 1500 | 45.30 | 22.08 | 9000 | 18000 |
 
-300 LED @60 FPS seri modelinde 3 ms render varsayımıyla 4.37 ms kalan süre, Wi-Fi/I2S/ISR/driver overhead hariç. 1000 LED @30 FPS'de yalnız wire sonrası 3.03 ms. Gerçek hedef FPS, p95/p99/max render+jitter, driver waveform, missed deadlines, heap/DMA largest block ve stack ölçümüne bağlı. 100/150/300 başlangıç test ölçekleri; 1000 isteğe bağlı; tüm uzunluklar için garanti yok. 40 KiB internal reserve, 24 KiB largest block ve A25 ölçütleri ilk planlama kapıları; C3 için yeniden bütçe ve kanıt gereklidir. 4 MiB signed A/B slot tavanı hedef bazında partition generator/build ile doğrulanır; efekt registry ve compressed web assets map/size raporunda ayrı takip edilir. Katalog büyütme flash/heap/CPU kapısını aşamaz. RMT non-DMA kaynak ve Wi-Fi/I2S eşzamanlı ISR riski iki hedefte ayrı ölçülür; FPS azaltmak bozuk bit zamanlamasını otomatik düzeltmez.
+300 LED @60 FPS seri modelinde 3 ms render varsayımıyla 4.37 ms kalan süre, Wi-Fi/I2S/ISR/driver overhead hariç. 1000 LED @30 FPS'de yalnız wire sonrası 3.03 ms. Gerçek hedef FPS, p95/p99/max render+jitter, driver waveform, missed deadlines, heap/DMA largest block ve stack ölçümüne bağlı. 100/150/300 başlangıç test ölçekleri; 1000 isteğe bağlı; tüm uzunluklar için garanti yok. 40 KiB internal reserve, 24 KiB largest block ve A25 ölçütleri ilk planlama kapıları; Her iki kart üzerinde ayrı bütçe ve kanıt gereklidir. 4 MiB signed A/B slot tavanı hedef bazında partition generator/build ile doğrulanır; efekt registry ve compressed web assets map/size raporunda ayrı takip edilir. Katalog büyütme flash/heap/CPU kapısını aşamaz. RMT non-DMA kaynak ve Wi-Fi/I2S eşzamanlı ISR riski iki hedefte ayrı ölçülür; FPS azaltmak bozuk bit zamanlamasını otomatik düzeltmez.
 
 ## 9. Kalite ve teslim kapıları
 
@@ -148,13 +148,13 @@ A02, A03, A04–06, A14–15, A21–23, A25–27 ve 18–27 Ek C ayrıntıları 
 ## 10. Uygulama sırası ve açık kararlar
 
 1. G1/G2a: effect ABI, linear color reference, scheduler ve resource admission, iki hedef derleme matrisi; SDK pin ve board profilleri tamamla.
-2. G2b/G2c: donanım tanılama, güvenli HAL, baseline solid/gradient ve local DSP. P0 kabul koşulları iki kartta aynı. C3 pin doğrulanmadan otomatik çıkış yok.
+2. G2b/G2c: donanım tanılama, güvenli HAL, baseline solid/gradient ve local DSP. P0 kabul koşulları iki kartta aynı. Her kart için pin ve güç doğrulanmadan otomatik çıkış yok.
 3. G3: 10–15 temsilî efekt ile ortak motorun kalite/performans sınırlarını ölç; P0 release gates korunur; ileri prototipler ayrı.
 4. G4: Signature katalog, curated palettes, bounded Composer, audio mappings ve metadata/SDK; katalog artışı her iki hedefte gate geçtikçe.
 5. G5: Effect Studio typed graph, keyframe/tempo/dithering yalnız ölçüm, güvenlik ve UX kanıtıyla; iki platformda eşit özellik, farklı ölçülmüş fiziksel limitler açık.
 6. 100 efekt önerisini gerçek katalog kabulüyle yeniden değerlendir; sayıyı tutturmak için kaliteyi düşürme.
 
-Açık: C3 fiziksel pin/board, her iki kartın gerçek heap, WS2812B lot ve güç, INMP441 lot, SDK/partition/build, RMT/FFT performansı, gerçek UX/optik ölçüm, güvenlik ve lisans kapıları. Önceki sohbetin tarayıcı mockup'ı firmware değildir; burada tasarım ve parametre sözleşmesi kaydedilir, uygulama kodu yazılmaz. Kullanıcı cihazına flash/eFuse işlemi yapılmaz; ham yedek/cihaz kimlikleri depoya konmaz.
+Açık: bağımsız fiziksel pin/board doğrulaması, her iki kartın gerçek heap, WS2812B lot ve güç, INMP441 lot, SDK/partition/build, RMT/FFT performansı, gerçek UX/optik ölçüm, güvenlik ve lisans kapıları. Önceki sohbetin tarayıcı mockup'ı firmware değildir; burada tasarım ve parametre sözleşmesi kaydedilir, uygulama kodu yazılmaz. Kullanıcı cihazına flash/eFuse işlemi yapılmaz; ham yedek/cihaz kimlikleri depoya konmaz.
 
 ## 11. İlgili kaynaklar ve izlenebilirlik
 

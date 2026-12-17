@@ -20,9 +20,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "luma_qualification_not_product"
 ECO7_BLOB = "e49badf07e08522066679d04793c252bc5ed5962"
-PARTITION_BLOB = "cdce3013cbb2da3cfc0c893bfd1cf51c96458898"
+PARTITION_BLOB = "2a15ed10c117b8bb3121b773546e9279099cd5e2"
 MAX_IMAGE = 1559756  # necessary upper bound; signed/padded gate remains open
-PROFILES = {"esp32": (0, 94, 301, {300, 301}), "esp32c3": (5, 243, 101, {101})}
+# ADR0080: one active target, two independently qualified physical boards.
+# C3 remains an internal parser-regression profile, never an active CLI target.
+REFERENCE_BOARD_REVISIONS = {"LUMA-DEV-01": 301, "LUMA-DEV-02": 300}
+ACTIVE_TARGETS = ("esp32",)
+PROFILES = {
+    "esp32": (0, 94, tuple(REFERENCE_BOARD_REVISIONS.values()), {300}),
+    "esp32c3": (5, 243, (101,), {101}),
+}
 # Pinned IDF gen_esp32part.py: exact numeric type/subtype mapping for our CSV.
 PART_TYPES = {"app": 0, "data": 1}
 SUBTYPES = {("app", "ota_0"): 0x10, ("app", "ota_1"): 0x11,
@@ -102,7 +109,8 @@ def verify_config(raw, target):
     require(rev in PROFILES[target][3], "config minimum revision")
     max_rev = int(c.get("CONFIG_ESP_REV_MAX_FULL", "-1"), 0)
     require(int(c.get("CONFIG_ESP_REV_MIN_FULL", "-1"), 0) == rev and
-            rev <= PROFILES[target][2] <= max_rev <= 65535, "config generic revision range")
+            max_rev <= 65535 and all(rev <= board <= max_rev for board in PROFILES[target][2]),
+            "config generic revision range")
     return rev, max_rev
 
 
@@ -183,7 +191,9 @@ def verify_image(raw, target, revision, max_revision, entry):
     require(struct.unpack_from("<I", raw, 4)[0] == entry, "image/ELF entry mismatch")
     chip = struct.unpack_from("<H", raw, 12)[0]
     low, high = struct.unpack_from("<HH", raw, 15)
-    require(chip == PROFILES[target][0] and low == revision and high == max_revision and low <= PROFILES[target][2] <= high, "image chip/revision")
+    require(chip == PROFILES[target][0] and low == revision and high == max_revision and
+            low in PROFILES[target][3] and all(low <= board <= high for board in PROFILES[target][2]),
+            "image chip/revision")
     require(raw[23] == 1, "image simple hash required")
     checksum = 0xef
     pos = 24
@@ -354,6 +364,9 @@ def audit(build, target, sdk, source_root=ROOT):
     placement = verify_placement(load("flasher_args.json", 1024 * 1024), target, load)
     return {"schema": 1, "kind": "qualification-output-structural-audit-only", "target": target,
             "resolved_min_revision": revision, "resolved_max_revision": max_revision, "compile": compiles, "image": image,
+            "active_product_target": target in ACTIVE_TARGETS,
+            "reference_board_revision_coverage": (dict(REFERENCE_BOARD_REVISIONS) if target == "esp32" else {}),
+            "reference_board_qualification": "NOT RUN",
             "partitions": partitions, "partition_csv_sha256": sha(csv_raw), "link": link, "placement": placement, "sha256": hashes,
             "signed_padded_size_gate": "NOT RUN", "toolchain_package_lock": "NOT RUN",
             "sdk_and_output_authenticity": "NOT ATTESTED", "ELF_to_BIN_content_equivalence": "NOT ATTESTED", "product_qualification": "NOT RUN", "flash_authorized": False}
@@ -361,7 +374,7 @@ def audit(build, target, sdk, source_root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=tuple(PROFILES), required=True)
+    parser.add_argument("--target", choices=ACTIVE_TARGETS, required=True)
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--sdk", type=Path, required=True)
     args = parser.parse_args()
