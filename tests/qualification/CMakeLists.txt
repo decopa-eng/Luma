@@ -8,7 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 get_filename_component(ROOT ../.. ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 add_executable(qualification_core_test "${ROOT}/firmware/main/tests/qualification_core_test.cpp" "${ROOT}/firmware/main/qualification_core.cpp")
 target_include_directories(qualification_core_test PRIVATE "${ROOT}/firmware/main")
-foreach(component contracts domain effects render)
+foreach(component audio_dsp contracts control domain effects lifecycle network platform render resources storage)
     target_include_directories(qualification_core_test PRIVATE "${ROOT}/firmware/components/${component}/include")
 endforeach()
 target_compile_options(qualification_core_test PRIVATE -Os -fno-exceptions -fno-rtti -Wall -Wextra -Wconversion -Wsign-conversion -Werror -pedantic -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
@@ -21,3 +21,11 @@ add_test(NAME qualification_reference_oracle COMMAND "${Python3_EXECUTABLE}" "${
 add_test(NAME qualification_core_mutants COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_core_mutants.py" "${CMAKE_CXX_COMPILER}")
 add_test(NAME qualification_output_audit COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_output_audit.py")
 add_test(NAME qualification_audit_mutants COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_audit_mutants.py")
+
+add_test(NAME qualification_toolchain_packages COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_toolchain_packages.py")
+
+add_test(NAME qualification_native_dependencies COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_native_dependencies.py")
+
+add_test(NAME qualification_run_host_qualification COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_run_host_qualification.py")
+
+add_test(NAME qualification_evidence_batch COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_evidence_batch.py")

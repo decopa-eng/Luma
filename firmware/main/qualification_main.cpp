@@ -1,5 +1,6 @@
 #include "qualification_core.hpp"
 #include "qualification_portable_headers.hpp"
+#include "qualification_sdk_apis.inc"
 #include "luma/contracts/reference_board_profile.hpp"
 #include "sdkconfig.h"
 #include "esp_log.h"
@@ -46,6 +47,10 @@ extern "C" void app_main() {
     auto result=q::run(target,*bytes.get(),q::reference_elapsed_us);
     if (!result.ok()) {ESP_LOGE("luma_qualification","core failed: %u",static_cast<unsigned>(result.status()));return;}
     if (*result.get()!=q::reference_report) {ESP_LOGE("luma_qualification","core oracle mismatch");return;}
+    const auto composition=q::run_composition_probe();
+    if (!composition.ok()) {ESP_LOGE("luma_qualification","composition probe failed: %u",static_cast<unsigned>(composition.status()));return;}
+    ESP_LOGI("luma_qualification","NOT PRODUCT: pre-attach root graph bytes=%" PRIu32 " resident bytes=%" PRIu32 " refusal count=%" PRIu32,
+        composition.get()->graph_bytes,composition.get()->resident_bytes,composition.get()->allocation_refusals);
     ESP_LOGI("luma_qualification","NOT PRODUCT: checksum=%016" PRIx64 " estimated_uA=%" PRIu64,
         result.get()->checksum,result.get()->estimated_uA);
 }

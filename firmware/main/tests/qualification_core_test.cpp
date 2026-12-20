@@ -26,5 +26,19 @@ int main() {
         auto repeat=q::run(t,*bytes.get(),q::reference_elapsed_us);CHECK(repeat.ok() && *repeat.get()==*a.get(),11);
     }
     CHECK(q::run(static_cast<ReferenceTarget>(99),*bytes.get(),0).status()==Status::invalid,12);
+    const auto composition=q::run_composition_probe();
+    CHECK(composition.ok(),13);
+    const auto& report=*composition.get();
+    CHECK(report.graph_bytes && report.graph_bytes<=UINT32_MAX-37U &&
+          report.resident_bytes==report.graph_bytes+37U && report.resident_cycles==100,14);
+    CHECK(report.invalid_config==Status::invalid && report.insufficient_envelope==Status::resource_limit &&
+          report.allocation_denied==Status::resource_limit && report.retry_denied==Status::resource_limit,15);
+    CHECK(report.clock_reads==2 && report.allocation_refusals==2 && !report.device_calls &&
+          !report.auth_calls && !report.deallocations && report.exact_charges,16);
+    const auto repeat_composition=q::run_composition_probe();
+    CHECK(repeat_composition.ok() && *repeat_composition.get()==report,17);
+    std::printf("qualification pre-attach composition: graph=%u resident=%u denied allocations=%u PASS\n",
+        static_cast<unsigned>(report.graph_bytes),static_cast<unsigned>(report.resident_bytes),
+        static_cast<unsigned>(report.allocation_refusals));
     std::puts("qualification core: active esp32 and historical C3 portability labels, exact limited red oracle, invalid inputs and deterministic frame PASS");
 }

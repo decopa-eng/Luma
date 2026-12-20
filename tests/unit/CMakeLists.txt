@@ -434,7 +434,10 @@ add_test(NAME grouped_render_mutants COMMAND "${Python3_EXECUTABLE}"
 # Qualification-only native/host shared core; no ESP-IDF shim.
 luma_contract_test(qualification_core_test ../../firmware/main/tests/qualification_core_test.cpp)
 target_sources(qualification_core_test PRIVATE ../../firmware/main/qualification_core.cpp)
-target_include_directories(qualification_core_test PRIVATE ../../firmware/main ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/render/include)
+target_include_directories(qualification_core_test PRIVATE ../../firmware/main)
+foreach(component audio_dsp contracts control domain effects lifecycle network platform render resources storage)
+    target_include_directories(qualification_core_test PRIVATE "../../firmware/components/${component}/include")
+endforeach()
 add_test(NAME qualification_native_header_manifest COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_native_header_manifest.py")
 add_test(NAME qualification_build_boundary COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_build_boundary.py")
 add_test(NAME qualification_reference_oracle COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/reference_oracle.py")
@@ -611,3 +614,11 @@ luma_contract_test(mqtt_native_callback_reentrancy_test ../../firmware/main/test
 target_include_directories(mqtt_native_callback_reentrancy_test PRIVATE ../../firmware/main)
 add_test(NAME mqtt_native_callback_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_native_callback_mutants.py" "${CMAKE_CXX_COMPILER}")
+
+add_test(NAME qualification_toolchain_packages COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_toolchain_packages.py")
+
+add_test(NAME qualification_native_dependencies COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_native_dependencies.py")
+
+add_test(NAME qualification_run_host_qualification COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_run_host_qualification.py")
+
+add_test(NAME qualification_evidence_batch COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_evidence_batch.py")

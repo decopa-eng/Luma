@@ -10,6 +10,8 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = "qualification_portable_headers.hpp"
 MAIN_INCLUDE = f'#include "{PROBE}"'
+SDK_PROBE = "qualification_sdk_apis.inc"
+SDK_INCLUDE = f'#include "{SDK_PROBE}"'
 
 
 class Rejected(ValueError):
@@ -41,14 +43,16 @@ def check(probe, components, main_cmake, entry, expected, dependencies):
         require(actual.strip() == registration + ")", "component registration: " + module)
     registration = ('idf_component_register(SRCS "qualification_main.cpp" "qualification_core.cpp"\n'
                     '    PRIV_REQUIRES ' + " ".join(sorted(components)) +
-                    ' log\n    REQUIRED_IDF_TARGETS esp32)')
+                    ' log esp_driver_rmt esp_driver_i2s\n    REQUIRED_IDF_TARGETS esp32)')
     require(main_cmake.startswith(registration + "\n"), "native main registration")
     require(entry.splitlines().count(MAIN_INCLUDE) == 1, "probe entry inclusion")
+    require(entry.splitlines().count(SDK_INCLUDE) == 1, "SDK declaration probe entry inclusion")
 
 
 def main():
     main_dir = ROOT / "firmware/main"
     component_root = ROOT / "firmware/components"
+    require((main_dir / SDK_PROBE).is_file(), "missing SDK declaration probe")
     public = sorted(p for p in component_root.glob("*/include/**/*.hpp") if p.is_file())
     private = sorted(p for p in main_dir.glob("*.hpp") if p.name != PROBE)
     require(public and private, "empty inventory")
@@ -83,6 +87,8 @@ def main():
         (probe, components, main_cmake.replace("REQUIRED_IDF_TARGETS esp32)", "REQUIRED_IDF_TARGETS esp32 esp32c3)"),
          entry, "native main registration"),
         (probe, components, main_cmake, entry.replace(MAIN_INCLUDE, "", 1), "probe entry inclusion"),
+        (probe, components, main_cmake, entry.replace(SDK_INCLUDE, "", 1), "SDK declaration probe entry inclusion"),
+        (probe, components, main_cmake.replace(" esp_driver_i2s", "", 1), entry, "native main registration"),
     ]
     for pr, co, cm, en, reason in cases:
         try:
