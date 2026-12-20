@@ -39,6 +39,27 @@ MAX_MEMBERS = 250_000
 MAX_ARCHIVE_EXPANDED_BYTES = 8 * 1024 * 1024 * 1024
 MAX_MANIFEST_BYTES = 4 * 1024 * 1024
 
+# Extra candidate paths from the pinned generic Xtensa GCC configuration and
+# the per-chip wrapper installation script. The published build description
+# does not attest the contents of a particular installed/cache archive. Report
+# absent paths individually rather than infer a file from its basename.
+XTENSA_SUPPORT_VERSION = "esp-15.2.0_20251204"
+XTENSA_SUPPORT_SOURCE = {
+    "crosstool_ng_commit": "754c9fcbd9c7fbcbd7aad940c61e71d982442e0d",
+    "sample_crosstool_config_blob": "c1214b3f11aca9e8e4aaaadbbb33ec053b3b3d40",
+    "xtensa_wrapper_install_script_blob": "e20042e94762d7126fbc00d6f318c288eb07f69e",
+    "sdk_toolchain_esp32_cmake_blob": "8c1e461e2e45dfbebb6fa26b1173abf111543520",
+}
+XTENSA_BINUTILS = ("as", "ld", "objcopy", "objdump", "ar", "ranlib")
+XTENSA_SUPPORT_GROUPS = {
+    "generic_drivers": tuple("xtensa-esp-elf/bin/xtensa-esp-elf-" + tool for tool in ("gcc", "g++")),
+    "generic_binutils": tuple("xtensa-esp-elf/bin/xtensa-esp-elf-" + tool for tool in XTENSA_BINUTILS),
+    "esp32_binutils_wrappers": tuple("xtensa-esp-elf/bin/xtensa-esp32-elf-" + tool for tool in XTENSA_BINUTILS),
+    "gcc_libexec": tuple("xtensa-esp-elf/libexec/gcc/xtensa-esp-elf/15.2.0/" + tool
+                         for tool in ("cc1", "cc1plus", "collect2")),
+    "target_bin": tuple("xtensa-esp-elf/xtensa-esp-elf/bin/" + tool for tool in ("as", "ld")),
+}
+
 
 class Rejected(ValueError):
     pass
@@ -149,7 +170,7 @@ def archive_prefix(names, strip):
     return next(iter(containers)) + "/"
 
 
-def tar_selected(stream, wanted, strip):
+def tar_selected(stream, wanted, strip, *, allow_absent=False):
     with tarfile.open(fileobj=stream, mode="r:*") as tar:
         members = {}
         expanded_bytes = 0
@@ -165,9 +186,13 @@ def tar_selected(stream, wanted, strip):
                     "duplicate archive member")
             members[key] = member
         prefix = archive_prefix(members, strip)
-        found = {}
+        targets = {}
         for name in wanted:
             key = prefix + name
+            if allow_absent and key not in members:
+                # Only absence of the exact initial candidate is recoverable.
+                # Invalid member types, link targets and traversal still fail.
+                continue
             seen = set()
             while True:
                 require(key not in seen and len(seen) < 32, "archive link cycle or depth")
@@ -185,13 +210,21 @@ def tar_selected(stream, wanted, strip):
                                          if member.issym() else target)
                 require(key == archive_name(key) and key and key.startswith(prefix), "archive link escaped container")
             require(0 <= member.size <= MAX_SELECTED_BYTES, "selected archive file too large")
+            targets[name] = key
+        # A compressed archive was already scanned once for the member index.
+        # Read distinct selected regular-file bodies in archive offset order,
+        # avoiding repeated decompression seeks for out-of-order candidates or
+        # links that select the same body. No extraction is written to disk.
+        bodies = {}
+        for key in sorted(set(targets.values()), key=lambda value: members[value].offset_data):
+            member = members[key]
             with tar.extractfile(member) as data:
-                found[name] = {"sha256": digest_stream(data, member.size), "bytes": member.size,
+                bodies[key] = {"sha256": digest_stream(data, member.size), "bytes": member.size,
                                "archive_member": key}
-        return found
+        return {name: dict(bodies[key]) for name, key in targets.items()}
 
 
-def zip_selected(stream, wanted, strip):
+def zip_selected(stream, wanted, strip, *, allow_absent=False):
     with zipfile.ZipFile(stream) as archive:
         members = {}
         expanded_bytes = 0
@@ -208,6 +241,8 @@ def zip_selected(stream, wanted, strip):
         found = {}
         for name in wanted:
             key = prefix + name
+            if allow_absent and key not in members:
+                continue
             require(key in members, "selected archive member absent: " + name)
             member = members[key]
             kind = stat.S_IFMT(member.external_attr >> 16)
@@ -219,7 +254,7 @@ def zip_selected(stream, wanted, strip):
         return found
 
 
-def inspect_package(root, spec, wanted=()):
+def inspect_package(root, spec, wanted=(), *, allow_absent=False):
     record = {"version": spec["version"], "required": spec["required"],
               "archive": {"filename": spec["file"], "expected_bytes": spec["bytes"],
                           "expected_sha256": spec["sha256"], "status": "NOT RUN"},
@@ -252,7 +287,7 @@ def inspect_package(root, spec, wanted=()):
                     stream.seek(0)
                     try:
                         archived = (zip_selected if spec["file"].endswith(".zip") else tar_selected)(
-                            stream, wanted, spec["strip"])
+                            stream, wanted, spec["strip"], allow_absent=allow_absent)
                         record["selected_archive_read"] = "PASS"
                     except (Rejected, OSError, EOFError, RuntimeError, tarfile.TarError, zipfile.BadZipFile) as exc:
                         record["selected_archive_read"] = "REJECTED"
@@ -285,6 +320,10 @@ def inspect_package(root, spec, wanted=()):
             except (Rejected, OSError) as exc:
                 observation["status"] = "REJECTED"
                 observation["error"] = str(exc) if isinstance(exc, Rejected) else type(exc).__name__
+        if allow_absent:
+            observation["archive_member_status"] = (
+                "PRESENT" if name in archived else "MISSING"
+            ) if record["archive"]["status"] == "MATCH" and record["selected_archive_read"] == "PASS" else "NOT ATTESTED"
         record["selected_files"][name] = observation
     return record
 
@@ -309,7 +348,41 @@ def path_observation(root, specs, records, package, name):
         return {"status": "REJECTED", "error": str(exc) if isinstance(exc, Rejected) else type(exc).__name__}
 
 
-def audit(raw, root):
+def xtensa_support_audit(root, spec):
+    """Independent selected-file comparison, never a tool-selection/exec trace."""
+    require(spec["name"] == "xtensa-esp-elf" and spec["version"] == XTENSA_SUPPORT_VERSION
+            and spec["strip"] == 0, "unsupported Xtensa support profile")
+    wanted = tuple(path for paths in XTENSA_SUPPORT_GROUPS.values() for path in paths)
+    require(len(wanted) == len(set(wanted)), "duplicate Xtensa support path")
+    part = inspect_package(root, spec, wanted, allow_absent=True)
+    statuses = {}
+    for path, observation in part["selected_files"].items():
+        # For an archive regular file/hard link the installed lexical path may
+        # remain the selected path. A resolved leaf symlink can only be bound
+        # to that path or the archive-resolved member, never unrelated bytes.
+        matched = (observation["status"] == "MATCH" and
+                   observation.get("installed_resolved_relative") in
+                   (path, observation.get("archive_member")))
+        observation["selected_path_and_bytes"] = "MATCH" if matched else "INCOMPLETE_OR_FAIL"
+        statuses[path] = matched
+    groups = {name: {"candidate_count": len(paths),
+                     "matched_count": sum(statuses[path] for path in paths),
+                     "status": "PASS" if all(statuses[path] for path in paths) else "INCOMPLETE_OR_FAIL",
+                     "candidate_paths": list(paths)} for name, paths in XTENSA_SUPPORT_GROUPS.items()}
+    passed = (part["archive"]["status"] == "MATCH" and
+              part["installed_version_directory"] == "PRESENT" and
+              part["selected_archive_read"] == "PASS" and all(statuses.values()))
+    return {"scope": "additional explicit Xtensa support-file archive/path/bytes comparison only",
+            "source_description": XTENSA_SUPPORT_SOURCE, "package": part,
+            "candidate_paths": len(wanted), "matched_paths": sum(statuses.values()), "groups": groups,
+            "status": "PASS" if passed else "INCOMPLETE_OR_FAIL",
+            "archive_member_absence_is_incomplete": True,
+            "path_selection_and_execution": "NOT ATTESTED",
+            "complete_installed_tree_and_link_topology": "NOT ATTESTED",
+            "full_toolchain_package_lock": "NOT RUN"}
+
+
+def audit(raw, root, *, include_xtensa_support=False):
     manifest = validate_manifest(raw)
     specs = package_specs(manifest)
     records = {name: inspect_package(root, spec, SELECTED_FILES.get(name, ()))
@@ -320,7 +393,7 @@ def audit(raw, root):
     required_dirs = all(records[name]["installed_version_directory"] == "PRESENT" for name in REQUIRED)
     selected_compilers = all(active[PurePosixPath(p).name]["status"] == "ARCHIVE_MATCH"
                              for p in SELECTED_FILES["xtensa-esp-elf"])
-    return {"schema": 1, "scope": "partial candidate cache and selected file provenance, not full toolchain lock",
+    result = {"schema": 1, "scope": "partial candidate cache and selected file provenance, not full toolchain lock",
             "sdk_candidate_commit": SDK_COMMIT, "manifest_git_blob": MANIFEST_BLOB,
             "manifest_sha256": digest_bytes(raw), "platform": PLATFORM, "target": TARGET,
             "packages": records, "path_selected": active,
@@ -331,6 +404,11 @@ def audit(raw, root):
             "toolchain_package_lock": "NOT RUN", "sdk_checkout_identity": "NOT ATTESTED IN THIS AUDIT",
             "installed_complete_tree_authenticity": "NOT ATTESTED", "component_sbom_abi_release": "NOT RUN",
             "hardware_or_tool_execution": "NOT RUN"}
+    if include_xtensa_support:
+        # Reverify the exact cache bytes independently from the original
+        # driver check. The extra profile never changes that baseline status.
+        result["xtensa_support_file_provenance"] = xtensa_support_audit(root, specs["xtensa-esp-elf"])
+    return result
 
 
 def main():
@@ -338,6 +416,8 @@ def main():
     parser.add_argument("--sdk", required=True, type=Path, help="existing candidate SDK root")
     parser.add_argument("--tools-root", type=Path, default=Path(os.environ.get("IDF_TOOLS_PATH", "~/.espressif")).expanduser(),
                         help="existing IDF tools/cache root (no modification)")
+    parser.add_argument("--xtensa-support", action="store_true",
+                        help="also compare explicit support paths; inspect separate nested status (baseline exit code unchanged)")
     args = parser.parse_args()
     try:
         require(sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64"),
@@ -349,7 +429,7 @@ def main():
         require(manifest.is_file(), "missing SDK manifest")
         with manifest.open("rb") as stream:
             raw = stream.read(MAX_MANIFEST_BYTES + 1)
-        result = audit(raw, root)
+        result = audit(raw, root, include_xtensa_support=args.xtensa_support)
     except (Rejected, OSError, ValueError, KeyError, TypeError) as exc:
         print(json.dumps({"schema": 1, "partial_candidate_result": "REJECTED", "reason": str(exc) if isinstance(exc, Rejected) else type(exc).__name__}))
         return 2

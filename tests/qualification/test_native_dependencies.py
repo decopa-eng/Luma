@@ -229,6 +229,47 @@ class AuditFixtures(unittest.TestCase):
         with self.assertRaisesRegex(Rejected, "unexpected first-party dependency"):
             self.check()
 
+    def test_sdk_abi_probe_is_separate_from_api_and_portable_headers(self):
+        api = self.root / "firmware/main/qualification_sdk_apis.inc"
+        abi = self.root / "firmware/main/qualification_sdk_abi.inc"
+        for probe in api, abi:
+            self.write(probe, b"// inert independently observed probe", BASE_TIME)
+            self.closures[1].append(probe)
+        self.write_deps()
+        report = self.check()
+        api_rel, abi_rel = [p.relative_to(self.root).as_posix() for p in (api, abi)]
+        self.assertEqual(report["app_private_headers_including_probe"], 3)
+        self.assertEqual([tu["first_party_headers"] for tu in report["translation_units"]], [1, 4])
+        self.assertEqual(report["translation_units"][0]["native_sdk_abi_probe_dependencies"], [])
+        self.assertEqual(report["translation_units"][1]["native_sdk_api_probe_dependencies"], [api_rel])
+        self.assertEqual(report["translation_units"][1]["native_sdk_abi_probe_dependencies"], [abi_rel])
+        self.assertEqual(report["native_sdk_api_probe_sha256"], {api_rel: digest(api.read_bytes())})
+        self.assertEqual(report["native_sdk_abi_probe_sha256"], {abi_rel: digest(abi.read_bytes())})
+        self.assertEqual(report["native_sdk_abi_declaration_coverage"], "NOT ATTESTED")
+
+    def test_existing_sdk_abi_probe_missing_from_entry(self):
+        abi = self.root / "firmware/main/qualification_sdk_abi.inc"
+        self.write(abi, b"// inert ABI probe", BASE_TIME)
+        with self.assertRaisesRegex(Rejected, "SDK ABI probe dependency missing"):
+            self.check()
+
+    def test_sdk_abi_probe_not_allowed_for_core(self):
+        abi = self.root / "firmware/main/qualification_sdk_abi.inc"
+        self.write(abi, b"// inert ABI probe", BASE_TIME)
+        self.closures[0].append(abi)
+        self.closures[1].append(abi)
+        self.write_deps()
+        with self.assertRaisesRegex(Rejected, "unexpected first-party dependency"):
+            self.check()
+
+    def test_unknown_inc_is_not_a_native_probe(self):
+        unknown = self.root / "firmware/main/unknown_native_probe.inc"
+        self.write(unknown, b"// inert unknown probe", BASE_TIME)
+        self.closures[1].append(unknown)
+        self.write_deps()
+        with self.assertRaisesRegex(Rejected, "unexpected first-party dependency"):
+            self.check()
+
     def test_missing_entry_header(self):
         self.closures[1].remove(self.headers[0])
         self.write_deps()

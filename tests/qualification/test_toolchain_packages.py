@@ -43,13 +43,15 @@ def zip_bytes(entries):
     return stream.getvalue()
 
 
-def fixture(root):
+def fixture(root, support_paths=None):
     tools = []
     active = {}
     for name in sorted(audit.REQUIRED | audit.OPTIONAL):
-        version = "v1"
+        version = audit.XTENSA_SUPPORT_VERSION if name == "xtensa-esp-elf" and support_paths is not None else "v1"
         strip = int(name == "cmake")
         wanted = audit.SELECTED_FILES.get(name, ())
+        if name == "xtensa-esp-elf" and support_paths is not None:
+            wanted = (*wanted, *support_paths)
         prefix = "container/" if strip else ""
         entries = [(prefix + path, (name + path).encode("ascii")) for path in wanted]
         if not entries:
@@ -246,6 +248,122 @@ class PackageAuditTests(unittest.TestCase):
         (nested / "escaped").symlink_to(target)
         with self.assertRaisesRegex(audit.Rejected, "escaped selected root"):
             audit.local_path(nested, "escaped", allow_leaf_symlink=True)
+
+
+class XtensaSupportTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.paths = tuple(path for paths in audit.XTENSA_SUPPORT_GROUPS.values() for path in paths)
+
+    def prepare(self, paths):
+        self.manifest, self.active = fixture(self.root, paths)
+        self.raw = json.dumps(self.manifest).encode("utf-8")
+        self.spec = audit.package_specs(self.manifest)["xtensa-esp-elf"]
+        self.installed = self.root / "tools" / self.spec["name"] / self.spec["version"]
+
+    def run_fixture(self, opt_in):
+        with mock.patch.object(audit, "MANIFEST_BLOB", audit.blob_id(self.raw)), \
+                mock.patch.object(audit.shutil, "which", side_effect=lambda name: self.active.get(name)):
+            return audit.audit(self.raw, self.root, include_xtensa_support=opt_in)
+
+    def test_opt_in_complete_and_baseline_unchanged(self):
+        self.prepare(self.paths)
+        baseline = self.run_fixture(False)
+        extended = self.run_fixture(True)
+        self.assertNotIn("xtensa_support_file_provenance", baseline)
+        support = extended.pop("xtensa_support_file_provenance")
+        self.assertEqual(extended, baseline)
+        self.assertEqual(support["status"], "PASS")
+        self.assertEqual((support["candidate_paths"], support["matched_paths"]), (19, 19))
+        self.assertEqual(set(group["status"] for group in support["groups"].values()), {"PASS"})
+        self.assertEqual(support["groups"]["gcc_libexec"]["matched_count"], 3)
+        self.assertEqual(support["path_selection_and_execution"], "NOT ATTESTED")
+        self.assertEqual(support["full_toolchain_package_lock"], "NOT RUN")
+        self.assertEqual(baseline["toolchain_package_lock"], "NOT RUN")
+
+    def test_absent_member_with_same_basename_elsewhere_not_inferred(self):
+        omitted = self.paths[-1]
+        other = "xtensa-esp-elf/alternate/" + Path(omitted).name
+        self.prepare((*self.paths[:-1], other))
+        # The selected installed file exists and has the same inert bytes as the
+        # different archive path. That is not a match for its own exact path.
+        (self.installed / omitted).write_bytes((self.installed / other).read_bytes())
+        result = self.run_fixture(True)
+        self.assertEqual(result["partial_candidate_result"], "PASS")
+        support = result["xtensa_support_file_provenance"]
+        self.assertEqual(support["status"], "INCOMPLETE_OR_FAIL")
+        self.assertEqual(support["matched_paths"], 18)
+        record = support["package"]["selected_files"][omitted]
+        self.assertEqual(record["archive_member_status"], "MISSING")
+        self.assertEqual(record["status"], "NOT COMPARED")
+        self.assertEqual(record["selected_path_and_bytes"], "INCOMPLETE_OR_FAIL")
+
+    def test_installed_support_missing_or_mismatched_only_affects_extension(self):
+        self.prepare(self.paths)
+        (self.installed / self.paths[0]).unlink()
+        file = self.installed / self.paths[1]
+        data = file.read_bytes()
+        file.write_bytes(bytes([data[0] ^ 1]) + data[1:])  # same size, different bytes
+        result = self.run_fixture(True)
+        self.assertEqual(result["partial_candidate_result"], "PASS")
+        support = result["xtensa_support_file_provenance"]
+        self.assertEqual(support["status"], "INCOMPLETE_OR_FAIL")
+        self.assertEqual(support["matched_paths"], 17)
+        records = support["package"]["selected_files"]
+        self.assertEqual(records[self.paths[0]]["status"], "MISSING")
+        self.assertEqual(records[self.paths[1]]["status"], "MISMATCH")
+        self.assertEqual(records[self.paths[0]]["archive_member_status"], "PRESENT")
+
+    def test_selected_absence_is_not_broken_link_or_unsafe_member(self):
+        raw = tar_bytes([("valid", b"inert"), ("broken", (tarfile.SYMTYPE, "missing"))])
+        self.assertEqual(set(audit.tar_selected(io.BytesIO(raw), ("valid", "absent"), 0,
+                                                allow_absent=True)), {"valid"})
+        with self.assertRaisesRegex(audit.Rejected, "selected archive member absent"):
+            audit.tar_selected(io.BytesIO(raw), ("broken",), 0, allow_absent=True)
+        with self.assertRaisesRegex(audit.Rejected, "selected archive member absent"):
+            audit.tar_selected(io.BytesIO(raw), ("absent",), 0)
+        with self.assertRaisesRegex(audit.Rejected, "traversal"):
+            audit.tar_selected(io.BytesIO(tar_bytes([("../unsafe", b"x")])),
+                               ("absent",), 0, allow_absent=True)
+        zipped = zip_bytes([("valid", b"inert")])
+        self.assertEqual(set(audit.zip_selected(io.BytesIO(zipped), ("valid", "absent"), 0,
+                                                allow_absent=True)), {"valid"})
+        with self.assertRaisesRegex(audit.Rejected, "selected archive member absent"):
+            audit.zip_selected(io.BytesIO(zipped), ("absent",), 0)
+
+    def test_tar_reads_distinct_selected_bodies_in_archive_order(self):
+        raw = tar_bytes([("a", b"a"), ("b", b"bb"), ("a-link", (tarfile.LNKTYPE, "a"))])
+        with mock.patch.object(audit, "digest_stream", wraps=audit.digest_stream) as digest:
+            found = audit.tar_selected(io.BytesIO(raw), ("b", "a-link", "a"), 0)
+        self.assertEqual([call.args[1] for call in digest.call_args_list], [1, 2])
+        self.assertEqual(found["a"], found["a-link"])
+        self.assertIsNot(found["a"], found["a-link"])
+
+    def test_unrelated_installed_leaf_symlink_not_bound_even_with_same_bytes(self):
+        self.prepare(self.paths)
+        selected = self.installed / self.paths[0]
+        unrelated = selected.with_name("unrelated")
+        unrelated.write_bytes(selected.read_bytes())
+        selected.unlink()
+        try:
+            selected.symlink_to(unrelated)
+        except OSError:
+            self.skipTest("local symlink creation unavailable")
+        result = self.run_fixture(True)
+        support = result["xtensa_support_file_provenance"]
+        record = support["package"]["selected_files"][self.paths[0]]
+        self.assertEqual(record["status"], "MATCH")
+        self.assertEqual(record["selected_path_and_bytes"], "INCOMPLETE_OR_FAIL")
+        self.assertEqual(support["status"], "INCOMPLETE_OR_FAIL")
+        self.assertEqual(result["partial_candidate_result"], "PASS")
+
+    def test_reject_different_support_profile(self):
+        self.prepare(self.paths)
+        for changes in ({"version": "different"}, {"strip": 1}, {"name": "different"}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(audit.Rejected, "support profile"):
+                audit.xtensa_support_audit(self.root, {**self.spec, **changes})
 
 
 if __name__ == "__main__":

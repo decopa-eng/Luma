@@ -1,6 +1,7 @@
 #include "qualification_core.hpp"
 #include "qualification_portable_headers.hpp"
 #include "qualification_sdk_apis.inc"
+#include "qualification_sdk_abi.inc"
 #include "luma/contracts/reference_board_profile.hpp"
 #include "sdkconfig.h"
 #include "esp_log.h"

@@ -32,6 +32,8 @@ MAX_COMPILER = 256 * 1024 * 1024
 MAIN_OBJECT_DIR = Path("esp-idf/main/CMakeFiles/__idf_main.dir")
 SOURCES = ("qualification_core.cpp", "qualification_main.cpp")
 SDK_API_PROBE = Path("firmware/main/qualification_sdk_apis.inc")
+SDK_ABI_PROBE = Path("firmware/main/qualification_sdk_abi.inc")
+NATIVE_PROBES = (SDK_API_PROBE, SDK_ABI_PROBE)
 
 
 def parse_dependencies(raw):
@@ -93,6 +95,17 @@ def header_inventory(root):
     return headers, len(public), len(private)
 
 
+def native_probe_inventory(root):
+    probes = set()
+    for rel in NATIVE_PROBES:
+        probe = root / rel
+        if probe.exists() or probe.is_symlink():
+            require(probe.is_file() and probe.resolve(strict=True) == probe,
+                    "native SDK probe path")
+            probes.add(probe)
+    return probes
+
+
 def first_party_objects(compile_db, root, build, hashes):
     objects = {}
     rows = strict_json(compile_db)
@@ -132,7 +145,7 @@ def first_party_objects(compile_db, root, build, hashes):
     return objects
 
 
-def observe_object(root, build, records, relative, source, allowed, sdk_probe):
+def observe_object(root, build, records, relative, source, allowed, sdk_probes):
     target = build / relative
     keys = set((relative.as_posix(), str(target)))
     found = [records[k] for k in keys if k in records]
@@ -142,7 +155,7 @@ def observe_object(root, build, records, relative, source, allowed, sdk_probe):
     require(0 < target.stat().st_mtime_ns == mtime, "native object dependency record stale")
     first_party = set()
     is_entry = source.name == "qualification_main.cpp"
-    native_only = {sdk_probe} if is_entry and sdk_probe is not None else set()
+    native_only = set(sdk_probes) if is_entry else set()
     for item in dependencies:
         lexical = Path(os.path.abspath(build / item))
         path = lexical.resolve(strict=True)
@@ -157,7 +170,9 @@ def observe_object(root, build, records, relative, source, allowed, sdk_probe):
         require(path.stat().st_mtime_ns <= mtime, "native first-party dependency newer than object")
         first_party.add(path)
     require(source in first_party, "native object primary source dependency missing")
-    require(native_only.issubset(first_party), "native SDK API probe dependency missing")
+    for probe in native_only:
+        label = "API" if probe == root / SDK_API_PROBE else "ABI"
+        require(probe in first_party, f"native SDK {label} probe dependency missing")
     covered = first_party - {source} - native_only
     if is_entry:
         require(covered == allowed, "native entry header dependency inventory mismatch")
@@ -166,7 +181,8 @@ def observe_object(root, build, records, relative, source, allowed, sdk_probe):
     return {"source": source.relative_to(root).as_posix(), "object": relative.as_posix(),
             "dependency_count": len(dependencies), "first_party_headers": len(covered),
             "headers": sorted(path.relative_to(root).as_posix() for path in covered),
-            "native_sdk_api_probe_dependencies": sorted(path.relative_to(root).as_posix() for path in native_only)}
+            "native_sdk_api_probe_dependencies": [SDK_API_PROBE.as_posix()] if root / SDK_API_PROBE in native_only else [],
+            "native_sdk_abi_probe_dependencies": [SDK_ABI_PROBE.as_posix()] if root / SDK_ABI_PROBE in native_only else []}
 
 
 def audit(root, build, commit):
@@ -195,24 +211,24 @@ def audit(root, build, commit):
     raw = read_local(build, ".ninja_deps", MAX_LOG)
     records = parse_dependencies(raw)
     inventory, public, private = header_inventory(root)
-    sdk_probe = root / SDK_API_PROBE
-    if sdk_probe.exists() or sdk_probe.is_symlink():
-        require(sdk_probe.is_file() and sdk_probe.resolve(strict=True) == sdk_probe,
-                "native SDK API probe path")
-    else:
-        sdk_probe = None
-    results = [observe_object(root, build, records, *objects[name], inventory, sdk_probe) for name in SOURCES]
+    sdk_probes = native_probe_inventory(root)
+    results = [observe_object(root, build, records, *objects[name], inventory, sdk_probes) for name in SOURCES]
     header_hashes = {rel: sha(read_local(root, rel, 2 * 1024 * 1024))
                      for rel in results[1]["headers"]}
     native_probe_hashes = {rel: sha(read_local(root, rel, MAX_SOURCE))
                            for rel in results[1]["native_sdk_api_probe_dependencies"]}
+    abi_probe_hashes = {rel: sha(read_local(root, rel, MAX_SOURCE))
+                        for rel in results[1]["native_sdk_abi_probe_dependencies"]}
     require(read_local(build, ".ninja_deps", MAX_LOG) == raw and
             read_local(build, "compile_commands.json", MAX_COMPILE_DB) == db and
             read_local(build, "qualification_audit.json", 1024 * 1024) == receipt_raw and
+            native_probe_inventory(root) == sdk_probes and
+            header_inventory(root) == (inventory, public, private) and
             all(sha(read_local(root, rel, MAX_SOURCE)) == digest for rel, digest in header_hashes.items()) and
             all(sha(read_local(root, rel, MAX_SOURCE)) == digest for rel, digest in native_probe_hashes.items()) and
+            all(sha(read_local(root, rel, MAX_SOURCE)) == digest for rel, digest in abi_probe_hashes.items()) and
             all(sha(read_local(root, rel, MAX_SOURCE)) == digest for rel, digest in receipt["compile"]["source_sha256"].items()) and
-            results == [observe_object(root, build, records, *objects[name], inventory, sdk_probe) for name in SOURCES] and
+            results == [observe_object(root, build, records, *objects[name], inventory, sdk_probes) for name in SOURCES] and
             all(sha(read_local(build, k, 1024 * 1024, allow_empty=True)) == v for k, v in response_hashes.items()),
             "native dependency inputs changed during audit")
     return {"kind": "native-qualification-flat-dependency-audit", "target": "esp32",
@@ -221,6 +237,8 @@ def audit(root, build, commit):
             "translation_units": results, "header_sha256": header_hashes,
             "native_sdk_api_probe_sha256": native_probe_hashes,
             "native_sdk_api_declaration_coverage": "NOT ATTESTED",
+            "native_sdk_abi_probe_sha256": abi_probe_hashes,
+            "native_sdk_abi_declaration_coverage": "NOT ATTESTED",
             "sha256": {"qualification_audit.json": sha(receipt_raw), "compile_commands.json": sha(db),
                        ".ninja_deps": sha(raw), **response_hashes},
             "direct_include_edges": "NOT RUN", "link_or_runtime_coverage": "NOT ATTESTED",

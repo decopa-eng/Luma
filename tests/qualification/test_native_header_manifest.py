@@ -12,6 +12,9 @@ PROBE = "qualification_portable_headers.hpp"
 MAIN_INCLUDE = f'#include "{PROBE}"'
 SDK_PROBE = "qualification_sdk_apis.inc"
 SDK_INCLUDE = f'#include "{SDK_PROBE}"'
+ABI_PROBE = "qualification_sdk_abi.inc"
+ABI_INCLUDE = f'#include "{ABI_PROBE}"'
+TRACE_FLAGS = "target_compile_options(${COMPONENT_LIB} PRIVATE -std=c++20 -fno-exceptions -fno-rtti -H)"
 
 
 class Rejected(ValueError):
@@ -47,12 +50,15 @@ def check(probe, components, main_cmake, entry, expected, dependencies):
     require(main_cmake.startswith(registration + "\n"), "native main registration")
     require(entry.splitlines().count(MAIN_INCLUDE) == 1, "probe entry inclusion")
     require(entry.splitlines().count(SDK_INCLUDE) == 1, "SDK declaration probe entry inclusion")
+    require(entry.splitlines().count(ABI_INCLUDE) == 1, "SDK ABI probe entry inclusion")
+    require(main_cmake.splitlines().count(TRACE_FLAGS) == 1, "native trace compile flags")
 
 
 def main():
     main_dir = ROOT / "firmware/main"
     component_root = ROOT / "firmware/components"
     require((main_dir / SDK_PROBE).is_file(), "missing SDK declaration probe")
+    require((main_dir / ABI_PROBE).is_file(), "missing SDK ABI probe")
     public = sorted(p for p in component_root.glob("*/include/**/*.hpp") if p.is_file())
     private = sorted(p for p in main_dir.glob("*.hpp") if p.name != PROBE)
     require(public and private, "empty inventory")
@@ -88,6 +94,8 @@ def main():
          entry, "native main registration"),
         (probe, components, main_cmake, entry.replace(MAIN_INCLUDE, "", 1), "probe entry inclusion"),
         (probe, components, main_cmake, entry.replace(SDK_INCLUDE, "", 1), "SDK declaration probe entry inclusion"),
+        (probe, components, main_cmake, entry.replace(ABI_INCLUDE, "", 1), "SDK ABI probe entry inclusion"),
+        (probe, components, main_cmake.replace(" -H)", ")", 1), entry, "native trace compile flags"),
         (probe, components, main_cmake.replace(" esp_driver_i2s", "", 1), entry, "native main registration"),
     ]
     for pr, co, cm, en, reason in cases:
