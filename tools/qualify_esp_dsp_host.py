@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Opt-in Linux x86_64 host ANSI numeric research; no SDK/network/target execution."""
 import argparse
+import base64
 import hashlib
 import json
 import math
@@ -26,6 +27,7 @@ KIND = "esp-dsp-host-ansi-numeric-research"
 NAMES = ("zero", "dc_complex", "impulse_origin", "impulse_shifted", "bin_complex",
          "bin_real", "off_bin", "alternating", "low_level", "seeded_complex")
 MAX_LOG = 2 * 1024 * 1024
+MAX_DEPFILE = 128 * 1024
 HEADER_BLOBS = {
     "modules/fft/include/dsps_fft2r.h": "e2e650de6cbc8518a7bfdb83ff0266e0a0776516",
     "modules/fft/include/dsps_fft2r_platform.h": "2eca03fcf4fa8bdf58d6d3fa3d6428f1e1820b59",
@@ -132,18 +134,42 @@ def compiler(name, cwd, env, steps):
 def dep_paths(raw):
     # GCC -MMD -MF, one rule (no -MP); continuation lines and escaped spaces
     # supported. Reject unusual Make escaping rather than letting a path vanish.
-    require("\x00" not in raw and "$" not in raw and "#" not in raw, "unsupported dependency syntax")
+    require(not any(x in raw for x in ("\x00", "$", "#", "'", '"')), "unsupported dependency syntax")
     flattened = raw.replace("\\\n", " ").replace("\\\r\n", " ")
     require(": " in flattened and len(flattened.splitlines()) == 1, "one compiler dependency rule required")
     _, value = flattened.split(": ", 1)
+    # Do not use shell quoting semantics for Make prerequisites. Only the
+    # GCC escaped-space/tab forms are supported after folding continuations.
+    require(not re.search(r"\\(?![ \t])", value), "unsupported dependency escape")
     deps = shlex.split(value)
-    require(deps and len(deps) == len(set(deps)), "empty or duplicate compiler dependencies")
+    require(deps, "empty compiler dependencies")
+    # GCC may repeat a prerequisite. The dependency graph is a set, but
+    # retain occurrences here so every path is validated/hashes checked.
+    # The original .d is also hashed unchanged in the receipt.
     return [Path(x) for x in deps]
 
 
-def observe_dependencies(dep, expected, source, dsp, shim, vendor, first):
+def observe_dependencies(dep, expected, source, dsp, shim, vendor, first, counts=None):
     observed = {}
-    for path in dep_paths(dep.read_text(encoding="utf-8")):
+    # Capture the exact bounded compiler output before parsing, including
+    # failures. These are build diagnostics, not independently replayed facts.
+    with dep.open("rb") as f:
+        raw_dep = f.read(MAX_DEPFILE + 1)
+    require(len(raw_dep) <= MAX_DEPFILE, "compiler dependency file exceeds evidence bound")
+    evidence = {"file": dep.name, "bytes": len(raw_dep), "sha256": sha(raw_dep)}
+    try:
+        raw_text = raw_dep.decode("utf-8", errors="strict")
+        evidence.update(encoding="utf-8", contents=raw_text)
+    except UnicodeDecodeError:
+        evidence.update(encoding="base64", contents=base64.b64encode(raw_dep).decode("ascii"))
+        print("host ANSI depfile:", json.dumps(evidence, ensure_ascii=True), flush=True)
+        raise Rejected("compiler dependency file is not UTF-8") from None
+    print("host ANSI depfile:", json.dumps(evidence, ensure_ascii=True), flush=True)
+    paths = dep_paths(raw_text)
+    occurrences = {}
+    print(f"host ANSI dependencies {dep.name}: {len(paths)} prerequisite occurrences, "
+          f"{len(set(paths))} unique parsed paths", flush=True)
+    for path in paths:
         require(path.is_absolute() and path == path.resolve(strict=True) and path.is_file(),
                 "compiler dependency must be a real absolute file")
         if path.is_relative_to(dsp):
@@ -151,19 +177,25 @@ def observe_dependencies(dep, expected, source, dsp, shim, vendor, first):
             require(rel in vendor, "unexpected vendor dependency: " + rel)
             raw = read_local(dsp, rel, 1024 * 1024)
             require(sha(raw) == vendor[rel]["sha256"], "vendor dependency mutated: " + rel)
-            observed["vendor/" + rel] = sha(raw)
+            key, digest = "vendor/" + rel, sha(raw)
         elif path.is_relative_to(shim):
             rel = path.relative_to(shim).as_posix()
             require(rel in SHIMS and path.read_bytes() == SHIMS[rel], "unknown or altered host shim")
-            observed["shim/" + rel] = sha(SHIMS[rel])
+            key, digest = "shim/" + rel, sha(SHIMS[rel])
         elif path.is_relative_to(source):
             rel = path.relative_to(source).as_posix()
             require(rel in first and sha(read_local(source, rel, 1024 * 1024)) == first[rel]["sha256"],
                     "unknown or altered first-party dependency")
-            observed["source/" + rel] = first[rel]["sha256"]
+            key, digest = "source/" + rel, first[rel]["sha256"]
         else:
             raise Rejected("unexpected non-system dependency: " + str(path))
+        require(key not in observed or observed[key] == digest,
+                "compiler dependency changed between occurrences: " + key)
+        observed[key] = digest
+        occurrences[key] = occurrences.get(key, 0) + 1
     require(set(expected) <= observed.keys(), "missing required compiler dependency")
+    if counts is not None:
+        counts.update(occurrences)
     return observed
 
 
@@ -233,12 +265,14 @@ def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
             ("harness", cxx, source / HARNESS, ["-std=c++20", "-fno-exceptions", "-fno-rtti"],
              ["source/" + HARNESS, "vendor/modules/fft/include/dsps_fft2r.h"]),
         )
-        dependencies, outputs, objects = {}, {}, []
+        dependencies, dependency_occurrences, outputs, objects = {}, {}, {}, []
         for name, comp, src, flags, expected in units:
             obj, dep = work / (name + ".o"), work / (name + ".d")
             run([comp, *BASE, *flags, *include, "-MMD", "-MF", dep, "-c", src, "-o", obj],
                 work, env, steps)
-            dependencies[name] = observe_dependencies(dep, expected, source, dsp, shim, vendor_files, first)
+            dependency_occurrences[name] = {}
+            dependencies[name] = observe_dependencies(dep, expected, source, dsp, shim, vendor_files, first,
+                                                      dependency_occurrences[name])
             outputs[name + ".o"] = sha(obj.read_bytes())
             outputs[name + ".d"] = sha(dep.read_bytes())
             objects.append(obj)
@@ -262,6 +296,7 @@ def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
             "host_shim_sha256": {name: sha(value) for name, value in SHIMS.items()},
             "unused_vendor_test_umbrella_guard": "_esp_dsp_H_ defined only on ANSI C",
             "non_system_compiler_dependencies": dependencies, "steps": steps,
+            "non_system_dependency_occurrences": dependency_occurrences,
             "outputs_sha256": outputs, "harness_result": result,
             "actual_backend_execution": "HOST_ANSI_ONLY", "sanitizers": ["address", "undefined"],
             "physical": "NOT_RUN", "hardware_performance": "NOT_RUN", "ae32_execution": "NOT_RUN",

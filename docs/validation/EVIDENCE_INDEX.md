@@ -1674,3 +1674,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 ## EV-ESP32-132A — Actual transport links PASS; DSP host blocked
 
 [Independent owner evidence](EV-ESP32-132A-owner-transport-pass-dsp-blocked.md): exact a26d64c7399f315e859ad7f2b3d017032cbc7a5a, ZIP 46,467 B SHA256 b58603a11318b7efa03d9f640040ff1ce9ee3896d7774451eb3a2ecda1314a5b, 17/17 manifest hashes and CRC. 6/7 selected actual PASS, overall FAIL: SDK 641/641 +143/143 and 12 address witnesses, managed 645/645 +143/143 and 9; app 411,104/149,776 B, both compile/link only. 36/36 inert fixtures. DSP first ANSI object compiled but dependency parser rejected; numeric/sanitizer/AE32/runtime/physical NOT RUN. No release/product/CI/DONE.
+
+## EV-ESP32-133 — DSP retry and repeat-build observation candidates
+
+[Candidate evidence](EV-ESP32-133-dsp-dependency-recheck-reproducibility-candidate.md): exact 33 upstream +2 first-party EV132 input bytes independently confirmed; parser repair admits repeated valid prerequisites with every occurrence checked and bounded exact raw diagnostic, preserves research threshold; twin canonical C/-Os repeat build with audit-bound 11 artifacts and selected direct archives, literal path-only diagnostic separate from raw bytes. Integrated 32/32 revised/new fixtures, 40/40 prior selected fixtures, four Node PASS; actual owner host FFT/sanitizer/repeat builds NOT RUN. No full reproducibility, optimization, product/physical/CI/release/DONE.

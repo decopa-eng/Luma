@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Synthetic input/receipt guard fixtures only; no compiler or vendor execution."""
 import json
+import base64
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import sys
 import tempfile
@@ -8,7 +11,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from qualify_esp_dsp_host import (NAMES, SHIMS, BASE, Rejected, dep_paths, observe_dependencies,
+from qualify_esp_dsp_host import (NAMES, SHIMS, BASE, MAX_DEPFILE, Rejected, dep_paths, observe_dependencies,
                                  parse_result, paths, pinned_headers, ROOT, sha)
 
 
@@ -74,9 +77,16 @@ class HostAnsiFixtures(unittest.TestCase):
     def test_dependency_syntax(self):
         self.assertEqual(dep_paths("x.o: /path/a.c \\\n /path/b\\ c.h\n"),
                          [Path("/path/a.c"), Path("/path/b c.h")])
-        for bad in ("x.o:\n", "x.o: /x /x\n", "x.o: /x $bad\n", "x.o: /x\ny.o: /y\n"):
+        for bad in ("x.o:\n", "x.o: \n", "x.o: /x $bad\n", "x.o: /x\ny.o: /y\n",
+                    "x.o: '/x'\n", 'x.o: "/x"\n', "x.o: /x\\y\n", "x.o: /x#y\n"):
             with self.subTest(bad=bad), self.assertRaises(Rejected):
                 dep_paths(bad)
+
+    def test_duplicate_make_prerequisites(self):
+        # Synthetic legal GCC Make syntax, not reconstructed EV132 raw .d.
+        self.assertEqual(dep_paths("x.o: /path/a.c /path/b\\ c.h \\\n /path/b\\ c.h /path/a.c\n"),
+                         [Path("/path/a.c"), Path("/path/b c.h"),
+                          Path("/path/b c.h"), Path("/path/a.c")])
 
     def test_dependency_audit(self):
         # The sandbox's system temp can contain a literal '#' which this
@@ -97,11 +107,13 @@ class HostAnsiFixtures(unittest.TestCase):
                 # Compiler paths are slash-delimited; shlex handles escaped spaces.
                 dep.write_text("probe.o: " + " ".join(x.as_posix().replace(" ", "\\ ") for x in items) + "\n",
                                encoding="utf-8")
-            set_dep(header, first, header_shim)
+            set_dep(header, first, header_shim, header, header_shim, first)
             v = {"vendor.h": {"sha256": sha(header.read_bytes())}}
             f = {"source.cpp": {"sha256": sha(first.read_bytes())}}
             expected = ["vendor/vendor.h", "source/source.cpp", "shim/sdkconfig.h"]
-            self.assertEqual(set(observe_dependencies(dep, expected, src, dsp, shim, v, f)), set(expected))
+            counts = {}
+            self.assertEqual(set(observe_dependencies(dep, expected, src, dsp, shim, v, f, counts)), set(expected))
+            self.assertEqual(counts, dict.fromkeys(expected, 2))
             with self.assertRaises(Rejected):
                 observe_dependencies(dep, expected + ["vendor/missing.h"], src, dsp, shim, v, f)
             header.write_bytes(b"tampered")
@@ -110,13 +122,37 @@ class HostAnsiFixtures(unittest.TestCase):
             header.write_bytes(b"vendor fixture")
             unknown = dsp / "unknown.h"
             unknown.write_text("untracked")
-            set_dep(header, first, header_shim, unknown)
+            set_dep(header, first, header_shim, unknown, unknown)
             with self.assertRaises(Rejected):
                 observe_dependencies(dep, expected, src, dsp, shim, v, f)
-            set_dep(header, first, header_shim)
+            set_dep(header, first, header_shim, header_shim)
             header_shim.write_bytes(b"tampered")
             with self.assertRaises(Rejected):
                 observe_dependencies(dep, expected, src, dsp, shim, v, f)
+
+    def test_raw_dependency_log_before_rejection(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dep = root / "raw.d"
+            for raw, encoding in ((b"x.o: \r\n", "utf-8"), (b"x.o: \xff\n", "base64")):
+                dep.write_bytes(raw)
+                log = StringIO()
+                with redirect_stdout(log), self.assertRaises(Rejected):
+                    observe_dependencies(dep, [], root, root, root, {}, {})
+                prefix = "host ANSI depfile: "
+                self.assertTrue(log.getvalue().startswith(prefix))
+                record = json.loads(log.getvalue().removeprefix(prefix))
+                self.assertEqual(record["encoding"], encoding)
+                self.assertEqual(record["bytes"], len(raw))
+                self.assertEqual(record["sha256"], sha(raw))
+                restored = (record["contents"].encode("utf-8") if encoding == "utf-8"
+                            else base64.b64decode(record["contents"]))
+                self.assertEqual(restored, raw)
+            dep.write_bytes(b"x" * (MAX_DEPFILE + 1))
+            log = StringIO()
+            with redirect_stdout(log), self.assertRaises(Rejected):
+                observe_dependencies(dep, [], root, root, root, {}, {})
+            self.assertEqual(log.getvalue(), "")
 
     def test_invalid_pinned_headers(self):
         with tempfile.TemporaryDirectory() as td:
