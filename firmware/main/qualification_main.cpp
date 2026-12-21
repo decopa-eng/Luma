@@ -1,7 +1,11 @@
 #include "qualification_core.hpp"
 #include "qualification_portable_headers.hpp"
 #include "qualification_sdk_apis.inc"
+#if defined(LUMA_QUALIFICATION_NEWLIB)
+#include "qualification_sdk_abi_newlib.inc"
+#else
 #include "qualification_sdk_abi.inc"
+#endif
 #include "luma/contracts/reference_board_profile.hpp"
 #include "sdkconfig.h"
 #include "esp_log.h"
@@ -14,8 +18,17 @@ static_assert(__cplusplus == 202002L, "qualification must use C++20");
 #if !defined(LUMA_QUALIFICATION_ONLY) || !defined(ESP_PLATFORM)
 #error "native qualification entry only"
 #endif
-#if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_4MB) || !defined(CONFIG_COMPILER_OPTIMIZATION_SIZE) || !defined(CONFIG_LIBC_PICOLIBC)
-#error "qualification requires resolved 4MiB, Picolibc and -Os candidate configuration"
+#if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_4MB) || !defined(CONFIG_COMPILER_OPTIMIZATION_SIZE)
+#error "qualification requires resolved 4MiB and -Os candidate configuration"
+#endif
+#if defined(LUMA_QUALIFICATION_NEWLIB)
+#if LUMA_QUALIFICATION_NEWLIB != 1 || !defined(CONFIG_LIBC_NEWLIB) || CONFIG_LIBC_NEWLIB != 1 || defined(CONFIG_LIBC_PICOLIBC)
+#error "explicit Newlib qualification requires resolved Newlib configuration"
+#endif
+#else
+#if !defined(CONFIG_LIBC_PICOLIBC) || CONFIG_LIBC_PICOLIBC != 1 || defined(CONFIG_LIBC_NEWLIB)
+#error "canonical qualification requires resolved Picolibc configuration"
+#endif
 #endif
 #if !defined(CONFIG_PARTITION_TABLE_CUSTOM) || CONFIG_PARTITION_TABLE_OFFSET != 0xE000
 #error "qualification requires the candidate partition layout"

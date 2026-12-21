@@ -35,3 +35,13 @@ add_test(NAME qualification_native_direct_edges COMMAND "${Python3_EXECUTABLE}" 
 add_test(NAME qualification_native_symbols COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_native_symbols.py")
 
 add_test(NAME qualification_sdk_abi_probe COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_sdk_abi_probe.py")
+
+add_test(NAME qualification_esp_dsp_qualification COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_esp_dsp_qualification.py")
+
+add_test(NAME qualification_libc_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_libc_comparison.py")
+
+add_test(NAME qualification_native_image_content COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_native_image_content.py")
+
+add_test(NAME qualification_native_research_batch COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_native_research_batch.py")
+
+add_test(NAME qualification_native_runtime_archives COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_native_runtime_archives.py")

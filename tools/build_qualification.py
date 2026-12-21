@@ -42,9 +42,9 @@ def verify_checkout(tree, expected):
             "submodule_status": submodules}
 
 
-def record_output_audit(out, target, sdk, source_identity, sdk_identity, *, source_root=ROOT):
+def record_output_audit(out, target, sdk, source_identity, sdk_identity, *, source_root=ROOT, libc="picolibc"):
     # Original files remain intact if audit fails. Never overwrite a prior receipt.
-    report = audit(out, target, sdk, source_root)
+    report = audit(out, target, sdk, source_root, libc=libc)
     report["source_checkout"] = source_identity
     report["sdk_checkout"] = sdk_identity
     with (out / "qualification_audit.json").open("x", encoding="utf-8") as stream:
@@ -58,6 +58,8 @@ def main():
     parser.add_argument("--target", choices=("esp32",), required=True)
     parser.add_argument("--output", type=Path, required=True, help="new parent/target build directory")
     parser.add_argument("--source-commit", required=True, help="exact full expected Luma Git commit SHA")
+    parser.add_argument("--libc", choices=("picolibc", "newlib"), default="picolibc",
+                        help="explicit alternative for same-SDK qualification only")
     args = parser.parse_args()
     sdk_value = os.environ.get("IDF_PATH")
     if not sdk_value:
@@ -77,6 +79,9 @@ def main():
     command = [sys.executable, str(sdk / "tools/idf.py"), "-G", "Ninja", "-C", str(ROOT / "firmware"), "-B", str(out),
                "-DLUMA_BUILD_MODE=qualification", "-DIDF_TARGET=" + args.target,
                "-DSDKCONFIG=" + str(out / "sdkconfig"), "build"]
+    if args.libc == "newlib":
+        command.insert(-1, "-DLUMA_QUALIFICATION_LIBC=newlib")
+        print("Explicit same-SDK Newlib comparison; not product or fallback", flush=True)
     print("Qualification only; no flash or release. SDK", CANDIDATE, flush=True)
     print("Luma source", source_identity["commit"], flush=True)
     print(command, flush=True)
@@ -89,7 +94,7 @@ def main():
     try:
         if verify_checkout(ROOT, args.source_commit) != source_identity or verify_checkout(sdk, CANDIDATE) != sdk_identity:
             raise Rejected("checkout changed during build")
-        record_output_audit(out, args.target, sdk, source_identity, sdk_identity)
+        record_output_audit(out, args.target, sdk, source_identity, sdk_identity, libc=args.libc)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, struct.error, subprocess.SubprocessError) as exc:
         print(f"qualification build succeeded; output audit rejected: {exc}", file=sys.stderr)
         return 1

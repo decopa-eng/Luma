@@ -89,16 +89,21 @@ def config_values(raw):
     return result
 
 
-def verify_config(raw, target):
+def verify_config(raw, target, *, libc="picolibc"):
+    require(libc in ("picolibc", "newlib"), "unknown qualification libc profile")
     c = config_values(raw)
     for key, value in {"CONFIG_IDF_TARGET": f'"{target}"',
                        f"CONFIG_IDF_TARGET_{target.upper()}": "y",
                        "CONFIG_ESPTOOLPY_FLASHSIZE_4MB": "y",
                        "CONFIG_COMPILER_OPTIMIZATION_SIZE": "y",
-                       "CONFIG_LIBC_PICOLIBC": "y", "CONFIG_PARTITION_TABLE_CUSTOM": "y",
+                       f"CONFIG_LIBC_{libc.upper()}": "y", "CONFIG_PARTITION_TABLE_CUSTOM": "y",
                        "CONFIG_PARTITION_TABLE_MD5": "y",
                        "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME": '"../docs/research/DUAL_PARTITIONS_CANDIDATE.csv"'}.items():
         require(c.get(key) == value, f"config mismatch: {key}")
+    opposite = "NEWLIB" if libc == "picolibc" else "PICOLIBC"
+    require(c.get(f"CONFIG_LIBC_{opposite}", "n") == "n", "mixed libc selection")
+    if libc == "newlib":
+        require(c.get("CONFIG_LIBC_NEWLIB_NANO_FORMAT", "n") == "n", "Newlib nano formatting not selected")
     for key in ("CONFIG_COMPILER_CXX_EXCEPTIONS", "CONFIG_COMPILER_CXX_RTTI",
                 "CONFIG_SPIRAM", "CONFIG_ESP_REV_NEW_CHIP_TEST",
                 f"CONFIG_IDF_TARGET_{'ESP32C3' if target == 'esp32' else 'ESP32'}"):
@@ -155,7 +160,7 @@ def expand_sdk_response(argv, cwd, build, roles, hashes, kind):
     return expanded
 
 
-def verify_compiles(raw, target, source_root, *, build=None, response_hashes=None):
+def verify_compiles(raw, target, source_root, *, build=None, response_hashes=None, libc="picolibc"):
     rows = strict_json(raw)
     require(isinstance(rows, list), "compile database shape")
     expected = {(source_root / "firmware/main" / name).resolve() for name in
@@ -188,6 +193,10 @@ def verify_compiles(raw, target, source_root, *, build=None, response_hashes=Non
         opts = [a for a in argv if re.fullmatch(r"-O(?:[0-9sgz]|fast)?", a)]
         require(opts and opts[-1] == "-Os", "effective optimization")
         require(argv.count("-c") == 1 and "-DLUMA_QUALIFICATION_ONLY=1" in argv, "qualification compile marker")
+        markers = [a for a in argv if a.startswith("-DLUMA_QUALIFICATION_NEWLIB")]
+        require(libc in ("picolibc", "newlib") and
+                markers == (["-DLUMA_QUALIFICATION_NEWLIB=1"] if libc == "newlib" else []),
+                "libc compile profile marker")
         index = argv.index("-c")
         require(index + 1 < len(argv) and (cwd / argv[index + 1]).resolve() == src,
                 "compile source mismatch")
@@ -385,7 +394,7 @@ def verify_placement(raw, target, load):
             "bootloader_full_validation": "NOT RUN"}
 
 
-def audit(build, target, sdk, source_root=ROOT):
+def audit(build, target, sdk, source_root=ROOT, *, libc="picolibc"):
     build, sdk, source_root = (Path(p).resolve(strict=True) for p in (build, sdk, source_root))
     require(target in PROFILES and build.name == target and build.is_dir(), "target build directory")
     hashes = {}
@@ -394,9 +403,9 @@ def audit(build, target, sdk, source_root=ROOT):
         hashes[rel] = sha(raw)
         return raw
     config = load("sdkconfig", 1024 * 1024)
-    revision, max_revision = verify_config(config, target)
+    revision, max_revision = verify_config(config, target, libc=libc)
     compiles = verify_compiles(load("compile_commands.json", 128 * 1024 * 1024), target, source_root,
-                               build=build, response_hashes=hashes)
+                               build=build, response_hashes=hashes, libc=libc)
     entry = verify_elf(load(PROJECT + ".elf", 64 * 1024 * 1024), target)
     image = verify_image(load(PROJECT + ".bin", MAX_IMAGE), target, revision, max_revision, entry)
     csv_raw = read_local(source_root, "docs/research/DUAL_PARTITIONS_CANDIDATE.csv", 16384)
@@ -408,6 +417,7 @@ def audit(build, target, sdk, source_root=ROOT):
     return {"schema": 1, "kind": "qualification-output-structural-audit-only", "target": target,
             "resolved_min_revision": revision, "resolved_max_revision": max_revision, "compile": compiles, "image": image,
             "active_product_target": target in ACTIVE_TARGETS,
+            **({"libc_profile": "newlib"} if libc == "newlib" else {}),
             "reference_board_revision_coverage": (dict(REFERENCE_BOARD_REVISIONS) if target == "esp32" else {}),
             "reference_board_qualification": "NOT RUN",
             "partitions": partitions, "partition_csv_sha256": sha(csv_raw), "link": link, "placement": placement, "sha256": hashes,
@@ -420,9 +430,10 @@ def main():
     parser.add_argument("--target", choices=ACTIVE_TARGETS, required=True)
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--sdk", type=Path, required=True)
+    parser.add_argument("--libc", choices=("picolibc", "newlib"), default="picolibc")
     args = parser.parse_args()
     try:
-        print(json.dumps(audit(args.build, args.target, args.sdk), indent=2, sort_keys=True))
+        print(json.dumps(audit(args.build, args.target, args.sdk, libc=args.libc), indent=2, sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, struct.error, subprocess.SubprocessError) as exc:
         print(f"qualification output audit rejected: {exc}", file=sys.stderr)
         return 1
