@@ -6,6 +6,7 @@ reproducibility approval, a controlled optimization result or a release gate.
 No downloads, firmware execution, installation, signing or device actions.
 """
 import argparse
+import base64
 import json
 import os
 from pathlib import Path
@@ -28,6 +29,8 @@ MAX_ARCHIVE = 128 * 1024 * 1024
 MAX_ALL_ARCHIVES = 1024 * 1024 * 1024
 MAX_COMPONENTS = 512
 TOKEN = "<EXACT_BUILD_ROOT>"
+PROFILE_REPRODUCIBLE = "C/Picolibc/-Os/IDF-reproducible"
+MAX_RESPONSE = 128 * 1024
 ARTIFACTS = {
     "sdkconfig": 1024 * 1024,
     "compile_commands.json": 128 * 1024 * 1024,
@@ -144,7 +147,25 @@ def checked_artifacts(build, hashes):
     return observed, db, config
 
 
-def observe(build, base, sdk, root, source_id, sdk_id):
+def reproducible_inputs(build, artifacts):
+    """Hash-bound raw responses plus exact generated specs, diagnostic path-only view."""
+    out = {}
+    token = TOKEN.encode("ascii")
+    prefix = str(build).encode("utf-8")
+    pattern = re.compile(re.escape(prefix) + rb"(?=$|[/\s'\"=,])")
+    for rel in ("toolchain/cxxflags", "toolchain/ldflags"):
+        raw = read_local(build, rel, MAX_RESPONSE, allow_empty=True)
+        require(dig(raw) == artifacts[rel] and token not in raw and b"\0" not in raw,
+                "response bytes drift or unsupported diagnostic token: " + rel)
+        normalized, count = pattern.subn(token, raw)
+        out[rel] = {"raw": dig(raw), "raw_base64": base64.b64encode(raw).decode("ascii"),
+                    "path_view_sha256": sha(normalized), "replacements": count}
+    raw = read_local(build, "specs/picolibc.specs", MAX_RESPONSE)
+    out["specs/picolibc.specs"] = {"raw": dig(raw), "raw_base64": base64.b64encode(raw).decode("ascii")}
+    return out
+
+
+def observe(build, base, sdk, root, source_id, sdk_id, reproducible=False):
     receipt_raw, receipt = read_receipt(build)
     audited = audit(build, "esp32", sdk, root, libc="picolibc")
     audited.update(source_checkout=source_id, sdk_checkout=sdk_id)
@@ -157,15 +178,25 @@ def observe(build, base, sdk, root, source_id, sdk_id):
     archives = component_inventory(build)
     logs = {n: dig(read_local(base, n, MAX_LOG, allow_empty=True)) for n in
             ("native.stdout.log", "native.stderr.log")}
+    if reproducible:
+        from build_qualification import verify_reproducible_profile
+        profile = verify_reproducible_profile(build, sdk, root)
+        extra = reproducible_inputs(build, artifacts)
     require(read_receipt(build)[0] == receipt_raw and
             checked_artifacts(build, receipt["sha256"])[0] == artifacts and
             component_inventory(build) == archives, "local outputs changed during observation")
-    return {"receipt": dig(receipt_raw), "logs": logs, "artifacts": artifacts,
+    result = {"receipt": dig(receipt_raw), "logs": logs, "artifacts": artifacts,
             "component_archives": archives, "compile_db_path_view": db,
             "config_values": config,
             "structure": {k: receipt[k] for k in STRUCTURAL_FIELDS},
             "link": receipt["link"], "placement": receipt["placement"],
             "image": receipt["image"]}
+    if reproducible:
+        require(reproducible_inputs(build, artifacts) == extra and
+                verify_reproducible_profile(build, sdk, root) == profile,
+                "opt-in observed input changed")
+        result.update(reproducible_profile=profile, reproducible_inputs=extra)
+    return result
 
 
 def differences(a, b):
@@ -174,7 +205,7 @@ def differences(a, b):
             for k in keys if k not in a or k not in b or a[k] != b[k]}
 
 
-def compare(a, b):
+def compare(a, b, reproducible=False):
     config = differences(a["config_values"], b["config_values"])
     require(len(config) <= 4096, "config difference count")
     structure = differences(a["structure"], b["structure"])
@@ -185,7 +216,7 @@ def compare(a, b):
     response_differences = sorted(n for n in raw if n.startswith("toolchain/"))
     # Byte equality is literal only, independent of the diagnostic path view.
     # Not all native outputs are inventoried; never imply full reproducibility.
-    return {"state": "OBSERVED",
+    result = {"state": "OBSERVED",
             "same_inputs_observed": not (config or structure or response_differences) and diag_equal,
             "config_value_differences": config, "structural_input_differences": structure,
             "raw_artifact_differences": raw, "component_archive_differences": archives,
@@ -198,6 +229,29 @@ def compare(a, b):
             "map_elf_bin_content_authenticity": "NOT ATTESTED",
             "timestamps_normalized": False,
             "scope": "selected audited raw artifacts and direct esp-idf component archives only"}
+    if reproducible:
+        ra, rb = a["reproducible_inputs"], b["reproducible_inputs"]
+        responses = {name: ra[name]["path_view_sha256"] == rb[name]["path_view_sha256"]
+                     for name in ("toolchain/cxxflags", "toolchain/ldflags")}
+        specs_equal = ra["specs/picolibc.specs"]["raw"] == rb["specs/picolibc.specs"]["raw"]
+        pa, pb = a["reproducible_profile"], b["reproducible_profile"]
+        profile_equal = pa == pb
+        # These observed inputs are not path values. In particular, retain a
+        # disagreement in the actual generated config headers or inherited
+        # source date epoch rather than treating it as path-only noise.
+        stable_profile_fields = ("profile", "resolved_config", "generated_config_headers",
+                                 "source_date_epoch", "source_date_epoch_policy")
+        stable_inputs_equal = all(pa[k] == pb[k] for k in stable_profile_fields)
+        # Profile records may contain effective path-specific flag observations;
+        # both are individually verified. Their exact comparison stays diagnostic.
+        result.update(response_literal_root_path_views_equal=responses,
+                      generated_specs_raw_equal=specs_equal,
+                      reproducible_profile_records_equal=profile_equal,
+                      reproducible_profile_non_path_inputs_equal=stable_inputs_equal,
+                      same_path_normalized_inputs_observed=not (config or structure) and diag_equal and
+                          all(responses.values()) and specs_equal and stable_inputs_equal,
+                      input_comparison_scope="opt-in only: literal own-root response/DB diagnostic, exact raw generated specs; not byte equivalence")
+    return result
 
 
 def fresh_output(value, root, sdk):
@@ -213,6 +267,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source-commit", required=True)
     p.add_argument("--output", type=Path, required=True, help="fresh absolute directory")
+    p.add_argument("--reproducible", action="store_true", help="opt-in ESP-IDF reproducible build candidate")
     args = p.parse_args(argv)
     try:
         require(sys.platform == "linux", "Linux host required (use inside WSL)")
@@ -239,11 +294,13 @@ def main(argv=None):
             base.mkdir(exist_ok=False)
             command = [sys.executable, "-B", str(ROOT / "tools/build_qualification.py"),
                        "--target", "esp32", "--source-commit", args.source_commit, "--output", str(build)]
+            if args.reproducible:
+                command.append("--reproducible")
             print("Canonical C/-Os build", repeat, flush=True)
             row = run_step("native", command, base, env, 14400)
             if row["status"] == "PASS":
                 try:
-                    row["evidence"] = observe(build, base, sdk, ROOT, source_id, sdk_id)
+                    row["evidence"] = observe(build, base, sdk, ROOT, source_id, sdk_id, args.reproducible)
                 except (OSError, ValueError, KeyError, TypeError, AttributeError,
                         struct.error, subprocess.SubprocessError) as exc:
                     row["status"] = "FAIL"
@@ -252,7 +309,7 @@ def main(argv=None):
         comparison = {"state": "NOT RUN", "reason": "one or both repeat observations failed"}
         if all(x["status"] == "PASS" for x in builds.values()):
             try:
-                comparison = compare(*(builds[n]["evidence"] for n in REPEATS))
+                comparison = compare(*(builds[n]["evidence"] for n in REPEATS), reproducible=args.reproducible)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 comparison = {"state": "FAIL", "reason": str(exc)}
         for row in builds.values():
@@ -264,11 +321,12 @@ def main(argv=None):
                          verify_checkout(sdk, CANDIDATE) == sdk_id)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             unchanged, checkout_error = False, str(exc)
+        gate = "same_path_normalized_inputs_observed" if args.reproducible else "same_inputs_observed"
         result = {"schema": 1, "kind": "canonical-esp32-reproducibility-observation",
-                  "status": "PASS" if unchanged and comparison.get("same_inputs_observed") is True else "FAIL",
+                  "status": "PASS" if unchanged and comparison.get(gate) is True else "FAIL",
                   "status_scope": "two selected repeat build observations; not byte reproducibility approval",
                   "source_checkout": source_id, "sdk_checkout": sdk_id, "checkouts_unchanged": unchanged,
-                  "profile": "C/Picolibc/-Os", "builds": builds, "comparison": comparison,
+                  "profile": PROFILE_REPRODUCIBLE if args.reproducible else "C/Picolibc/-Os", "builds": builds, "comparison": comparison,
                   "optimization_variants": "NOT RUN", "full_toolchain_package_lock": "NOT RUN",
                   "physical": "NOT RUN", "hil": "NOT RUN", "product_qualification": "NOT RUN",
                   "flash_authorized": False}

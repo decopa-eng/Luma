@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inert fixtures for the comparison/guard only; no build or firmware run."""
 import copy
+import base64
 import json
 from pathlib import Path
 import sys
@@ -88,6 +89,64 @@ class ComparisonTests(unittest.TestCase):
         c = r.compare(a, b)
         self.assertFalse(c["same_inputs_observed"])
         self.assertEqual(c["raw_response_file_differences"], ["toolchain/ldflags"])
+
+    def test_opt_in_path_only_input_observation_keeps_raw_fail(self):
+        a, b = observed(), observed()
+        for obs in (a, b):
+            obs["reproducible_profile"] = {"profile": r.PROFILE_REPRODUCIBLE,
+                "resolved_config": {"CONFIG_APP_REPRODUCIBLE_BUILD": "y"},
+                "generated_config_headers": {"config/sdkconfig.h": r.dig(b"header")},
+                "source_date_epoch": None, "source_date_epoch_policy": "inherited, not manipulated"}
+            obs["reproducible_inputs"] = {
+                "toolchain/cxxflags": {"path_view_sha256": "same"},
+                "toolchain/ldflags": {"path_view_sha256": "same"},
+                "specs/picolibc.specs": {"raw": r.dig(b"same")}}
+        b["artifacts"]["toolchain/cxxflags"] = r.dig(b"path difference")
+        b["artifacts"][r.PROJECT + ".bin"] = r.dig(b"changed image")
+        c = r.compare(a, b, reproducible=True)
+        self.assertFalse(c["same_inputs_observed"])
+        self.assertTrue(c["same_path_normalized_inputs_observed"])
+        self.assertFalse(c["selected_image_bytes_equal"])
+        self.assertEqual(c["byte_reproducibility"], "SELECTED_BYTES_DIFFER")
+        for key in ("toolchain/cxxflags", "toolchain/ldflags", "specs/picolibc.specs"):
+            mutant = copy.deepcopy(b)
+            attr = "raw" if key.startswith("specs/") else "path_view_sha256"
+            mutant["reproducible_inputs"][key][attr] = "genuine difference"
+            self.assertFalse(r.compare(a, mutant, reproducible=True)["same_path_normalized_inputs_observed"])
+        mutant = copy.deepcopy(b)
+        mutant["compile_db_path_view"]["sha256"] = "drift"
+        self.assertFalse(r.compare(a, mutant, reproducible=True)["same_path_normalized_inputs_observed"])
+        mutant = copy.deepcopy(b)
+        mutant["config_values"]["CONFIG_LIBC_PICOLIBC"] = "n"
+        self.assertFalse(r.compare(a, mutant, reproducible=True)["same_path_normalized_inputs_observed"])
+        mutant = copy.deepcopy(b)
+        mutant["reproducible_profile"]["source_date_epoch"] = "1"
+        self.assertFalse(r.compare(a, mutant, reproducible=True)["same_path_normalized_inputs_observed"])
+        mutant = copy.deepcopy(b)
+        mutant["reproducible_profile"]["generated_config_headers"]["config/sdkconfig.h"] = r.dig(b"changed")
+        self.assertFalse(r.compare(a, mutant, reproducible=True)["same_path_normalized_inputs_observed"])
+
+    def test_actual_opt_in_response_bytes_and_specs(self):
+        with tempfile.TemporaryDirectory() as t:
+            base = Path(t).resolve()
+            views = []
+            for label in ("repeat-a", "repeat-b"):
+                build = base / label
+                (build / "toolchain").mkdir(parents=True)
+                (build / "specs").mkdir()
+                response = f"-Os -specs={build}/specs/picolibc.specs\n".encode()
+                (build / "toolchain/cxxflags").write_bytes(response)
+                (build / "toolchain/ldflags").write_bytes(b"")
+                (build / "specs/picolibc.specs").write_bytes(b"same specs")
+                artifacts = {"toolchain/cxxflags": r.dig(response), "toolchain/ldflags": r.dig(b"")}
+                view = r.reproducible_inputs(build, artifacts)
+                self.assertEqual(base64.b64decode(view["toolchain/cxxflags"]["raw_base64"]), response)
+                views.append(view)
+            self.assertEqual(views[0]["toolchain/cxxflags"]["path_view_sha256"], views[1]["toolchain/cxxflags"]["path_view_sha256"])
+            self.assertNotEqual(views[0]["toolchain/cxxflags"]["raw"], views[1]["toolchain/cxxflags"]["raw"])
+            (build / "toolchain/cxxflags").write_bytes(response+b" -O2")
+            with self.assertRaises(ValueError):
+                r.reproducible_inputs(build, artifacts)
 
 
 class FilesystemTests(unittest.TestCase):

@@ -19,6 +19,9 @@ with tempfile.TemporaryDirectory(prefix="luma-qualification-") as tmp:
         ("config-escape", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DSDKCONFIG=/tmp/other-config"], "SDKCONFIG must reside"),
         ("no-sdk-esp32", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification"], "Verified ESP-IDF installation required"),
         ("legacy-c3", "esp32c3", ["-DIDF_TARGET=esp32c3", "-DLUMA_BUILD_MODE=qualification"], "ADR0080: only explicit IDF_TARGET=esp32"),
+        ("repro-invalid", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_REPRODUCIBLE=maybe"], "Unknown reproducibility experiment selection"),
+        ("repro-newlib", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_LIBC=newlib", "-DLUMA_QUALIFICATION_REPRODUCIBLE=on"], "Reproducibility experiment requires canonical Picolibc"),
+        ("repro-no-sdk", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_REPRODUCIBLE=on"], "Verified ESP-IDF installation required"),
     ]
     for name, target, args, expected in cases:
         p = subprocess.run(["cmake", "-S", str(root / "firmware"), "-B", str(work / name / target), *args],
@@ -34,4 +37,11 @@ with tempfile.TemporaryDirectory(prefix="luma-qualification-") as tmp:
         if p.returncode != 2 or expected not in p.stderr or out.exists():
             raise AssertionError(f"runner {target}: {p.returncode}, {p.stderr}")
         print(f"runner {target}: rejected at {expected} before output creation")
-print("10/10 actual build boundary negative checks")
+    out = work / "runner-repro-newlib" / "esp32"
+    p = subprocess.run([sys.executable, str(root / "tools/build_qualification.py"), "--target", "esp32",
+                        "--output", str(out), "--source-commit", "0" * 40,
+                        "--libc", "newlib", "--reproducible"], env=env, capture_output=True, text=True, timeout=30)
+    if p.returncode != 2 or "reproducibility experiment requires Picolibc" not in p.stderr or out.exists():
+        raise AssertionError(f"runner repro-newlib: {p.returncode}, {p.stderr}")
+    print("runner repro-newlib: rejected before output creation")
+print("14/14 actual build boundary negative checks")
