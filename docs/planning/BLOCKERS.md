@@ -198,3 +198,5 @@ EV-ESP32-138A: actual dual focused host 9/9 each and native16/16 selected PASS; 
 EV-ESP32-139: portable serialized global-table ownership candidate and actual host ANSI scenario harness, results pending. Native vendor API/ownership/drain/consent, timing/resource/HIL and B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-139-esp-dsp-global-table-owner-candidate.md).
 
 EV-ESP32-139A: actual pinned host-only ANSI global lifecycle and existing numerical parity PASS, native16/16 parse/build PASS. Native global owner task and approved vendor observation/ABI/AE32, consent/drain/per-board resource and physical tests remain OPEN; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-139A-public-pinned-ansi-table-and-native-pass.md).
+
+EV-ESP32-140: source-bound MQTT shutdown root cause and inert deadline/ticket/retention candidate. Actual worker, bounded owner scheduling, independently proven native detach and security/broker/HIL remain OPEN; no cancellation by timeout assumed, B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-140-mqtt-native-retirement-deadline-candidate.md).

@@ -85,6 +85,7 @@
 #include "mqtt_light_fragments.hpp"
 #include "mqtt_light_ingress.hpp"
 #include "mqtt_native_receive.hpp"
+#include "mqtt_native_retirement.hpp"
 #include "mqtt_preset_ingress.hpp"
 #include "mqtt_preset_publication.hpp"
 #include "mqtt_startup_commands.hpp"
