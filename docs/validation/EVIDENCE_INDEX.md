@@ -1730,3 +1730,9 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-141A](EV-ESP32-141A-public-owned-spectral-exact-parity-pass.md): actual run52605695306 direct/owner numerical entire result exact equal (also exact historical EV139A direct), 4096 bins, max1.6796875 LSB, 24 ANSI calls per mode, 1 owner init/retire, 52 obs, stale token rejected, parser14/14, original CRC/7 hashes saved. No native/AE32/product/HIL.
 
 - [EV-ESP32-142](EV-ESP32-142-esp-dsp-owner-ae32-link-candidate.md): explicit inert native owner-linked AE32/global/record/storage/dependency witness candidate, no default firmware changes or app_main probe call. Actual baseline/owner link runner pending; no runtime/physical/product.
+
+- [EV-ESP32-140B](EV-ESP32-140B-independent-full-host-gcc-clang-pass.md): exact EV140 full split GCC13.3/Clang18.1 each217/217, total434/434, identical registries, 46 manifest hashes verified, original ZIPs saved. No later-source/native/physical acceptance.
+
+- [EV-ESP32-142A](EV-ESP32-142A-public-owner-link-audit-rejection.md): actual run52606915076 FAIL; static11/11, baseline separate receipt; owner native build/link completed, audit rejected layout range/flags. Original failure archive CRC/4 hashes saved; no owner receipt.
+
+- [EV-ESP32-142B](EV-ESP32-142B-exact-flash-output-audit-correction.md): exact pinned ESP32 output-layout distinction and audit correction candidate; actual rerun pending.

@@ -1,6 +1,6 @@
 # EV142 actual isolated ESP32 vendor and table owner compile/link witnesses.
 # Trigger only when this workflow is explicitly changed on the development branch.
-name: EV142 ESP-DSP table owner target link qualification (standard public runner)
+name: EV142B ESP-DSP table owner exact flash output qualification (standard public runner)
 
 on:
   push:

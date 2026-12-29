@@ -178,7 +178,7 @@ class DspFixtures(unittest.TestCase):
 
     def test_owner_layout_record_exact_and_mutants(self):
         sym = NS(name=q.OWNER_LAYOUT, size=28, kind=1, binding=1, value=0, section=1)
-        sec = NS(kind=1, flags=2, addr=0, offset=0, size=28)
+        sec = NS(name=".rodata.luma_dsp_owner_target_layout", kind=1, flags=2, addr=0, offset=0, size=28)
         elf = NS(symbols=[sym], sections=[None, sec])
         values = (0x4c44534f, 1, 1056, 16, 1024, 2048, 4)
         raw = struct.pack("<7I", *values)
@@ -191,6 +191,14 @@ class DspFixtures(unittest.TestCase):
         sec.flags = 3
         with self.assertRaises(q.Rejected):
             q.owner_layout(raw, elf, False)
+        # The exact final ESP32 output aggregates constructor tables.
+        sec.name = ".flash.rodata"
+        self.assertEqual(q.owner_layout(raw, elf, True)["owner_bytes"], 1056)
+        for name, flags, kind in ((".dram0.data", 3, 1), (".flash.rodata", 7, 1),
+                                  (".flash.rodata", 1, 1), (".flash.rodata", 3, 8)):
+            sec.name, sec.flags, sec.kind = name, flags, kind
+            with self.subTest(name=name, flags=flags, kind=kind), self.assertRaises(q.Rejected):
+                q.owner_layout(raw, elf, True)
 
     def test_owner_data_map_exact_member_and_range(self):
         sym = NS(name=q.OWNER_STORAGE, value=0x4000, size=1056)

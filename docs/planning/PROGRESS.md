@@ -453,3 +453,9 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-141A: actual run52605695306 pinned host direct vs gate-owned exact entire spectral result equality, 8 admitted/4 rejected, 4096 bins/24 calls each, max1.6796875/5 LSB, prior EV139A complete direct result identical. Owner1 init/1 retire/52 observations/stale token, parser14/14; CRC/7 hashes saved. Qualification-only, no native DSP or product. [Evidence](../validation/EV-ESP32-141A-public-owned-spectral-exact-parity-pass.md).
 
 - EV-ESP32-142: explicit isolated target owner/Ae32 link candidate; native layout/data/global/probe/address and selected header audit, baseline separate. No app_main invocation, firmware change or physical operation; actual runner pending. [Evidence](../validation/EV-ESP32-142-esp-dsp-owner-ae32-link-candidate.md).
+
+- EV-ESP32-140B (late harvest): exact EV140 independent full GCC/Clang217/217 each (434/434), all 46 manifest hashes and CRC verified, identical 217-test registries, original ZIPs saved. Not later-source or physical evidence. [Evidence](../validation/EV-ESP32-140B-independent-full-host-gcc-clang-pass.md).
+
+- EV-ESP32-142A: actual run52606915076 static11/11 and separate baseline receipt; explicit owner project link completed but post-build data range/flags audit rejected, no accepted owner receipt. Failure ZIP saved. [Evidence](../validation/EV-ESP32-142A-public-owner-link-audit-rejection.md).
+
+- EV-ESP32-142B: source-pinned flash output vs original read-only input correction candidate, exact map input/range and reported flags, fixtures expanded. Rerun pending; no native execution or product. [Evidence](../validation/EV-ESP32-142B-exact-flash-output-audit-correction.md).

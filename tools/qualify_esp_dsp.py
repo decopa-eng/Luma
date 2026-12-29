@@ -253,7 +253,9 @@ def object_symbol(elf, name, size, linked, bindings=(1,), writable=None):
     sec = elf.sections[sym.section]
     offset = sym.value - sec.addr if linked else sym.value
     require(sec.kind in (1, 8) and sec.flags & 2 and 0 <= offset <= sec.size - size and
-            (writable is None or bool(sec.flags & 1) == writable), "DSP data section range/flags: " + name)
+            (writable is None or bool(sec.flags & 1) == writable),
+            f"DSP data section range/flags: {name} linked={linked} section={sec.name} "
+            f"kind={sec.kind} flags={sec.flags:#x} offset={offset:#x} size={sec.size:#x}")
     return sym, sec, offset
 
 
@@ -276,8 +278,16 @@ def map_data_member(text, sym, archive, member, build):
 
 
 def owner_layout(raw, elf, linked):
-    sym, sec, off = object_symbol(elf, OWNER_LAYOUT, 28, linked, writable=False)
-    require(sec.kind == 1 and sec.offset+off+sym.size <= len(raw), "file-backed DSP owner layout")
+    # ESP32's pinned linker script merges const input, preinit/ctor tables
+    # and other input sections into .flash.rodata. Output SHF_WRITE alone
+    # cannot attest the original input's flags. Insist on read-only input,
+    # exact final output section and identical file-backed bytes; map below
+    # ties that output range back to the exact read-only input/member.
+    sym, sec, off = object_symbol(elf, OWNER_LAYOUT, 28, linked, writable=None if linked else False)
+    require(sec.name == ".flash.rodata" if linked else sec.name.startswith(".rodata"),
+            "DSP layout named read-only input/flash output: " + sec.name)
+    require(sec.kind == 1 and not (sec.flags & 4) and sec.offset+off+sym.size <= len(raw),
+            "file-backed nonexecutable DSP owner layout")
     values = struct.unpack_from("<7I", raw, sec.offset+off)
     magic, schema, size, alignment, table, workspace, pointer = values
     require(magic == 0x4c44534f and schema == 1 and alignment == 16 and
@@ -320,7 +330,12 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
     object_symbol(obj, OWNER_STORAGE, owner_size, False, bindings=(1, 2, 10), writable=True)
     resident, _, _ = object_symbol(linked, OWNER_STORAGE, owner_size, True, bindings=(1, 2, 10), writable=True)
     require(resident.value % 16 == 0, "ESP-DSP owner linked storage alignment")
-    layout_sym, _, _ = object_symbol(linked, OWNER_LAYOUT, 28, True, writable=False)
+    _, layout_input, _ = object_symbol(obj, OWNER_LAYOUT, 28, False, writable=False)
+    layout_sym, layout_output, _ = object_symbol(linked, OWNER_LAYOUT, 28, True)
+    layout_map = map_data_member(map_text, layout_sym, main_archive, member, build)
+    require(layout_map["section"] == layout_input.name, "DSP layout exact read-only input map section")
+    layout_map.update({"input_section_flags": layout_input.flags, "output_section": layout_output.name,
+                       "output_section_flags": layout_output.flags})
     vendor_obj = NativeELF(raw[objects[ANSI]], 1)
     vendor_archive = "esp-idf/esp-dsp/libesp-dsp.a"
     vendor_member = Path(ANSI).name + ".obj"
@@ -346,7 +361,7 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
             "owner_probe_object_bytes": probe.size,
             "owner_probe_linked": map_member(map_text, linked_function(linked, OWNER_PROBE),
                                              main_archive, member, build),
-            "layout_record_linked": map_data_member(map_text, layout_sym, main_archive, member, build),
+            "layout_record_linked": layout_map,
             "resident_storage_linked": map_data_member(map_text, resident, main_archive, member, build),
             "vendor_globals_linked": globals_observed, "vendor_undefined_relocations": vendor_refs,
             "entry_address_only_witnesses": pointer_witness(entry_obj, entry, (OWNER_PROBE, OWNER_LAYOUT)),

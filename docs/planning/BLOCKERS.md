@@ -208,3 +208,7 @@ EV-ESP32-141: actual owner-in-path spectral comparison candidate, result pending
 EV-ESP32-141A: actual gate-owned ANSI host numerical identity PASS; native observation/ABI/AE32, owner task/drain/consent/resource/HIL remain OPEN. B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-141A-public-owned-spectral-exact-parity-pass.md).
 
 EV-ESP32-142: candidate nonexecuting native AE32 owner/link/layout proof; actual build and audit pending. Native execution, public ABI/owner task, consent/drain/resources/physical remain OPEN; B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-142-esp-dsp-owner-ae32-link-candidate.md).
+
+EV-ESP32-140B: exact EV140 full host suites both PASS; later-source full regression and physical gates remain open. [Evidence](../validation/EV-ESP32-140B-independent-full-host-gcc-clang-pass.md).
+
+EV-ESP32-142A/B: actual owner target project link built but audit rejected. Separate baseline/static PASS, root-cause correction candidate and actual rerun pending. Native owner ABI/task/AE32 execution/per-board resources/consent and B02/B07/B09 remain OPEN. [Failure](../validation/EV-ESP32-142A-public-owner-link-audit-rejection.md); [correction](../validation/EV-ESP32-142B-exact-flash-output-audit-correction.md).
