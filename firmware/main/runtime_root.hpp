@@ -17,7 +17,7 @@ namespace luma::app {
 class RuntimeDomain final {
     template<std::size_t,std::size_t,std::uint16_t,std::uint32_t,std::uint32_t,
              std::size_t,std::size_t,std::size_t,std::size_t,std::size_t,
-             class,class,class,class,class,class,bool> friend class RuntimeRoot;
+             class,class,class,class,class,class,bool,class> friend class RuntimeRoot;
 public:
     explicit RuntimeDomain(std::uint64_t seed) noexcept : epochs_(seed) {}
     RuntimeDomain(const RuntimeDomain&)=delete;
@@ -45,14 +45,18 @@ private:
 template<std::size_t Pixels,std::size_t Ports,std::uint16_t Chunk,
          std::uint32_t Inbox,std::uint32_t Drain,std::size_t Hops,std::size_t Slots,
          std::size_t Queue,std::size_t Normal,std::size_t SafetyRecords,
-         class Backend,class Native,class Verifier,class Auth,class Allocator,class ParentBudget,bool PresetReferences=false>
+         class Backend,class Native,class Verifier,class Auth,class Allocator,class ParentBudget,bool PresetReferences=false,
+         class Analysis=audio_dsp::StreamWindow>
 class RuntimeRoot final {
     using Status=contracts::Status;
     using Credits=resources::ResourceCredits;
     using Handle=resources::ReservationHandle;
     using Ledger=resources::ReservationLedger<Slots>;
     using Issuer=resources::ExclusiveLeaseTable<Slots,std::uint64_t,true>;
-    using Audio=RestartableAudioPort<AudioIngress<Hops>,Native>;
+    // Explicit compile-time analysis selection only. Native must accept this
+    // exact capture-scoped ingress. The default remains time-domain features;
+    // alternative analysis storage is included in Graph's existing charge.
+    using Audio=RestartableAudioPort<AudioIngress<Hops,Analysis>,Native>;
     using Authority=LocalConsentAuthority<Verifier>;
     using Safety=MaintenanceInterlock<Issuer,Audio,Authority>;
     using Consumer=AudioFeatureConsumer<Audio,Safety>;

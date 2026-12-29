@@ -247,6 +247,10 @@ add_test(NAME runtime_control_mutants COMMAND "${Python3_EXECUTABLE}"
 luma_contract_test(runtime_root_test ../../firmware/main/tests/runtime_root_test.cpp)
 target_include_directories(runtime_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include ../../firmware/components/storage/include)
 target_link_libraries(runtime_root_test PRIVATE Threads::Threads)
+# Independent opt-in reference-analysis graph; no ESP-DSP or device.
+luma_contract_test(runtime_analysis_root_test ../../firmware/main/tests/runtime_analysis_root_test.cpp)
+target_include_directories(runtime_analysis_root_test PRIVATE ../../firmware/main ../../firmware/components/control/include ../../firmware/components/platform/include ../../firmware/components/audio_dsp/include ../../firmware/components/resources/include ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
+target_link_libraries(runtime_analysis_root_test PRIVATE Threads::Threads)
 # Keep all 24 exact Root mutants, but bound compile-heavy groups so each
 # compiler-backed CTest remains independently auditable under CI contention.
 foreach(_root_first 0 6 12 18)

@@ -7,6 +7,8 @@
 #include "luma/audio_dsp/audio_levels.hpp"
 #include "luma/contracts/checked_arithmetic.hpp"
 #include <atomic>
+#include <concepts>
+#include <type_traits>
 #include <limits>
 #include <span>
 
@@ -26,6 +28,12 @@ namespace luma::app {
 // One capture lifetime. One serialized capture-task producer, one owner
 // consumer; ISR only notifies native adapter. No PCM pointer escapes.
 // The backing object survives ALL producer invocations until native detach.
+// Analysis is an owner-only synchronous value, default-constructed after
+// consent/lease admission by RestartableAudioPort. No external resource
+// acquisition/release or retained PCM views in this seam. close() must wipe
+// local raw state and be idempotent (fault paths can call it before native
+// detach, and purge calls it again after proof). A stateful external DSP
+// backend needs its own independently qualified ownership/lifetime adapter.
 template<std::uint32_t Capacity,class Analysis=audio_dsp::StreamWindow>
 requires (Capacity>=1 && Capacity<=8)
 class AudioIngress final {
@@ -33,6 +41,11 @@ class AudioIngress final {
     using Features=contracts::AudioLevelFeatures;
     using R=contracts::Result<Features>;
     static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
+    static_assert(std::is_nothrow_default_constructible_v<Analysis> && std::is_nothrow_destructible_v<Analysis>);
+    static_assert(requires(Analysis& a,const contracts::AudioBlock& b) {
+        {a.push(b)} noexcept -> std::same_as<contracts::Result<contracts::AudioWindowFeatures>>;
+        {a.close()} noexcept -> std::same_as<void>;
+    });
 public:
     explicit AudioIngress(AudioCaptureToken token) noexcept : token_(token) {}
     AudioIngress(const AudioIngress&)=delete;

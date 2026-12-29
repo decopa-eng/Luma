@@ -184,3 +184,5 @@ EV-ESP32-135CA: exact actual pinned SDK optimization policy-bundle comparison PA
 EV-ESP32-136: synthetic positive RuntimeRoot composition and retirement, host MSVC and focused mutants PASS; native-symbol guard candidate 22/22 inert fixtures. Native target/HIL/product proof remain NOT RUN, B02/B07/B09 open. [Evidence](../validation/EV-ESP32-136-successful-inert-root-construction-candidate.md).
 
 EV-ESP32-136A: actual native increment 16/16 and two selected host compiler probes 4/4 each PASS, new symbol/map/relocations proven (not runtime or HIL). B02/B07/B09 OPEN, no product/promotion. [Evidence](../validation/EV-ESP32-136A-public-native-and-focused-host-probe-pass.md).
+
+EV-ESP32-137: opt-in portable Analysis seam candidate, source recovered, exact GCC/Clang/native results pending; default unchanged; external DSP table lifecycle and native MQTT callback binding/quiescence unresolved, B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-137-opt-in-portable-analysis-lifecycle-candidate.md).
