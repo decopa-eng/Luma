@@ -170,3 +170,5 @@ EV-ESP32-134: actual repeat mismatch diagnosis and explicit reproducibility prof
 EV-ESP32-134A: opt-in selected repeat image/ELF/archive hashes match actual owner pair, raw DB/response differ, 5/5 selected PASS. B02/B09 OPEN for full cross-environment/toolchain/optimization, actual product/runtime/CI/physical; B07 OPEN. Historical EV133 diagnosis NOT RUN. No product/profile promotion or authority changes. [Evidence](../validation/EV-ESP32-134A-owner-reproducible-profile-selected-byte-match.md).
 
 EV-ESP32-135: bounded ANSI spectral and explicit optimization comparison source candidates prepared; selected fixtures PASS, exact final host backend/actual optimization pair/complete CMake boundary pending. B02/B07/B09 OPEN, no scope/gate relaxation or promotion. [Evidence](../validation/EV-ESP32-135-spectral-parity-optimization-candidate.md).
+
+EV-ESP32-135A: public standard Linux runner real bounded ANSI spectral PASS. Native -Os actual PASS, -O2 qualification compile guard rejected; correction/rerun needed, comparison NOT RUN. B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135A-public-runner-spectral-pass-optimization-guard-fail.md).
