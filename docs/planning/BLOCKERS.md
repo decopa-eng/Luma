@@ -220,3 +220,5 @@ EV-ESP32-142C: exact isolated owner/Ae32 target compile/link/layout PASS; native
 EV-ESP32-143A: actual portable host threaded handoff, dual selected host and native header parse/default PASS. Actual worker/SDK/independent native detach/resource proof, current full host and B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-143A-public-threaded-retirement-mailbox-pass.md).
 
 EV-ESP32-144: portable one-ticket executor candidate; actual SDK registration, native operation and task/lifetime proof remain OPEN; selected and full CI pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-144-one-ticket-mqtt-retirement-executor-candidate.md).
+
+EV-ESP32-145: actual native MQTT API compile/link witness candidate; native task, actual registration/callback-detach and runtime security/timing/resource/HIL still OPEN; actual runner pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-145-exact-esp-mqtt-native-executor-link-candidate.md).
