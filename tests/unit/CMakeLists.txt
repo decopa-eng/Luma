@@ -617,6 +617,13 @@ add_test(NAME mqtt_native_retirement_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_mqtt_native_retirement_mutants.py"
     --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
 
+luma_contract_test(mqtt_retirement_executor_test ../../firmware/main/tests/mqtt_retirement_executor_test.cpp)
+target_include_directories(mqtt_retirement_executor_test PRIVATE ../../firmware/main ../../firmware/components/network/include ../../firmware/components/platform/include)
+target_link_libraries(mqtt_retirement_executor_test PRIVATE Threads::Threads)
+add_test(NAME mqtt_retirement_executor_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_mqtt_retirement_executor_mutants.py"
+    --root "${LUMA_ROOT}" --compiler "${CMAKE_CXX_COMPILER}")
+
 luma_contract_test(mqtt_retirement_mailbox_test ../../firmware/main/tests/mqtt_retirement_mailbox_test.cpp)
 target_include_directories(mqtt_retirement_mailbox_test PRIVATE ../../firmware/main ../../firmware/components/network/include ../../firmware/components/platform/include)
 target_link_libraries(mqtt_retirement_mailbox_test PRIVATE Threads::Threads)
