@@ -202,3 +202,5 @@ EV-ESP32-139A: actual pinned host-only ANSI global lifecycle and existing numeri
 EV-ESP32-140: source-bound MQTT shutdown root cause and inert deadline/ticket/retention candidate. Actual worker, bounded owner scheduling, independently proven native detach and security/broker/HIL remain OPEN; no cancellation by timeout assumed, B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-140-mqtt-native-retirement-deadline-candidate.md).
 
 EV-ESP32-140A: actual selected retirement host and native parse/build PASS; real worker/native teardown/independent callback-detach and security/broker/resource/HIL remain OPEN. Full split current source jobs pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-140A-public-native-retirement-focused-pass.md).
+
+EV-ESP32-141: actual owner-in-path spectral comparison candidate, result pending. Native vendor task/AE32/ABI and resource/consent/HIL still OPEN; B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-141-esp-dsp-owned-spectral-parity-candidate.md).

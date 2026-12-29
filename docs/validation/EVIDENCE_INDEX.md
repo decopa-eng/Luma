@@ -1724,3 +1724,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-140](EV-ESP32-140-mqtt-native-retirement-deadline-candidate.md): pinned MQTT/SDK event source proves candidate unbounded stop/etc boundaries; portable one-shot timeout/quarantine with exact work tickets/local fences and external detach receipts; intended 19 compiled mutants, selected host/native/default and full split CI pending. No SDK runtime/worker/broker proof.
 
 - [EV-ESP32-140A](EV-ESP32-140A-public-native-retirement-focused-pass.md): actual run52604408401 GCC/Clang11/11 focused, 567 inert retirement checks/19 compiled mutants each, adjacent 136/10 retained; native16/16, header93, app149472/boot25904. CRC/48 inner hashes and archives saved. Full host jobs still running; no actual SDK worker/broker/HIL/release.
+
+- [EV-ESP32-141](EV-ESP32-141-esp-dsp-owned-spectral-parity-candidate.md): intended direct and actual portable-owner ANSI spectral comparison with strict exact numeric/digest and lifecycle receipts; shared pinned host fixture, no firmware changes. Actual runner pending; no native/product/HIL.

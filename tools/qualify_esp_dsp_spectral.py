@@ -21,6 +21,8 @@ from qualify_esp_dsp_host import (ROOT, SHIMS, BASE, paths, pinned_headers, envi
 HARNESS = "qualification/esp-dsp-host/host_spectral_parity.cpp"
 TOOL = "tools/qualify_esp_dsp_spectral.py"
 KIND = "esp-dsp-host-ansi-spectral-research"
+OWNER_KIND = "esp-dsp-host-ansi-owned-spectral-research"
+OWNER_HEADER = "firmware/main/esp_dsp_table_owner.hpp"
 NAMES = ("zero", "dc", "impulse", "bass", "mid", "treble", "nyquist", "multitone",
          "off_bin", "seeded_a", "seeded_b", "seeded_c")
 PEAKS = (0, 0, 178, 7501, 8000, 8000, 8000, 9412, 6307, 15951, 16590, 15710)
@@ -29,7 +31,7 @@ CONTRACTS = "firmware/components/contracts/include/"
 AUDIO = "firmware/components/audio_dsp/include/"
 HEADERS = (CONTRACTS + "luma/contracts/audio_block.hpp", CONTRACTS + "luma/contracts/result.hpp",
            AUDIO + "luma/audio_dsp/stream_window.hpp", AUDIO + "luma/audio_dsp/reference_fft.hpp")
-FIRST = (TOOL, HARNESS, *HEADERS, "tools/qualify_esp_dsp_host.py", "tools/qualify_esp_dsp.py",
+FIRST = (TOOL, HARNESS, *HEADERS, OWNER_HEADER, "tools/compare_esp_dsp_spectral_owner.py", "tools/qualify_esp_dsp_host.py", "tools/qualify_esp_dsp.py",
          "tools/build_qualification.py", "tools/audit_qualification.py",
          "tools/architecture_guard/native_symbols.py", "tools/architecture_guard/native_dependencies.py")
 
@@ -44,7 +46,7 @@ def source_observations(source):
     return report
 
 
-def parse_result(stdout):
+def parse_result(stdout, table_owner=False):
     def unique(pairs):
         parsed = {}
         for key, value in pairs:
@@ -67,9 +69,19 @@ def parse_result(stdout):
                "tolerance_lsb": COMPONENT_LIMIT, "energy_abs_q30": ENERGY_ABS, "admitted": 8,
                "rejected": 4, "compared_bins": 4096, "vendor_calls": 24}
     flags = ("hann_and_preprocessing", "canaries", "independent_bit_reversal", "endpoint_and_complex_rejects")
-    require(isinstance(body, dict) and set(body) == set(profile) | set(flags) | {"energy_relative", "status", "vectors"}
+    owner_fields = {"owner_lifecycle"} if table_owner else set()
+    require(isinstance(body, dict) and set(body) == set(profile) | set(flags) | {"energy_relative", "status", "vectors"} | owner_fields
             and all(exact_int(body.get(k), v) for k, v in profile.items()) and body["energy_relative"] == ENERGY_REL
             and all(body.get(k) is True for k in flags) and body.get("status") == "PASS", "spectral receipt profile")
+    if table_owner:
+        lifecycle = body["owner_lifecycle"]
+        expected_ints = {"generation": 1, "initializations": 1, "retirements": 1, "observations": 52}
+        require(isinstance(lifecycle, dict) and set(lifecycle) == set(expected_ints) | {
+            "stale_token_rejected", "workspace_canaries", "embedded_table_canary", "owner_bytes"} and
+            all(exact_int(lifecycle.get(k), v) for k, v in expected_ints.items()) and
+            lifecycle["stale_token_rejected"] is True and lifecycle["workspace_canaries"] is True and
+            lifecycle["embedded_table_canary"] is False and type(lifecycle["owner_bytes"]) is int and
+            1024 <= lifecycle["owner_bytes"] <= 1152, "owned spectral lifecycle receipt")
     vectors = body["vectors"]
     require(isinstance(vectors, list) and len(vectors) == len(NAMES), "spectral vector count")
     common = {"name", "preprocessed_peak", "admitted", "vendor_calls", "terminal"}
@@ -113,7 +125,7 @@ def parse_result(stdout):
     return body
 
 
-def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
+def qualification(source, source_commit, dsp, out, cc_name, cxx_name, table_owner=False):
     paths(source, dsp, out)
     require(platform.system() == "Linux" and platform.machine() == "x86_64", "Linux x86_64 host only")
     identity = verify_checkout(source, source_commit)
@@ -134,14 +146,18 @@ def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
                 "paired host GCC/G++ toolchain required")
         inc = ["-I", str(shim), "-I", str(dsp / "modules/common/include"), "-I", str(dsp / "modules/fft/include"),
                "-I", str(source / CONTRACTS), "-I", str(source / AUDIO)]
+        owned_flags = ["-DLUMA_DSP_TABLE_OWNER_RESEARCH=1"] if table_owner else []
+        owned_headers = (OWNER_HEADER,) if table_owner else ()
+        if table_owner:
+            inc += ["-I", str(source / "firmware/main")]
         units = (
             ("ansi", cc, dsp / ANSI, ["-std=gnu11", "-D_esp_dsp_H_"],
              ["vendor/" + ANSI, "vendor/modules/common/include/dsp_tests.h", "vendor/modules/common/include/dsp_types.h",
               "vendor/modules/fft/include/dsps_fft2r.h", "shim/sdkconfig.h", "shim/esp_idf_version.h", "shim/esp_attr.h"]),
             ("common", cxx, dsp / COMMON, ["-std=c++20", "-fno-exceptions", "-fno-rtti"],
              ["vendor/" + COMMON, "vendor/modules/common/include/dsp_common.h"]),
-            ("harness", cxx, source / HARNESS, ["-std=c++20", "-fno-exceptions", "-fno-rtti"],
-             ["source/" + p for p in (HARNESS, *HEADERS)] + ["vendor/modules/fft/include/dsps_fft2r.h"]),
+            ("harness", cxx, source / HARNESS, ["-std=c++20", "-fno-exceptions", "-fno-rtti", *owned_flags],
+             ["source/" + p for p in (HARNESS, *HEADERS, *owned_headers)] + ["vendor/modules/fft/include/dsps_fft2r.h"]),
         )
         dependencies, dependency_occurrences, outputs, objects = {}, {}, {}, []
         for name, comp, src, flags, expected in units:
@@ -158,10 +174,10 @@ def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
         outputs[executable.name] = sha(executable.read_bytes())
         stdout, stderr = run([executable], work, env, steps, timeout=120)
         require(not stderr, "unexpected spectral execution stderr (including sanitizer findings)")
-        body = parse_result(stdout)
+        body = parse_result(stdout, table_owner)
         require(verify_checkout(source, identity["commit"]) == identity and source_observations(source) == first and
                 vendor_identity(dsp) == vendor and pinned_headers(dsp) == headers, "input identity changed during research")
-        report = {"schema": 1, "kind": KIND, "status": "PASS", "source_checkout": identity, "dsp_checkout": vendor,
+        report = {"schema": 1, "kind": OWNER_KIND if table_owner else KIND, "status": "PASS", "source_checkout": identity, "dsp_checkout": vendor,
                   "first_party_inputs": first, "vendor_headers": headers, "checkout_unchanged": True,
                   "host": {"system": platform.system(), "machine": platform.machine(), "python": platform.python_version(),
                            "c": c_id, "cxx": cxx_id},
@@ -169,7 +185,7 @@ def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
                   "unused_vendor_test_umbrella_guard": "_esp_dsp_H_ defined only on ANSI C",
                   "non_system_compiler_dependencies": dependencies, "steps": steps,
                   "non_system_dependency_occurrences": dependency_occurrences, "outputs_sha256": outputs,
-                  "harness_result": body, "actual_backend_execution": "HOST_ANSI_ONLY", "sanitizers": ["address", "undefined"],
+                  "harness_result": body, "actual_backend_execution": "HOST_ANSI_THROUGH_PORTABLE_TABLE_OWNER" if table_owner else "HOST_ANSI_ONLY", "sanitizers": ["address", "undefined"],
                   "leak_detection_enabled": True, "physical": "NOT_RUN", "hardware_performance": "NOT_RUN", "ae32_execution": "NOT_RUN",
                   "product_composition": "NOT_RUN", "license_release_approval": "NOT_RUN", "sdk_config_native_abi": "NOT_RUN",
                   "flash_authorized": False, "network_used": False,
@@ -178,11 +194,13 @@ def qualification(source, source_commit, dsp, out, cc_name, cxx_name):
                                   "Uses the existing 5 LSB and max(200000 Q30, 2%) numerical gates; not the prior 24 LSB complex research limit.",
                                   "Scope limited to first-party N512/H256 window and energy contracts plus actual pinned ANSI host transform.",
                                   "Synthetic energy aggregates and output digest only, no captured PCM or credentials; system toolchain is host TCB."]}
+        if table_owner:
+            report["limitations"].append("Actual gate-owned host table; one serialized synthetic owner, no native task/ABI/AE32 proof. Workspace canaries only: embedded owner table has no separate table canary.")
         raw = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
         staging = work / "receipt.json"
         staging.write_bytes(raw)
         os.link(staging, out)
-    print("ESP-DSP host ANSI spectral research PASS (no ESP32 or product execution)")
+    print("ESP-DSP host ANSI " + ("owned " if table_owner else "") + "spectral research PASS (no ESP32 or product execution)")
 
 
 def main():
@@ -193,11 +211,12 @@ def main():
     p.add_argument("--output", required=True, type=Path)
     p.add_argument("--cc", default="gcc")
     p.add_argument("--cxx", default="g++")
+    p.add_argument("--table-owner", action="store_true", help="isolated real ANSI through portable table owner; default direct fixture unchanged in scope")
     args = p.parse_args()
     try:
         require(args.output.is_absolute() and not args.output.is_symlink(), "absolute non-symlink output required")
         qualification(args.source_root.resolve(strict=True), args.source_commit, args.esp_dsp.resolve(strict=True),
-                      args.output.resolve(), args.cc, args.cxx)
+                      args.output.resolve(), args.cc, args.cxx, args.table_owner)
     except (OSError, ValueError, Rejected, subprocess.SubprocessError) as exc:
         print("ESP-DSP host ANSI spectral research rejected:", exc, file=sys.stderr)
         return 1

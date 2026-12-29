@@ -12,6 +12,10 @@ from qualify_esp_dsp_spectral import (NAMES, PEAKS, ENVELOPE, COMPONENT_LIMIT, E
                                       FIRST, HEADERS, HARNESS, TOOL, parse_result, environment, Rejected)
 
 
+from compare_esp_dsp_spectral_owner import compare_receipts
+from qualify_esp_dsp_spectral import KIND, OWNER_KIND, OWNER_HEADER
+
+
 def synthetic():
     # Fabricated control for parser only. These are not observed spectral values.
     vectors = []
@@ -148,6 +152,66 @@ class SpectralFixtures(unittest.TestCase):
         self.assertIn("detect_leaks=1", environment()["ASAN_OPTIONS"])
         self.assertEqual(len(set(FIRST)), len(FIRST))
         self.assertTrue(set((HARNESS, TOOL, *HEADERS)) <= set(FIRST))
+
+    def owned(self):
+        result = synthetic()
+        result["owner_lifecycle"] = {"generation": 1, "initializations": 1, "retirements": 1,
+                                     "observations": 52, "stale_token_rejected": True, "workspace_canaries": True,
+                                     "embedded_table_canary": False, "owner_bytes": 1072}
+        return result
+
+    def test_owned_parser_mode_and_boundaries(self):
+        result = self.owned()
+        self.assertEqual(parse_result(json.dumps(result), True), result)
+        self.assertIn(OWNER_HEADER, FIRST)
+        with self.assertRaises(Rejected):
+            parse_result(json.dumps(result))
+        with self.assertRaises(Rejected):
+            parse_result(json.dumps(synthetic()), True)
+        for key, value in (("generation", 2), ("initializations", 2), ("retirements", 0),
+                           ("observations", 51), ("stale_token_rejected", False),
+                           ("workspace_canaries", False), ("embedded_table_canary", True), ("owner_bytes", 1023)):
+            with self.subTest(key=key):
+                mutant = self.owned()
+                mutant["owner_lifecycle"][key] = value
+                with self.assertRaises(Rejected):
+                    parse_result(json.dumps(mutant), True)
+
+    def receipts(self):
+        shared = {"status": "PASS", "source_checkout": {"commit": "a"*40, "tree": "b"*40},
+                  "dsp_checkout": {"commit": "c"*40, "tree": "d"*40},
+                  "host": {"system": "Linux"}, "first_party_inputs": {"candidate": "synthetic"},
+                  "vendor_headers": {"header": "synthetic"}, "host_shim_sha256": {"shim": "synthetic"},
+                  "checkout_unchanged": True, "sanitizers": ["address", "undefined"], "leak_detection_enabled": True,
+                  "physical": "NOT_RUN", "ae32_execution": "NOT_RUN", "product_composition": "NOT_RUN",
+                  "flash_authorized": False}
+        return (dict(copy.deepcopy(shared), kind=KIND, actual_backend_execution="HOST_ANSI_ONLY",
+                     harness_result=synthetic()),
+                dict(copy.deepcopy(shared), kind=OWNER_KIND, actual_backend_execution="HOST_ANSI_THROUGH_PORTABLE_TABLE_OWNER",
+                     harness_result=self.owned()))
+
+    def test_comparison_positive_and_exact_numeric_drift(self):
+        direct, owned = self.receipts()
+        result = compare_receipts(direct, owned)
+        self.assertEqual(result["compared_bins"], 4096)
+        self.assertEqual(len(result["admitted_vector_digests"]), 8)
+        # Both outcomes individually within 5 LSB, but equality must reject.
+        owned["harness_result"]["vectors"][0]["max_error_lsb"] = 1
+        with self.assertRaises(Rejected):
+            compare_receipts(direct, owned)
+
+    def test_comparison_rejects_identity_scope_and_digest_drift(self):
+        for key, value in (("source_checkout", {"commit": "e"*40, "tree": "b"*40}),
+                           ("host", {"system": "different"}), ("flash_authorized", True),
+                           ("actual_backend_execution", "HOST_ANSI_ONLY"), ("leak_detection_enabled", False)):
+            direct, owned = self.receipts()
+            owned[key] = value
+            with self.subTest(key=key), self.assertRaises(Rejected):
+                compare_receipts(direct, owned)
+        direct, owned = self.receipts()
+        owned["harness_result"]["vectors"][0]["output_fnv1a64"] = "1"*16
+        with self.assertRaises(Rejected):
+            compare_receipts(direct, owned)
 
 
 if __name__ == "__main__":

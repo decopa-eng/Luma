@@ -1,6 +1,11 @@
 // Isolated host ANSI research; never a product backend or target execution.
 #include "dsps_fft2r.h"
 #include "luma/audio_dsp/reference_fft.hpp"
+#ifdef LUMA_DSP_TABLE_OWNER_RESEARCH
+#include "esp_dsp_table_owner.hpp"
+// Pinned host-only internal global observation, not native public ABI.
+extern "C" std::uint8_t dsps_fft2r_sc16_mem_allocated;
+#endif
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -47,7 +52,17 @@ template<std::size_t Size> struct alignas(16) Guarded {
         check(reinterpret_cast<std::uintptr_t>(data.data())%16==0,"buffer alignment");
     }
 };
+#ifndef LUMA_DSP_TABLE_OWNER_RESEARCH
 Guarded<N> table;
+#else
+using luma::app::EspDspTableOwner;
+using luma::app::EspDspTableOps;
+using luma::app::EspDspTableState;
+using luma::app::EspDspTableToken;
+EspDspTableToken table_token{};
+Guarded<2*N>* active_workspace=nullptr; // bound only for one synchronous host call
+unsigned owner_observations=0, owner_inits=0, owner_deinits=0;
+#endif
 std::array<std::int16_t,N> original_table{};
 unsigned vendor_calls=0;
 
@@ -56,29 +71,78 @@ unsigned reverse9(unsigned x) noexcept {
     for(unsigned i=0;i<9;++i) {result=2*result+(x&1U); x>>=1;}
     return result;
 }
-// This adapter lives only inside the isolated harness. It rejects real-input
-// envelope violations before reaching the vendor; no clipping, fallback, or
-// normalization of endpoint errors. Vendor output is copied, never aliased.
+// Common bounded numerical fixture, with identical independent bit reversal and
+// coefficient immutability checks in both direct and gate-owned modes.
+void verify_coefficients(const std::int16_t* coefficients) noexcept {
+    check(coefficients!=nullptr && reinterpret_cast<std::uintptr_t>(coefficients)%16==0,"coefficient alignment");
+    check(std::equal(original_table.begin(),original_table.end(),coefficients),"table immutable");
+#ifndef LUMA_DSP_TABLE_OWNER_RESEARCH
+    table.verify();
+#else
+    check(dsps_fft_w_table_sc16==coefficients && dsps_fft_w_table_sc16_size==static_cast<int>(N) &&
+          dsps_fft2r_sc16_initialized!=0 && dsps_fft2r_sc16_mem_allocated==0,"exact live owner table");
+#endif
+}
+Status transform_ansi(Guarded<2*N>& b,std::int16_t* coefficients) noexcept {
+    ++vendor_calls;
+    if(dsps_fft2r_sc16_ansi_(b.data.data(),N,coefficients)!=ESP_OK) return Status::driver_fault;
+    b.verify(); verify_coefficients(coefficients);
+    const auto scrambled=b.data;
+    if(dsps_bit_rev_sc16_ansi(b.data.data(),N)!=ESP_OK) return Status::driver_fault;
+    b.verify(); verify_coefficients(coefficients);
+    for(unsigned i=0;i<N;++i) {
+        const auto r=reverse9(i);
+        check(b.data[2*i]==scrambled[2*r] && b.data[2*i+1]==scrambled[2*r+1],"independent bit reversal");
+    }
+    return Status::ok;
+}
+#ifdef LUMA_DSP_TABLE_OWNER_RESEARCH
+EspDspTableState owner_observe() noexcept {
+    ++owner_observations;
+    const bool live=dsps_fft2r_sc16_initialized!=0;
+    return {live?dsps_fft_w_table_sc16:nullptr,live?dsps_fft_w_table_sc16_size:0,live,dsps_fft2r_sc16_mem_allocated!=0};
+}
+bool owner_init(std::int16_t* coeff,int n) noexcept {
+    ++owner_inits;
+    check(n==static_cast<int>(N) && coeff!=nullptr && reinterpret_cast<std::uintptr_t>(coeff)%16==0,"owner aligned table");
+    if(dsps_fft2r_init_sc16(coeff,n)!=ESP_OK) return false;
+    std::copy_n(coeff,N,original_table.begin());
+    return true;
+}
+bool owner_transform(std::int16_t* data,int n,std::int16_t* coeff) noexcept {
+    check(active_workspace!=nullptr && data==active_workspace->data.data() && n==static_cast<int>(N),"synchronous workspace binding");
+    return transform_ansi(*active_workspace,coeff)==Status::ok;
+}
+void owner_deinit() noexcept {++owner_deinits;dsps_fft2r_deinit_sc16();}
+#endif
+
+// This adapter remains isolated to synthetic parity, not a product backend.
+// Copy output only after a successful synchronous transform. Gate-owned mode
+// lets the actual gate enforce both envelope and exact live table identity.
 struct ResearchAnsi {
     Status transform(FftWorkspace& workspace) noexcept {
+#ifndef LUMA_DSP_TABLE_OWNER_RESEARCH
         for(const auto& x:workspace) {
             if(x.im!=0) return Status::invalid;
             if(std::abs(static_cast<int>(x.re))>envelope) return Status::resource_limit;
         }
+#endif
         Guarded<2*N> b;
-        for(std::size_t i=0;i<N;++i) b.data[2*i]=workspace[i].re;
-        ++vendor_calls;
-        if(dsps_fft2r_sc16_ansi_(b.data.data(),N,table.data.data())!=ESP_OK) return Status::driver_fault;
-        b.verify(); table.verify();
-        const auto scrambled=b.data;
-        if(dsps_bit_rev_sc16_ansi(b.data.data(),N)!=ESP_OK) return Status::driver_fault;
-        b.verify(); table.verify();
-        check(table.data==original_table,"table immutable");
-        for(unsigned i=0;i<N;++i) {
-            const auto r=reverse9(i);
-            check(b.data[2*i]==scrambled[2*r] && b.data[2*i+1]==scrambled[2*r+1],"independent bit reversal");
-            workspace[i]={b.data[2*i],b.data[2*i+1]};
+        for(std::size_t i=0;i<N;++i) {
+            b.data[2*i]=workspace[i].re;
+            b.data[2*i+1]=workspace[i].im;
         }
+#ifdef LUMA_DSP_TABLE_OWNER_RESEARCH
+        check(active_workspace==nullptr,"no retained workspace");
+        active_workspace=&b;
+        const auto status=EspDspTableOwner::instance().transform(table_token,b.data);
+        active_workspace=nullptr;
+        b.verify();
+#else
+        const auto status=transform_ansi(b,table.data.data());
+#endif
+        if(status!=Status::ok) return status;
+        for(std::size_t i=0;i<N;++i) workspace[i]={b.data[2*i],b.data[2*i+1]};
         return Status::ok;
     }
 };
@@ -150,10 +214,19 @@ Error check_energy(const AudioSpectrum& e,const std::array<double,4>& oracle) {
 
 int main() {
     check(dsps_fft2r_sc16_initialized==0,"initial vendor state");
+#ifdef LUMA_DSP_TABLE_OWNER_RESEARCH
+    const auto lease=EspDspTableOwner::instance().open(EspDspTableOps{owner_observe,owner_init,owner_transform,owner_deinit});
+    check(lease.ok(),"gate owner admitted");
+    table_token=*lease.get();
+    check(table_token.generation==1 && owner_inits==1 && owner_observations==2,"single initial owner");
+    auto* const owned_address=dsps_fft_w_table_sc16;
+    verify_coefficients(owned_address);
+#else
     check(dsps_fft2r_init_sc16(table.data.data(),N)==ESP_OK,"caller-owned table init");
     check(dsps_fft_w_table_sc16==table.data.data() && dsps_fft_w_table_sc16_size==N,"caller table ownership");
     original_table=table.data;
     table.verify();
+#endif
     double mean_sq=0;
     for(std::size_t n=0;n<N;++n) {
         const auto h=std::llround(32768*(1-std::cos(2*pi*static_cast<double>(n)/(N-1)))/2);
@@ -253,8 +326,20 @@ int main() {
         std::printf("}");
     }
     check(admitted==8 && rejected==4 && vendor_calls==24,"exact vector coverage");
+#ifdef LUMA_DSP_TABLE_OWNER_RESEARCH
+    check(owner_inits==1 && owner_deinits==0 && owner_observations==50 && active_workspace==nullptr,"one owner across all vectors");
+    check(EspDspTableOwner::instance().retire(table_token)==Status::ok,"gate retirement");
+    check(dsps_fft2r_sc16_initialized==0 && dsps_fft2r_sc16_mem_allocated==0 &&
+          dsps_fft_w_table_sc16==owned_address && dsps_fft_w_table_sc16_size==static_cast<int>(N),"retired stale resident address");
+    FftWorkspace stale{};
+    check(ansi.transform(stale)==Status::conflict && vendor_calls==24 && owner_observations==52 &&
+          owner_inits==1 && owner_deinits==1 && !EspDspTableOwner::instance().quarantined(),"stale token rejected without vendor");
+    std::printf("],\"owner_lifecycle\":{\"generation\":1,\"initializations\":1,\"retirements\":1,\"observations\":52,\"stale_token_rejected\":true,\"workspace_canaries\":true,\"embedded_table_canary\":false,\"owner_bytes\":%zu}",sizeof(EspDspTableOwner));
+#else
     dsps_fft2r_deinit_sc16();
     check(dsps_fft2r_sc16_initialized==0,"caller deinitialization");
     table.verify();
-    std::printf("],\"admitted\":8,\"rejected\":4,\"compared_bins\":4096,\"vendor_calls\":24,\"hann_and_preprocessing\":true,\"canaries\":true,\"independent_bit_reversal\":true,\"endpoint_and_complex_rejects\":true,\"status\":\"PASS\"}\n");
+    std::printf("]");
+#endif
+    std::printf(",\"admitted\":8,\"rejected\":4,\"compared_bins\":4096,\"vendor_calls\":24,\"hann_and_preprocessing\":true,\"canaries\":true,\"independent_bit_reversal\":true,\"endpoint_and_complex_rejects\":true,\"status\":\"PASS\"}\n");
 }
