@@ -165,13 +165,14 @@ def reproducible_inputs(build, artifacts):
     return out
 
 
-def observe(build, base, sdk, root, source_id, sdk_id, reproducible=False):
+def observe(build, base, sdk, root, source_id, sdk_id, reproducible=False, *, optimization="size"):
     receipt_raw, receipt = read_receipt(build)
-    audited = audit(build, "esp32", sdk, root, libc="picolibc")
+    audited = audit(build, "esp32", sdk, root, libc="picolibc", optimization=optimization)
     audited.update(source_checkout=source_id, sdk_checkout=sdk_id)
     require(receipt == audited, "independent structural audit mismatch")
     require(receipt["kind"] == "qualification-output-structural-audit-only" and
             receipt.get("libc_profile", "picolibc") == "picolibc" and
+            receipt.get("optimization_profile", "size") == optimization and
             receipt["target"] == "esp32" and receipt["flash_authorized"] is False and
             receipt["product_qualification"] == "NOT RUN", "receipt scope")
     artifacts, db, config = checked_artifacts(build, receipt["sha256"])
@@ -180,7 +181,7 @@ def observe(build, base, sdk, root, source_id, sdk_id, reproducible=False):
             ("native.stdout.log", "native.stderr.log")}
     if reproducible:
         from build_qualification import verify_reproducible_profile
-        profile = verify_reproducible_profile(build, sdk, root)
+        profile = verify_reproducible_profile(build, sdk, root, optimization=optimization)
         extra = reproducible_inputs(build, artifacts)
     require(read_receipt(build)[0] == receipt_raw and
             checked_artifacts(build, receipt["sha256"])[0] == artifacts and
@@ -193,7 +194,7 @@ def observe(build, base, sdk, root, source_id, sdk_id, reproducible=False):
             "image": receipt["image"]}
     if reproducible:
         require(reproducible_inputs(build, artifacts) == extra and
-                verify_reproducible_profile(build, sdk, root) == profile,
+                verify_reproducible_profile(build, sdk, root, optimization=optimization) == profile,
                 "opt-in observed input changed")
         result.update(reproducible_profile=profile, reproducible_inputs=extra)
     return result

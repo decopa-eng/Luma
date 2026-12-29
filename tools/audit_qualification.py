@@ -26,6 +26,9 @@ MAX_IMAGE = 1559756  # necessary upper bound; signed/padded gate remains open
 # C3 remains an internal parser-regression profile, never an active CLI target.
 REFERENCE_BOARD_REVISIONS = {"LUMA-DEV-01": 301, "LUMA-DEV-02": 300}
 ACTIVE_TARGETS = ("esp32",)
+OPTIMIZATION_FLAGS = {"size": "-Os", "performance": "-O2"}
+OPTIMIZATION_CONFIG = {"size": "CONFIG_COMPILER_OPTIMIZATION_SIZE",
+                       "performance": "CONFIG_COMPILER_OPTIMIZATION_PERF"}
 PROFILES = {
     "esp32": (0, 94, tuple(REFERENCE_BOARD_REVISIONS.values()), {300}),
     "esp32c3": (5, 243, (101,), {101}),
@@ -89,13 +92,24 @@ def config_values(raw):
     return result
 
 
-def verify_config(raw, target, *, libc="picolibc"):
+def verify_config(raw, target, *, libc="picolibc", optimization="size"):
     require(libc in ("picolibc", "newlib"), "unknown qualification libc profile")
+    require(optimization in OPTIMIZATION_FLAGS and
+            (optimization == "size" or (target == "esp32" and libc == "picolibc")),
+            "unknown or unsupported qualification optimization profile")
     c = config_values(raw)
+    if optimization == "performance":
+        require(c.get("CONFIG_APP_REPRODUCIBLE_BUILD") == "y",
+                "performance experiment requires resolved reproducible config")
+    selected = OPTIMIZATION_CONFIG[optimization]
+    require(all(c.get(k, "n") == "n" for k in
+                (*[v for v in OPTIMIZATION_CONFIG.values() if v != selected],
+                 "CONFIG_COMPILER_OPTIMIZATION_DEBUG", "CONFIG_COMPILER_OPTIMIZATION_NONE")),
+            "mixed optimization selection")
     for key, value in {"CONFIG_IDF_TARGET": f'"{target}"',
                        f"CONFIG_IDF_TARGET_{target.upper()}": "y",
                        "CONFIG_ESPTOOLPY_FLASHSIZE_4MB": "y",
-                       "CONFIG_COMPILER_OPTIMIZATION_SIZE": "y",
+                       selected: "y",
                        f"CONFIG_LIBC_{libc.upper()}": "y", "CONFIG_PARTITION_TABLE_CUSTOM": "y",
                        "CONFIG_PARTITION_TABLE_MD5": "y",
                        "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME": '"../docs/research/DUAL_PARTITIONS_CANDIDATE.csv"'}.items():
@@ -160,7 +174,11 @@ def expand_sdk_response(argv, cwd, build, roles, hashes, kind):
     return expanded
 
 
-def verify_compiles(raw, target, source_root, *, build=None, response_hashes=None, libc="picolibc"):
+def verify_compiles(raw, target, source_root, *, build=None, response_hashes=None,
+                    libc="picolibc", optimization="size"):
+    require(optimization in OPTIMIZATION_FLAGS and
+            (optimization == "size" or (target == "esp32" and libc == "picolibc")),
+            "unknown or unsupported qualification optimization profile")
     rows = strict_json(raw)
     require(isinstance(rows, list), "compile database shape")
     expected = {(source_root / "firmware/main" / name).resolve() for name in
@@ -188,10 +206,11 @@ def verify_compiles(raw, target, source_root, *, build=None, response_hashes=Non
         standards = [a for a in argv if a.startswith("-std=")]
         require(standards and standards[-1] == "-std=c++20", "effective C++ standard")
         require("-fno-exceptions" in argv and "-fno-rtti" in argv and
-                not {"-fexceptions", "-frtti", "-ffast-math", "-Ofast", "-funsafe-math-optimizations", "-flto", "-flto=auto"}.intersection(argv),
+                not {"-fexceptions", "-frtti", "-ffast-math", "-Ofast", "-funsafe-math-optimizations"}.intersection(argv) and
+                not any(a.startswith("-flto") for a in argv),
                 "unsafe C++ flags")
         opts = [a for a in argv if re.fullmatch(r"-O(?:[0-9sgz]|fast)?", a)]
-        require(opts and opts[-1] == "-Os", "effective optimization")
+        require(opts and opts[-1] == OPTIMIZATION_FLAGS[optimization], "effective optimization")
         require(argv.count("-c") == 1 and "-DLUMA_QUALIFICATION_ONLY=1" in argv, "qualification compile marker")
         markers = [a for a in argv if a.startswith("-DLUMA_QUALIFICATION_NEWLIB")]
         require(libc in ("picolibc", "newlib") and
@@ -394,7 +413,7 @@ def verify_placement(raw, target, load):
             "bootloader_full_validation": "NOT RUN"}
 
 
-def audit(build, target, sdk, source_root=ROOT, *, libc="picolibc"):
+def audit(build, target, sdk, source_root=ROOT, *, libc="picolibc", optimization="size"):
     build, sdk, source_root = (Path(p).resolve(strict=True) for p in (build, sdk, source_root))
     require(target in PROFILES and build.name == target and build.is_dir(), "target build directory")
     hashes = {}
@@ -403,9 +422,9 @@ def audit(build, target, sdk, source_root=ROOT, *, libc="picolibc"):
         hashes[rel] = sha(raw)
         return raw
     config = load("sdkconfig", 1024 * 1024)
-    revision, max_revision = verify_config(config, target, libc=libc)
+    revision, max_revision = verify_config(config, target, libc=libc, optimization=optimization)
     compiles = verify_compiles(load("compile_commands.json", 128 * 1024 * 1024), target, source_root,
-                               build=build, response_hashes=hashes, libc=libc)
+                               build=build, response_hashes=hashes, libc=libc, optimization=optimization)
     entry = verify_elf(load(PROJECT + ".elf", 64 * 1024 * 1024), target)
     image = verify_image(load(PROJECT + ".bin", MAX_IMAGE), target, revision, max_revision, entry)
     csv_raw = read_local(source_root, "docs/research/DUAL_PARTITIONS_CANDIDATE.csv", 16384)
@@ -418,6 +437,7 @@ def audit(build, target, sdk, source_root=ROOT, *, libc="picolibc"):
             "resolved_min_revision": revision, "resolved_max_revision": max_revision, "compile": compiles, "image": image,
             "active_product_target": target in ACTIVE_TARGETS,
             **({"libc_profile": "newlib"} if libc == "newlib" else {}),
+            **({"optimization_profile": "performance"} if optimization == "performance" else {}),
             "reference_board_revision_coverage": (dict(REFERENCE_BOARD_REVISIONS) if target == "esp32" else {}),
             "reference_board_qualification": "NOT RUN",
             "partitions": partitions, "partition_csv_sha256": sha(csv_raw), "link": link, "placement": placement, "sha256": hashes,
@@ -431,9 +451,11 @@ def main():
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--libc", choices=("picolibc", "newlib"), default="picolibc")
+    parser.add_argument("--optimization", choices=tuple(OPTIMIZATION_FLAGS), default="size")
     args = parser.parse_args()
     try:
-        print(json.dumps(audit(args.build, args.target, args.sdk, libc=args.libc), indent=2, sort_keys=True))
+        print(json.dumps(audit(args.build, args.target, args.sdk, libc=args.libc,
+                               optimization=args.optimization), indent=2, sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, struct.error, subprocess.SubprocessError) as exc:
         print(f"qualification output audit rejected: {exc}", file=sys.stderr)
         return 1

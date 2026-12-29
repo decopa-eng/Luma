@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from audit_qualification import (audit, Rejected, config_values, expand_sdk_response,
+from audit_qualification import (audit, Rejected, OPTIMIZATION_FLAGS, config_values, expand_sdk_response,
                                  read_local, require, sha, strict_json)
 
 CANDIDATE = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
@@ -44,9 +44,9 @@ def verify_checkout(tree, expected):
             "submodule_status": submodules}
 
 
-def record_output_audit(out, target, sdk, source_identity, sdk_identity, *, source_root=ROOT, libc="picolibc"):
+def record_output_audit(out, target, sdk, source_identity, sdk_identity, *, source_root=ROOT, libc="picolibc", optimization="size"):
     # Original files remain intact if audit fails. Never overwrite a prior receipt.
-    report = audit(out, target, sdk, source_root, libc=libc)
+    report = audit(out, target, sdk, source_root, libc=libc, optimization=optimization)
     report["source_checkout"] = source_identity
     report["sdk_checkout"] = sdk_identity
     with (out / "qualification_audit.json").open("x", encoding="utf-8") as stream:
@@ -55,9 +55,12 @@ def record_output_audit(out, target, sdk, source_identity, sdk_identity, *, sour
     return report
 
 
-def qualification_command(sdk, out, target, libc, reproducible=False, *, source_root=ROOT):
+def qualification_command(sdk, out, target, libc, reproducible=False, *, source_root=ROOT, optimization="size"):
     require(type(reproducible) is bool and libc in ("picolibc", "newlib"), "unknown qualification profile")
     require(not reproducible or libc == "picolibc", "reproducibility experiment requires Picolibc")
+    require(optimization in OPTIMIZATION_FLAGS and
+            (optimization == "size" or (target == "esp32" and libc == "picolibc" and reproducible)),
+            "performance experiment requires reproducible Picolibc")
     command = [sys.executable, str(sdk / "tools/idf.py"), "-G", "Ninja", "-C", str(source_root / "firmware"),
                "-B", str(out), "-DLUMA_BUILD_MODE=qualification", "-DIDF_TARGET=" + target,
                "-DSDKCONFIG=" + str(out / "sdkconfig")]
@@ -65,16 +68,19 @@ def qualification_command(sdk, out, target, libc, reproducible=False, *, source_
         command.append("-DLUMA_QUALIFICATION_LIBC=newlib")
     if reproducible:
         command.append("-DLUMA_QUALIFICATION_REPRODUCIBLE=on")
+    if optimization == "performance":
+        command.append("-DLUMA_QUALIFICATION_OPTIMIZATION=performance")
     return command + ["build"]
 
 
-def verify_reproducible_profile(build, sdk, source_root=ROOT):
+def verify_reproducible_profile(build, sdk, source_root=ROOT, *, optimization="size"):
     """Observe configured experiment, not byte reproducibility or build execution.
 
     The pinned SDK shares sdkconfig with its bootloader subproject. Verify its
     independent generated header as well as the application header. Timestamp
     macros must be absent, because the vendor descriptors use #ifdef.
     """
+    require(optimization in OPTIMIZATION_FLAGS, "unknown reproducible optimization profile")
     maximum = 1024 * 1024
     keys = ("CONFIG_APP_REPRODUCIBLE_BUILD", "CONFIG_COMPILER_HIDE_PATHS_MACROS")
     disabled = ("CONFIG_APP_COMPILE_TIME_DATE", "CONFIG_BOOTLOADER_COMPILE_TIME_DATE")
@@ -128,7 +134,7 @@ def verify_reproducible_profile(build, sdk, source_root=ROOT):
         require(specs_flags == ["-specs=" + specs_file], "missing or conflicting generated Picolibc specs")
         observed[rel] = {"required_debug_prefix_maps": sorted(required), "generated_specs_argument": specs_flags[0]}
     require(len(observed) == len(expected), "incomplete reproducible experiment compile coverage")
-    return {"profile": "C/Picolibc/-Os/IDF-reproducible", "sdkconfig_sha256": sha(raw),
+    return {"profile": "C/Picolibc/" + OPTIMIZATION_FLAGS[optimization] + "/IDF-reproducible", "sdkconfig_sha256": sha(raw),
             "resolved_config": {k: config.get(k, "n") for k in (*keys, *disabled)},
             "generated_config_headers": headers, "selected_first_party_compile_rows": observed,
             "response_hashes": hashes, "source_date_epoch": os.environ.get("SOURCE_DATE_EPOCH"),
@@ -145,7 +151,11 @@ def main():
                         help="explicit alternative for same-SDK qualification only")
     parser.add_argument("--reproducible", action="store_true",
                         help="separate canonical Picolibc experiment with SDK reproducible-build config")
+    parser.add_argument("--optimization", choices=tuple(OPTIMIZATION_FLAGS), default="size",
+                        help="performance is opt-in reproducible Picolibc only")
     args = parser.parse_args()
+    if args.optimization == "performance" and (args.libc != "picolibc" or not args.reproducible):
+        parser.error("performance experiment requires reproducible Picolibc")
     if args.reproducible and args.libc != "picolibc":
         parser.error("reproducibility experiment requires Picolibc")
     sdk_value = os.environ.get("IDF_PATH")
@@ -163,7 +173,7 @@ def main():
     if out.name != args.target or out == ROOT or ROOT in out.parents or out == sdk or sdk in out.parents or out.exists():
         parser.error("output must be a new directory outside the repository and SDK named for the target")
     out.mkdir(parents=True, exist_ok=False)
-    command = qualification_command(sdk, out, args.target, args.libc, args.reproducible)
+    command = qualification_command(sdk, out, args.target, args.libc, args.reproducible, optimization=args.optimization)
     if args.libc == "newlib":
         print("Explicit same-SDK Newlib comparison; not product or fallback", flush=True)
     if args.reproducible:
@@ -181,8 +191,9 @@ def main():
         if verify_checkout(ROOT, args.source_commit) != source_identity or verify_checkout(sdk, CANDIDATE) != sdk_identity:
             raise Rejected("checkout changed during build")
         if args.reproducible:
-            print(json.dumps({"reproducible_profile": verify_reproducible_profile(out, sdk)}, sort_keys=True), flush=True)
-        record_output_audit(out, args.target, sdk, source_identity, sdk_identity, libc=args.libc)
+            print(json.dumps({"reproducible_profile": verify_reproducible_profile(out, sdk, optimization=args.optimization)}, sort_keys=True), flush=True)
+        record_output_audit(out, args.target, sdk, source_identity, sdk_identity,
+                            libc=args.libc, optimization=args.optimization)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, struct.error, subprocess.SubprocessError) as exc:
         print(f"qualification build succeeded; output audit rejected: {exc}", file=sys.stderr)
         return 1

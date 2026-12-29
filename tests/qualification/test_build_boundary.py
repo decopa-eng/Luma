@@ -22,6 +22,10 @@ with tempfile.TemporaryDirectory(prefix="luma-qualification-") as tmp:
         ("repro-invalid", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_REPRODUCIBLE=maybe"], "Unknown reproducibility experiment selection"),
         ("repro-newlib", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_LIBC=newlib", "-DLUMA_QUALIFICATION_REPRODUCIBLE=on"], "Reproducibility experiment requires canonical Picolibc"),
         ("repro-no-sdk", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_REPRODUCIBLE=on"], "Verified ESP-IDF installation required"),
+        ("opt-invalid", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_OPTIMIZATION=lto"], "Unknown qualification optimization selection"),
+        ("opt-no-repro", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_OPTIMIZATION=performance"], "Performance experiment requires reproducible Picolibc"),
+        ("opt-newlib", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_LIBC=newlib", "-DLUMA_QUALIFICATION_OPTIMIZATION=performance"], "Performance experiment requires reproducible Picolibc"),
+        ("opt-no-sdk", "esp32", ["-DIDF_TARGET=esp32", "-DLUMA_BUILD_MODE=qualification", "-DLUMA_QUALIFICATION_REPRODUCIBLE=on", "-DLUMA_QUALIFICATION_OPTIMIZATION=performance"], "Verified ESP-IDF installation required"),
     ]
     for name, target, args, expected in cases:
         p = subprocess.run(["cmake", "-S", str(root / "firmware"), "-B", str(work / name / target), *args],
@@ -44,4 +48,16 @@ with tempfile.TemporaryDirectory(prefix="luma-qualification-") as tmp:
     if p.returncode != 2 or "reproducibility experiment requires Picolibc" not in p.stderr or out.exists():
         raise AssertionError(f"runner repro-newlib: {p.returncode}, {p.stderr}")
     print("runner repro-newlib: rejected before output creation")
-print("14/14 actual build boundary negative checks")
+    for name, options, expected in (
+        ("opt-no-repro", ["--optimization", "performance"], "performance experiment requires reproducible Picolibc"),
+        ("opt-no-sdk", ["--optimization", "performance", "--reproducible"], "IDF_PATH required"),
+        ("opt-invalid", ["--optimization", "lto", "--reproducible"], "invalid choice"),
+    ):
+        out = work / ("runner-" + name) / "esp32"
+        p = subprocess.run([sys.executable, str(root / "tools/build_qualification.py"), "--target", "esp32",
+                            "--output", str(out), "--source-commit", "0" * 40, *options],
+                           env=env, capture_output=True, text=True, timeout=30)
+        if p.returncode != 2 or expected not in p.stderr or out.exists():
+            raise AssertionError(f"runner {name}: {p.returncode}, {p.stderr}")
+        print(f"runner {name}: rejected at {expected} before output creation")
+print("21/21 actual build boundary negative checks")
