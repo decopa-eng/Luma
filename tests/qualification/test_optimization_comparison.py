@@ -45,8 +45,9 @@ def observed(profile):
     cfg = config(profile)
     build = PurePosixPath("/tmp") / profile / "esp32"
     flag = a.OPTIMIZATION_FLAGS[profile]
-    views = {name: o.project_argv(["c++", "-std=c++20", "-I" + str(build) + "/config", flag, "-c", name],
-                                 build, profile, need_choice=True) for name in o.FIRST_PARTY}
+    marker = [o.PERFORMANCE_MARKER] if profile == "performance" else []
+    views = {name: o.project_argv(["c++", "-std=c++20", *marker, "-I" + str(build) + "/config",
+                                  flag, "-c", name], build, profile, need_choice=True) for name in o.FIRST_PARTY}
     return {"optimization_profile": profile, "effective_optimization": flag, "config_values": cfg,
             "resolved_optimization_values": o.profile_config(cfg, profile),
             "first_party_expanded_argv": views,
@@ -121,34 +122,80 @@ class ProfileTests(unittest.TestCase):
             compiler.write_bytes(b"inert compiler bytes")
             for name in o.FIRST_PARTY:
                 (main / name).write_bytes(b"// inert fixture")
-            def raw(flag):
+            def raw(flag, marker=None):
+                if marker is None:
+                    marker = [o.PERFORMANCE_MARKER] if flag == "-O2" else []
                 return json.dumps([{"directory": str(work), "file": str(main / n),
                                     "arguments": [str(compiler), "-std=c++20", flag, "-fno-exceptions", "-fno-rtti",
-                                                  "-DLUMA_QUALIFICATION_ONLY=1", "-c", str(main / n)]} for n in o.FIRST_PARTY])
+                                                  "-DLUMA_QUALIFICATION_ONLY=1", *marker, "-c", str(main / n)]} for n in o.FIRST_PARTY])
             self.assertEqual(a.verify_compiles(raw("-Os"), "esp32", work)["translation_units"], 2)
             self.assertEqual(a.verify_compiles(raw("-O2"), "esp32", work, optimization="performance")["translation_units"], 2)
             with self.assertRaisesRegex(a.Rejected, "effective optimization"):
                 a.verify_compiles(raw("-O2"), "esp32", work)
             with self.assertRaisesRegex(a.Rejected, "effective optimization"):
                 a.verify_compiles(raw("-Os"), "esp32", work, optimization="performance")
+            for profile, flag, marker in (
+                ("performance", "-O2", []),
+                ("performance", "-O2", [o.PERFORMANCE_MARKER, o.PERFORMANCE_MARKER]),
+                ("performance", "-O2", ["-D" + o.PERFORMANCE_MARKER_NAME + "=0"]),
+                ("performance", "-O2", ["-D", o.PERFORMANCE_MARKER_NAME + "=1"]),
+                ("performance", "-O2", [o.PERFORMANCE_MARKER, "-U" + o.PERFORMANCE_MARKER_NAME]),
+                ("size", "-Os", [o.PERFORMANCE_MARKER]),
+            ):
+                with self.subTest(profile=profile, marker=marker), self.assertRaisesRegex(a.Rejected, "marker"):
+                    a.verify_compiles(raw(flag, marker), "esp32", work, optimization=profile)
 
 
 class ComparisonTests(unittest.TestCase):
     def test_argument_projection_keeps_order_and_count(self):
         x, y = PurePosixPath("/a"), PurePosixPath("/b")
         p = o.project_argv(["g++", "-I/a/config", "-Os", "-Os", "-c", "file"], x, "size", need_choice=True)
-        q = o.project_argv(["g++", "-I/b/config", "-O2", "-O2", "-c", "file"], y, "performance", need_choice=True)
+        q = o.project_argv(["g++", o.PERFORMANCE_MARKER, "-I/b/config", "-O2", "-O2", "-c", "file"],
+                           y, "performance", need_choice=True)
         self.assertEqual(p["sha256"], q["sha256"])
+        self.assertEqual((p["performance_profile_marker_tokens"], q["performance_profile_marker_tokens"]), (0, 1))
+        self.assertEqual(p["arguments"], q["arguments"])
+        self.assertEqual(p["raw_arguments"] + 1, q["raw_arguments"])
         for args in (["g++", "-I/b/config", "-O2", "-c", "file"],
                      ["g++", "-I/b/config", "-O2", "-O2", "-DOTHER", "-c", "file"],
                      ["g++", "-O2", "-O2", "-I/b/config", "-c", "file"]):
-            self.assertNotEqual(p["sha256"], o.project_argv(args, y, "performance", need_choice=True)["sha256"])
+            self.assertNotEqual(p["sha256"], o.project_argv([*args, o.PERFORMANCE_MARKER], y, "performance", need_choice=True)["sha256"])
 
     def test_argument_projection_rejects_conflicts_and_lto(self):
         for args in (["g++"], ["g++", "-Os", "-O2"], ["g++", "-O2", "-flto=4"],
                      ["g++", "-O2", o.OPT_TOKEN], ["g++", "-O2", o.TOKEN], ["g++", "-Og", "-O2"]):
             with self.subTest(args=args), self.assertRaises(a.Rejected):
-                o.project_argv(args, PurePosixPath("/tmp/a"), "performance", need_choice=True)
+                o.project_argv([*args, o.PERFORMANCE_MARKER], PurePosixPath("/tmp/a"), "performance", need_choice=True)
+
+    def test_exact_performance_marker_projection_gate(self):
+        x = PurePosixPath("/tmp/a")
+        for profile, flag, tokens in (
+            ("performance", "-O2", []),
+            ("performance", "-O2", [o.PERFORMANCE_MARKER, o.PERFORMANCE_MARKER]),
+            ("performance", "-O2", ["-D" + o.PERFORMANCE_MARKER_NAME]),
+            ("performance", "-O2", ["-D" + o.PERFORMANCE_MARKER_NAME + "=0"]),
+            ("performance", "-O2", ["-D", o.PERFORMANCE_MARKER_NAME + "=1"]),
+            ("performance", "-O2", ["-U" + o.PERFORMANCE_MARKER_NAME, o.PERFORMANCE_MARKER]),
+            ("size", "-Os", [o.PERFORMANCE_MARKER]),
+            ("size", "-Os", ["-U" + o.PERFORMANCE_MARKER_NAME]),
+        ):
+            with self.subTest(profile=profile, tokens=tokens), self.assertRaisesRegex(a.Rejected, "marker"):
+                o.project_argv(["g++", flag, *tokens, "-c", "file"], x, profile, need_choice=True)
+
+    def test_projected_pair_requires_exact_marker_count_and_raw_count(self):
+        for profile, key, value in (
+            ("size", "performance_profile_marker_tokens", 1),
+            ("performance", "performance_profile_marker_tokens", 0),
+            ("performance", "performance_profile_marker_tokens", True),
+            ("performance", "raw_arguments", 0),
+        ):
+            x, y = observed("size"), observed("performance")
+            pair = x if profile == "size" else y
+            pair["first_party_expanded_argv"][o.FIRST_PARTY[0]][key] = value
+            with self.subTest(profile=profile, key=key, value=value):
+                result = o.compare(x, y)
+                self.assertEqual(result["status"], "FAIL")
+                self.assertFalse(result[o.ARGV_CONTROL])
 
     def test_controlled_pair_reports_raw_deltas_without_promotion(self):
         c = o.compare(observed("size"), observed("performance"))
@@ -176,7 +223,7 @@ class ComparisonTests(unittest.TestCase):
             ("same_link_response_path_view", ("reproducible_inputs", "toolchain/ldflags", "path_view_sha256")),
             ("same_structural_inputs", ("structure", "compile")),
             ("same_source_date_epoch", ("reproducible_profile", "source_date_epoch")),
-            ("same_first_party_expanded_argv_except_optimization", ("first_party_expanded_argv", o.FIRST_PARTY[0], "sha256")),
+            (o.ARGV_CONTROL, ("first_party_expanded_argv", o.FIRST_PARTY[0], "sha256")),
             ("same_direct_archive_inventory", ("component_archives",)),
         )
         for marker, keys in changes:

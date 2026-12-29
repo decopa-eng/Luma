@@ -10,3 +10,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_QUALIFICATION_ONLY=1)
 if(LUMA_QUALIFICATION_LIBC STREQUAL "newlib")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_QUALIFICATION_NEWLIB=1)
 endif()
+# Qualification-only experiment marker: absent on the canonical size profile.
+if(LUMA_QUALIFICATION_OPTIMIZATION STREQUAL "performance")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_QUALIFICATION_PERFORMANCE=1)
+endif()

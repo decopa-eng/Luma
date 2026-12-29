@@ -172,3 +172,5 @@ EV-ESP32-134A: opt-in selected repeat image/ELF/archive hashes match actual owne
 EV-ESP32-135: bounded ANSI spectral and explicit optimization comparison source candidates prepared; selected fixtures PASS, exact final host backend/actual optimization pair/complete CMake boundary pending. B02/B07/B09 OPEN, no scope/gate relaxation or promotion. [Evidence](../validation/EV-ESP32-135-spectral-parity-optimization-candidate.md).
 
 EV-ESP32-135A: public standard Linux runner real bounded ANSI spectral PASS. Native -Os actual PASS, -O2 qualification compile guard rejected; correction/rerun needed, comparison NOT RUN. B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135A-public-runner-spectral-pass-optimization-guard-fail.md).
+
+EV-ESP32-135B: explicit opt-in guard source repair and bounded argv comparison candidate prepared; default -Os unchanged. Actual Linux/target retry and host qualification pending; B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135B-explicit-optimization-guard-repair-candidate.md).

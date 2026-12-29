@@ -27,6 +27,8 @@ MAX_IMAGE = 1559756  # necessary upper bound; signed/padded gate remains open
 REFERENCE_BOARD_REVISIONS = {"LUMA-DEV-01": 301, "LUMA-DEV-02": 300}
 ACTIVE_TARGETS = ("esp32",)
 OPTIMIZATION_FLAGS = {"size": "-Os", "performance": "-O2"}
+PERFORMANCE_MARKER_NAME = "LUMA_QUALIFICATION_PERFORMANCE"
+PERFORMANCE_MARKER = "-D" + PERFORMANCE_MARKER_NAME + "=1"
 OPTIMIZATION_CONFIG = {"size": "CONFIG_COMPILER_OPTIMIZATION_SIZE",
                        "performance": "CONFIG_COMPILER_OPTIMIZATION_PERF"}
 PROFILES = {
@@ -99,7 +101,10 @@ def verify_config(raw, target, *, libc="picolibc", optimization="size"):
             "unknown or unsupported qualification optimization profile")
     c = config_values(raw)
     if optimization == "performance":
-        require(c.get("CONFIG_APP_REPRODUCIBLE_BUILD") == "y",
+        require(all(c.get(k) == "y" for k in
+                    ("CONFIG_APP_REPRODUCIBLE_BUILD", "CONFIG_COMPILER_HIDE_PATHS_MACROS")) and
+                all(c.get(k, "n") == "n" for k in
+                    ("CONFIG_APP_COMPILE_TIME_DATE", "CONFIG_BOOTLOADER_COMPILE_TIME_DATE")),
                 "performance experiment requires resolved reproducible config")
     selected = OPTIMIZATION_CONFIG[optimization]
     require(all(c.get(k, "n") == "n" for k in
@@ -174,6 +179,17 @@ def expand_sdk_response(argv, cwd, build, roles, hashes, kind):
     return expanded
 
 
+def verify_optimization_marker(argv, optimization):
+    """Require the sole explicit research marker; reject aliases, undefines,
+    split -D forms and embedded preprocessor arguments mentioning its name.
+    The default size rows must not contain the marker at all.
+    """
+    require(optimization in OPTIMIZATION_FLAGS, "unknown qualification optimization profile")
+    markers = [arg for arg in argv if PERFORMANCE_MARKER_NAME in arg]
+    require(markers == ([PERFORMANCE_MARKER] if optimization == "performance" else []),
+            "optimization compile profile marker")
+
+
 def verify_compiles(raw, target, source_root, *, build=None, response_hashes=None,
                     libc="picolibc", optimization="size"):
     require(optimization in OPTIMIZATION_FLAGS and
@@ -211,6 +227,7 @@ def verify_compiles(raw, target, source_root, *, build=None, response_hashes=Non
                 "unsafe C++ flags")
         opts = [a for a in argv if re.fullmatch(r"-O(?:[0-9sgz]|fast)?", a)]
         require(opts and opts[-1] == OPTIMIZATION_FLAGS[optimization], "effective optimization")
+        verify_optimization_marker(argv, optimization)
         require(argv.count("-c") == 1 and "-DLUMA_QUALIFICATION_ONLY=1" in argv, "qualification compile marker")
         markers = [a for a in argv if a.startswith("-DLUMA_QUALIFICATION_NEWLIB")]
         require(libc in ("picolibc", "newlib") and

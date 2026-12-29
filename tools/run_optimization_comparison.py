@@ -27,6 +27,9 @@ from run_reproducibility_comparison import (SDK_TREE, TOKEN, dig, fresh_output,
 PROFILES = ("size", "performance")
 REPORT = "optimization_comparison.json"
 OPT_TOKEN = "<EXACT_OPTIMIZATION_CHOICE>"
+PERFORMANCE_MARKER_NAME = "LUMA_QUALIFICATION_PERFORMANCE"
+PERFORMANCE_MARKER = "-D" + PERFORMANCE_MARKER_NAME + "=1"
+ARGV_CONTROL = "same_first_party_expanded_argv_except_optimization_and_profile_marker"
 # These two aliases to the size choice are in pinned SDK sdkconfig.rename
 # blob b727f20c44a4408b96b6a6cfd7cd2e14c9afc422. No prefix allowlist.
 ALIASES = {"CONFIG_OPTIMIZATION_LEVEL_RELEASE": OPTIMIZATION_CONFIG["size"],
@@ -78,19 +81,27 @@ def header_projection(raw, profile):
 
 
 def project_argv(argv, build, profile, *, need_choice):
-    """Remove no argument: replace literal own root and exact -Os/-O2 token.
+    """Project the own root, exact -Os/-O2 token and sole opt-in guard marker.
 
-    The expected optimization token occupies the same position and count in
-    the pair. Any other -O or -flto argument is rejected. This is a diagnostic
-    argv projection, not proof of compiler behavior or complete package lock.
+    Performance must carry exactly one explicit compile marker on each app
+    row and size must carry none. Only this exact token is removed. Malformed,
+    duplicated, split or undefining variants are rejected, and every other
+    argument retains its order/count. The optimization token still occupies
+    the same projected position/count; any other -O or -flto is rejected.
+    This is a diagnostic, not proof of behavior or full package lock.
     """
     flag = OPTIMIZATION_FLAGS[profile]
     pattern = re.compile(re.escape(str(build)) + r"(?=$|[/\s'\"=,])")
-    projected, opt_count, root_count = [], 0, 0
+    projected, opt_count, root_count, marker_count = [], 0, 0, 0
     for arg in argv:
         require(isinstance(arg, str) and TOKEN not in arg and OPT_TOKEN not in arg,
                 "optimization projection argument")
         require(not arg.startswith("-flto"), "LTO not part of this experiment")
+        if PERFORMANCE_MARKER_NAME in arg:
+            require(profile == "performance" and arg == PERFORMANCE_MARKER,
+                    "invalid performance profile marker")
+            marker_count += 1
+            continue
         if arg.startswith("-O"):
             require(arg == flag, "additional or conflicting optimization argument")
             projected.append(OPT_TOKEN)
@@ -100,8 +111,27 @@ def project_argv(argv, build, profile, *, need_choice):
             projected.append(normalized)
             root_count += count
     require(not need_choice or opt_count > 0, "missing effective app optimization token")
+    require(marker_count == (1 if profile == "performance" else 0),
+            "missing or duplicate performance profile marker")
     return {"sha256": digest_json(projected), "arguments": len(projected),
+            "raw_arguments": len(argv), "performance_profile_marker_tokens": marker_count,
             "optimization_tokens": opt_count, "build_root_replacements": root_count}
+
+
+def projected_argv_pair_matches(av, bv):
+    """Check both exact first-party rows and the observed marker asymmetry."""
+    def valid(row, count):
+        return (isinstance(row, dict) and
+                isinstance(row.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", row["sha256"]) is not None and
+                all(type(row.get(k)) is int for k in ("arguments", "raw_arguments",
+                    "optimization_tokens", "performance_profile_marker_tokens")) and
+                row["performance_profile_marker_tokens"] == count and
+                row["raw_arguments"] == row["arguments"] + count and
+                0 < row["optimization_tokens"] <= row["arguments"])
+    return (isinstance(av, dict) and isinstance(bv, dict) and set(av) == set(bv) == set(FIRST_PARTY) and
+            all(valid(av[name], 0) and valid(bv[name], 1) and
+                all(av[name][key] == bv[name][key] for key in ("sha256", "arguments", "optimization_tokens"))
+                for name in FIRST_PARTY))
 
 
 def observed_first_party(build, root, profile, hashes):
@@ -186,14 +216,12 @@ def compare(a, b):
     header_equal = all(a["optimization_headers"][k]["non_optimization_sha256"] ==
                        b["optimization_headers"][k]["non_optimization_sha256"] for k in HEADER_PATHS)
     av, bv = a["first_party_expanded_argv"], b["first_party_expanded_argv"]
-    argv_equal = set(av) == set(bv) == set(FIRST_PARTY) and all(
-        all(av[name][key] == bv[name][key] for key in ("sha256", "arguments", "optimization_tokens"))
-        and av[name]["optimization_tokens"] > 0 for name in FIRST_PARTY)
+    argv_equal = projected_argv_pair_matches(av, bv)
     ra, rb = a["reproducible_inputs"], b["reproducible_inputs"]
     pa, pb = a["reproducible_profile"], b["reproducible_profile"]
     same_config = not unexpected and header_equal and pa["resolved_config"] == pb["resolved_config"]
     controls = {
-        "same_first_party_expanded_argv_except_optimization": argv_equal,
+        ARGV_CONTROL: argv_equal,
         "same_non_optimization_config_values": same_config,
         "same_generated_specs": ra["specs/picolibc.specs"]["raw"] == rb["specs/picolibc.specs"]["raw"],
         "same_link_response_path_view": ra["toolchain/ldflags"]["path_view_sha256"] == rb["toolchain/ldflags"]["path_view_sha256"],
@@ -215,7 +243,7 @@ def compare(a, b):
                                                     a["artifacts"][PROJECT + ".bin"]["bytes"],
             "boot_bin_performance_minus_size_bytes": b["artifacts"]["bootloader/bootloader.bin"]["bytes"] -
                                                      a["artifacts"]["bootloader/bootloader.bin"]["bytes"],
-            "scope": "selected app first-party effective argv, config, generated specs and audited outputs; not full compiler/package equivalence",
+            "scope": "selected app first-party effective argv except exact optimization token and explicit performance guard marker, config, generated specs and audited outputs; not full compiler/package equivalence",
             "target_timing": "NOT RUN", "runtime_behavior": "NOT RUN",
             "signed_padded_size_gate": "NOT RUN", "profile_promotion": "NOT APPROVED"}
 

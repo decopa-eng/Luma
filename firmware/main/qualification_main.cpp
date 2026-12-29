@@ -18,8 +18,27 @@ static_assert(__cplusplus == 202002L, "qualification must use C++20");
 #if !defined(LUMA_QUALIFICATION_ONLY) || !defined(ESP_PLATFORM)
 #error "native qualification entry only"
 #endif
-#if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_4MB) || !defined(CONFIG_COMPILER_OPTIMIZATION_SIZE)
-#error "qualification requires resolved 4MiB and -Os candidate configuration"
+#if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_4MB) || CONFIG_ESPTOOLPY_FLASHSIZE_4MB != 1
+#error "qualification requires resolved 4MiB candidate configuration"
+#endif
+#if defined(CONFIG_COMPILER_OPTIMIZATION_DEBUG) || defined(CONFIG_COMPILER_OPTIMIZATION_NONE)
+#error "unexpected qualification optimization configuration"
+#endif
+// Only the explicit component-target marker admits the non-product experiment.
+#if defined(LUMA_QUALIFICATION_PERFORMANCE)
+#if LUMA_QUALIFICATION_PERFORMANCE != 1 || !defined(CONFIG_COMPILER_OPTIMIZATION_PERF) || CONFIG_COMPILER_OPTIMIZATION_PERF != 1 || defined(CONFIG_COMPILER_OPTIMIZATION_SIZE)
+#error "explicit performance qualification requires resolved -O2 configuration"
+#endif
+#if !defined(CONFIG_APP_REPRODUCIBLE_BUILD) || CONFIG_APP_REPRODUCIBLE_BUILD != 1 || !defined(CONFIG_COMPILER_HIDE_PATHS_MACROS) || CONFIG_COMPILER_HIDE_PATHS_MACROS != 1 || defined(CONFIG_APP_COMPILE_TIME_DATE) || defined(CONFIG_BOOTLOADER_COMPILE_TIME_DATE)
+#error "explicit performance qualification requires resolved reproducible configuration"
+#endif
+#if defined(LUMA_QUALIFICATION_NEWLIB) || !defined(CONFIG_LIBC_PICOLIBC) || CONFIG_LIBC_PICOLIBC != 1 || defined(CONFIG_LIBC_NEWLIB)
+#error "explicit performance qualification requires resolved Picolibc configuration"
+#endif
+#else
+#if !defined(CONFIG_COMPILER_OPTIMIZATION_SIZE) || CONFIG_COMPILER_OPTIMIZATION_SIZE != 1 || defined(CONFIG_COMPILER_OPTIMIZATION_PERF)
+#error "qualification requires resolved -Os candidate configuration without the performance marker"
+#endif
 #endif
 #if defined(LUMA_QUALIFICATION_NEWLIB)
 #if LUMA_QUALIFICATION_NEWLIB != 1 || !defined(CONFIG_LIBC_NEWLIB) || CONFIG_LIBC_NEWLIB != 1 || defined(CONFIG_LIBC_PICOLIBC)

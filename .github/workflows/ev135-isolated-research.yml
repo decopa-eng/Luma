@@ -1,5 +1,6 @@
-# Opt-in one-shot research. A later ordinary source/doc push does not run this.
-name: EV135 isolated Linux research (standard public runner)
+# EV135B opt-in guard repair and independent full host qualification.
+# A later ordinary source/doc push does not run this.
+name: EV135B Linux research and host qualification (standard public runner)
 
 on:
   push:
@@ -19,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [dsp, optimization]
+        profile: [dsp, optimization, host]
     env:
       EV135_PROFILE: ${{ matrix.profile }}
       LUMA_REPOSITORY: https://github.com/decopa-eng/Luma.git
@@ -68,6 +69,13 @@ jobs:
               gcc --version
               g++ --version
               ;;
+            host)
+              command -v cmake ctest ninja g++ clang++
+              cmake --version
+              ninja --version
+              gcc --version
+              clang++ --version
+              ;;
             optimization)
               fetch_exact "$SDK_REPOSITORY" "$SDK_COMMIT" "$work/esp-idf" "$SDK_TREE"
               # The verified SDK installer selects packages from its pinned
@@ -89,6 +97,15 @@ jobs:
             dsp)
               python3 -B "$work/luma/tools/run_dsp_optimization_research_batch.py" \
                 --source-commit "$GITHUB_SHA" --esp-dsp "$work/esp-dsp" --output "$output"
+              ;;
+            host)
+              rc=0
+              python3 -B "$work/luma/tools/run_host_qualification.py" \
+                --source-commit "$GITHUB_SHA" --output "$work/host" --jobs 3 || rc=$?
+              if [[ -f "$work/host/host-evidence.zip" ]]; then
+                cp "$work/host/host-evidence.zip" "$output"
+              fi
+              exit "$rc"
               ;;
             optimization)
               export IDF_TOOLS_PATH="$work/esp-tools"

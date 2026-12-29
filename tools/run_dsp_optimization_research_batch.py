@@ -122,6 +122,7 @@ def check_receipt(row, scratch, source, dsp, headers, first, sdk):
             # Receipt validator in the child verifies every spectral vector and gate.
             validate_spectral_result(receipt.get("harness_result"))
         else:
+            from run_optimization_comparison import ARGV_CONTROL, projected_argv_pair_matches
             comparison = receipt.get("comparison")
             require(sdk is not None and receipt.get("sdk_checkout") == sdk and
                     receipt.get("kind") == "canonical-esp32-optimization-variant-observation" and
@@ -130,7 +131,7 @@ def check_receipt(row, scratch, source, dsp, headers, first, sdk):
                         "target_timing", "runtime_behavior", "full_toolchain_package_lock")) and
                     isinstance(comparison, dict) and comparison.get("status") == "PASS" and
                     all(comparison.get(k) is True for k in (
-                        "same_first_party_expanded_argv_except_optimization",
+                        ARGV_CONTROL,
                         "same_non_optimization_config_values", "same_generated_specs",
                         "same_link_response_path_view", "same_structural_inputs", "same_source_date_epoch",
                         "same_direct_archive_inventory")),
@@ -151,6 +152,10 @@ def check_receipt(row, scratch, source, dsp, headers, first, sdk):
                     observed = bounded_artifact(scratch, file)
                     require(observed == metadata, "optimization audit/log digest mismatch: " + file)
                     related[file] = observed
+            require(projected_argv_pair_matches(
+                        builds["size"]["evidence"]["first_party_expanded_argv"],
+                        builds["performance"]["evidence"]["first_party_expanded_argv"]),
+                    "first-party argv/profile marker evidence mismatch")
             row["related_evidence"] = related
         row.update({"receipt": relative, **digest(scratch / relative)})
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:

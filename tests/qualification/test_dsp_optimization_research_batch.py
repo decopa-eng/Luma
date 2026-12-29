@@ -11,20 +11,22 @@ import zipfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import run_dsp_optimization_research_batch as batch
+from run_optimization_comparison import ARGV_CONTROL, FIRST_PARTY
 
 SOURCE = {"commit": "a" * 40, "tree": "b" * 40, "submodule_status": ""}
 SDK = {"commit": batch.CANDIDATE, "tree": batch.SDK_TREE, "submodule_status": ""}
 DSP = {"commit": "c" * 40, "tree": "d" * 40}
 HEADERS = {"fixture.h": {"git_blob": "e" * 40, "sha256": "f" * 64}}
 FIRST = {"fixture.cpp": {"git_blob": "0" * 40, "sha256": "1" * 64}}
-CONTROLS = ("same_first_party_expanded_argv_except_optimization",
+CONTROLS = (ARGV_CONTROL,
             "same_non_optimization_config_values", "same_generated_specs",
             "same_link_response_path_view", "same_structural_inputs", "same_source_date_epoch", "same_direct_archive_inventory")
 
 
 class ResearchBatch(unittest.TestCase):
     def fake(self, root, *, dsp=True, opt=True, fail=(), omit=(), interrupt=None,
-             mutations=None, preflight=None, bad_returncode=None, bad_flag=False, missing_log=False):
+             mutations=None, preflight=None, bad_returncode=None, bad_flag=False, missing_log=False,
+             bad_projection=None):
         invoked = {}
         base = {"schema": 1, "status": "PASS", "flash_authorized": False, "source_checkout": SOURCE}
         spectral = dict(base, kind="esp-dsp-host-ansi-spectral-research", dsp_checkout=DSP,
@@ -65,10 +67,18 @@ class ResearchBatch(unittest.TestCase):
                             digests[relative] = batch.digest(file)
                             if missing_log and label == "performance" and relative == "native.stderr.log":
                                 file.unlink()
+                        marker_tokens = 0 if label == "size" else 1
+                        views = {row: {"sha256": "a" * 64, "arguments": 7, "optimization_tokens": 1,
+                                       "raw_arguments": 7 + marker_tokens,
+                                       "performance_profile_marker_tokens": marker_tokens} for row in FIRST_PARTY}
+                        if bad_projection is not None and bad_projection[0] == label:
+                            _, field, value = bad_projection
+                            views[FIRST_PARTY[0]][field] = value
                         builds[label] = {"status": "PASS", "returncode": 0, "evidence": {
                             "receipt": digests.pop("esp32/qualification_audit.json"), "logs": digests,
                             "optimization_profile": label,
-                            "effective_optimization": "-Os" if label == "size" or bad_flag else "-O2"}}
+                            "effective_optimization": "-Os" if label == "size" or bad_flag else "-O2",
+                            "first_party_expanded_argv": views}}
                     report["builds"] = builds
                 report.update((mutations or {}).get(name, {}))
                 path = scratch / batch.RECEIPTS[name]
@@ -187,6 +197,17 @@ class ResearchBatch(unittest.TestCase):
             with self.subTest(flags=flags), tempfile.TemporaryDirectory() as folder:
                 steps, _ = self.fake(Path(folder).resolve(), dsp=False, **flags)
                 self.assertEqual(steps["optimization"]["status"], "FAIL")
+
+    def test_optimization_projected_marker_receipts_rejected(self):
+        for change in (("size", "performance_profile_marker_tokens", 1),
+                       ("performance", "performance_profile_marker_tokens", 0),
+                       ("performance", "performance_profile_marker_tokens", True),
+                       ("performance", "raw_arguments", 7),
+                       ("performance", "sha256", "b" * 64)):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as folder:
+                steps, _ = self.fake(Path(folder).resolve(), dsp=False, bad_projection=change)
+                self.assertEqual(steps["optimization"]["status"], "FAIL")
+                self.assertIn("argv/profile marker evidence", steps["optimization"]["reason"])
 
     def test_interrupt_stops_later_steps(self):
         with tempfile.TemporaryDirectory() as folder:
