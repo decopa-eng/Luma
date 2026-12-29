@@ -196,3 +196,5 @@ EV-ESP32-138: portable callback-session candidate MSVC/10 mutants PASS; actual n
 EV-ESP32-138A: actual dual focused host 9/9 each and native16/16 selected PASS; MQTT native owner binding, unregister/drain/quarantine, broker/security and physical proof remain OPEN, B02/B07/B09 OPEN; global DSP table ownership open. [Evidence](../validation/EV-ESP32-138A-public-callback-session-focused-host-native-pass.md).
 
 EV-ESP32-139: portable serialized global-table ownership candidate and actual host ANSI scenario harness, results pending. Native vendor API/ownership/drain/consent, timing/resource/HIL and B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-139-esp-dsp-global-table-owner-candidate.md).
+
+EV-ESP32-139A: actual pinned host-only ANSI global lifecycle and existing numerical parity PASS, native16/16 parse/build PASS. Native global owner task and approved vendor observation/ABI/AE32, consent/drain/per-board resource and physical tests remain OPEN; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-139A-public-pinned-ansi-table-and-native-pass.md).
