@@ -1,6 +1,6 @@
-# EV135B opt-in guard repair and independent full host qualification.
+# EV135C explicit pinned-SDK policy witness and independent compiler workloads.
 # A later ordinary source/doc push does not run this.
-name: EV135B Linux research and host qualification (standard public runner)
+name: EV135C Linux research and split host qualification (standard public runner)
 
 on:
   push:
@@ -16,11 +16,11 @@ jobs:
   experiment:
     name: EV135 ${{ matrix.profile }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        profile: [dsp, optimization, host]
+        profile: [optimization, host-gcc, host-clang]
     env:
       EV135_PROFILE: ${{ matrix.profile }}
       LUMA_REPOSITORY: https://github.com/decopa-eng/Luma.git
@@ -69,12 +69,17 @@ jobs:
               gcc --version
               g++ --version
               ;;
-            host)
-              command -v cmake ctest ninja g++ clang++
+            host-gcc|host-clang)
+              command -v cmake ctest ninja
               cmake --version
               ninja --version
-              gcc --version
-              clang++ --version
+              if [[ "$EV135_PROFILE" == "host-gcc" ]]; then
+                command -v g++
+                g++ --version
+              else
+                command -v clang++
+                clang++ --version
+              fi
               ;;
             optimization)
               fetch_exact "$SDK_REPOSITORY" "$SDK_COMMIT" "$work/esp-idf" "$SDK_TREE"
@@ -98,12 +103,14 @@ jobs:
               python3 -B "$work/luma/tools/run_dsp_optimization_research_batch.py" \
                 --source-commit "$GITHUB_SHA" --esp-dsp "$work/esp-dsp" --output "$output"
               ;;
-            host)
+            host-gcc|host-clang)
+              compiler="${EV135_PROFILE#host-}"
               rc=0
               python3 -B "$work/luma/tools/run_host_qualification.py" \
-                --source-commit "$GITHUB_SHA" --output "$work/host" --jobs 3 || rc=$?
-              if [[ -f "$work/host/host-evidence.zip" ]]; then
-                cp "$work/host/host-evidence.zip" "$output"
+                --source-commit "$GITHUB_SHA" --output "$work/$EV135_PROFILE" \
+                --compiler "$compiler" --jobs 3 || rc=$?
+              if [[ -f "$work/$EV135_PROFILE/host-evidence.zip" ]]; then
+                cp "$work/$EV135_PROFILE/host-evidence.zip" "$output"
               fi
               exit "$rc"
               ;;
@@ -122,6 +129,9 @@ jobs:
               compiler="$(realpath "$(command -v xtensa-esp32-elf-g++)")"
               [[ "$compiler" == "$IDF_TOOLS_PATH"/tools/xtensa-esp-elf/esp-15.2.0_20251204/* ]]
               sha256sum "$compiler"
+              # Only these public, ephemeral selected compile rows may be exported.
+              # Never enable argv export for an owner/local checkout.
+              export LUMA_PUBLIC_ARGV_DIAGNOSTICS=1
               python -B "$work/luma/tools/run_dsp_optimization_research_batch.py" \
                 --source-commit "$GITHUB_SHA" --optimization --output "$output"
               ;;

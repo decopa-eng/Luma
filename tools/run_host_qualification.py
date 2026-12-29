@@ -242,6 +242,23 @@ def evidence_zip(evidence, path):
             z.write(p, p.name)
 
 
+COMPILERS = {"gcc": "g++", "clang": "clang++"}
+
+
+def compiler_scope(selection):
+    """All mode preserves mandatory GCC and optional Clang; single mode is mandatory."""
+    require(selection in ("all", "gcc", "clang"), "invalid compiler selection")
+    return (("gcc", "clang"), ("gcc",)) if selection == "all" else ((selection,), (selection,))
+
+
+def qualification_status(receipt):
+    selected, required = compiler_scope(receipt["compiler_selection"])
+    return "PASS" if (receipt["source_unchanged"] and
+                      all(receipt.get(name) == "PASS" for name in required) and
+                      all(receipt.get(name) in ("PASS", "NOT RUN") for name in selected) and
+                      all(receipt.get(name) == "NOT RUN" for name in COMPILERS if name not in selected)) else "FAIL"
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source-commit", required=True)
@@ -249,7 +266,10 @@ def main(argv=None):
     p.add_argument("--jobs", type=int, default=3)
     p.add_argument("--phase-timeout", type=int, default=7200, help="seconds per subprocess")
     p.add_argument("--test-timeout", type=int, default=900, help="seconds per CTest test")
-    p.add_argument("--gcc-only", action="store_true", help="explicitly omit optional Clang")
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--compiler", choices=("all", "gcc", "clang"), default="all",
+                           help="all (required GCC, optional Clang), or one required compiler")
+    selection.add_argument("--gcc-only", action="store_true", help="legacy alias for --compiler gcc")
     args = p.parse_args(argv)
     try:
         require(sys.platform == "linux", "Linux host environment required")
@@ -268,17 +288,22 @@ def main(argv=None):
         copy_verified(source, snapshot, rows)
         env = environment()
         tools = {name: shutil.which(name) for name in ("cmake", "ctest", "ninja", "g++", "clang++")}
+        chosen = "gcc" if args.gcc_only else args.compiler
+        selected, required = compiler_scope(chosen)
         receipt = {"schema": 1, "kind": "host-qualification-only", "commit": args.source_commit,
                    "tree": tree, "tracked_files": len(rows), "tools": tools, "runs": [],
                    "native": "NOT RUN", "physical": "NOT RUN", "product": "NOT RUN",
-                   "flash_authorized": False, "sanitizers_requested": True}
-        required_missing = [name for name in ("cmake", "ctest", "ninja", "g++") if tools[name] is None]
+                   "flash_authorized": False, "sanitizers_requested": True,
+                   "compiler_selection": chosen, "selected_compilers": list(selected),
+                   "required_compilers": list(required), "gcc": "NOT RUN", "clang": "NOT RUN"}
+        required_missing = [name for name in ("cmake", "ctest", "ninja", *(COMPILERS[n] for n in required))
+                            if tools[name] is None]
         if required_missing:
             receipt["reason"] = "required host tools missing: " + ", ".join(required_missing)
         else:
-            for name, tool in (("gcc", "g++"), ("clang", "clang++")):
-                if tools[tool] is None or (name == "clang" and args.gcc_only):
-                    receipt[name] = "NOT RUN"
+            for name in selected:
+                tool = COMPILERS[name]
+                if tools[tool] is None:
                     continue
                 version = run([tools[tool], "--version"], snapshot, env,
                               evidence / f"{name}-version.log", min(60, args.phase_timeout))
@@ -296,12 +321,11 @@ def main(argv=None):
                     receipt[name] = "FAIL"
                     continue
                 compiler = str(Path(tools[tool]).absolute())
-                for suite in ("unit", "qualification"):
-                    receipt["runs"].append(host_suite(name, suite, snapshot, out, evidence, compiler,
-                                                      tools, env, args.jobs, args.phase_timeout,
-                                                      args.test_timeout))
-                receipt[name] = "PASS" if all(r["status"] == "PASS" for r in receipt["runs"]
-                                               if r["compiler"] == compiler) else "FAIL"
+                runs = [host_suite(name, suite, snapshot, out, evidence, compiler, tools, env,
+                                   args.jobs, args.phase_timeout, args.test_timeout)
+                        for suite in ("unit", "qualification")]
+                receipt["runs"].extend(runs)
+                receipt[name] = "PASS" if all(r["status"] == "PASS" for r in runs) else "FAIL"
         # Confirm the exact original checkout and copied tracked inputs are unchanged.
         try:
             rows_after, tree_after = checkout(source, args.source_commit)
@@ -312,13 +336,12 @@ def main(argv=None):
         except (Rejected, OSError, subprocess.SubprocessError, ValueError) as exc:
             receipt["source_unchanged"] = False
             receipt["source_verification_error"] = str(exc)
-        receipt["status"] = "PASS" if receipt["source_unchanged"] and receipt.get("gcc") == "PASS" and receipt.get("clang") in (
-            "PASS", "NOT RUN") else "FAIL"
+        receipt["status"] = qualification_status(receipt)
         (evidence / "host_qualification.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n",
                                                            encoding="utf-8")
         archive = out / "host-evidence.zip"
         evidence_zip(evidence, archive)
-        print(json.dumps({"status": receipt["status"], "gcc": receipt.get("gcc", "NOT RUN"),
+        print(json.dumps({"status": receipt["status"], "compiler_selection": chosen, "gcc": receipt.get("gcc", "NOT RUN"),
                           "clang": receipt.get("clang", "NOT RUN"), "archive": str(archive)}, indent=2))
         return 0 if receipt["status"] == "PASS" else 1
     except (Rejected, OSError, subprocess.SubprocessError, ValueError) as exc:

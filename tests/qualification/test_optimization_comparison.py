@@ -146,6 +146,84 @@ class ProfileTests(unittest.TestCase):
                     a.verify_compiles(raw(flag, marker), "esp32", work, optimization=profile)
 
 
+PUBLIC_CONTEXT = {"checkout_anchor": "/home/runner/work/_temp/luma-ev135",
+                  "optimization_output": "/tmp/luma-dsp-opt-research-example/optimization"}
+
+
+def policy_observed(profile):
+    evidence = observed(profile)
+    build = PurePosixPath(PUBLIC_CONTEXT["optimization_output"]) / profile / "esp32"
+    marker = [o.PERFORMANCE_MARKER] if profile == "performance" else []
+    raw = {name: ["c++", "-std=c++20", *marker, "-I" + str(build) + "/config",
+                  *o.POLICY_SOURCE[profile + "_sequence"], "-fno-jump-tables",
+                  "-fno-tree-switch-conversion", "-c", name] for name in o.FIRST_PARTY}
+    evidence["public_first_party_argv"] = raw
+    evidence["first_party_expanded_argv"] = {
+        name: o.project_argv(argv, build, profile, need_choice=True) for name, argv in raw.items()}
+    return evidence
+
+
+class PinnedSdkPolicyTests(unittest.TestCase):
+    def test_strict_failure_preserved_separate_policy_pass(self):
+        x, y = (policy_observed(profile) for profile in o.PROFILES)
+        strict = o.compare(x, y)
+        self.assertEqual(strict["status"], "FAIL")
+        self.assertEqual(strict["sdk_policy_bundle_status"], "NOT RUN")
+        actual = o.compare(x, y, o.POLICY_SOURCE, PUBLIC_CONTEXT)
+        self.assertEqual(actual["status"], "PASS")
+        self.assertEqual(actual["strict_single_flag_status"], "FAIL")
+        self.assertFalse(actual[o.ARGV_CONTROL])
+        self.assertTrue(actual[o.POLICY_CONTROL])
+        self.assertEqual(actual["sdk_policy_bundle_status"], "PASS")
+        self.assertEqual(actual["profile_promotion"], "NOT APPROVED")
+
+    def test_policy_requires_exact_source(self):
+        x, y = (policy_observed(profile) for profile in o.PROFILES)
+        for source in (None, {**o.POLICY_SOURCE, "git_blob": "a"*40}):
+            self.assertEqual(o.compare(x, y, source, PUBLIC_CONTEXT)["status"], "FAIL")
+
+    def test_unexpected_or_reordered_tokens_not_ignored(self):
+        mutations = (
+            ("size", lambda a: a.remove("-freorder-blocks")),
+            ("size", lambda a: a.append("-freorder-blocks")),
+            ("size", lambda a: a.insert(a.index("-Os")+1, "-fno-omit-frame-pointer")),
+            ("size", lambda a: a.reverse()),
+            ("performance", lambda a: a.append("-mno-target-align")),
+            ("performance", lambda a: a.remove("-fno-jump-tables")),
+            ("performance", lambda a: a.append("-fno-omit-frame-pointer")),
+        )
+        for profile, mutate in mutations:
+            x, y = (policy_observed(p) for p in o.PROFILES)
+            evidence = x if profile == "size" else y
+            name = o.FIRST_PARTY[0]
+            raw = evidence["public_first_party_argv"][name]
+            mutate(raw)
+            build = PurePosixPath(PUBLIC_CONTEXT["optimization_output"]) / profile / "esp32"
+            evidence["first_party_expanded_argv"][name] = o.project_argv(raw, build, profile, need_choice=True)
+            with self.subTest(profile=profile, raw=raw):
+                self.assertFalse(o.policy_pair_matches(x, y, PUBLIC_CONTEXT))
+
+    def test_raw_integrity_and_public_boundaries(self):
+        x, y = (policy_observed(p) for p in o.PROFILES)
+        name = o.FIRST_PARTY[0]
+        y["public_first_party_argv"][name].append("-funexpected")
+        self.assertFalse(o.policy_pair_matches(x, y, PUBLIC_CONTEXT))
+        build = PurePosixPath(PUBLIC_CONTEXT["optimization_output"]) / "size" / "esp32"
+        for token in ("-I/home/erkin/private", "-DUNKNOWN=1", "-DSECRET=value",
+                      "@response", "-UANY", "-I" + str(build) + "/../outside"):
+            with self.subTest(token=token), self.assertRaises(a.Rejected):
+                o.public_argv([token], build, "size", PUBLIC_CONTEXT)
+        with self.assertRaises(a.Rejected):
+            o.public_argv_context(Path("x"), Path("y"), Path("z"), {})
+
+    def test_other_controls_remain_required(self):
+        x, y = (policy_observed(p) for p in o.PROFILES)
+        y["structure"]["compile"] = {}
+        result = o.compare(x, y, o.POLICY_SOURCE, PUBLIC_CONTEXT)
+        self.assertTrue(result[o.POLICY_CONTROL])
+        self.assertEqual(result["status"], "FAIL")
+
+
 class ComparisonTests(unittest.TestCase):
     def test_argument_projection_keeps_order_and_count(self):
         x, y = PurePosixPath("/a"), PurePosixPath("/b")

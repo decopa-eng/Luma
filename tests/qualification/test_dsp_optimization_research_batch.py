@@ -198,6 +198,41 @@ class ResearchBatch(unittest.TestCase):
                 steps, _ = self.fake(Path(folder).resolve(), dsp=False, **flags)
                 self.assertEqual(steps["optimization"]["status"], "FAIL")
 
+    def test_policy_bundle_requires_reconstructable_receipt(self):
+        import run_optimization_comparison as policy
+        from test_optimization_comparison import PUBLIC_CONTEXT, policy_observed
+        with tempfile.TemporaryDirectory() as folder:
+            scratch = Path(folder).resolve()
+            self.fake(scratch, dsp=False)
+            path = scratch / batch.OPT_RECEIPT
+            original = batch.local_json(scratch, batch.OPT_RECEIPT)
+            for profile in policy.PROFILES:
+                evidence = original["builds"][profile]["evidence"]
+                observed = policy_observed(profile)
+                for key in ("first_party_expanded_argv", "public_first_party_argv"):
+                    evidence[key] = observed[key]
+            original["comparison"].update({ARGV_CONTROL: False, policy.POLICY_CONTROL: True,
+                "strict_single_flag_status": "FAIL", "sdk_policy_bundle_status": "PASS",
+                "comparison_mode": "pinned_sdk_profile_bundle",
+                "public_argv_context": PUBLIC_CONTEXT, "sdk_policy_source": policy.POLICY_SOURCE})
+            env = {"IDF_PATH": str(scratch), policy.PUBLIC_ARGV_ENV: "1"}
+            for variant in ("valid", "missing_raw", "tampered_raw", "false_strict", "wrong_policy"):
+                report = json.loads(json.dumps(original))
+                if variant == "missing_raw":
+                    del report["builds"]["size"]["evidence"]["public_first_party_argv"]
+                if variant == "tampered_raw":
+                    report["builds"]["size"]["evidence"]["public_first_party_argv"][FIRST_PARTY[0]].append("-fextra")
+                if variant == "false_strict":
+                    report["comparison"][ARGV_CONTROL] = True
+                if variant == "wrong_policy":
+                    report["comparison"]["sdk_policy_source"]["git_blob"] = "0"*40
+                path.write_text(json.dumps(report), encoding="utf-8")
+                row = {"name": "optimization", "status": "PASS", "returncode": 0}
+                with patch.object(policy, "public_argv_context", return_value=PUBLIC_CONTEXT), \
+                     patch.object(policy, "verify_sdk_policy", return_value=policy.POLICY_SOURCE):
+                    batch.check_receipt(row, scratch, SOURCE, None, None, None, SDK, env)
+                self.assertEqual(row["status"], "PASS" if variant == "valid" else "FAIL", variant)
+
     def test_optimization_projected_marker_receipts_rejected(self):
         for change in (("size", "performance_profile_marker_tokens", 1),
                        ("performance", "performance_profile_marker_tokens", 0),

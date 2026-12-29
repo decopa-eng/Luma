@@ -97,7 +97,7 @@ def validate_spectral_result(result):
     return parse_result(json.dumps(result, allow_nan=False))
 
 
-def check_receipt(row, scratch, source, dsp, headers, first, sdk):
+def check_receipt(row, scratch, source, dsp, headers, first, sdk, env):
     if row["status"] != "PASS":
         return
     try:
@@ -122,7 +122,10 @@ def check_receipt(row, scratch, source, dsp, headers, first, sdk):
             # Receipt validator in the child verifies every spectral vector and gate.
             validate_spectral_result(receipt.get("harness_result"))
         else:
-            from run_optimization_comparison import ARGV_CONTROL, projected_argv_pair_matches
+            from run_optimization_comparison import (
+                ARGV_CONTROL, POLICY_CONTROL, POLICY_SOURCE, PUBLIC_ARGV_ENV,
+                projected_argv_pair_matches, policy_pair_matches,
+                public_argv_context, verify_sdk_policy)
             comparison = receipt.get("comparison")
             require(sdk is not None and receipt.get("sdk_checkout") == sdk and
                     receipt.get("kind") == "canonical-esp32-optimization-variant-observation" and
@@ -131,7 +134,6 @@ def check_receipt(row, scratch, source, dsp, headers, first, sdk):
                         "target_timing", "runtime_behavior", "full_toolchain_package_lock")) and
                     isinstance(comparison, dict) and comparison.get("status") == "PASS" and
                     all(comparison.get(k) is True for k in (
-                        ARGV_CONTROL,
                         "same_non_optimization_config_values", "same_generated_specs",
                         "same_link_response_path_view", "same_structural_inputs", "same_source_date_epoch",
                         "same_direct_archive_inventory")),
@@ -152,10 +154,26 @@ def check_receipt(row, scratch, source, dsp, headers, first, sdk):
                     observed = bounded_artifact(scratch, file)
                     require(observed == metadata, "optimization audit/log digest mismatch: " + file)
                     related[file] = observed
-            require(projected_argv_pair_matches(
-                        builds["size"]["evidence"]["first_party_expanded_argv"],
-                        builds["performance"]["evidence"]["first_party_expanded_argv"]),
-                    "first-party argv/profile marker evidence mismatch")
+            size, performance = (builds[k]["evidence"] for k in ("size", "performance"))
+            strict_equal = projected_argv_pair_matches(size["first_party_expanded_argv"],
+                                                       performance["first_party_expanded_argv"])
+            require(comparison.get(ARGV_CONTROL) is strict_equal,
+                    "strict first-party argv/profile marker evidence mismatch")
+            if comparison.get("comparison_mode") == "pinned_sdk_profile_bundle":
+                sdk_path = Path(env["IDF_PATH"]).resolve(strict=True)
+                context = public_argv_context(ROOT, sdk_path, scratch / OPT_DIR, env)
+                require(comparison.get("public_argv_context") == context and
+                        comparison.get("sdk_policy_source") == POLICY_SOURCE == verify_sdk_policy(sdk_path) and
+                        comparison.get(POLICY_CONTROL) is True and
+                        comparison.get("sdk_policy_bundle_status") == "PASS" and
+                        comparison.get("strict_single_flag_status") == ("PASS" if strict_equal else "FAIL") and
+                        policy_pair_matches(size, performance, context),
+                        "pinned SDK policy evidence mismatch")
+            else:
+                require(env.get(PUBLIC_ARGV_ENV) is None and
+                        comparison.get("comparison_mode", "strict_single_flag") == "strict_single_flag" and
+                        strict_equal and not any("public_first_party_argv" in row for row in (size, performance)),
+                        "strict comparison required")
             row["related_evidence"] = related
         row.update({"receipt": relative, **digest(scratch / relative)})
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
@@ -219,7 +237,7 @@ def execute_steps(root, source, dsp_path, dsp, headers, first, sdk, scratch, env
                     require(type(row.get("returncode")) is int and row["returncode"] == 0,
                             "inconsistent passing child status")
                 if name in RECEIPTS:
-                    check_receipt(row, scratch, source, dsp, headers, first, sdk)
+                    check_receipt(row, scratch, source, dsp, headers, first, sdk, env)
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
             row = {"name": name, "status": "FAIL", "returncode": None, "reason": str(exc)}
         steps[name] = row

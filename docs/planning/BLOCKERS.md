@@ -176,3 +176,5 @@ EV-ESP32-135A: public standard Linux runner real bounded ANSI spectral PASS. Nat
 EV-ESP32-135B: explicit opt-in guard source repair and bounded argv comparison candidate prepared; default -Os unchanged. Actual Linux/target retry and host qualification pending; B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135B-explicit-optimization-guard-repair-candidate.md).
 
 EV-ESP32-135BA: real -Os and -O2 structural builds PASS; strict single-switch argv control FAIL despite six other controls true. Pinned SDK policy hypothesis requires exact actual argv diagnostic. Full host job pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-135BA-public-runner-native-pair-pass-strict-argv-fail.md).
+
+EV-ESP32-135C: EV135B combined host timed out without receipt; independent GCC/Clang retries candidate. SDK exact policy witness is a separate comparison; prior strict FAIL maintained. Actual receipt pending; B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135C-pinned-sdk-policy-argv-and-split-host-candidate.md).
