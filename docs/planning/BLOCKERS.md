@@ -194,3 +194,5 @@ EV-ESP32-137A: actual dual focused host reference Analysis lifetime and native d
 EV-ESP32-138: portable callback-session candidate MSVC/10 mutants PASS; actual native callback binding, bounded unregister/drain/teardown, broker/security and external timing/resource proof remain OPEN. Native parse-only and dual focused CI pending. B02/B07/B09 open. [Evidence](../validation/EV-ESP32-138-portable-mqtt-callback-session-candidate.md).
 
 EV-ESP32-138A: actual dual focused host 9/9 each and native16/16 selected PASS; MQTT native owner binding, unregister/drain/quarantine, broker/security and physical proof remain OPEN, B02/B07/B09 OPEN; global DSP table ownership open. [Evidence](../validation/EV-ESP32-138A-public-callback-session-focused-host-native-pass.md).
+
+EV-ESP32-139: portable serialized global-table ownership candidate and actual host ANSI scenario harness, results pending. Native vendor API/ownership/drain/consent, timing/resource/HIL and B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-139-esp-dsp-global-table-owner-candidate.md).

@@ -73,6 +73,7 @@
 #include "audio_ingress.hpp"
 #include "audio_start_grant.hpp"
 #include "basic_effect_wire.hpp"
+#include "esp_dsp_table_owner.hpp"
 #include "leased_output_port.hpp"
 #include "ledger_light_commit.hpp"
 #include "local_consent_authority.hpp"

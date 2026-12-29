@@ -640,6 +640,7 @@ add_test(NAME qualification_native_symbols COMMAND "${Python3_EXECUTABLE}" "${LU
 add_test(NAME qualification_sdk_abi_probe COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_sdk_abi_probe.py")
 
 add_test(NAME qualification_esp_dsp_qualification COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_esp_dsp_qualification.py")
+add_test(NAME qualification_esp_dsp_table_lifecycle COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_esp_dsp_table_lifecycle.py")
 
 add_test(NAME qualification_libc_comparison COMMAND "${Python3_EXECUTABLE}" "${LUMA_ROOT}/tests/qualification/test_libc_comparison.py")
 
