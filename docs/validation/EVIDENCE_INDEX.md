@@ -1736,3 +1736,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-142A](EV-ESP32-142A-public-owner-link-audit-rejection.md): actual run52606915076 FAIL; static11/11, baseline separate receipt; owner native build/link completed, audit rejected layout range/flags. Original failure archive CRC/4 hashes saved; no owner receipt.
 
 - [EV-ESP32-142B](EV-ESP32-142B-exact-flash-output-audit-correction.md): exact pinned ESP32 output-layout distinction and audit correction candidate; actual rerun pending.
+
+- [EV-ESP32-143](EV-ESP32-143-spsc-mqtt-retirement-mailbox-candidate.md): fixed SPSC typed handoff with atomic close/claim linearization and one-shot sequence, actual host threaded fixtures and 12 compiled mutants intended. Dual selected and native parse-only CI pending; no SDK worker/HIL/activation.

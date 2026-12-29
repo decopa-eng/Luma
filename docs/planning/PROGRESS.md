@@ -459,3 +459,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-142A: actual run52606915076 static11/11 and separate baseline receipt; explicit owner project link completed but post-build data range/flags audit rejected, no accepted owner receipt. Failure ZIP saved. [Evidence](../validation/EV-ESP32-142A-public-owner-link-audit-rejection.md).
 
 - EV-ESP32-142B: source-pinned flash output vs original read-only input correction candidate, exact map input/range and reported flags, fixtures expanded. Rerun pending; no native execution or product. [Evidence](../validation/EV-ESP32-142B-exact-flash-output-audit-correction.md).
+
+- EV-ESP32-143: fixed SPSC retirement work/receipt mailbox candidate, close/claim atomic race, immutable session/order, late resident receipt not release. Intended actual host threads (128 sessions/256 races and blocked-worker expiry), 12 compiled mutants, selected dual CI and native parse pending. [Evidence](../validation/EV-ESP32-143-spsc-mqtt-retirement-mailbox-candidate.md).

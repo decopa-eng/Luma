@@ -88,6 +88,7 @@
 #include "mqtt_native_retirement.hpp"
 #include "mqtt_preset_ingress.hpp"
 #include "mqtt_preset_publication.hpp"
+#include "mqtt_retirement_mailbox.hpp"
 #include "mqtt_startup_commands.hpp"
 #include "output_owner.hpp"
 #include "owner_command_admission.hpp"

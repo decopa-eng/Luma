@@ -212,3 +212,5 @@ EV-ESP32-142: candidate nonexecuting native AE32 owner/link/layout proof; actual
 EV-ESP32-140B: exact EV140 full host suites both PASS; later-source full regression and physical gates remain open. [Evidence](../validation/EV-ESP32-140B-independent-full-host-gcc-clang-pass.md).
 
 EV-ESP32-142A/B: actual owner target project link built but audit rejected. Separate baseline/static PASS, root-cause correction candidate and actual rerun pending. Native owner ABI/task/AE32 execution/per-board resources/consent and B02/B07/B09 remain OPEN. [Failure](../validation/EV-ESP32-142A-public-owner-link-audit-rejection.md); [correction](../validation/EV-ESP32-142B-exact-flash-output-audit-correction.md).
+
+EV-ESP32-143: one-slot portable owner-worker handoff candidate, actual native worker/task/SDK binding and detach proof remain OPEN. Actual host threaded validation/native parse pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-143-spsc-mqtt-retirement-mailbox-candidate.md).
