@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 import tempfile
 from types import SimpleNamespace as NS
@@ -163,6 +164,43 @@ class DspFixtures(unittest.TestCase):
             rows[0]["arguments"].insert(2, "-std=c++23")
             with self.assertRaises(q.Rejected):
                 audit(rows)
+
+    def test_owner_link_source_is_address_only_in_entry(self):
+        main = (ROOT / q.MAIN_SOURCE).read_text()
+        owner = (ROOT / q.OWNER_SOURCE).read_text()
+        cmake = (ROOT / q.PROJECT_PATH / "main/CMakeLists.txt").read_text()
+        self.assertIn("if(LUMA_DSP_OWNER_LINK_QUALIFICATION)", cmake)
+        self.assertEqual(main.count("= &" + q.OWNER_PROBE + ";"), 1)
+        self.assertEqual(main.count("= " + q.OWNER_LAYOUT + ";"), 1)
+        self.assertEqual(len(re.findall(r"\b" + q.OWNER_PROBE + r"\s*\(", main)), 1) # declaration only
+        self.assertNotIn("app_main()", owner)
+        self.assertIn("dsps_fft2r_sc16_ae32_(data,n,table)", owner)
+
+    def test_owner_layout_record_exact_and_mutants(self):
+        sym = NS(name=q.OWNER_LAYOUT, size=28, kind=1, binding=1, value=0, section=1)
+        sec = NS(kind=1, flags=2, addr=0, offset=0, size=28)
+        elf = NS(symbols=[sym], sections=[None, sec])
+        values = (0x4c44534f, 1, 1056, 16, 1024, 2048, 4)
+        raw = struct.pack("<7I", *values)
+        self.assertEqual(q.owner_layout(raw, elf, False)["owner_bytes"], 1056)
+        for index in range(len(values)):
+            changed = list(values)
+            changed[index] += 1
+            with self.subTest(index=index), self.assertRaises(q.Rejected):
+                q.owner_layout(struct.pack("<7I", *changed), elf, False)
+        sec.flags = 3
+        with self.assertRaises(q.Rejected):
+            q.owner_layout(raw, elf, False)
+
+    def test_owner_data_map_exact_member_and_range(self):
+        sym = NS(name=q.OWNER_STORAGE, value=0x4000, size=1056)
+        archive, member = "esp-idf/main/libmain.a", "dsp_owner_link_qualification.cpp.obj"
+        row = f"Linker script and memory map\n .bss.owner\n 0x4000 0x420 {archive}({member})\n"
+        self.assertEqual(q.map_data_member(row, sym, archive, member, Path("/tmp/esp32"))["symbol_bytes"], 1056)
+        for bad in (row.replace("0x420", "0x41f"), row.replace(member, "different.obj"),
+                    row+row.split("\n",1)[1], row.replace(".bss.owner", ".text.owner")):
+            with self.assertRaises(q.Rejected):
+                q.map_data_member(bad, sym, archive, member, Path("/tmp/esp32"))
 
 
 if __name__ == "__main__":

@@ -206,3 +206,5 @@ EV-ESP32-140A: actual selected retirement host and native parse/build PASS; real
 EV-ESP32-141: actual owner-in-path spectral comparison candidate, result pending. Native vendor task/AE32/ABI and resource/consent/HIL still OPEN; B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-141-esp-dsp-owned-spectral-parity-candidate.md).
 
 EV-ESP32-141A: actual gate-owned ANSI host numerical identity PASS; native observation/ABI/AE32, owner task/drain/consent/resource/HIL remain OPEN. B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-141A-public-owned-spectral-exact-parity-pass.md).
+
+EV-ESP32-142: candidate nonexecuting native AE32 owner/link/layout proof; actual build and audit pending. Native execution, public ABI/owner task, consent/drain/resources/physical remain OPEN; B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-142-esp-dsp-owner-ae32-link-candidate.md).

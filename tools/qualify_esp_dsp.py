@@ -26,6 +26,16 @@ SDK_TREE = "798452144f9675ca32cd3700eac2f0b961da279a"
 PROJECT = "luma_esp_dsp_qualification_not_product"
 PROJECT_PATH = "qualification/esp-dsp"
 MAIN_SOURCE = PROJECT_PATH + "/main/dsp_qualification.cpp"
+OWNER_SOURCE = PROJECT_PATH + "/main/dsp_owner_link_qualification.cpp"
+OWNER_HEADER = "firmware/main/esp_dsp_table_owner.hpp"
+OWNER_RESULT_HEADER = "firmware/components/contracts/include/luma/contracts/result.hpp"
+OWNER_PROBE = "luma_dsp_owner_link_probe"
+OWNER_LAYOUT = "luma_dsp_owner_target_layout"
+OWNER_STORAGE = "_ZZN4luma3app16EspDspTableOwner8instanceEvE5owner"
+OWNER_VENDOR_DATA = {"dsps_fft_w_table_sc16": 4, "dsps_fft_w_table_sc16_size": 4,
+                     "dsps_fft2r_sc16_initialized": 1, "dsps_fft2r_sc16_mem_allocated": 1}
+OWNER_VENDOR_FUNCTIONS = ("dsps_fft2r_init_sc16", "dsps_fft2r_deinit_sc16",
+                          "dsps_fft2r_sc16_ae32_", "dsps_bit_rev_sc16_ansi")
 ANSI = "modules/fft/fixed/dsps_fft2r_sc16_ansi.c"
 AE32 = "modules/fft/fixed/dsps_fft2r_sc16_ae32.S"
 COMMON = "modules/common/misc/dsps_pwroftwo.cpp"
@@ -118,9 +128,13 @@ def object_rel(build, cwd, argv, name, owner):
     return rel
 
 
-def inspect_compile_db(raw, root, sdk, dsp, build):
+def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False):
     expected = {root / MAIN_SOURCE: ("main", "g++"), dsp / ANSI: ("esp-dsp", "gcc"),
                 dsp / AE32: ("esp-dsp", "gcc"), dsp / COMMON: ("esp-dsp", "g++")}
+    first_party = {root / MAIN_SOURCE}
+    if table_owner_link:
+        first_party.add(root / OWNER_SOURCE)
+        expected[root / OWNER_SOURCE] = ("main", "g++")
     found, hashes, compilers = {}, {}, {}
     rows = strict_json(raw)
     require(isinstance(rows, list) and rows, "DSP compile DB shape")
@@ -131,7 +145,7 @@ def inspect_compile_db(raw, root, sdk, dsp, build):
         if src.is_relative_to(dsp):
             vendor_rows += 1
         elif src.is_relative_to(root):
-            require(src == root / MAIN_SOURCE, "unexpected first-party DSP TU")
+            require(src in first_party, "unexpected first-party DSP TU")
         else:
             require(src.is_relative_to(sdk) or src.is_relative_to(build), "unexpected external DSP compile source")
         if src not in expected:
@@ -154,14 +168,16 @@ def inspect_compile_db(raw, root, sdk, dsp, build):
                     {"-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1"} <= set(argv) and
                     not {"-fexceptions", "-frtti", "-ffast-math", "-Ofast", "-flto", "-flto=auto"}.intersection(argv),
                     "DSP first-party effective flags")
+            require(("-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1" in argv) == table_owner_link,
+                    "DSP owner-link explicit mode flag mismatch")
         require(argv.count("-c") == 1 and argv.index("-c") + 1 < len(argv) and
                 (cwd / argv[argv.index("-c") + 1]).resolve(strict=True) == src, "DSP compile source argument")
-        rel = MAIN_SOURCE if owner == "main" else src.relative_to(dsp).as_posix()
+        rel = src.relative_to(root).as_posix() if owner == "main" else src.relative_to(dsp).as_posix()
         found[src] = {"source": rel, "source_sha256": sha(src.read_bytes()),
                       "object": object_rel(build, cwd, argv, src.name, owner)}
     require(set(found) == set(expected), "selected DSP compile rows missing")
     return {"selected_rows": {v["source"]: v for v in found.values()},
-            "vendor_compile_db_rows": vendor_rows, "first_party_translation_units": 1,
+            "vendor_compile_db_rows": vendor_rows, "first_party_translation_units": len(first_party),
             "compiler_sha256": compilers, "response_sha256": hashes}
 
 
@@ -205,11 +221,11 @@ def map_member(text, sym, archive, member, build):
     return found[0]
 
 
-def pointer_witness(obj, main):
+def pointer_witness(obj, main, names=LINK_SYMBOLS):
     seen = {}
     literal = {i for i, s in enumerate(obj.sections) if s.name == ".literal.app_main"}
     require(len(literal) <= 1, "DSP entry literal ambiguity")
-    for name in LINK_SYMBOLS:
+    for name in names:
         indices = [i for i, s in enumerate(obj.symbols) if s.name == name]
         require(len(indices) == 1 and obj.symbols[indices[0]].binding == 1 and
                 obj.symbols[indices[0]].section == 0, "DSP direct undefined witness: " + name)
@@ -228,13 +244,124 @@ def pointer_witness(obj, main):
     return seen
 
 
-def inspect_outputs(root, sdk, dsp, build):
+def object_symbol(elf, name, size, linked, bindings=(1,), writable=None):
+    matches = [sym for sym in elf.symbols if sym.name == name]
+    require(len(matches) == 1, "unique DSP data symbol: " + name)
+    sym = matches[0]
+    require(sym.kind == 1 and sym.binding in bindings and sym.size == size and
+            0 < sym.section < len(elf.sections), "DSP data symbol type/size/owner: " + name)
+    sec = elf.sections[sym.section]
+    offset = sym.value - sec.addr if linked else sym.value
+    require(sec.kind in (1, 8) and sec.flags & 2 and 0 <= offset <= sec.size - size and
+            (writable is None or bool(sec.flags & 1) == writable), "DSP data section range/flags: " + name)
+    return sym, sec, offset
+
+
+def map_data_member(text, sym, archive, member, build):
+    marker = "Linker script and memory map"
+    require(text.count(marker) == 1, "DSP final GNU map marker")
+    active = text.split(marker, 1)[1].split("Cross Reference Table", 1)[0]
+    expected = (f"{archive}({member})", f"{build.as_posix()}/{archive}({member})")
+    pattern = re.compile(r"(?m)^[ \t]+(\.(?:bss|data|dram|rodata|sdata|sbss)[^\s]*)(?:[ \t]+|[ \t]*\r?\n[ \t]+)"
+                         r"(0x[0-9a-fA-F]+)[ \t]+(0x[0-9a-fA-F]+)[ \t]+([^\r\n]+?)[ \t]*$")
+    rows = []
+    for match in pattern.finditer(active):
+        section, address, size, owner = match.groups()
+        address, size = int(address, 16), int(size, 16)
+        if owner in expected and size and address <= sym.value and sym.value+sym.size <= address+size:
+            rows.append({"section": section, "member": member, "archive": archive,
+                         "symbol_address": sym.value, "symbol_bytes": sym.size, "map_input_bytes": size})
+    require(len(rows) == 1, "DSP data exact map member/range: " + sym.name)
+    return rows[0]
+
+
+def owner_layout(raw, elf, linked):
+    sym, sec, off = object_symbol(elf, OWNER_LAYOUT, 28, linked, writable=False)
+    require(sec.kind == 1 and sec.offset+off+sym.size <= len(raw), "file-backed DSP owner layout")
+    values = struct.unpack_from("<7I", raw, sec.offset+off)
+    magic, schema, size, alignment, table, workspace, pointer = values
+    require(magic == 0x4c44534f and schema == 1 and alignment == 16 and
+            1024 <= size <= 1152 and size % alignment == 0 and
+            table == 1024 and workspace == 2048 and pointer == 4, "DSP owner layout record")
+    return {"magic": magic, "schema": schema, "owner_bytes": size, "owner_alignment": alignment,
+            "table_payload_bytes": table, "workspace_candidate_bytes": workspace, "pointer_bytes": pointer}
+
+
+def owner_dependencies(root, dsp, build, obj):
+    result = subprocess.run(["ninja", "-C", str(build), "-t", "deps", obj],
+                            check=True, capture_output=True, text=True, timeout=120)
+    require(result.stdout and len(result.stdout) <= 1024*1024 and not result.stderr,
+            "DSP owner selected ninja dependency evidence")
+    dependencies = [Path(row.strip()) for row in result.stdout.splitlines() if row.startswith("    ")]
+    resolved = [(build / path).resolve(strict=True) for path in dependencies]
+    required = {root / OWNER_HEADER, root / OWNER_RESULT_HEADER,
+                dsp / "modules/fft/include/dsps_fft2r.h"}
+    require(all(resolved.count(path) == 1 for path in required), "DSP owner exact header dependencies")
+    observed = {}
+    for rel in (OWNER_HEADER, OWNER_RESULT_HEADER):
+        raw = read_local(root, rel, 1024*1024)
+        blob = git_text(root, "rev-parse", "HEAD:" + rel)
+        require(git_blob(raw) == blob, "DSP owner selected dependency blob")
+        observed[rel] = {"git_blob": blob, "sha256": sha(raw)}
+    return {"selected_first_party_headers": observed, "selected_ninja_deps_sha256": sha(result.stdout.encode("utf-8")),
+            "selected_dependency_count": len(resolved)}
+
+
+def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked, map_text):
+    obj_raw = raw[objects[OWNER_SOURCE]]
+    exe_raw = raw[PROJECT + ".elf"]
+    obj = NativeELF(obj_raw, 1)
+    probe = obj.function(OWNER_PROBE)
+    owner_layout_obj = owner_layout(obj_raw, obj, False)
+    require(owner_layout(exe_raw, linked, True) == owner_layout_obj, "DSP owner linked layout mismatch")
+    main_archive = "esp-idf/main/libmain.a"
+    member = Path(OWNER_SOURCE).name + ".obj"
+    owner_size = owner_layout_obj["owner_bytes"]
+    object_symbol(obj, OWNER_STORAGE, owner_size, False, bindings=(1, 2, 10), writable=True)
+    resident, _, _ = object_symbol(linked, OWNER_STORAGE, owner_size, True, bindings=(1, 2, 10), writable=True)
+    require(resident.value % 16 == 0, "ESP-DSP owner linked storage alignment")
+    layout_sym, _, _ = object_symbol(linked, OWNER_LAYOUT, 28, True, writable=False)
+    vendor_obj = NativeELF(raw[objects[ANSI]], 1)
+    vendor_archive = "esp-idf/esp-dsp/libesp-dsp.a"
+    vendor_member = Path(ANSI).name + ".obj"
+    globals_observed = {}
+    for name, width in OWNER_VENDOR_DATA.items():
+        object_symbol(vendor_obj, name, width, False, writable=True)
+        sym, _, _ = object_symbol(linked, name, width, True, writable=True)
+        globals_observed[name] = map_data_member(map_text, sym, vendor_archive, vendor_member, build)
+    names = set(OWNER_VENDOR_DATA) | set(OWNER_VENDOR_FUNCTIONS)
+    undefined = set(obj.undefined_names())
+    require(names <= undefined and not {"malloc", "calloc", "free", "realloc", "memalign", "__cxa_guard_acquire",
+                                        "_Znwj", "_Znaj"}.intersection(undefined),
+            "DSP owner selected exact vendor references or unexpected direct heap/guard")
+    vendor_refs = {}
+    for name in sorted(names):
+        ids = [idx for idx, sym in enumerate(obj.symbols) if sym.name == name and sym.section == 0 and sym.binding == 1]
+        require(len(ids) == 1, "DSP owner direct undefined symbol ambiguity")
+        relocs = [{"section": obj.sections[r.section].name, "offset": r.offset, "type": r.kind}
+                  for r in obj.relocations if r.symbol == ids[0] and r.kind]
+        require(relocs, "DSP owner actual vendor relocation missing: " + name)
+        vendor_refs[name] = relocs
+    return {"scope": "NATIVE_COMPILE_LINK_ONLY", "layout": owner_layout_obj,
+            "owner_probe_object_bytes": probe.size,
+            "owner_probe_linked": map_member(map_text, linked_function(linked, OWNER_PROBE),
+                                             main_archive, member, build),
+            "layout_record_linked": map_data_member(map_text, layout_sym, main_archive, member, build),
+            "resident_storage_linked": map_data_member(map_text, resident, main_archive, member, build),
+            "vendor_globals_linked": globals_observed, "vendor_undefined_relocations": vendor_refs,
+            "entry_address_only_witnesses": pointer_witness(entry_obj, entry, (OWNER_PROBE, OWNER_LAYOUT)),
+            "owner_undefined_symbols": sorted(undefined),
+            "owner_dependencies": owner_dependencies(root, dsp, build, objects[OWNER_SOURCE]),
+            "runtime_call_graph_or_execution": "NOT ATTESTED", "native_owner_task_admission": "NOT RUN"}
+
+
+def inspect_outputs(root, sdk, dsp, build, table_owner_link=False):
     names = ["compile_commands.json", "sdkconfig", PROJECT + ".elf", PROJECT + ".map",
              PROJECT + ".bin", "partition_table/partition-table.bin"]
     raw = {name: read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT)
            for name in names}
     low, high = check_config(raw["sdkconfig"])
-    compile_info = inspect_compile_db(raw["compile_commands.json"], root, sdk, dsp, build)
+    compile_info = inspect_compile_db(raw["compile_commands.json"], root, sdk, dsp, build, table_owner_link)
     objects = {key: val["object"] for key, val in compile_info["selected_rows"].items()}
     for rel in objects.values():
         raw[rel] = read_local(build, rel, MAX_ARTIFACT)
@@ -251,6 +378,7 @@ def inspect_outputs(root, sdk, dsp, build):
     image = verify_image(raw[PROJECT + ".bin"], "esp32", low, high, verify_elf(raw[PROJECT + ".elf"], "esp32"))
     part = verify_partitions(raw["partition_table/partition-table.bin"],
                              read_local(root, "docs/research/DUAL_PARTITIONS_CANDIDATE.csv", 1024 * 1024))
+    owner_link = inspect_owner_link(root, dsp, build, raw, objects, obj, main, linked, map_text) if table_owner_link else None
     hashes = {name: sha(data) for name, data in raw.items()}
     for name, before in raw.items():
         require(read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT) == before,
@@ -258,7 +386,8 @@ def inspect_outputs(root, sdk, dsp, build):
     return {"compile": compile_info, "linked_symbol_owners": report,
             "entry_pointer_section_relocations": witness, "image": image, "partitions": part,
             "output_sha256": hashes, "caller_workspace_candidate_bytes": 3072,
-            "first_party_undefined_symbols": obj.undefined_names()}
+            "first_party_undefined_symbols": obj.undefined_names(),
+            **({"table_owner_link": owner_link} if table_owner_link else {})}
 
 
 def main(argv=None):
@@ -266,6 +395,7 @@ def main(argv=None):
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--esp-dsp", required=True, type=Path, help="existing exact clean checkout named esp-dsp")
     parser.add_argument("--output", required=True, type=Path, help="fresh absolute esp32 build directory")
+    parser.add_argument("--table-owner-link", action="store_true", help="explicit isolated AE32 owner function/data link witness")
     args = parser.parse_args(argv)
     try:
         require(sys.platform == "linux", "Linux host required (use inside WSL)")
@@ -287,16 +417,18 @@ def main(argv=None):
         command = [sys.executable, str(sdk / "tools/idf.py"), "-G", "Ninja", "-C", str(ROOT / PROJECT_PATH),
                    "-B", str(out), "-DLUMA_BUILD_MODE=esp-dsp-qualification", "-DIDF_TARGET=esp32",
                    "-DLUMA_ESP_DSP_SOURCE=" + str(dsp), "-DSDKCONFIG=" + str(out / "sdkconfig"), "build"]
+        if args.table_owner_link:
+            command.insert(-1, "-DLUMA_DSP_OWNER_LINK_QUALIFICATION=ON")
         env = dict(os.environ, IDF_COMPONENT_MANAGER="0", PYTHONDONTWRITEBYTECODE="1")
         print("ESP-DSP non-product compile/link, no managed component downloads or flash", flush=True)
         print(command, flush=True)
         result = subprocess.run(command, check=False, env=env).returncode
         if result:
             return result
-        report = inspect_outputs(ROOT, sdk, dsp, out)
+        report = inspect_outputs(ROOT, sdk, dsp, out, args.table_owner_link)
         require(verify_checkout(ROOT, args.source_commit) == source_id and verify_checkout(sdk, CANDIDATE) == sdk_id and
                 vendor_identity(dsp) == dsp_id, "checkout changed during DSP qualification")
-        receipt = {"schema": 1, "kind": "esp-dsp-qualification-compile-link-only", "status": "PASS", "target": "esp32",
+        receipt = {"schema": 1, "kind": ("esp-dsp-table-owner-qualification-compile-link-only" if args.table_owner_link else "esp-dsp-qualification-compile-link-only"), "status": "PASS", "target": "esp32",
                    "source_checkout": source_id, "sdk_checkout": sdk_id, "dsp_checkout": dsp_id,
                    "managed_component_manager": "disabled", **report,
                    "vendor_runtime_global_state_allocation_numeric_scaling": "NOT RUN",

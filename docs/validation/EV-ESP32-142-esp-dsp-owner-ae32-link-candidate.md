@@ -1,0 +1,15 @@
+# EV-ESP32-142 — native ESP32 table owner + actual AE32 link candidate (never execute)
+
+Date 2026-12-29. Parent EV141A `6479a92319206598bc57b517664ded3f08dd10ac`. Qualification-only, no firmware/default runtime changes. ESP32 target Xtensa candidate SDK 051e4c4eb20346e043cdd47bc388fde75ff8af63/tree 798452144f9675ca32cd3700eac2f0b961da279a and exact DSP a53a0756833c045311ea1d79a2badf495cdfde4c/tree f68540c0dfc7b312e8b750b3e1916b7634e6268a. EV141A actual gate-owned HOST ANSI exact numerical equivalence retained; does not establish AE32 equivalence.
+
+## Explicit isolated link mode
+
+The existing separate non-product qualification project and its default six API address-only witness remain. Explicit `--table-owner-link` enables a second first-party TU in this separate ESP32 project, taking the actual portable owner singleton and trusted function table bound to candidate vendor init, AE32 transform, ANSI bit reversal, deinit and global state. The native internal allocation flag is source-pinned and **not** an approved public ABI. Calls within the hypothetical probe are compiled/linked only; app_main only retains probe and layout addresses with volatile stores, never invokes them. No vendor init or transform from app_main, no firmware/default path and no flash. The probe has a hypothetical aligned 2048 B zero workspace; target stack admission, native scheduling and concurrency deliberately NOT RUN.
+
+New explicit compiled layout record for owner sizeof/align, table payload, workspace and pointer size. Audit both relocatable owner record and linked record, exact resident object symbol/section/map/alignment, four actual global variable definitions from pinned ANSI object plus linked map ranges, actual undefined vendor relocation metadata for four functions plus four globals, entry address-only relocations, existing six linked symbols, probe object/linked bytes, exact header dependencies read via selected native ninja dependency record and hashes. Actual linked record and storage not native runtime measurements. Source identity/config/compile rows/flags checked and source/vendor/SDK unchanged. Target toolchain candidate C++20 -Os exceptions/RTTI disabled, managed component manager disabled. Static fixture guards source boundary, layout and data map parser negatives. No whole machine call graph assertion; source-level entry boundary and link witness only.
+
+## Intended verification
+
+Standard public Ubuntu24 runner builds default separate baseline and explicit owner-link in distinct fresh esp32 dirs; retains logs and receipt hashes, never emits binaries. Actual results pending. If audit rejects an actual artifact, record FAIL and inspect/fix rather than relaxing scope/identity.
+
+Open: actual AE32 execution/parity/overflow, native owner task/all call sites and approved state observation, actual consent and drain, resource/timing/stack/heap per board, physical A20/A27, B02/B07/B09, release. The owner is not selected by the product. EV140 full split host results pending at authoring; EV142 qualification-only.

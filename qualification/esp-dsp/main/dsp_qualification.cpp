@@ -41,6 +41,11 @@ static_assert(sizeof(std::int16_t) == 2 && alignof(Workspace512) == 16);
 static_assert(sizeof(Workspace512) == 3072 && offsetof(Workspace512, table) == 2048);
 }
 
+#ifdef LUMA_DSP_OWNER_LINK_QUALIFICATION
+extern "C" std::uint32_t luma_dsp_owner_link_probe() noexcept;
+extern "C" const std::uint32_t luma_dsp_owner_target_layout[7];
+#endif
+
 extern "C" void app_main() {
     // Volatile pointer stores/reads retain actual link references without any
     // indirect call or DSP initialization. Vendor APIs may have mutable globals
@@ -53,4 +58,10 @@ extern "C" void app_main() {
     Table volatile reverse = &dsps_bit_rev_sc16_ansi;
     (void)init; (void)generate; (void)deinit;
     (void)ansi; (void)ae32; (void)reverse;
+#ifdef LUMA_DSP_OWNER_LINK_QUALIFICATION
+    using OwnerProbe = std::uint32_t (*)() noexcept;
+    OwnerProbe volatile owner_probe = &luma_dsp_owner_link_probe;
+    const std::uint32_t* volatile owner_layout = luma_dsp_owner_target_layout;
+    (void)owner_probe; (void)owner_layout;
+#endif
 }
