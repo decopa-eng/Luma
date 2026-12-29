@@ -77,6 +77,7 @@
 #include "ledger_light_commit.hpp"
 #include "local_consent_authority.hpp"
 #include "maintenance_interlock.hpp"
+#include "mqtt_callback_session.hpp"
 #include "mqtt_coherent_startup.hpp"
 #include "mqtt_command_fragments.hpp"
 #include "mqtt_initial_publication.hpp"
