@@ -178,3 +178,5 @@ EV-ESP32-135B: explicit opt-in guard source repair and bounded argv comparison c
 EV-ESP32-135BA: real -Os and -O2 structural builds PASS; strict single-switch argv control FAIL despite six other controls true. Pinned SDK policy hypothesis requires exact actual argv diagnostic. Full host job pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-135BA-public-runner-native-pair-pass-strict-argv-fail.md).
 
 EV-ESP32-135C: EV135B combined host timed out without receipt; independent GCC/Clang retries candidate. SDK exact policy witness is a separate comparison; prior strict FAIL maintained. Actual receipt pending; B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135C-pinned-sdk-policy-argv-and-split-host-candidate.md).
+
+EV-ESP32-135CA: exact actual pinned SDK optimization policy-bundle comparison PASS; strict one-switch remains FAIL. No runtime/T08 full/profile promotion; B02/B07/B09 open. Split full host jobs in progress. [Evidence](../validation/EV-ESP32-135CA-public-runner-exact-sdk-profile-bundle-pass.md).
