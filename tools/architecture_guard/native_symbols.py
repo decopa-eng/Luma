@@ -21,6 +21,7 @@ from native_dependencies import audit as audit_dependencies
 
 ENTRY = "app_main"
 PROBE = "_ZN4luma3app13qualification21run_composition_probeEv"
+CONSTRUCTED_PROBE = "_ZN4luma3app13qualification21run_constructed_probeEv"
 ENTRY_FILE = "qualification_main.cpp"
 PROBE_FILE = "qualification_core.cpp"
 MAX_ELF = 64 * 1024 * 1024
@@ -239,10 +240,10 @@ def forbid_undefined(elf):
     return names
 
 
-def probe_reference(entry, main):
-    indices = [i for i, s in enumerate(entry.symbols) if s.name == PROBE]
+def probe_reference(entry, main, name):
+    indices = [i for i, s in enumerate(entry.symbols) if s.name == name]
     require(len(indices) == 1 and entry.symbols[indices[0]].section == 0 and
-            entry.symbols[indices[0]].binding == 1, "entry probe undefined symbol")
+            entry.symbols[indices[0]].binding == 1, "entry probe undefined symbol: " + name)
     # Xtensa longcalls may use an associated literal section. We verify a
     # relocation from the app_main code section to that literal section, then
     # a literal relocation to the external probe. This remains section-level
@@ -256,16 +257,16 @@ def probe_reference(entry, main):
         if rel.section in literal_indices:
             require(any(r.kind and r.section == main.section and
                         entry.symbols[r.symbol].section == rel.section for r in entry.relocations),
-                    "entry literal probe lacks code relocation")
+                    "entry literal probe lacks code relocation: " + name)
         elif rel.section != main.section:
             continue  # debug info and metadata do not establish code reference
         sites.append({"section": entry.sections[rel.section].name, "offset": rel.offset,
                       "type": rel.kind})
-    require(sites, "entry code/literal relocation to probe missing")
+    require(sites, "entry code/literal relocation to probe missing: " + name)
     return sites
 
 
-def map_owner(map_text, section, sym, object_name, build):
+def map_owner(map_text, section, sym, object_name, build, name):
     """Recognize GNU ld input-section map lines and match final ELF range.
 
     The map may place a long input-section name on a preceding line. Ignore
@@ -282,7 +283,7 @@ def map_owner(map_text, section, sym, object_name, build):
         addr, size = int(addr, 16), int(size, 16)
         if size and addr <= sym.value and sym.value + sym.size <= addr + size:
             observed.append(owner)
-    require(len(observed) == 1 and observed[0] in owners, "map input owner/range: " + object_name)
+    require(len(observed) == 1 and observed[0] in owners, "map input owner/range: " + object_name + ": " + name)
     return {"input_section": section.name, "object": object_name + ".obj", "linked_size": sym.size}
 
 
@@ -290,20 +291,32 @@ def check_symbols(main_raw, core_raw, executable_raw, map_raw, build, expect_abi
     main, core, linked = (NativeELF(main_raw, 1), NativeELF(core_raw, 1), NativeELF(executable_raw, 2))
     undefined_main, undefined_core = forbid_undefined(main), forbid_undefined(core)
     entry_sym, probe_sym = main.function(ENTRY), core.function(PROBE)
+    constructed_sym = core.function(CONSTRUCTED_PROBE)
     require(not any(s.name == ENTRY and s.section for s in core.symbols), "entry also defined in core")
     final_entry, final_probe = linked.function(ENTRY, linked=True), linked.function(PROBE, linked=True)
-    sites = probe_reference(main, entry_sym)
+    final_constructed = linked.function(CONSTRUCTED_PROBE, linked=True)
+    final_ranges = sorted((sym.value, sym.value + sym.size) for sym in (final_entry, final_probe, final_constructed))
+    require(all(left[1] <= right[0] for left, right in zip(final_ranges, final_ranges[1:])),
+            "linked qualification function ranges overlap")
+    sites = probe_reference(main, entry_sym, PROBE)
+    constructed_sites = probe_reference(main, entry_sym, CONSTRUCTED_PROBE)
     # The canonical map digest is verified by the caller before parsing.
     map_text = map_raw.decode("utf-8")
-    owner_main = map_owner(map_text, main.sections[entry_sym.section], final_entry, ENTRY_FILE, build)
-    owner_core = map_owner(map_text, core.sections[probe_sym.section], final_probe, PROBE_FILE, build)
+    owner_main = map_owner(map_text, main.sections[entry_sym.section], final_entry, ENTRY_FILE, build, ENTRY)
+    owner_core = map_owner(map_text, core.sections[probe_sym.section], final_probe, PROBE_FILE, build, PROBE)
+    owner_constructed = map_owner(map_text, core.sections[constructed_sym.section], final_constructed,
+                                  PROBE_FILE, build, CONSTRUCTED_PROBE)
     require(not any(sec.name == ABI_SECTION for sec in core.sections), "unexpected ABI record in core object")
     abi = read_abi_record(main_raw, main, expect_abi)
     return {"objects": {ENTRY_FILE: {"undefined_symbols": undefined_main, "definition": ENTRY,
                                        "object_symbol_bytes": entry_sym.size, "map": owner_main},
                         PROBE_FILE: {"undefined_symbols": undefined_core, "definition": PROBE,
-                                       "object_symbol_bytes": probe_sym.size, "map": owner_core}},
+                                       "object_symbol_bytes": probe_sym.size, "map": owner_core,
+                                       "constructed_probe": {"definition": CONSTRUCTED_PROBE,
+                                                             "object_symbol_bytes": constructed_sym.size,
+                                                             "map": owner_constructed}}},
             "entry_to_probe_section_relocations": sites,
+            "entry_to_constructed_probe_section_relocations": constructed_sites,
             "abi_object_record": abi,
             "restricted_direct_undefined_inventory": "ABSENT (explicit named families only)"}
 

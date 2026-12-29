@@ -34,4 +34,15 @@ struct CompositionProbeReport {
 };
 [[nodiscard]] contracts::Result<CompositionProbeReport> run_composition_probe() noexcept;
 
+// Actual one-pixel graph construction and retirement in a qualification-only
+// static arena. All adapter operations are synchronous in-memory simulations;
+// even successful logical completions are NOT native or physical proof.
+struct ConstructedProbeReport {
+    std::uint32_t graph_bytes, resident_bytes, arena_bytes, static_fixture_bytes, allocation_alignment;
+    std::uint32_t constructions, destructions, black_frames, simulated_symbols;
+    std::uint32_t blocked_retirements, duplicate_rejections, stale_rejections, audio_starts, auth_rejections;
+    bool exact_charges;
+    constexpr bool operator==(const ConstructedProbeReport&) const noexcept = default;
+};
+[[nodiscard]] contracts::Result<ConstructedProbeReport> run_constructed_probe() noexcept;
 } // namespace luma::app::qualification

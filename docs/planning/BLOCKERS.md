@@ -180,3 +180,5 @@ EV-ESP32-135BA: real -Os and -O2 structural builds PASS; strict single-switch ar
 EV-ESP32-135C: EV135B combined host timed out without receipt; independent GCC/Clang retries candidate. SDK exact policy witness is a separate comparison; prior strict FAIL maintained. Actual receipt pending; B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-135C-pinned-sdk-policy-argv-and-split-host-candidate.md).
 
 EV-ESP32-135CA: exact actual pinned SDK optimization policy-bundle comparison PASS; strict one-switch remains FAIL. No runtime/T08 full/profile promotion; B02/B07/B09 open. Split full host jobs in progress. [Evidence](../validation/EV-ESP32-135CA-public-runner-exact-sdk-profile-bundle-pass.md).
+
+EV-ESP32-136: synthetic positive RuntimeRoot composition and retirement, host MSVC and focused mutants PASS; native-symbol guard candidate 22/22 inert fixtures. Native target/HIL/product proof remain NOT RUN, B02/B07/B09 open. [Evidence](../validation/EV-ESP32-136-successful-inert-root-construction-candidate.md).

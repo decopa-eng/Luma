@@ -19,6 +19,11 @@ cases = [
      'const auto retried=Status::resource_limit;', 13),
     ('resident size evidence altered', 'graph_bytes,resident.get()->bytes,resident.get()->cycles,',
      'graph_bytes,resident.get()->bytes+1U,resident.get()->cycles,', 14),
+    ('synthetic black symbol validation inverted', 'word!=timing.get()->zero', 'word==timing.get()->zero', 18),
+    ('synthetic detach proof omitted', 'e==epoch && e==detach_epoch && detach_allowed?',
+     'e==epoch && e==detach_epoch?', 18),
+    ('constructed stale rejection evidence altered', 'blocked_retirements,duplicate_rejections,stale_rejections,f.native.audio_starts',
+     'blocked_retirements,duplicate_rejections,stale_rejections+1U,f.native.audio_starts', 20),
 ]
 for name, old, new, expected in cases:
     if source.count(old) != 1:

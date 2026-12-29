@@ -16,6 +16,7 @@ import native_symbols as a
 
 ENTRY_ADDR = 0x40001000
 PROBE_ADDR = ENTRY_ADDR + 16
+CONSTRUCTED_ADDR = ENTRY_ADDR + 32
 COMMIT = "1" * 40
 TREE = "2" * 40
 OBJECTS = {a.ENTRY_FILE: "esp-idf/main/CMakeFiles/__idf_main.dir/qualification_main.cpp.obj",
@@ -82,42 +83,57 @@ def elf(kind, sections, symbols, relocations=()):
     return bytes(data)
 
 
-def main_object(style="literal", forbidden=None, extra_sections=()):
+def main_object(style="literal", forbidden=None, extra_sections=(), constructed_style="direct"):
     # Section 1 text, section 2 literal, section 3 non-executable debug.
-    sections = [(".text.app_main", 1, 6, 0, bytes(12)), (".literal.app_main", 1, 6, 0, bytes(4)),
+    sections = [(".text.app_main", 1, 6, 0, bytes(12)), (".literal.app_main", 1, 6, 0, bytes(8)),
                 (".debug_info", 1, 0, 0, bytes(4)), *extra_sections]
     syms = [("", 0, 0, 3, 2), (a.ENTRY, 0, 12, 0x12, 1), (a.PROBE, 0, 0, 0x10, 0),
             ("esp_log_write", 0, 0, 0x10, 0)]
-    if forbidden:
-        syms.append((forbidden, 0, 0, 0x10, 0))
     rels = {"literal": [(1, 0, 1, 20), (2, 0, 3, 1)],
             "direct": [(1, 0, 3, 20)], "orphan": [(2, 0, 3, 1)],
             "debug": [(3, 0, 3, 1)], "zero": [(1, 0, 3, 0)],
-            "bad-index": [(1, 0, 255, 20)], "bad-offset": [(1, 12, 3, 20)]}[style]
+            "bad-index": [(1, 0, 255, 20)], "bad-offset": [(1, 12, 3, 20)]}[style][:]
+    if constructed_style != "missing-symbol":
+        syms.append((a.CONSTRUCTED_PROBE, 0, 0, 0x10, 0))
+        rels += {"literal": [(1, 4, 1, 20), (2, 4, 5, 1)],
+                 "direct": [(1, 4, 5, 20)], "orphan": [(2, 4, 5, 1)],
+                 "debug": [(3, 0, 5, 1)], "zero": [(1, 4, 5, 0)], "missing": []}[constructed_style]
+    if forbidden:
+        syms.append((forbidden, 0, 0, 0x10, 0))
     return elf(1, sections, syms, rels)
 
 
-def core_object(forbidden=None, extra_sections=()):
+def core_object(forbidden=None, extra_sections=(), constructed=True):
     syms = [(a.PROBE, 0, 12, 0x12, 1), ("memcmp", 0, 0, 0x10, 0)]
+    if constructed:
+        syms.append((a.CONSTRUCTED_PROBE, 0, 12, 0x12, 2))
     if forbidden:
         syms.append((forbidden, 0, 0, 0x10, 0))
-    return elf(1, [(".text." + a.PROBE, 1, 6, 0, bytes(12)), *extra_sections], syms, [(1, 0, 2, 20)])
+    return elf(1, [(".text." + a.PROBE, 1, 6, 0, bytes(12)),
+                   (".text." + a.CONSTRUCTED_PROBE, 1, 6, 0, bytes(12)), *extra_sections], syms, [(1, 0, 2, 20)])
 
 
-def executable(*, probe=True, probe_size=12, duplicate=False):
+def executable(*, probe=True, probe_size=12, duplicate=False, constructed=True,
+               constructed_size=12, constructed_addr=CONSTRUCTED_ADDR):
     syms = [(a.ENTRY, ENTRY_ADDR, 12, 0x12, 1)]
     if probe:
         syms.append((a.PROBE, PROBE_ADDR, probe_size, 0x12, 1))
+    if constructed:
+        syms.append((a.CONSTRUCTED_PROBE, constructed_addr, constructed_size, 0x12, 1))
     if duplicate:
         syms.append(syms[0])
-    return elf(2, [(".flash.text", 1, 6, ENTRY_ADDR, bytes(32))], syms)
+    return elf(2, [(".flash.text", 1, 6, ENTRY_ADDR, bytes(48))], syms)
 
 
-def link_map(build=None):
+def link_map(build=None, *, constructed=True, constructed_size=12, constructed_owner="qualification_core.cpp.obj"):
     prefix = "" if build is None else build.as_posix() + "/"
-    return (f" .text.app_main 0x{ENTRY_ADDR:08x} 0xc {prefix}esp-idf/main/libmain.a(qualification_main.cpp.obj)\n"
+    text = (f" .text.app_main 0x{ENTRY_ADDR:08x} 0xc {prefix}esp-idf/main/libmain.a(qualification_main.cpp.obj)\n"
             f" .text.{a.PROBE}\n"
-            f"                0x{PROBE_ADDR:08x} 0xc {prefix}esp-idf/main/libmain.a(qualification_core.cpp.obj)\n").encode()
+            f"                0x{PROBE_ADDR:08x} 0xc {prefix}esp-idf/main/libmain.a(qualification_core.cpp.obj)\n")
+    if constructed:
+        text += (f" .text.{a.CONSTRUCTED_PROBE}\n"
+                 f"                0x{CONSTRUCTED_ADDR:08x} 0x{constructed_size:x} {prefix}esp-idf/main/libmain.a({constructed_owner})\n")
+    return text.encode()
 
 
 def abi_vector(*, index=None, value=None, flags=2, truncate=False):
@@ -141,13 +157,50 @@ class SymbolMetadataTests(unittest.TestCase):
         result = self.check()
         self.assertEqual(result["entry_to_probe_section_relocations"],
                          [{"section": ".literal.app_main", "offset": 0, "type": 1}])
-        self.assertEqual(result["objects"][a.ENTRY_FILE]["undefined_symbols"], sorted((a.PROBE, "esp_log_write")))
+        self.assertEqual(result["objects"][a.ENTRY_FILE]["undefined_symbols"], sorted((a.PROBE, a.CONSTRUCTED_PROBE, "esp_log_write")))
         self.assertEqual(result["objects"][a.PROBE_FILE]["definition"], a.PROBE)
         self.assertEqual(result["objects"][a.PROBE_FILE]["map"]["linked_size"], 12)
 
     def test_direct_reference_and_absolute_map_owner(self):
         result = self.check(main=main_object("direct"), mapdata=link_map(Path("/tmp/esp32")))
         self.assertEqual(result["entry_to_probe_section_relocations"][0]["section"], ".text.app_main")
+
+    def test_constructed_probe_literal_and_direct_attestation(self):
+        for style, section, offset, kind in (("literal", ".literal.app_main", 4, 1),
+                                             ("direct", ".text.app_main", 4, 20)):
+            with self.subTest(style=style):
+                result = self.check(main=main_object("direct", constructed_style=style))
+                self.assertEqual(result["entry_to_constructed_probe_section_relocations"],
+                                 [{"section": section, "offset": offset, "type": kind}])
+                item = result["objects"][a.PROBE_FILE]["constructed_probe"]
+                self.assertEqual(item, {"definition": a.CONSTRUCTED_PROBE, "object_symbol_bytes": 12,
+                                        "map": {"input_section": ".text." + a.CONSTRUCTED_PROBE,
+                                                "object": "qualification_core.cpp.obj", "linked_size": 12}})
+                self.assertEqual(result["objects"][a.PROBE_FILE]["definition"], a.PROBE)
+
+    def test_constructed_probe_object_and_final_definition_required(self):
+        for kwargs in ({"core": core_object(constructed=False)}, {"final": executable(constructed=False)}):
+            with self.subTest(kwargs=tuple(kwargs)), self.assertRaisesRegex(a.Rejected, "ELF unique function: " + a.CONSTRUCTED_PROBE):
+                self.check(**kwargs)
+        with self.assertRaisesRegex(a.Rejected, "ELF executable function range: " + a.CONSTRUCTED_PROBE):
+            self.check(final=executable(constructed_size=20))
+        with self.assertRaisesRegex(a.Rejected, "linked qualification function ranges overlap"):
+            self.check(final=executable(constructed_addr=PROBE_ADDR))
+
+    def test_constructed_probe_entry_reference_required(self):
+        for style, reason in (("missing-symbol", "entry probe undefined symbol"),
+                              ("missing", "relocation to probe missing"),
+                              ("orphan", "lacks code relocation"),
+                              ("debug", "relocation to probe missing"),
+                              ("zero", "relocation to probe missing")):
+            with self.subTest(style=style), self.assertRaisesRegex(a.Rejected, reason + ": " + a.CONSTRUCTED_PROBE):
+                self.check(main=main_object("direct", constructed_style=style))
+
+    def test_constructed_probe_specific_map_owner_and_range_required(self):
+        for data in (link_map(constructed=False), link_map(constructed_size=11),
+                     link_map(constructed_owner="qualification_main.cpp.obj")):
+            with self.subTest(map=data), self.assertRaisesRegex(a.Rejected, "map input owner/range: .*: " + a.CONSTRUCTED_PROBE):
+                self.check(mapdata=data)
 
     def test_orphan_literal_rejected(self):
         with self.assertRaisesRegex(a.Rejected, "lacks code relocation"):
@@ -178,7 +231,7 @@ class SymbolMetadataTests(unittest.TestCase):
 
     def test_final_definition_outside_executable_section(self):
         with self.assertRaisesRegex(a.Rejected, "ELF executable function range"):
-            self.check(final=executable(probe_size=20))
+            self.check(final=executable(probe_size=40))
 
     def test_final_definition_outside_load(self):
         final = bytearray(executable())

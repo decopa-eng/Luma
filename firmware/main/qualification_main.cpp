@@ -84,6 +84,10 @@ extern "C" void app_main() {
     if (!composition.ok()) {ESP_LOGE("luma_qualification","composition probe failed: %u",static_cast<unsigned>(composition.status()));return;}
     ESP_LOGI("luma_qualification","NOT PRODUCT: pre-attach root graph bytes=%" PRIu32 " resident bytes=%" PRIu32 " refusal count=%" PRIu32,
         composition.get()->graph_bytes,composition.get()->resident_bytes,composition.get()->allocation_refusals);
+    const auto constructed=q::run_constructed_probe();
+    if (!constructed.ok()) {ESP_LOGE("luma_qualification","constructed probe failed: %u",static_cast<unsigned>(constructed.status()));return;}
+    ESP_LOGI("luma_qualification","NOT PRODUCT: synthetic root graph=%" PRIu32 " static fixture=%" PRIu32 " arena=%" PRIu32 " destructions=%" PRIu32,
+        constructed.get()->graph_bytes,constructed.get()->static_fixture_bytes,constructed.get()->arena_bytes,constructed.get()->destructions);
     ESP_LOGI("luma_qualification","NOT PRODUCT: checksum=%016" PRIx64 " estimated_uA=%" PRIu64,
         result.get()->checksum,result.get()->estimated_uA);
 }

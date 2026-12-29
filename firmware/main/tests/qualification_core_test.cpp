@@ -40,5 +40,21 @@ int main() {
     std::printf("qualification pre-attach composition: graph=%u resident=%u denied allocations=%u PASS\n",
         static_cast<unsigned>(report.graph_bytes),static_cast<unsigned>(report.resident_bytes),
         static_cast<unsigned>(report.allocation_refusals));
+    const auto constructed=q::run_constructed_probe();
+    CHECK(constructed.ok(),18);
+    const auto& built=*constructed.get();
+    CHECK(built.graph_bytes && built.resident_bytes==built.graph_bytes+37U &&
+        built.graph_bytes<=built.arena_bytes && built.arena_bytes==8192 &&
+        built.static_fixture_bytes>=built.arena_bytes && built.static_fixture_bytes<=12288 &&
+        built.allocation_alignment && !(built.allocation_alignment&(built.allocation_alignment-1U)),19);
+    CHECK(built.constructions==2 && built.destructions==2 && built.black_frames==2 &&
+        built.simulated_symbols==50 && built.blocked_retirements==4 && built.duplicate_rejections==2 &&
+        built.stale_rejections==4 && !built.audio_starts && built.auth_rejections==2 && built.exact_charges,20);
+    const auto repeat_constructed=q::run_constructed_probe();
+    CHECK(repeat_constructed.ok() && *repeat_constructed.get()==built,21);
+    std::printf("qualification constructed composition: graph=%u resident=%u arena=%u static fixture=%u alignment=%u PASS (memory only)\n",
+        static_cast<unsigned>(built.graph_bytes),static_cast<unsigned>(built.resident_bytes),
+        static_cast<unsigned>(built.arena_bytes),static_cast<unsigned>(built.static_fixture_bytes),
+        static_cast<unsigned>(built.allocation_alignment));
     std::puts("qualification core: active esp32 and historical C3 portability labels, exact limited red oracle, invalid inputs and deterministic frame PASS");
 }
