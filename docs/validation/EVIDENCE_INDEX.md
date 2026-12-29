@@ -1726,3 +1726,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-140A](EV-ESP32-140A-public-native-retirement-focused-pass.md): actual run52604408401 GCC/Clang11/11 focused, 567 inert retirement checks/19 compiled mutants each, adjacent 136/10 retained; native16/16, header93, app149472/boot25904. CRC/48 inner hashes and archives saved. Full host jobs still running; no actual SDK worker/broker/HIL/release.
 
 - [EV-ESP32-141](EV-ESP32-141-esp-dsp-owned-spectral-parity-candidate.md): intended direct and actual portable-owner ANSI spectral comparison with strict exact numeric/digest and lifecycle receipts; shared pinned host fixture, no firmware changes. Actual runner pending; no native/product/HIL.
+
+- [EV-ESP32-141A](EV-ESP32-141A-public-owned-spectral-exact-parity-pass.md): actual run52605695306 direct/owner numerical entire result exact equal (also exact historical EV139A direct), 4096 bins, max1.6796875 LSB, 24 ANSI calls per mode, 1 owner init/retire, 52 obs, stale token rejected, parser14/14, original CRC/7 hashes saved. No native/AE32/product/HIL.

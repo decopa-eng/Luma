@@ -204,3 +204,5 @@ EV-ESP32-140: source-bound MQTT shutdown root cause and inert deadline/ticket/re
 EV-ESP32-140A: actual selected retirement host and native parse/build PASS; real worker/native teardown/independent callback-detach and security/broker/resource/HIL remain OPEN. Full split current source jobs pending; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-140A-public-native-retirement-focused-pass.md).
 
 EV-ESP32-141: actual owner-in-path spectral comparison candidate, result pending. Native vendor task/AE32/ABI and resource/consent/HIL still OPEN; B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-141-esp-dsp-owned-spectral-parity-candidate.md).
+
+EV-ESP32-141A: actual gate-owned ANSI host numerical identity PASS; native observation/ABI/AE32, owner task/drain/consent/resource/HIL remain OPEN. B02/B07/B09 unchanged. [Evidence](../validation/EV-ESP32-141A-public-owned-spectral-exact-parity-pass.md).
