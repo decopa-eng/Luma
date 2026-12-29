@@ -182,3 +182,5 @@ EV-ESP32-135C: EV135B combined host timed out without receipt; independent GCC/C
 EV-ESP32-135CA: exact actual pinned SDK optimization policy-bundle comparison PASS; strict one-switch remains FAIL. No runtime/T08 full/profile promotion; B02/B07/B09 open. Split full host jobs in progress. [Evidence](../validation/EV-ESP32-135CA-public-runner-exact-sdk-profile-bundle-pass.md).
 
 EV-ESP32-136: synthetic positive RuntimeRoot composition and retirement, host MSVC and focused mutants PASS; native-symbol guard candidate 22/22 inert fixtures. Native target/HIL/product proof remain NOT RUN, B02/B07/B09 open. [Evidence](../validation/EV-ESP32-136-successful-inert-root-construction-candidate.md).
+
+EV-ESP32-136A: actual native increment 16/16 and two selected host compiler probes 4/4 each PASS, new symbol/map/relocations proven (not runtime or HIL). B02/B07/B09 OPEN, no product/promotion. [Evidence](../validation/EV-ESP32-136A-public-native-and-focused-host-probe-pass.md).
