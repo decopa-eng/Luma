@@ -188,3 +188,5 @@ EV-ESP32-136A: actual native increment 16/16 and two selected host compiler prob
 EV-ESP32-137: opt-in portable Analysis seam candidate, source recovered, exact GCC/Clang/native results pending; default unchanged; external DSP table lifecycle and native MQTT callback binding/quiescence unresolved, B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-137-opt-in-portable-analysis-lifecycle-candidate.md).
 
 EV-ESP32-135CB (late harvest): both independent complete host compilers PASS on EV135C exact source, 422/422 CTest outcomes. Later source increments require own scope and final physical/product/release gates remain open. [Evidence](../validation/EV-ESP32-135CB-independent-full-host-gcc-clang-pass.md).
+
+EV-ESP32-137A: actual dual focused host reference Analysis lifetime and native default compile/guard PASS, not peripheral/native vendor DSP/HIL. Global-table ownership and MQTT native bridge remain open; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-137A-public-reference-analysis-lifecycle-pass.md).
