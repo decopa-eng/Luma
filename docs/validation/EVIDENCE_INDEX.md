@@ -1804,3 +1804,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-156A](EV-HOST-156A-public-baseline-pass-mutant-diagnostic-mismatch.md): actual dual baseline PASS, first mutation rejected at earlier exact admission check; full profile FAIL, correct expected diagnostic and rerun. Both original archives preserved.
 
 - [EV-HOST-156B](EV-HOST-156B-public-corrected-workspace-bridge-pass.md): actual GCC/Clang synthetic two cases5298 assertions and four exact-diagnostic mutants each; 26 inner hashes verified, vendor/native/product NOT RUN.
+
+- [EV-HOST-157](EV-HOST-157-isolated-narrow-power-comparison-candidate.md): candidate narrow accumulation comparison, 27 workloads and two boundary positives; actual CI pending, target/performance adoption NOT RUN.

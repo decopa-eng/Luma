@@ -527,3 +527,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-156A: baseline two synthetic fault-process tests PASS in GCC/Clang but aggregate FAIL due earlier meaningful mutant rejection diagnostic mismatch. Original FAIL preserved; expected diagnostic corrected, rerun requested. [Evidence](../validation/EV-HOST-156A-public-baseline-pass-mutant-diagnostic-mismatch.md).
 
 - EV-HOST-156B: actual dual isolated corrected host PASS, two synthetic cases 5298 checks and 4/4 compiled mutants each; original failed expectation retained. WP07 vendor/native/consent/resource qualification OPEN. [Evidence](../validation/EV-HOST-156B-public-corrected-workspace-bridge-pass.md).
+
+- EV-HOST-157: isolated exact baseline-versus-narrow power sum experiment; no primary header mutation; actual dual host tests and paired measurements requested. Source hashes verified; target/runtime/physical NOT RUN. [Evidence](../validation/EV-HOST-157-isolated-narrow-power-comparison-candidate.md).
