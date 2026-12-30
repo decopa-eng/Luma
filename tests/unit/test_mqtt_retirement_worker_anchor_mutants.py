@@ -1,4 +1,3 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 """Inert one-shot worker anchor mutants: compile fully then require an assertion."""
 import argparse
 from pathlib import Path

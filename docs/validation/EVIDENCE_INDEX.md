@@ -1754,3 +1754,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-146](EV-ESP32-146-permanent-worker-anchor-candidate.md): permanent one-session worker anchor candidate; exact gate admission, worker borrow/detach separation, quarantine and 14 compiled-mutant controls intended; actual selected dual/native/TSan pending. No real native producer/lifetime proof.
 
 - [EV-ESP32-147](EV-ESP32-147-pinned-mqtt-parser-defensive-qualification-candidate.md): six static classifier controls observed PASS locally; complete pinned vendor TU isolated parser conformance 22 cases under GCC/Clang ASan+UBSan pending. A diagnostic or rejected-oracle failure remains FAIL; no native/network/HIL.
+
+- [EV-ESP32-146B](EV-ESP32-146B-worker-anchor-mutant-transfer-correction.md): original run52675988745 dual selected17/18 (mutation Python SyntaxError caused by transfer contamination) plus actual separate TSan3/3; source correction exact SHA, fresh dual focused pending. Original FAIL preserved.

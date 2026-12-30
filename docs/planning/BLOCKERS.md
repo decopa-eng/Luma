@@ -230,3 +230,5 @@ EV-ESP32-145A: actual pinned MQTT native API link and emitted atomic target inst
 EV-ESP32-146: source candidate separates local worker detach from actual native producer termination. Pinned STOPPED signal alone is insufficient final-access proof; task-local-storage deletion witness still requires separate qualification. B02/B07/B09 and runtime/HIL remain OPEN. [Evidence](../validation/EV-ESP32-146-permanent-worker-anchor-candidate.md).
 
 EV-ESP32-147: pinned parser helper source concern upstream of callback admission; isolated defensive host conformance pending. No confirmed wire behavior or product mitigation. B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-147-pinned-mqtt-parser-defensive-qualification-candidate.md).
+
+EV-ESP32-146B: transfer defect in mutation script corrected; dual selected runs pending, independent TSan PASS. Actual producer/task/resource/security/HIL still OPEN. [Evidence](../validation/EV-ESP32-146B-worker-anchor-mutant-transfer-correction.md).

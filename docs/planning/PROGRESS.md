@@ -477,3 +477,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-146: permanent one-shot worker anchor and gate admission candidate, independent scoped borrow/detach receipt, quarantine closure, 14 targeted mutants and selected dual/native/TSan CI requested. Independent native producer final-access proof remains unresolved. [Evidence](../validation/EV-ESP32-146-permanent-worker-anchor-candidate.md).
 
 - EV-ESP32-147: isolated pinned MQTT helper defensive conformance candidate; six static classifier tests locally PASS, 22 bounded direct controls and GCC/Clang nonrecovering sanitizers pending. Failure evidence retained, no native/network/runtime. [Evidence](../validation/EV-ESP32-147-pinned-mqtt-parser-defensive-qualification-candidate.md).
+
+- EV-ESP32-146B: actual EV146 TSan 3/3 PASS, GCC/Clang focused17/18 each (baseline anchor passed; transfer-added shell text broke mutation Python); original failures retained. Exact corrected mutation driver, fresh dual focused CI pending. [Evidence](../validation/EV-ESP32-146B-worker-anchor-mutant-transfer-correction.md).
