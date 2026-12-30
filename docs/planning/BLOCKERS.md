@@ -251,3 +251,5 @@ EV-ESP32-150A: actual isolated fixed-header candidate direct helper PASS; origin
 EV-ESP32-151: portable typed composition candidate only; real native witness installation, producer provenance, actual SDK lifecycle/resource and receipt admission runtime remain OPEN. EV147A original parser FAIL remains. [Evidence](../validation/EV-ESP32-151-typed-producer-retirement-gate-candidate.md).
 
 EV-ESP32-151A/B: selected/native original scope PASS retained; independent review found pre-begin witness fault local revocation gap; corrected candidate pending. Actual native provenance/runtime and resource proof remain OPEN. [Evidence](../validation/EV-ESP32-151B-revoke-local-on-active-witness-quarantine.md).
+
+EV-ESP32-152: bounded receive-prefix model local host PASS; actual pinned receive adapter, native I/O/lifetime, variable header and body checks and full product remain OPEN. [Evidence](../validation/EV-ESP32-152-bounded-mqtt-receive-prefix-contract-candidate.md).

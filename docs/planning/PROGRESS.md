@@ -499,3 +499,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 - EV-ESP32-151A: original actual dual focused24/24 each, 241 typed checks/11 compiled mutants each, native16/16; independent review found uncovered active witness-fault revocation gap. [Evidence](../validation/EV-ESP32-151A-public-typed-producer-gate-selected-native-pass.md).
 - EV-ESP32-151B: local revoke on both begin and quarantine, five active-phase regression paths and twelfth mutant, fresh CI pending. Do not promote EV151A. [Evidence](../validation/EV-ESP32-151B-revoke-local-on-active-witness-quarantine.md).
+
+- EV-ESP32-152: source-bound C11 bounded receive-prefix planning candidate, re-entry from header start, exact short-read accounting/capacity, distinct oversized PUBLISH prefix plan. Local MSVC 2863 checks and 12 compiled mutants PASS; actual dual C11 sanitizer CI pending. No real receive integration. [Evidence](../validation/EV-ESP32-152-bounded-mqtt-receive-prefix-contract-candidate.md).
