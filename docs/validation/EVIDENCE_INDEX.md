@@ -1746,3 +1746,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-144](EV-ESP32-144-one-ticket-mqtt-retirement-executor-candidate.md): exact one-ticket portable executor with immutable complete registration binding, native vs transport result separation and host injected call/close controls. Nine mutants intended, selected dual/native/default and both full host runners pending. No actual SDK task/HIL.
 
 - [EV-ESP32-145](EV-ESP32-145-exact-esp-mqtt-native-executor-link-candidate.md): isolated exact ESP32 MQTT3.1.1 vendor and portable executor API compile/link witness, three native API refs, layout/dependency/atomic code evidence intended; no app_main invocation or product integration. Actual runner pending.
+
+- [EV-ESP32-144A](EV-ESP32-144A-public-retirement-executor-selected-full-host-native-pass.md): actual run52610670477 selected15/15 each, 133 checks/9 new compiled mutants, full221/221 each=442/442, identical complete registry, native16/16/header95/default unsigned app149472/boot25904. CRC/94 inner hashes and original archives saved. No actual SDK task/runtime.
+
+- [EV-ESP32-145A](EV-ESP32-145A-public-exact-mqtt-native-api-link-pass.md): actual run52611548576 static3/3+native link PASS, exact three MQTT API vendor owners/six relocations, compiled layout mailbox56/executor40 B, 275 deps, emitted 3 s32c1i/4 memw (not execution or deadline proof); original CRC/3 hashes saved. No runtime/product/physical.
