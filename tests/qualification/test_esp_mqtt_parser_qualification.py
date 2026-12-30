@@ -27,6 +27,21 @@ class ClassifierTest(unittest.TestCase):
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["disposition"], "ORACLE_REJECT_UNVALIDATED_NUMERIC")
 
+    def test_overlay_exact_rejection_and_default_unchanged(self):
+        zero = dict(NUMERIC, numeric_total=0, fixed=0)
+        self.assertEqual(q.classify("header-incomplete-empty", OK, enc(REJECT, zero), b"")["status"], "FAIL")
+        good = q.classify("header-incomplete-empty", OK, enc(REJECT, zero), b"", overlay=True)
+        self.assertEqual(good["disposition"], "ORACLE_REJECT_EXPLICIT_ZERO_SENTINEL")
+        self.assertEqual(good["status"], "PASS")
+        for wrong in (dict(zero, fixed=1), dict(zero, numeric_total=1), dict(zero, numeric_total=True)):
+            self.assertEqual(q.classify("header-incomplete-empty", OK, enc(REJECT, wrong), b"", overlay=True)["status"], "FAIL")
+        self.assertEqual(q.classify("header-incomplete-empty", OK, enc(REJECT, zero),
+                                    b"runtime error: synthetic diagnostic", overlay=True)["status"], "FAIL")
+
+    def test_overlay_rejects_unpinned_source(self):
+        with self.assertRaises(q.Rejected):
+            q.make_overlay(b"not pinned", b"not replacement")
+
     def test_sanitizer_not_masked_as_expected_rejection(self):
         result = q.classify("header-incomplete-empty", {"exit_code": 1, "timed_out": False},
                             enc(REJECT), b"runtime error: synthetic fixture observation")

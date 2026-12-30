@@ -241,3 +241,5 @@ EV-ESP32-146C: corrected dual host focused PASS. Independent native producer pro
 EV-ESP32-148: portable producer-exit witness candidate only. Exact native TLSP callback identity/slot ownership, gate composition, target runtime/source provenance, deadlines and resource reclaim still OPEN, as is EV147A parser dependency failure. [Evidence](../validation/EV-ESP32-148-permanent-producer-exit-witness-candidate.md).
 
 EV-ESP32-149: isolated native TLSP build candidate; actual task-specific slot reservation, callback provenance/runtime and gate/resource proof remain OPEN. Parser dependency FAIL retained. [Evidence](../validation/EV-ESP32-149-native-tlsp-deletion-link-candidate.md).
+
+EV-ESP32-150: direct-helper defensive overlay candidate only; actual vendor receive consumer must independently distinguish invalid/incomplete and prove bounded read/window handling; no product or dependency promotion. B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-150-fixed-header-defensive-overlay-candidate.md).

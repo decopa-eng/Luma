@@ -209,3 +209,5 @@ EV-ESP32-147A actual independent GCC and Clang direct-helper conformance failed 
 EV-ESP32-148: R10/R29/R30/R35 remain OPEN. Portable task deletion receipt is a candidate one-shot scalar, not proof of native installation, native producer exclusion, actual task-resource reclaim or gate admission. Exact TLSP callback provenance and timing/resource qualification remain mandatory; no risk closed. [Evidence](../validation/EV-ESP32-148-permanent-producer-exit-witness-candidate.md).
 
 EV-ESP32-149: R10/R29/R30/R35 remain open. A separate configured native TLSP compile/link witness is not a product slot reservation, producer identity, actual callback/termination or reclaim proof. [Evidence](../validation/EV-ESP32-149-native-tlsp-deletion-link-candidate.md).
+
+EV-ESP32-150: R17/R30/R35 remain OPEN. Isolated fixed-header helper candidate tests cannot establish actual complete receive validation or native product remediation. Original EV147A FAIL unchanged. [Evidence](../validation/EV-ESP32-150-fixed-header-defensive-overlay-candidate.md).

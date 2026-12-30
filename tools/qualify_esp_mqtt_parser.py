@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MQTT_COMMIT = "2c3e1e0942afcc5b3cea2710ffe220fe699da02a"
 MQTT_TREE = "f3b5a05eccfc42412d055f7afed8c02859565918"
 PROJECT = "qualification/esp-mqtt-parser"
+OVERLAY = PROJECT + "/fixed_header_overlay.c.inc"
+OVERLAY_MODE = "fixed-header-return-zero"
 VENDOR_BLOBS = {
     "lib/mqtt_msg.c": "582fc92d80b1229b910851b728cbcf2ec72345c3",
     "lib/include/mqtt_msg.h": "f09590dc976147bbdf55c383422cb7489bc50bf2",
@@ -37,6 +39,7 @@ FIRST_PARTY = (
     "tools/qualify_esp_mqtt_parser.py",
     "tests/qualification/test_esp_mqtt_parser_qualification.py",
     PROJECT + "/README.md",
+    OVERLAY,
     PROJECT + "/parser_conformance.c",
     PROJECT + "/host_declarations.h",
     PROJECT + "/shims/esp_err.h",
@@ -177,7 +180,7 @@ def sanitizer_observed(stderr):
     return bool(re.search(rb"(AddressSanitizer|UndefinedBehaviorSanitizer|LeakSanitizer|runtime error:)", stderr))
 
 
-def classify(name, command, stdout, stderr):
+def classify(name, command, stdout, stderr, *, overlay=False):
     records = parse_records(stdout)
     sanitizer = sanitizer_observed(stderr)
     base = {"case": name, "oracle_case": ("reject" if name in REJECT_HEADERS else "control"),
@@ -204,6 +207,8 @@ def classify(name, command, stdout, stderr):
             if (vendor.get("kind") == "vendor_header" and vendor.get("case") == name and
                     type(vendor.get("numeric_total")) is int and type(vendor.get("fixed")) is int and
                     vendor.get("canonical_match") is False):
+                if overlay and vendor["numeric_total"] == 0 and vendor["fixed"] == 0:
+                    return {**base, "status": "PASS", "disposition": "ORACLE_REJECT_EXPLICIT_ZERO_SENTINEL"}
                 return {**base, "status": "FAIL", "disposition": "ORACLE_REJECT_UNVALIDATED_NUMERIC"}
         return {**base, "status": "FAIL", "disposition": "ORACLE_OR_OBSERVATION_INVALID"}
     if name in VALID_HEADERS:
@@ -233,6 +238,19 @@ def separate(a, b):
     return not a.is_relative_to(b) and not b.is_relative_to(a)
 
 
+def make_overlay(original, replacement):
+    # The entire original translation unit is pinned, checked before any edit.
+    require(blob(original) == VENDOR_BLOBS["lib/mqtt_msg.c"], "overlay original blob mismatch")
+    marker = b"size_t mqtt_get_total_length(const uint8_t *buffer, size_t length, int *fixed_size_len)"
+    boundary = b"bool mqtt_header_complete(uint8_t *buffer, size_t buffer_length)"
+    require(original.count(marker) == 1 and original.count(boundary) == 1 and
+            replacement.count(marker) == 1 and boundary not in replacement and replacement.endswith(b"\n"),
+            "overlay unique function extent")
+    start, end = original.index(marker), original.index(boundary)
+    require(start < end, "overlay function boundary order")
+    return original[:start] + replacement + b"\n" + original[end:]
+
+
 def report_write(out, report):
     (out / "receipt.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     files = [x for x in sorted(out.iterdir()) if x.is_file() and x.name != "SHA256SUMS"]
@@ -245,17 +263,23 @@ def main(argv=None):
     parser.add_argument("--esp-mqtt", required=True, type=Path)
     parser.add_argument("--compiler", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--candidate-overlay", choices=(OVERLAY_MODE,), default=None,
+                        help="explicit isolated helper-only candidate; never product adoption")
     args = parser.parse_args(argv)
     out = None
+    overlay_selected = args.candidate_overlay == OVERLAY_MODE
     report = {
         "schema": 1, "kind": "esp-mqtt-inbound-helper-host-qualification-only",
         "status": "FAIL", "scope": "DIRECT_HELPERS_ONLY", "compiler": None, "compile": {},
+        "candidate_overlay": args.candidate_overlay, "native_receive_path_mitigation": "NOT QUALIFIED",
         "cases": [], "test_only_body_budget": TEST_BODY_BUDGET,
         "host_shims": "DECLARATION_ONLY_NOT_ESP_ABI", "runtime_sdk": "NOT RUN",
         "mqtt_client_receive_path": "NOT RUN", "native_callback_dispatch": "NOT RUN",
         "network_broker_device": "NOT RUN", "flash_authorized": False, "product_promotion": "NOT AUTHORIZED",
-        "qualification_policy": "canonical controls must match; any rejected-oracle unchecked numeric result or "
-                                "sanitizer diagnostic is FAIL, not vendor wire acceptance or exploit proof",
+        "qualification_policy": ("canonical controls must match; candidate invalid header must return exact zero/zero "
+                                 "sentinel; all unchecked results or sanitizer diagnostics FAIL" if overlay_selected else
+                                 "canonical controls must match; any rejected-oracle unchecked numeric result or "
+                                 "sanitizer diagnostic is FAIL, not vendor wire acceptance or exploit proof"),
     }
     try:
         require(sys.platform == "linux", "Linux host sanitizer qualification required")
@@ -292,7 +316,19 @@ def main(argv=None):
                       "-ffunction-sections", "-fdata-sections", "-Werror=implicit-function-declaration",
                       "-I", location / "shims", "-I", mqtt / "include", "-I", mqtt / "lib/include",
                       "-include", location / "host_declarations.h"]
-            for label, source, obj in (("vendor-compile", mqtt / "lib/mqtt_msg.c", work / "vendor.o"),
+            vendor_source = mqtt / "lib/mqtt_msg.c"
+            if overlay_selected:
+                baseline = read(mqtt, "lib/mqtt_msg.c")
+                replacement = read(root, OVERLAY)
+                candidate = make_overlay(baseline, replacement)
+                vendor_source = work / "mqtt_msg_overlay.c"
+                vendor_source.write_bytes(candidate)
+                require(vendor_source.read_bytes() == candidate, "candidate TU transfer mismatch")
+                report["overlay_identity"] = {"base_git_blob": blob(baseline), "base_sha256": digest(baseline),
+                                              "replacement_sha256": digest(replacement),
+                                              "candidate_sha256": digest(candidate), "candidate_bytes": len(candidate),
+                                              "scope": "ONE_FUNCTION_ONLY; SOURCE CHECKOUTS UNCHANGED"}
+            for label, source, obj in (("vendor-compile", vendor_source, work / "vendor.o"),
                                        ("fixture-compile", location / "parser_conformance.c", work / "fixture.o")):
                 command, _, _ = run([*common, "-c", source, "-o", obj], cwd=work, evidence=out,
                                     label=label, timeout=90, env=env)
@@ -320,7 +356,9 @@ def main(argv=None):
                             for x in undefined), "network/native dependency in host executable")
             for name in CASES:
                 command, stdout, stderr = run([exe, name], cwd=work, evidence=out, label=name, timeout=10, env=env)
-                report["cases"].append(classify(name, command, stdout, stderr))
+                report["cases"].append(classify(name, command, stdout, stderr, overlay=overlay_selected))
+            if overlay_selected:
+                require(vendor_source.read_bytes() == candidate, "overlay source changed during qualification")
         require(identities(root, mqtt, args.source_commit) == original, "checkout changed during qualification")
         report["source_unchanged"] = True
         report["summary"] = {

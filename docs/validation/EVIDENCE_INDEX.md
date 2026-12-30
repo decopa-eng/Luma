@@ -1765,3 +1765,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-148](EV-ESP32-148-permanent-producer-exit-witness-candidate.md): portable permanent producer-exit witness candidate with exact scalar installation and one-shot handoff/acknowledgment; initial MSVC baseline PASS, partial local mutation run only. 23 compiled mutants and public scoped host/native/TSan pending. No FreeRTOS or product runtime.
 
 - [EV-ESP32-149](EV-ESP32-149-native-tlsp-deletion-link-candidate.md): exact pinned native TLSP link candidate, explicit positive slot and callbacks configuration, typed ABI and getter/setter/hook owners intended; isolated inert, seven synthetic static controls and link CI pending. No runtime.
+
+- [EV-ESP32-150](EV-ESP32-150-fixed-header-defensive-overlay-candidate.md): isolated exact pinned full-TU one-function overlay candidate, explicit zero rejection and unchanged 22 oracle observations on dual ASan/UBSan requested; no original result erased, native receive/broker/device NOT RUN.
