@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mqtt_callback_session.hpp"
+#include "mqtt_native_producer_exit_witness.hpp"
 #include "luma/platform/callback_fence.hpp"
 #include "luma/contracts/result.hpp"
 #include <cstddef>
@@ -55,6 +56,15 @@ public:
     MqttNativeRetirement(MqttCallbackSession<MaxPackets>& session,
                          platform::CallbackFence& fence) noexcept
         :session_(session),fence_(fence),identity_(session.identity()) {}
+    // Explicit typed candidate route. The permanent witness and its exact
+    // owner-observed immutable registration outlive this gate; caller must
+    // independently authenticate native installation and callback provenance.
+    MqttNativeRetirement(MqttCallbackSession<MaxPackets>& session,
+                         platform::CallbackFence& fence,
+                         MqttNativeProducerExitWitness& producer,
+                         MqttProducerExitRegistration registration) noexcept
+        :session_(session),fence_(fence),identity_(session.identity()),
+         producer_witness_(&producer),producer_registration_(registration) {}
     MqttNativeRetirement(const MqttNativeRetirement&)=delete;
     MqttNativeRetirement& operator=(const MqttNativeRetirement&)=delete;
 
@@ -73,6 +83,9 @@ public:
         fence_.close();
         if (!identity_.client || !identity_.session || observed_running!=identity_)
             return quarantine(Status::driver_fault);
+        if (producer_witness_ && (producer_registration_.session!=identity_.session ||
+                                  producer_witness_->quarantined()))
+            return quarantine(Status::driver_fault);
         if (deadline<=now) return quarantine(Status::timeout);
         last_=now;deadline_=deadline;
         state_=State::stop_ready;
@@ -88,6 +101,11 @@ public:
         if (!local_drained()) return WorkResult::failure(Status::busy);
         switch (state_) {
         case State::stop_ready:
+            // No stop ticket leaves the owner until the exact installed
+            // witness has been armed in this exact gate phase/deadline.
+            if (producer_witness_ &&
+                producer_witness_->arm_for_stop(producer_registration_,identity_.session)!=MqttProducerExitStatus::ok)
+                return WorkResult::failure(quarantine(Status::driver_fault));
             return issue(MqttRetireStep::stop,State::stop_pending);
         case State::unregister_ready:
             return issue(MqttRetireStep::unregister_handler,State::unregister_pending);
@@ -124,10 +142,34 @@ public:
         if (state_==State::release_ready) return quarantine(Status::driver_fault);
         const auto s=check_time(now);
         if (s!=Status::ok) return s;
-        if (state_!=State::callback_detach ||
+        if (producer_witness_ || state_!=State::callback_detach ||
             receipt.unregister_work!=work(MqttRetireStep::unregister_handler) ||
             !receipt.all_callback_invocations_returned || !receipt.native_producers_excluded ||
             !receipt.other_api_callers_excluded || !local_drained())
+            return quarantine(Status::driver_fault);
+        state_=State::destroy_ready;
+        return Status::ok;
+    }
+
+    // The typed producer route cannot use the generic native-producer
+    // assertion above. Still require independent callback/API exclusion
+    // and successful stop + unregister + local drain. A modeled producer
+    // ack may arrive before stop returns; it is consumed only here.
+    [[nodiscard]] Status confirm_native_detach_from_producer(
+        MqttRetireWork unregister_work, bool callbacks_returned, bool api_callers_excluded,
+        std::uint64_t now) noexcept {
+        if (state_==State::release_ready) return quarantine(Status::driver_fault);
+        const auto s=check_time(now);
+        if (s!=Status::ok) return s;
+        if (!producer_witness_ || State::callback_detach!=state_ ||
+            unregister_work!=work(MqttRetireStep::unregister_handler) ||
+            !callbacks_returned || !api_callers_excluded || !local_drained())
+            return quarantine(Status::driver_fault);
+        const auto observation=producer_witness_->observe(producer_registration_);
+        if (observation.status==MqttProducerExitStatus::pending) return Status::busy;
+        if (observation.status!=MqttProducerExitStatus::ok || !observation.receipt ||
+            observation.receipt->registration!=producer_registration_ ||
+            producer_witness_->quarantined())
             return quarantine(Status::driver_fault);
         state_=State::destroy_ready;
         return Status::ok;
@@ -160,8 +202,12 @@ public:
         return Status::ok;
     }
 
-    [[nodiscard]] bool release_ready() const noexcept {return state_==State::release_ready;}
-    [[nodiscard]] bool quarantined() const noexcept {return state_==State::quarantined;}
+    [[nodiscard]] bool release_ready() const noexcept {
+        return state_==State::release_ready && (!producer_witness_ || !producer_witness_->quarantined());
+    }
+    [[nodiscard]] bool quarantined() const noexcept {
+        return state_==State::quarantined || (producer_witness_ && producer_witness_->quarantined());
+    }
 
 private:
     [[nodiscard]] bool local_drained() const noexcept {
@@ -175,6 +221,7 @@ private:
         return WorkResult::success(work(step));
     }
     [[nodiscard]] Status quarantine(Status error) noexcept {
+        if (producer_witness_) producer_witness_->quarantine();
         state_=State::quarantined;error_=error;
         return error;
     }
@@ -182,6 +229,8 @@ private:
         return state_==State::quarantined?error_:Status::conflict;
     }
     [[nodiscard]] Status check_time(std::uint64_t now) noexcept {
+        if (state_!=State::quarantined && producer_witness_ && producer_witness_->quarantined())
+            return quarantine(Status::driver_fault);
         if (state_==State::active || state_==State::release_ready || state_==State::quarantined)
             return terminal_or_conflict();
         if (now<last_) return quarantine(Status::driver_fault);
@@ -192,6 +241,8 @@ private:
     MqttCallbackSession<MaxPackets>& session_;
     platform::CallbackFence& fence_;
     const MqttCallbackIdentity identity_;
+    MqttNativeProducerExitWitness* const producer_witness_{};
+    const MqttProducerExitRegistration producer_registration_{};
     std::uint64_t last_{},deadline_{};
     State state_{State::active};
     Status error_{Status::driver_fault};

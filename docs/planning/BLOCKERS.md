@@ -247,3 +247,5 @@ EV-ESP32-150: direct-helper defensive overlay candidate only; actual vendor rece
 EV-ESP32-148A: portable producer-exit witness host focused, TSan and native parse PASS; actual producer identity/native callback lifetime/gate integration and resource proof still OPEN. [Evidence](../validation/EV-ESP32-148A-public-producer-witness-selected-native-tsan-pass.md).
 EV-ESP32-149A: exact isolated native TLSP link PASS, not real task-slot reservation/producer callback or runtime. [Evidence](../validation/EV-ESP32-149A-public-native-tlsp-deletion-link-pass.md).
 EV-ESP32-150A: actual isolated fixed-header candidate direct helper PASS; original EV147A FAIL retained; receive consumer and other helper integration/remediation not qualified. [Evidence](../validation/EV-ESP32-150A-public-fixed-header-overlay-direct-conformance-pass.md).
+
+EV-ESP32-151: portable typed composition candidate only; real native witness installation, producer provenance, actual SDK lifecycle/resource and receipt admission runtime remain OPEN. EV147A original parser FAIL remains. [Evidence](../validation/EV-ESP32-151-typed-producer-retirement-gate-candidate.md).

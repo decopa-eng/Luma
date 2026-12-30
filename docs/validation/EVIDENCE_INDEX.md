@@ -1771,3 +1771,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-148A](EV-ESP32-148A-public-producer-witness-selected-native-tsan-pass.md): actual dual focused21/21 each, 23 compiled mutants each, TSan4/4/native16/16 PASS; verified four ZIPs/58 hashes, full-host jobs pending, native runtime NOT RUN.
 - [EV-ESP32-149A](EV-ESP32-149A-public-native-tlsp-deletion-link-pass.md): actual static7/7, native TLSP link PASS, exact 48 B layout, real getter/setter/hook map owners and 7+2 relocs. 3 hashes and ZIP saved; no runtime.
 - [EV-ESP32-150A](EV-ESP32-150A-public-fixed-header-overlay-direct-conformance-pass.md): actual GCC/Clang single helper overlay22/22 each, static8/8, zero observed sanitizer findings, 116 outer+110 inner hashes and originals saved. EV147A FAIL unchanged. No native receive path.
+
+- [EV-ESP32-151](EV-ESP32-151-typed-producer-retirement-gate-candidate.md): explicit typed producer retirement gate candidate, exact arming before stop ticket, receipt and prior operation/exclusion checks, quarantine propagation, 11 targeted mutations intended. Actual public dual/native pending, no runtime.
