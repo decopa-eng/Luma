@@ -1810,3 +1810,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-157A](EV-HOST-157A-public-narrow-power-comparison-pass.md): actual isolated four host unit runs and two compiler27-case paired comparisons, exact checksums and 51 hashes verified; target adoption not established.
 - [EV-ESP32-157B](EV-ESP32-157B-static-narrow-accumulator-comparison-candidate.md): isolated paired target object/static stack comparison requested; no linked/executed product.
 - [EV-HOST-158](EV-HOST-158-explicit-workspace-actual-ansi-parity-candidate.md): isolated real pinned ANSI three-way typed bridge parity candidate; actual public CI pending, no physical/native claim.
+
+- [EV-HOST-155C](EV-HOST-155C-public-dual-full-regression-pass.md): actual full host230/230 each,460 total,46 hashes verified, target runtime NOT RUN.
+- [EV-HOST-158A](EV-HOST-158A-public-actual-ansi-typed-bridge-parity-pass.md): actual three-way pinned ANSI host common numeric receipt identical; 14+6 parser tests, 8/4 and 24 calls/mode, 12 hashes verified; native/product NOT RUN.
+- [EV-ESP32-157C](EV-ESP32-157C-target-object-toolchain-machine-check-fail.md): actual preflight FAIL before object compilation; precise machine diagnostic retained, corrected runner rerun requested.

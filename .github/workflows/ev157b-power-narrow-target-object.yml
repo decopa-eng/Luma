@@ -131,7 +131,8 @@ jobs:
           try:
               step("version",[tools["g++"],"--version"])
               step("machine",[tools["g++"],"-dumpmachine"])
-              assert (evidence/"machine.log").read_text().strip().startswith("xtensa-esp32-elf")
+              assert (evidence/"machine.log").read_text().strip()=="xtensa-esp-elf"
+              assert hashlib.sha256(pathlib.Path(tools["g++"]).read_bytes()).hexdigest()=="f556eb8b42ff8c0bb748243afa391a216b3482b7d3724e5c2aa6870952b76b74"
               for variant in ("baseline","candidate"):
                   path=work/variant
                   path.mkdir()
@@ -142,6 +143,8 @@ jobs:
                                         "-Wsign-conversion","-Werror","-I",str(exp/variant/"include"),
                                         "-I",str(source/"firmware/components/contracts/include"),
                                         "-c",str(exp/"target_probe.cpp"),"-o",str(obj)])
+                  step(variant+"-format",[tools["objdump"],"-f",str(obj)])
+                  assert "architecture: xtensa" in (evidence/(variant+"-format.log")).read_text().lower()
                   step(variant+"-size",[tools["size"],"-A",str(obj)])
                   step(variant+"-symbols",[tools["nm"],"-S","--size-sort","--demangle",str(obj)])
                   step(variant+"-disassembly",[tools["objdump"],"-drC",str(obj)])
