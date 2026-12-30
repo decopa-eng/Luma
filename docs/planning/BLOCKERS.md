@@ -253,3 +253,5 @@ EV-ESP32-151: portable typed composition candidate only; real native witness ins
 EV-ESP32-151A/B: selected/native original scope PASS retained; independent review found pre-begin witness fault local revocation gap; corrected candidate pending. Actual native provenance/runtime and resource proof remain OPEN. [Evidence](../validation/EV-ESP32-151B-revoke-local-on-active-witness-quarantine.md).
 
 EV-ESP32-152: bounded receive-prefix model local host PASS; actual pinned receive adapter, native I/O/lifetime, variable header and body checks and full product remain OPEN. [Evidence](../validation/EV-ESP32-152-bounded-mqtt-receive-prefix-contract-candidate.md).
+
+EV-ESP32-153: direct PUBLISH overlay candidate only; actual SDK callers must pass readable extents, not capacity/declared size; actual fragmented receive and other protocol/admission still OPEN. [Evidence](../validation/EV-ESP32-153-bounded-direct-publish-window-overlay-candidate.md).

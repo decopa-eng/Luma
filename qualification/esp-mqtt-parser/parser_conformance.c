@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 _Static_assert(CHAR_BIT == 8, "octets required");
@@ -210,10 +211,185 @@ static int check_suback(const char *name)
     return extent_ok && code_ok && id_ok ? 0 : 6;
 }
 
+/* Additional EV153 controls. The existing 22 EV147/150 cases stay intact.
+ * Independent receive-window oracle: additive arithmetic on the small
+ * bounded uint16 topic extent, not the implementation's subtractive spans.
+ * Only actual locally allocated readable bytes are supplied to the helpers.
+ */
+typedef struct {
+    size_t topic_offset, topic_length, data_offset, data_length;
+    uint16_t id;
+} publish_oracle_window_t;
+
+static bool checked_publish_window(const uint8_t *packet, size_t extent,
+                                   publish_oracle_window_t *window)
+{
+    if (packet == NULL || extent < 2U) return false;
+    const unsigned qos = (unsigned)((packet[0] / 2U) % 4U);
+    if (packet[0] / 16U != 3U || qos == 3U ||
+            (qos == 0U && packet[0] % 16U >= 8U)) return false;
+    const oracle_result_t header = checked_header(packet, extent);
+    if (header.state != ORACLE_CANONICAL || header.remaining < 2U ||
+            extent < header.fixed + 2U) return false;
+
+    const size_t topic_offset = header.fixed + 2U;
+    const size_t topic_length = 256U * (size_t)packet[header.fixed] +
+                                (size_t)packet[header.fixed + 1U];
+    if (topic_length == 0U) return false;
+    const size_t topic_end = topic_offset + topic_length;
+    const size_t data_offset = topic_end + (qos ? 2U : 0U);
+    const size_t declared_end = header.fixed + (size_t)header.remaining;
+    if (data_offset > declared_end || data_offset > extent) return false;
+
+    uint16_t id = 0;
+    if (qos) {
+        id = (uint16_t)(256U * (unsigned)packet[topic_end] +
+                        (unsigned)packet[topic_end + 1U]);
+        if (!id) return false;
+    }
+    const size_t declared_data = declared_end - data_offset;
+    const size_t available_data = extent - data_offset;
+    *window = (publish_oracle_window_t){
+        topic_offset, topic_length, data_offset,
+        declared_data < available_data ? declared_data : available_data, id
+    };
+    return true;
+}
+
+/* Only local fixed-size construction. No packet transmission or receiver. */
+static size_t publish_prefix(uint8_t *bytes, uint8_t first,
+                             uint32_t remaining, uint16_t topic_declared,
+                             size_t topic_arrived, size_t id_arrived,
+                             uint16_t id, size_t data_arrived)
+{
+    static const char topic[] = "demo";
+    static const char payload[] = "xyzz";
+    size_t n = encode_header(bytes, first, remaining);
+    if (topic_arrived > sizeof topic - 1U || id_arrived > 2U ||
+            data_arrived > sizeof payload - 1U) return 0;
+    bytes[n++] = (uint8_t)(topic_declared / 256U);
+    bytes[n++] = (uint8_t)(topic_declared % 256U);
+    memcpy(bytes + n, topic, topic_arrived); n += topic_arrived;
+    if (id_arrived > 0U) bytes[n++] = (uint8_t)(id / 256U);
+    if (id_arrived > 1U) bytes[n++] = (uint8_t)(id % 256U);
+    memcpy(bytes + n, payload, data_arrived); n += data_arrived;
+    return n;
+}
+
+static int check_publish_window(const char *name)
+{
+    uint8_t bytes[PACKET_CAPACITY] = {0};
+    size_t extent = 0;
+    bool reject = false, null_buffer = false, null_output = false;
+    if (!strcmp(name, "publish-window-qos2")) {
+        extent = publish_prefix(bytes, 0x34u, 10U, 4U, 4U, 2U, 7U, 2U);
+    } else if (!strcmp(name, "publish-window-qos1-empty")) {
+        extent = publish_prefix(bytes, 0x32u, 8U, 4U, 4U, 2U, 7U, 0U);
+    } else if (!strcmp(name, "publish-window-no-payload-yet")) {
+        extent = publish_prefix(bytes, 0x30u, 9U, 4U, 4U, 0U, 0U, 0U);
+    } else if (!strcmp(name, "publish-window-multibyte-remaining")) {
+        extent = publish_prefix(bytes, 0x30u, 156U, 4U, 4U, 0U, 0U, 2U);
+    } else if (!strcmp(name, "publish-window-declared-bound")) {
+        extent = publish_prefix(bytes, 0x30u, 8U, 4U, 4U, 0U, 0U, 4U);
+    } else if (!strcmp(name, "publish-window-null-output")) {
+        extent = publish_prefix(bytes, 0x30u, 8U, 4U, 4U, 0U, 0U, 2U);
+        null_output = true;
+    } else {
+        reject = true;
+        if (!strcmp(name, "publish-window-reject-empty-input")) {
+            extent = 0;
+        } else if (!strcmp(name, "publish-window-reject-null-input")) {
+            extent = 1; null_buffer = true;
+        } else if (!strcmp(name, "publish-window-reject-incomplete-fixed")) {
+            bytes[0] = 0x30u; extent = 1;
+        } else if (!strcmp(name, "publish-window-reject-noncanonical")) {
+            bytes[0] = 0x30u; bytes[1] = 128U; bytes[2] = 0; extent = 3;
+        } else if (!strcmp(name, "publish-window-reject-overwidth")) {
+            bytes[0] = 0x30u;
+            for (size_t i = 1; i <= MAX_LENGTH_BYTES; ++i) bytes[i] = 128U;
+            extent = 1U + MAX_LENGTH_BYTES;
+        } else if (!strcmp(name, "publish-window-reject-topic-length-short")) {
+            extent = encode_header(bytes, 0x30u, 4U); bytes[extent++] = 0;
+        } else if (!strcmp(name, "publish-window-reject-topic-empty")) {
+            extent = publish_prefix(bytes, 0x30u, 2U, 0U, 0U, 0U, 0U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-topic-received-short")) {
+            extent = publish_prefix(bytes, 0x30u, 8U, 4U, 3U, 0U, 0U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-topic-declared-short")) {
+            extent = publish_prefix(bytes, 0x30u, 5U, 4U, 4U, 0U, 0U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-topic-wide-prefix")) {
+            extent = publish_prefix(bytes, 0x30u, 65537U, 65535U, 1U, 0U, 0U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-id-received-short")) {
+            extent = publish_prefix(bytes, 0x32u, 8U, 4U, 4U, 1U, 7U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-id-declared-short")) {
+            extent = publish_prefix(bytes, 0x32u, 7U, 4U, 4U, 2U, 7U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-id-zero")) {
+            extent = publish_prefix(bytes, 0x32u, 8U, 4U, 4U, 2U, 0U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-qos-reserved")) {
+            extent = publish_prefix(bytes, 0x36u, 8U, 4U, 4U, 2U, 7U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-qos0-dup")) {
+            extent = publish_prefix(bytes, 0x38u, 6U, 4U, 4U, 0U, 0U, 0U);
+        } else if (!strcmp(name, "publish-window-reject-nonpublish")) {
+            extent = encode_header(bytes, 0xc0u, 0U);
+        } else return 2;
+    }
+
+    if (extent > sizeof bytes) return 3;
+    /* A real allocation with exactly the declared readable extent for
+     * every nonempty case; ASan observes accidental reads outside it.
+     * The zero-extent case uses a real one-byte object with extent zero.
+     */
+    uint8_t *allocation = null_buffer ? NULL : malloc(extent ? extent : 1U);
+    if (!null_buffer && allocation == NULL) return 3;
+    if (allocation && extent) memcpy(allocation, bytes, extent);
+    publish_oracle_window_t expected = {0};
+    const bool oracle_valid = checked_publish_window(allocation, extent, &expected);
+    if (oracle_valid == reject) {
+        free(allocation);
+        return 3; /* fixture/oracle mismatch */
+    }
+
+    size_t topic_len = extent, data_len = extent;
+    const char *topic = mqtt_get_publish_topic(allocation, &topic_len);
+    const char *data = mqtt_get_publish_data(allocation, &data_len);
+    const bool complete = mqtt_header_complete(allocation, extent);
+    const uint16_t id = mqtt_get_id(allocation, extent);
+    if (reject) {
+        const bool topic_rejected = topic == NULL && topic_len == 0;
+        const bool data_rejected = data == NULL && data_len == 0;
+        const bool id_rejected = id == 0U;
+        printf("{\"kind\":\"publish_reject\",\"case\":\"%s\",\"oracle_reject\":true,"
+               "\"topic_rejected\":%s,\"payload_rejected\":%s,\"header_rejected\":%s,\"id_rejected\":%s}\n",
+               name, topic_rejected ? "true" : "false", data_rejected ? "true" : "false",
+               complete ? "false" : "true", id_rejected ? "true" : "false");
+        free(allocation);
+        return topic_rejected && data_rejected && !complete && id_rejected ? 0 : 7;
+    }
+    /* Valid candidate must return exact pointer even for legitimate
+     * zero-byte payload, with no dereference of one-past-end pointers.
+     */
+    const bool topic_ok = topic == (const char *)allocation + expected.topic_offset &&
+                          topic_len == expected.topic_length;
+    const bool data_ok = data == (const char *)allocation + expected.data_offset &&
+                         data_len == expected.data_length;
+    const bool id_ok = id == expected.id;
+    const bool null_guards = !null_output ||
+        (mqtt_get_publish_topic(allocation, NULL) == NULL &&
+         mqtt_get_publish_data(allocation, NULL) == NULL);
+    printf("{\"kind\":\"publish_window\",\"case\":\"%s\",\"oracle_valid\":true,"
+           "\"topic_extent_ok\":%s,\"payload_extent_ok\":%s,\"header_complete\":%s,"
+           "\"id_ok\":%s,\"null_guards\":%s}\n",
+           name, topic_ok ? "true" : "false", data_ok ? "true" : "false",
+           complete ? "true" : "false", id_ok ? "true" : "false",
+           null_guards ? "true" : "false");
+    free(allocation);
+    return topic_ok && data_ok && complete && id_ok && null_guards ? 0 : 8;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
     if (!strncmp(argv[1], "header-", 7)) return check_header(argv[1]);
+    if (!strncmp(argv[1], "publish-window-", 15)) return check_publish_window(argv[1]);
     if (!strncmp(argv[1], "publish-", 8)) return check_publish(argv[1]);
     if (!strncmp(argv[1], "suback-", 7)) return check_suback(argv[1]);
     return 2;

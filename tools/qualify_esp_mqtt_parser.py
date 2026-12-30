@@ -24,6 +24,9 @@ MQTT_TREE = "f3b5a05eccfc42412d055f7afed8c02859565918"
 PROJECT = "qualification/esp-mqtt-parser"
 OVERLAY = PROJECT + "/fixed_header_overlay.c.inc"
 OVERLAY_MODE = "fixed-header-return-zero"
+PUBLISH_OVERLAY_MODE = "fixed-header-and-publish-windows"
+PUBLISH_WINDOW_OVERLAY = PROJECT + "/publish_window_overlay.c.inc"
+PUBLISH_ID_OVERLAY = PROJECT + "/publish_id_overlay.c.inc"
 VENDOR_BLOBS = {
     "lib/mqtt_msg.c": "582fc92d80b1229b910851b728cbcf2ec72345c3",
     "lib/include/mqtt_msg.h": "f09590dc976147bbdf55c383422cb7489bc50bf2",
@@ -40,6 +43,8 @@ FIRST_PARTY = (
     "tests/qualification/test_esp_mqtt_parser_qualification.py",
     PROJECT + "/README.md",
     OVERLAY,
+    PUBLISH_WINDOW_OVERLAY,
+    PUBLISH_ID_OVERLAY,
     PROJECT + "/parser_conformance.c",
     PROJECT + "/host_declarations.h",
     PROJECT + "/shims/esp_err.h",
@@ -71,6 +76,23 @@ WINDOW_CASES = {
        ("suback-grant-0", "suback-grant-1", "suback-grant-2", "suback-denied")},
 }
 CASES = (*VALID_HEADERS, *REJECT_HEADERS, *WINDOW_CASES)
+# Only the explicit publish-windows candidate expands the 22-case inventory.
+PUBLISH_CONTROL_CASES = (
+    "publish-window-qos2", "publish-window-qos1-empty",
+    "publish-window-no-payload-yet", "publish-window-multibyte-remaining",
+    "publish-window-declared-bound", "publish-window-null-output",
+)
+PUBLISH_REJECT_CASES = (
+    "publish-window-reject-empty-input", "publish-window-reject-null-input",
+    "publish-window-reject-incomplete-fixed", "publish-window-reject-noncanonical",
+    "publish-window-reject-overwidth", "publish-window-reject-topic-length-short",
+    "publish-window-reject-topic-empty", "publish-window-reject-topic-received-short",
+    "publish-window-reject-topic-declared-short", "publish-window-reject-topic-wide-prefix",
+    "publish-window-reject-id-received-short", "publish-window-reject-id-declared-short",
+    "publish-window-reject-id-zero", "publish-window-reject-qos-reserved",
+    "publish-window-reject-qos0-dup", "publish-window-reject-nonpublish",
+)
+PUBLISH_CASES = (*CASES, *PUBLISH_CONTROL_CASES, *PUBLISH_REJECT_CASES)
 TEST_BODY_BUDGET = 1024  # explicit fixture-only policy, NOT a Luma production budget
 SANITIZER_ENV = {
     "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:abort_on_error=1",
@@ -180,10 +202,10 @@ def sanitizer_observed(stderr):
     return bool(re.search(rb"(AddressSanitizer|UndefinedBehaviorSanitizer|LeakSanitizer|runtime error:)", stderr))
 
 
-def classify(name, command, stdout, stderr, *, overlay=False):
+def classify(name, command, stdout, stderr, *, overlay=False, publish_overlay=False):
     records = parse_records(stdout)
     sanitizer = sanitizer_observed(stderr)
-    base = {"case": name, "oracle_case": ("reject" if name in REJECT_HEADERS else "control"),
+    base = {"case": name, "oracle_case": ("reject" if name in REJECT_HEADERS or name in PUBLISH_REJECT_CASES else "control"),
             **command, "sanitizer_diagnostic": sanitizer, "records": records}
     valid_oracle = False
     first = records[0] if records else {}
@@ -201,6 +223,20 @@ def classify(name, command, stdout, stderr, *, overlay=False):
                 "disposition": "ORACLE_REJECT_SANITIZER_DIAGNOSTIC" if valid_oracle else "SANITIZER_DIAGNOSTIC"}
     if command.get("exit_code") != 0:
         return {**base, "status": "FAIL", "disposition": "PROCESS_FAILURE"}
+    if name in PUBLISH_CONTROL_CASES or name in PUBLISH_REJECT_CASES:
+        if not publish_overlay or not overlay:
+            return {**base, "status": "FAIL", "disposition": "PUBLISH_SCOPE_NOT_SELECTED"}
+        rejected = name in PUBLISH_REJECT_CASES
+        expected_kind = "publish_reject" if rejected else "publish_window"
+        fields = (("oracle_reject", "topic_rejected", "payload_rejected", "header_rejected", "id_rejected")
+                  if rejected else
+                  ("oracle_valid", "topic_extent_ok", "payload_extent_ok",
+                   "header_complete", "id_ok", "null_guards"))
+        valid = (len(records) == 1 and first.get("kind") == expected_kind and
+                 first.get("case") == name and all(first.get(field) is True for field in fields))
+        return {**base, "status": "PASS" if valid else "FAIL",
+                "disposition": ("ORACLE_REJECT_EXACT_PUBLISH_SENTINELS" if rejected else
+                                "PUBLISH_WINDOW_MATCH") if valid else "PUBLISH_ORACLE_MISMATCH"}
     if name in REJECT_HEADERS:
         if valid_oracle and len(records) == 2:
             vendor = records[1]
@@ -251,6 +287,35 @@ def make_overlay(original, replacement):
     return original[:start] + replacement + b"\n" + original[end:]
 
 
+def make_publish_overlay(original, fixed, windows, publish_id):
+    # Start from the independently qualified fixed-header replacement, with
+    # full original blob verification in make_overlay. Then replace only the
+    # two unique, ordered bounded source ranges. No fuzzy patch or vendor edit.
+    source = make_overlay(original, fixed)
+    header_marker = b"bool mqtt_header_complete(uint8_t *buffer, size_t buffer_length)"
+    topic_marker = b"char *mqtt_get_publish_topic(uint8_t *buffer, size_t *length)"
+    data_marker = b"char *mqtt_get_publish_data(uint8_t *buffer, size_t *length)"
+    suback_boundary = b"char *mqtt_get_suback_data(uint8_t *buffer, size_t *length)"
+    id_marker = b"uint16_t mqtt_get_id(uint8_t *buffer, size_t length)"
+    id_boundary = (b"    case MQTT_MSG_TYPE_PUBACK:\n"
+                   b"    case MQTT_MSG_TYPE_PUBREC:\n"
+                   b"    case MQTT_MSG_TYPE_PUBREL:")
+    require(all(source.count(x) == 1 for x in
+                (header_marker, topic_marker, data_marker, suback_boundary, id_marker, id_boundary)),
+            "publish overlay original unique function extent")
+    require(all(windows.count(x) == 1 for x in (header_marker, topic_marker, data_marker)) and
+            all(x not in windows for x in (suback_boundary, id_marker, id_boundary)) and
+            windows.endswith(b"\n") and publish_id.count(id_marker) == 1 and
+            id_boundary not in publish_id and publish_id.endswith(b"\n"),
+            "publish overlay replacement extent invalid")
+    h, t, d, sa, ident, end = (source.index(x) for x in
+                                 (header_marker, topic_marker, data_marker, suback_boundary,
+                                  id_marker, id_boundary))
+    require(h < t < d < sa < ident < end, "publish overlay bounded order")
+    # Explicitly keep non-PUBLISH id branches and suback helper byte-for-byte.
+    return source[:h] + windows + b"\n" + source[sa:ident] + publish_id + source[end:]
+
+
 def report_write(out, report):
     (out / "receipt.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     files = [x for x in sorted(out.iterdir()) if x.is_file() and x.name != "SHA256SUMS"]
@@ -263,11 +328,13 @@ def main(argv=None):
     parser.add_argument("--esp-mqtt", required=True, type=Path)
     parser.add_argument("--compiler", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--candidate-overlay", choices=(OVERLAY_MODE,), default=None,
+    parser.add_argument("--candidate-overlay", choices=(OVERLAY_MODE, PUBLISH_OVERLAY_MODE), default=None,
                         help="explicit isolated helper-only candidate; never product adoption")
     args = parser.parse_args(argv)
     out = None
-    overlay_selected = args.candidate_overlay == OVERLAY_MODE
+    overlay_selected = args.candidate_overlay is not None
+    publish_selected = args.candidate_overlay == PUBLISH_OVERLAY_MODE
+    case_names = PUBLISH_CASES if publish_selected else CASES
     report = {
         "schema": 1, "kind": "esp-mqtt-inbound-helper-host-qualification-only",
         "status": "FAIL", "scope": "DIRECT_HELPERS_ONLY", "compiler": None, "compile": {},
@@ -281,6 +348,8 @@ def main(argv=None):
                                  "canonical controls must match; any rejected-oracle unchecked numeric result or "
                                  "sanitizer diagnostic is FAIL, not vendor wire acceptance or exploit proof"),
     }
+    if publish_selected:
+        report["qualification_policy"] += "; PUBLISH window controls must match; rejected windows must return exact NULL/0/false/0"
     try:
         require(sys.platform == "linux", "Linux host sanitizer qualification required")
         require(args.output.is_absolute() and args.esp_mqtt.is_absolute() and args.compiler.is_absolute(),
@@ -321,6 +390,10 @@ def main(argv=None):
                 baseline = read(mqtt, "lib/mqtt_msg.c")
                 replacement = read(root, OVERLAY)
                 candidate = make_overlay(baseline, replacement)
+                if publish_selected:
+                    window_replacement = read(root, PUBLISH_WINDOW_OVERLAY)
+                    id_replacement = read(root, PUBLISH_ID_OVERLAY)
+                    candidate = make_publish_overlay(baseline, replacement, window_replacement, id_replacement)
                 vendor_source = work / "mqtt_msg_overlay.c"
                 vendor_source.write_bytes(candidate)
                 require(vendor_source.read_bytes() == candidate, "candidate TU transfer mismatch")
@@ -328,6 +401,12 @@ def main(argv=None):
                                               "replacement_sha256": digest(replacement),
                                               "candidate_sha256": digest(candidate), "candidate_bytes": len(candidate),
                                               "scope": "ONE_FUNCTION_ONLY; SOURCE CHECKOUTS UNCHANGED"}
+                if publish_selected:
+                    report["overlay_identity"].update({
+                        "publish_window_sha256": digest(window_replacement),
+                        "publish_id_sha256": digest(id_replacement),
+                        "scope": "FIXED_LENGTH_AND_DIRECT_PUBLISH_WINDOWS; NON_PUBLISH_ID_BRANCHES_AND_SOURCE_CHECKOUTS_UNCHANGED",
+                    })
             for label, source, obj in (("vendor-compile", vendor_source, work / "vendor.o"),
                                        ("fixture-compile", location / "parser_conformance.c", work / "fixture.o")):
                 command, _, _ = run([*common, "-c", source, "-o", obj], cwd=work, evidence=out,
@@ -354,18 +433,20 @@ def main(argv=None):
             require(not any(x.startswith(("esp_", "platform_", "xTask", "vTask")) or
                             x in {"socket", "connect", "send", "recv", "bind", "listen", "accept", "getaddrinfo"}
                             for x in undefined), "network/native dependency in host executable")
-            for name in CASES:
+            for name in case_names:
                 command, stdout, stderr = run([exe, name], cwd=work, evidence=out, label=name, timeout=10, env=env)
-                report["cases"].append(classify(name, command, stdout, stderr, overlay=overlay_selected))
+                report["cases"].append(classify(name, command, stdout, stderr, overlay=overlay_selected,
+                                                publish_overlay=publish_selected))
             if overlay_selected:
                 require(vendor_source.read_bytes() == candidate, "overlay source changed during qualification")
         require(identities(root, mqtt, args.source_commit) == original, "checkout changed during qualification")
         report["source_unchanged"] = True
         report["summary"] = {
-            "total": len(CASES), "observed": len(report["cases"]),
+            "total": len(case_names), "observed": len(report["cases"]),
             "pass": sum(row["status"] == "PASS" for row in report["cases"]),
             "fail": sum(row["status"] != "PASS" for row in report["cases"]),
-            "control_cases": len(VALID_HEADERS) + len(WINDOW_CASES), "rejected_oracle_cases": len(REJECT_HEADERS),
+            "control_cases": len(VALID_HEADERS) + len(WINDOW_CASES) + (len(PUBLISH_CONTROL_CASES) if publish_selected else 0),
+            "rejected_oracle_cases": len(REJECT_HEADERS) + (len(PUBLISH_REJECT_CASES) if publish_selected else 0),
             "control_pass": sum(row["status"] == "PASS" and row["oracle_case"] == "control" for row in report["cases"]),
             "sanitizer_diagnostics": sum(row["sanitizer_diagnostic"] for row in report["cases"]),
         }

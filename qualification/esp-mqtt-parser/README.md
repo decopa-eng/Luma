@@ -117,3 +117,7 @@ and physical tests NOT RUN** at preparation. A source helper hazard result
 must remain unresolved pending separate upstream correction and actual
 admission proof, not be bypassed by substituting the test oracle into Luma.
 
+
+## Explicit expanded candidate mode (EV153)
+
+The existing baseline and EV150 fixed-header candidate mode keep their 22-case inventories. EV153 adds a separate `--candidate-overlay fixed-header-and-publish-windows` mode with 44 direct bounded observations, using the same exact original pinned TU, EV150 replacement plus exact PUBLISH window and ID overlay ranges. The candidate is not adopted by product. See [EV153 evidence and source constraints](../../docs/validation/EV-ESP32-153-bounded-direct-publish-window-overlay-candidate.md).

@@ -219,3 +219,5 @@ EV-ESP32-151: explicit typed gate composition candidate preserves independent ex
 EV-ESP32-151A/B: R10/R29/R30/R35 stay OPEN. Original typed-gate checks passed, but pre-begin witness-quarantine source path could bypass local revocation; corrected candidate pending actual regression. No product runtime or acceptance inferred. [Evidence](../validation/EV-ESP32-151B-revoke-local-on-active-witness-quarantine.md).
 
 EV-ESP32-152: R17/R30/R35 OPEN. Receive-prefix model does not itself execute/qualify pinned native receive consumer or validate full variable header/body. EV147A baseline FAIL retained; no risk closed. [Evidence](../validation/EV-ESP32-152-bounded-mqtt-receive-prefix-contract-candidate.md).
+
+EV-ESP32-153: R17/R30/R35 OPEN. Direct PUBLISH window overlay alone does not qualify actual source consumers using actual readable extents or native fragmented receive path; original failure retained. [Evidence](../validation/EV-ESP32-153-bounded-direct-publish-window-overlay-candidate.md).
