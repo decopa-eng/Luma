@@ -106,11 +106,21 @@ private:
             std::uint64_t base{}, dynamic = 0, numerator{};
             if (!checked_mul(std::uint64_t{p.pixels}, std::uint64_t{p.idle_uA} * 255U, base))
                 return R::failure(Status::resource_limit);
+            // Each channel sum is at most UINT32_MAX * 255, since
+            // MaxPixels bounds the admitted frame. All terms are nonnegative:
+            // distribute the exact weighted sum without introducing rounding.
+            std::uint64_t red_sum = 0, green_sum = 0, blue_sum = 0;
             for (auto pixel : frame.subspan(offset, p.pixels)) {
-                const auto weight = std::uint64_t{p.red_uA} * pixel.r +
-                    std::uint64_t{p.green_uA} * pixel.g + std::uint64_t{p.blue_uA} * pixel.b;
-                if (!checked_add(dynamic, weight, dynamic)) return R::failure(Status::resource_limit);
+                red_sum += pixel.r;
+                green_sum += pixel.g;
+                blue_sum += pixel.b;
             }
+            std::uint64_t red{}, green{}, blue{};
+            if (!checked_mul(std::uint64_t{p.red_uA}, red_sum, red) ||
+                !checked_mul(std::uint64_t{p.green_uA}, green_sum, green) ||
+                !checked_mul(std::uint64_t{p.blue_uA}, blue_sum, blue) ||
+                !checked_add(red, green, dynamic) || !checked_add(dynamic, blue, dynamic))
+                return R::failure(Status::resource_limit);
             offset += p.pixels;
             if (!checked_add(base, dynamic, numerator) || !checked_add(total_base, base, total_base) ||
                 !checked_add(total_dynamic, dynamic, total_dynamic)) return R::failure(Status::resource_limit);

@@ -1,6 +1,7 @@
 #include "luma/render/power_governor.hpp"
 #include "luma/domain/linear_color.hpp"
 #include "luma/effects/basic_effects.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -19,6 +20,91 @@ static std::uint64_t oracle(std::span<const DutyRgb8> frame, PortBudget p) {
     for (auto c : frame) dynamic += std::uint64_t{p.red_uA}*c.r +
         std::uint64_t{p.green_uA}*c.g + std::uint64_t{p.blue_uA}*c.b;
     return static_cast<std::uint64_t>(std::ceil(sum + static_cast<double>(dynamic)/255.0));
+}
+// Independent per-pixel integer oracle for heterogeneous ports, retaining
+// exact numerator until final ceiling. Its small generated inputs cannot overflow.
+struct OracleReport {
+    std::array<std::uint64_t,2> per{};
+    std::uint64_t total{};
+    std::uint16_t scale{65535};
+    bool idle_fits{true};
+    bool within{true};
+};
+static OracleReport oracle_exact(std::span<const DutyRgb8> f, const std::array<PortBudget,2>& models,
+                                 TotalBudget total) {
+    OracleReport r{};
+    std::uint64_t base_total = std::uint64_t{total.shared_uA} * 255U, sum_total = 0;
+    std::size_t offset = 0;
+    const auto cap = [&r](std::uint64_t base, std::uint64_t dynamic, std::uint32_t limit) {
+        const auto numerator_limit = 255ULL * limit;
+        if (base > numerator_limit) { r.idle_fits = false; r.scale = 0; }
+        else if (base + dynamic > numerator_limit) {
+            const auto scale = static_cast<std::uint16_t>((numerator_limit - base) * 65535U / dynamic);
+            if (scale < r.scale) r.scale = scale;
+        }
+        if (base + dynamic > numerator_limit) r.within = false;
+    };
+    for (std::size_t i=0;i<models.size();++i) {
+        const auto p = models[i];
+        const auto base = 255ULL * p.idle_uA * p.pixels;
+        std::uint64_t dynamic = 0;
+        for (std::size_t j=0;j<p.pixels;++j) {
+            const auto px = f[offset+j];
+            dynamic += std::uint64_t{p.red_uA} * px.r;
+            dynamic += std::uint64_t{p.green_uA} * px.g;
+            dynamic += std::uint64_t{p.blue_uA} * px.b;
+        }
+        r.per[i] = (base + dynamic + 254U) / 255U;
+        base_total += base; sum_total += dynamic; offset += p.pixels;
+        cap(base,dynamic,p.limit_uA);
+    }
+    r.total = (base_total + sum_total + 254U) / 255U;
+    cap(base_total,sum_total,total.limit_uA);
+    return r;
+}
+static bool same_estimate(const Governor::Estimate& e, const OracleReport& r) {
+    return e.port_uA == r.per && e.total_uA == r.total && e.ports == 2 && e.within_limits == r.within;
+}
+static bool heterogeneous_oracle() {
+    std::uint32_t state = 0x7bc13a91U;
+    const auto next = [&state]() {
+        state ^= state << 13U; state ^= state >> 17U; state ^= state << 5U;
+        return state;
+    };
+    for (unsigned n=0;n<1024;++n) {
+        std::array<DutyRgb8,64> frame{};
+        const auto count = 2U + next()%63U;
+        const auto split = 1U + next()%(count-1U);
+        for (std::size_t i=0;i<count;++i)
+            frame[i] = {static_cast<std::uint8_t>(next()),static_cast<std::uint8_t>(next()),
+                        static_cast<std::uint8_t>(next())};
+        const auto make_model = [&next](std::uint32_t pixels) {
+            return PortBudget{pixels, 1U+next()%200U, 1U+next()%100000U,
+                              1U+next()%100000U, 1U+next()%100000U, next()%3000000U};
+        };
+        const std::array models{make_model(split),make_model(count-split)};
+        const TotalBudget total{next()%10000U,next()%5000000U};
+        const auto original = frame;
+        auto expected = original;
+        const auto before = oracle_exact(std::span<const DutyRgb8>(original).first(count),models,total);
+        const auto actual_estimate = Governor::estimate(std::span<const DutyRgb8>(frame).first(count),models,total);
+        if (!actual_estimate.ok() || !same_estimate(*actual_estimate.get(),before)) return false;
+        const auto report = Governor::limit(std::span(frame).first(count),models,total);
+        if (!before.idle_fits) {
+            if (report.status()!=Status::resource_limit || frame!=original) return false;
+            continue;
+        }
+        const auto scale = [factor=before.scale](std::uint8_t code) {
+            return static_cast<std::uint8_t>(std::uint32_t{code} * factor / 65535U);
+        };
+        for (std::size_t i=0;i<count;++i)
+            expected[i] = {scale(original[i].r),scale(original[i].g),scale(original[i].b)};
+        const auto after = oracle_exact(std::span<const DutyRgb8>(expected).first(count),models,total);
+        if (!report.ok() || report.get()->scale_unorm16!=before.scale || frame!=expected ||
+            !same_estimate(report.get()->before,before) || !same_estimate(report.get()->after,after) ||
+            !after.within) return false;
+    }
+    return true;
 }
 static int fault_probe() {
     std::array<DutyRgb8,1> frame{{{255,255,255}}};
@@ -133,5 +219,26 @@ int main(int argc, char** argv) {
     std::vector<DutyRgb8> oversized(overflow_count);
     const std::array overflow_model{PortBudget{overflow_count,UINT32_MAX,1,1,1,UINT32_MAX}};
     if(PowerGovernor<overflow_count,1>::estimate(oversized,overflow_model,{0,UINT32_MAX}).status()!=Status::resource_limit) return 20;
-    std::printf("power governor: %u code/cap combinations, %u effect pixels, 19 further assertion groups PASS\n",cases,pixels);
+    // Reuse the existing bounded host-only allocation. Distinguish weighted
+    // product overflow, sum of separately representable weights, combined
+    // idle/dynamic overflow, and final total overflow across two valid ports.
+    std::fill(oversized.begin(), oversized.end(), DutyRgb8{255,255,255});
+    using WideGovernor = PowerGovernor<overflow_count,2>;
+    const auto unit = std::uint64_t{UINT32_MAX} * 255U;
+    const std::array product_overflow{PortBudget{overflow_count,1,UINT32_MAX,1,1,UINT32_MAX}};
+    if (WideGovernor::estimate(oversized,product_overflow,{0,UINT32_MAX}).status()!=Status::resource_limit) return 21;
+    const auto sum_count = static_cast<std::uint32_t>(UINT64_MAX/(3U*unit)+1U);
+    const std::array sum_overflow{PortBudget{sum_count,1,UINT32_MAX,UINT32_MAX,UINT32_MAX,UINT32_MAX}};
+    if (WideGovernor::estimate(std::span(oversized).first(sum_count),sum_overflow,{0,UINT32_MAX}).status()!=Status::resource_limit) return 22;
+    const auto combined_count = static_cast<std::uint32_t>(UINT64_MAX/(2U*unit)+1U);
+    const std::array combined{PortBudget{combined_count,UINT32_MAX,UINT32_MAX,1,1,UINT32_MAX}};
+    if (WideGovernor::estimate(std::span(oversized).first(combined_count),combined,{0,UINT32_MAX}).status()!=Status::resource_limit) return 23;
+    const std::array total_overflow{
+        PortBudget{combined_count/2U,UINT32_MAX,UINT32_MAX,1,1,UINT32_MAX},
+        PortBudget{combined_count-combined_count/2U,UINT32_MAX,UINT32_MAX,1,1,UINT32_MAX}};
+    if (WideGovernor::estimate(std::span(oversized).first(combined_count),total_overflow,{0,UINT32_MAX}).status()!=Status::resource_limit ||
+        WideGovernor::limit(std::span(oversized).first(combined_count),total_overflow,{0,UINT32_MAX}).status()!=Status::resource_limit ||
+        oversized.front()!=DutyRgb8{255,255,255} || oversized[combined_count-1U]!=DutyRgb8{255,255,255}) return 24;
+    if (!heterogeneous_oracle()) return 25;
+    std::printf("power governor: %u code/cap combinations, %u effect pixels, 1024 heterogeneous oracle cases, four added overflow groups PASS\n",cases,pixels);
 }

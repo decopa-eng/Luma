@@ -1793,3 +1793,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-SEC-001](EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md): owner-reported completed local Daybreak Standard and Deep scans, zero findings reported; exact scan source/report independently unverified, no gate closure.
 
 - [EV-ESP32-154B](EV-ESP32-154B-public-isolated-native-receive-link-pass.md): actual isolated native compile/link PASS, raw ZIP preserved verbatim; runtime/device and independent scripted host consumer NOT RUN, no promotion.
+
+- [EV-HOST-155](EV-HOST-155-exact-power-channel-aggregation-candidate.md): exact power numerator aggregation candidate; 1024 additional oracle cases, four overflow groups, two additional mutants; actual focused CI pending, target performance and HIL NOT RUN.
