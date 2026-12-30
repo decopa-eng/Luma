@@ -522,3 +522,6 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-155A: WP06.10 exact power aggregation selected GCC/Clang 13/13 each; verified original runner receipts. Full host and target compile/link requested; no measured performance or physical acceptance. [Evidence](../validation/EV-HOST-155A-public-exact-power-aggregation-pass.md).
 
 - EV-HOST-156: WP07 isolated explicit DSP owner workspace bridge, author-reported strict MSVC synthetic dual fault-mode PASS, independent focused GCC/Clang CI requested. No product default, native DSP/consent or resource promotion. [Evidence](../validation/EV-HOST-156-explicit-dsp-owner-workspace-bridge-candidate.md).
+
+- EV-ESP32-155B: actual default isolated native-increment 16/16 PASS; unsigned image149616 B. Physical/runtime and measured speed NOT RUN. [Evidence](../validation/EV-ESP32-155B-public-default-native-power-build-pass.md).
+- EV-HOST-156A: baseline two synthetic fault-process tests PASS in GCC/Clang but aggregate FAIL due earlier meaningful mutant rejection diagnostic mismatch. Original FAIL preserved; expected diagnostic corrected, rerun requested. [Evidence](../validation/EV-HOST-156A-public-baseline-pass-mutant-diagnostic-mismatch.md).

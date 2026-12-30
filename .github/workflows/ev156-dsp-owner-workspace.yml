@@ -95,7 +95,7 @@ jobs:
                   results.append({"case":mode,"status":"PASS","output":log.strip()})
               mutations = [
                   ("wrong-input-component","scalar_[2 * i] = canonical[i].re;",
-                   "scalar_[2 * i] = canonical[i].im;","exact re/im scalar ordering"),
+                   "scalar_[2 * i] = canonical[i].im;","exact rejection status"),
                   ("wrong-output-order","canonical[i] = {scalar_[2 * i], scalar_[2 * i + 1]};",
                    "canonical[i] = {scalar_[2 * i + 1], scalar_[2 * i]};","exact output component handoff"),
                   ("commit-on-failure","if (status == Status::ok) {","if (true) {",
