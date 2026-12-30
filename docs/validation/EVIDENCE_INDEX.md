@@ -1791,3 +1791,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 
 - [EV-ESP32-154A](EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md): isolated native compile/link qualification runner candidate, independently verified exact source range derivation and Python AST; actual native CI pending, runtime NOT RUN.
 - [EV-SEC-001](EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md): owner-reported completed local Daybreak Standard and Deep scans, zero findings reported; exact scan source/report independently unverified, no gate closure.
+
+- [EV-ESP32-154B](EV-ESP32-154B-public-isolated-native-receive-link-pass.md): actual isolated native compile/link PASS, raw ZIP preserved verbatim; runtime/device and independent scripted host consumer NOT RUN, no promotion.

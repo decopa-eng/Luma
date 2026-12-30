@@ -229,3 +229,5 @@ EV-ESP32-148B/153A: original full portable host and isolated direct-helper overl
 EV-ESP32-154: R17/R30/R35 OPEN. Source-only consumer/fragment candidate is not evidence of native build or runtime mitigation; prior EV147A original failure retained. [Evidence](../validation/EV-ESP32-154-native-receive-consumer-overlay-candidate.md).
 
 EV-ESP32-154A/EV-SEC-001: owner-reported Standard/Deep scans with zero reported findings and candidate native link runner do not qualify runtime, transport or product security; no risk closure. [Native](../validation/EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md); [Scans](../validation/EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md).
+
+EV-ESP32-154B: actual isolated native compile/link evidence improves source build depth only; R17/R30/R35 remain OPEN and original EV147A FAIL retained. [Evidence](../validation/EV-ESP32-154B-public-isolated-native-receive-link-pass.md).

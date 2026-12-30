@@ -514,3 +514,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 - EV-ESP32-154A: separate inert ESP32 native compile/link runner requested; exact 6/6 range identities and candidate TU derived, AST PASS; actual runner pending. [Evidence](../validation/EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md).
 - EV-SEC-001: owner-reported Daybreak Standard/Deep completed, zero findings reported in each. Supplemental evidence only; no product acceptance. [Evidence](../validation/EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md).
+
+- EV-ESP32-154B: actual isolated ESP32 receive-overlay compile/link PASS, eight client direct API references/28 relocations, inert entry, unsigned isolated image 397440 B; actual receive/transport/runtime, independent host consumer and device tests NOT RUN. [Evidence](../validation/EV-ESP32-154B-public-isolated-native-receive-link-pass.md).
