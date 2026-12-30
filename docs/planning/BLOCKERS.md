@@ -232,3 +232,6 @@ EV-ESP32-146: source candidate separates local worker detach from actual native 
 EV-ESP32-147: pinned parser helper source concern upstream of callback admission; isolated defensive host conformance pending. No confirmed wire behavior or product mitigation. B02/B07/B09 remain OPEN. [Evidence](../validation/EV-ESP32-147-pinned-mqtt-parser-defensive-qualification-candidate.md).
 
 EV-ESP32-146B: transfer defect in mutation script corrected; dual selected runs pending, independent TSan PASS. Actual producer/task/resource/security/HIL still OPEN. [Evidence](../validation/EV-ESP32-146B-worker-anchor-mutant-transfer-correction.md).
+
+EV-ESP32-146A: local worker contract native parse/build and separate host TSan pass, transfer failure retained; corrected selected tests requested. Actual native task/producer/resource proof remains OPEN. [Evidence](../validation/EV-ESP32-146A-public-worker-anchor-native-tsan-and-transfer-failure.md).
+EV-ESP32-147A: reproducible direct helper host FAIL, valid controls PASS. Native promotion blocked pending independently qualified library remediation and provenance, not downstream callback assumption. No live network/native claim. [Evidence](../validation/EV-ESP32-147A-public-pinned-mqtt-parser-conformance-failure.md).

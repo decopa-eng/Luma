@@ -1756,3 +1756,6 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-147](EV-ESP32-147-pinned-mqtt-parser-defensive-qualification-candidate.md): six static classifier controls observed PASS locally; complete pinned vendor TU isolated parser conformance 22 cases under GCC/Clang ASan+UBSan pending. A diagnostic or rejected-oracle failure remains FAIL; no native/network/HIL.
 
 - [EV-ESP32-146B](EV-ESP32-146B-worker-anchor-mutant-transfer-correction.md): original run52675988745 dual selected17/18 (mutation Python SyntaxError caused by transfer contamination) plus actual separate TSan3/3; source correction exact SHA, fresh dual focused pending. Original FAIL preserved.
+
+- [EV-ESP32-146A](EV-ESP32-146A-public-worker-anchor-native-tsan-and-transfer-failure.md): actual native16/16 PASS, separate TSan3/3 PASS, dual focused17/18 due to transfer SyntaxError; four raw ZIPs verified (56 inner hashes). Native runtime NOT RUN.
+- [EV-ESP32-147A](EV-ESP32-147A-public-pinned-mqtt-parser-conformance-failure.md): actual GCC/Clang complete direct helper defensive conformance FAIL each18/22; all18 controls PASS, four rejected-oracle FAIL and one diagnostic each; exact original archives/116 outer+110 internal hashes verified. No wire/target/native runtime claim.
