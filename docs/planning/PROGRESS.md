@@ -486,3 +486,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-146C: corrected dual public focused18/18 each, 14/14 compiled anchor mutants each, 64 releases/16 quarantines/128 races each. Corrected transfer verified, original FAIL preserved. [Evidence](../validation/EV-ESP32-146C-corrected-public-worker-anchor-focused-pass.md).
 
 - EV-ESP32-148: permanent scalar native producer-exit witness candidate, exact prepared/install/owner handoff, pre-stop arm, one-shot independent callback acknowledgment and sticky quarantine. External gate/authentic native provenance still required; 23 targeted host mutations and selected/full dual, TSan and native parse/build CI requested. [Evidence](../validation/EV-ESP32-148-permanent-producer-exit-witness-candidate.md).
+
+- EV-ESP32-149: isolated native TLSP positive-slot/callback ABI and code ownership link candidate. Separate inert image, 11 exact SDK blobs, seven synthetic static controls and actual target audit requested. No SDK call or callback executed; product slot provenance still OPEN. [Evidence](../validation/EV-ESP32-149-native-tlsp-deletion-link-candidate.md).

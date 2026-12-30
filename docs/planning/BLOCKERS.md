@@ -239,3 +239,5 @@ EV-ESP32-147A: reproducible direct helper host FAIL, valid controls PASS. Native
 EV-ESP32-146C: corrected dual host focused PASS. Independent native producer proof and actual worker/task/resource integration remain OPEN; no physical promotion. [Evidence](../validation/EV-ESP32-146C-corrected-public-worker-anchor-focused-pass.md).
 
 EV-ESP32-148: portable producer-exit witness candidate only. Exact native TLSP callback identity/slot ownership, gate composition, target runtime/source provenance, deadlines and resource reclaim still OPEN, as is EV147A parser dependency failure. [Evidence](../validation/EV-ESP32-148-permanent-producer-exit-witness-candidate.md).
+
+EV-ESP32-149: isolated native TLSP build candidate; actual task-specific slot reservation, callback provenance/runtime and gate/resource proof remain OPEN. Parser dependency FAIL retained. [Evidence](../validation/EV-ESP32-149-native-tlsp-deletion-link-candidate.md).
