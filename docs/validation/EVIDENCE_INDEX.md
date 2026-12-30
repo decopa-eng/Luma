@@ -1752,3 +1752,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-145A](EV-ESP32-145A-public-exact-mqtt-native-api-link-pass.md): actual run52611548576 static3/3+native link PASS, exact three MQTT API vendor owners/six relocations, compiled layout mailbox56/executor40 B, 275 deps, emitted 3 s32c1i/4 memw (not execution or deadline proof); original CRC/3 hashes saved. No runtime/product/physical.
 
 - [EV-ESP32-146](EV-ESP32-146-permanent-worker-anchor-candidate.md): permanent one-session worker anchor candidate; exact gate admission, worker borrow/detach separation, quarantine and 14 compiled-mutant controls intended; actual selected dual/native/TSan pending. No real native producer/lifetime proof.
+
+- [EV-ESP32-147](EV-ESP32-147-pinned-mqtt-parser-defensive-qualification-candidate.md): six static classifier controls observed PASS locally; complete pinned vendor TU isolated parser conformance 22 cases under GCC/Clang ASan+UBSan pending. A diagnostic or rejected-oracle failure remains FAIL; no native/network/HIL.

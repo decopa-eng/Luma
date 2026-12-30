@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Pinned complete-TU, non-networked MQTT 3.1.1 inbound helper qualification.
+
+No ESP-IDF runtime, native callback, socket, broker, device, flash or product
+activation. A rejected-oracle numeric helper result is an unchecked direct
+helper observation, never proof of network acceptance or exploitable behavior.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+MQTT_COMMIT = "2c3e1e0942afcc5b3cea2710ffe220fe699da02a"
+MQTT_TREE = "f3b5a05eccfc42412d055f7afed8c02859565918"
+PROJECT = "qualification/esp-mqtt-parser"
+VENDOR_BLOBS = {
+    "lib/mqtt_msg.c": "582fc92d80b1229b910851b728cbcf2ec72345c3",
+    "lib/include/mqtt_msg.h": "f09590dc976147bbdf55c383422cb7489bc50bf2",
+    "lib/include/mqtt_config.h": "d96e2ad41d6ff64fc6e793fd72b900c513be7236",
+    "lib/include/platform.h": "b3358b9fe06dba106128e64f6af5645fe92e363f",
+    "lib/include/platform_esp32_idf.h": "98f5fe14f93a4c8f727197101345365b008fdda2",
+    "include/mqtt_client.h": "4627585bcd8054df8df9121161a20bfc5ea0154e",
+    "mqtt_client.c": "dd0ca7f2146b3345471c769391943aa86551a4a2",
+    "Kconfig": "d438858b9e7177a00a33540553f285f43d4e832e",
+    "LICENSE": "a623b53ffcbf30742ce5b393d500f0a83e6f642c",
+}
+FIRST_PARTY = (
+    "tools/qualify_esp_mqtt_parser.py",
+    "tests/qualification/test_esp_mqtt_parser_qualification.py",
+    PROJECT + "/README.md",
+    PROJECT + "/parser_conformance.c",
+    PROJECT + "/host_declarations.h",
+    PROJECT + "/shims/esp_err.h",
+    PROJECT + "/shims/esp_event.h",
+    PROJECT + "/shims/esp_transport.h",
+    PROJECT + "/shims/sdkconfig.h",
+)
+VALID_HEADERS = {
+    "header-zero": 0, "header-127": 127, "header-128": 128,
+    "header-budget": 1024, "header-policy-limit": 1025,
+    "header-16383": 16383, "header-16384": 16384,
+    "header-2097151": 2097151, "header-2097152": 2097152,
+    "header-protocol-max": 268435455,
+}
+REJECT_HEADERS = {
+    "header-incomplete-empty": "incomplete",
+    "header-incomplete-group": "incomplete",
+    "header-noncanonical": "noncanonical",
+    "header-over-width": "over_width",
+}
+REJECT_EXTENTS = {"header-incomplete-empty": 1, "header-incomplete-group": 2,
+                  "header-noncanonical": 3, "header-over-width": 6}
+WINDOW_CASES = {
+    "publish-qos0": ("publish", ("topic_extent_ok", "payload_extent_ok", "header_complete", "id_ok")),
+    "publish-qos1": ("publish", ("topic_extent_ok", "payload_extent_ok", "header_complete", "id_ok")),
+    "publish-empty": ("publish", ("topic_extent_ok", "payload_extent_ok", "header_complete", "id_ok")),
+    "publish-partial-prefix": ("publish", ("topic_extent_ok", "payload_extent_ok", "header_complete", "id_ok")),
+    **{name: ("suback", ("extent_ok", "return_code_ok", "id_ok")) for name in
+       ("suback-grant-0", "suback-grant-1", "suback-grant-2", "suback-denied")},
+}
+CASES = (*VALID_HEADERS, *REJECT_HEADERS, *WINDOW_CASES)
+TEST_BODY_BUDGET = 1024  # explicit fixture-only policy, NOT a Luma production budget
+SANITIZER_ENV = {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:abort_on_error=1",
+    "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+}
+
+
+class Rejected(ValueError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise Rejected(message)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def blob(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def read(root, relative, limit=4 * 1024 * 1024):
+    path = root / relative
+    require(path.resolve(strict=True).is_relative_to(root) and not path.is_symlink() and
+            path.is_file() and 0 <= path.stat().st_size <= limit, "invalid input: " + relative)
+    return path.read_bytes()
+
+
+def git(root, *args):
+    result = subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True,
+                            env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+                            timeout=60, text=True, encoding="utf-8")
+    return result.stdout.strip()
+
+
+def checkout(root, expected_commit, pinned_tree=None):
+    require(re.fullmatch("[0-9a-f]{40}", expected_commit), "full commit required")
+    require(git(root, "rev-parse", "--show-toplevel") == root.as_posix(), "repository root mismatch")
+    commit, tree = git(root, "rev-parse", "HEAD"), git(root, "rev-parse", "HEAD^{tree}")
+    require(commit == expected_commit and (pinned_tree is None or tree == pinned_tree), "commit/tree mismatch")
+    status_args = ["status", "--porcelain", "--untracked-files=all"]
+    if pinned_tree:
+        status_args.append("--ignored")
+    require(not git(root, *status_args), "checkout changed or untracked")
+    require(not git(root, "submodule", "status", "--recursive"), "unexpected submodule in selected checkout")
+    return {"commit": commit, "tree": tree}
+
+
+def identities(root, mqtt, source_commit):
+    project = checkout(root, source_commit)
+    vendor = checkout(mqtt, MQTT_COMMIT, MQTT_TREE)
+    first, pinned = {}, {}
+    for path in FIRST_PARTY:
+        raw = read(root, path)
+        expected = git(root, "rev-parse", "HEAD:" + path)
+        require(blob(raw) == expected, "first-party blob mismatch: " + path)
+        first[path] = {"git_blob": expected, "sha256": digest(raw), "bytes": len(raw)}
+    for path, expected in VENDOR_BLOBS.items():
+        raw = read(mqtt, path)
+        require(git(mqtt, "rev-parse", "HEAD:" + path) == expected == blob(raw),
+                "pinned ESP-MQTT blob mismatch: " + path)
+        pinned[path] = {"git_blob": expected, "sha256": digest(raw), "bytes": len(raw)}
+    return {"source_checkout": project, "mqtt_checkout": vendor,
+            "first_party_inputs": first, "selected_vendor_inputs": pinned}
+
+
+def run(args, *, cwd, evidence, label, timeout, env):
+    argv = [str(x) for x in args]
+    timed_out = False
+    try:
+        result = subprocess.run(argv, cwd=cwd, env=env, timeout=timeout, capture_output=True)
+        code, stdout, stderr = result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired as exc:
+        timed_out, code = True, None
+        stdout, stderr = exc.stdout or b"", exc.stderr or b""
+    # Fixed bounded fixture and compiler invocations; preserve exact logs,
+    # fail closed rather than truncate. No live transport or external runner.
+    require(len(stdout) <= 4 * 1024 * 1024 and len(stderr) <= 4 * 1024 * 1024,
+            "evidence log exceeded fixture limit: " + label)
+    for suffix, data in (("stdout.log", stdout), ("stderr.log", stderr)):
+        (evidence / (label + "." + suffix)).write_bytes(data)
+    return {"argv": argv, "exit_code": code, "timed_out": timed_out,
+            "stdout_sha256": digest(stdout), "stderr_sha256": digest(stderr),
+            "stdout_bytes": len(stdout), "stderr_bytes": len(stderr)}, stdout, stderr
+
+
+def compile_width(value):
+    width = 1
+    while value >= 128:
+        width += 1
+        value //= 128
+    return width + 1  # fixed type/flags byte
+
+
+def parse_records(stdout):
+    try:
+        records = [json.loads(line) for line in stdout.decode("utf-8").splitlines() if line.strip()]
+        return records if all(isinstance(x, dict) for x in records) else []
+    except (UnicodeError, json.JSONDecodeError):
+        return []
+
+
+def sanitizer_observed(stderr):
+    return bool(re.search(rb"(AddressSanitizer|UndefinedBehaviorSanitizer|LeakSanitizer|runtime error:)", stderr))
+
+
+def classify(name, command, stdout, stderr):
+    records = parse_records(stdout)
+    sanitizer = sanitizer_observed(stderr)
+    base = {"case": name, "oracle_case": ("reject" if name in REJECT_HEADERS else "control"),
+            **command, "sanitizer_diagnostic": sanitizer, "records": records}
+    valid_oracle = False
+    first = records[0] if records else {}
+    if name in REJECT_HEADERS:
+        valid_oracle = (first.get("kind") == "header" and first.get("case") == name and
+                        first.get("oracle") == REJECT_HEADERS[name] and first.get("policy") == "reject" and
+                        first.get("fixed") == 0 and first.get("remaining") == 0 and
+                        first.get("extent") == REJECT_EXTENTS[name])
+    if command.get("timed_out"):
+        return {**base, "status": "FAIL", "disposition": "TIMEOUT"}
+    if sanitizer:
+        # Preserve raw log and nonzero status; never normalize an observed
+        # sanitizer finding to PASS even if the independent oracle rejected.
+        return {**base, "status": "FAIL",
+                "disposition": "ORACLE_REJECT_SANITIZER_DIAGNOSTIC" if valid_oracle else "SANITIZER_DIAGNOSTIC"}
+    if command.get("exit_code") != 0:
+        return {**base, "status": "FAIL", "disposition": "PROCESS_FAILURE"}
+    if name in REJECT_HEADERS:
+        if valid_oracle and len(records) == 2:
+            vendor = records[1]
+            if (vendor.get("kind") == "vendor_header" and vendor.get("case") == name and
+                    type(vendor.get("numeric_total")) is int and type(vendor.get("fixed")) is int and
+                    vendor.get("canonical_match") is False):
+                return {**base, "status": "FAIL", "disposition": "ORACLE_REJECT_UNVALIDATED_NUMERIC"}
+        return {**base, "status": "FAIL", "disposition": "ORACLE_OR_OBSERVATION_INVALID"}
+    if name in VALID_HEADERS:
+        value = VALID_HEADERS[name]
+        fixed = compile_width(value)
+        policy = "admit" if value <= TEST_BODY_BUDGET else "reject"
+        valid = (len(records) == 2 and first.get("kind") == "header" and
+                 first.get("case") == name and first.get("oracle") == "canonical" and
+                 first.get("policy") == policy and first.get("fixed") == fixed and
+                 first.get("extent") == fixed and first.get("remaining") == value)
+        if valid:
+            vendor = records[1]
+            valid = (vendor.get("case") == name and vendor.get("kind") == "vendor_header" and
+                     vendor.get("numeric_total") == fixed + value and vendor.get("fixed") == fixed and
+                     vendor.get("canonical_match") is True)
+        disposition = "CONTROL_MATCH" if policy == "admit" else "POLICY_REJECT_CANONICAL_MATCH"
+    else:
+        kind, fields = WINDOW_CASES[name]
+        valid = (len(records) == 1 and first.get("case") == name and first.get("kind") == kind and
+                 all(first.get(field) is True for field in fields))
+        disposition = "WINDOW_CONTROL_MATCH"
+    return {**base, "status": "PASS" if valid else "FAIL",
+            "disposition": disposition if valid else "CONTROL_MISMATCH"}
+
+
+def separate(a, b):
+    return not a.is_relative_to(b) and not b.is_relative_to(a)
+
+
+def report_write(out, report):
+    (out / "receipt.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    files = [x for x in sorted(out.iterdir()) if x.is_file() and x.name != "SHA256SUMS"]
+    (out / "SHA256SUMS").write_text("".join(digest(x.read_bytes()) + "  " + x.name + "\n" for x in files), encoding="utf-8")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--esp-mqtt", required=True, type=Path)
+    parser.add_argument("--compiler", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args(argv)
+    out = None
+    report = {
+        "schema": 1, "kind": "esp-mqtt-inbound-helper-host-qualification-only",
+        "status": "FAIL", "scope": "DIRECT_HELPERS_ONLY", "compiler": None, "compile": {},
+        "cases": [], "test_only_body_budget": TEST_BODY_BUDGET,
+        "host_shims": "DECLARATION_ONLY_NOT_ESP_ABI", "runtime_sdk": "NOT RUN",
+        "mqtt_client_receive_path": "NOT RUN", "native_callback_dispatch": "NOT RUN",
+        "network_broker_device": "NOT RUN", "flash_authorized": False, "product_promotion": "NOT AUTHORIZED",
+        "qualification_policy": "canonical controls must match; any rejected-oracle unchecked numeric result or "
+                                "sanitizer diagnostic is FAIL, not vendor wire acceptance or exploit proof",
+    }
+    try:
+        require(sys.platform == "linux", "Linux host sanitizer qualification required")
+        require(args.output.is_absolute() and args.esp_mqtt.is_absolute() and args.compiler.is_absolute(),
+                "absolute paths required")
+        root, mqtt = ROOT.resolve(strict=True), args.esp_mqtt.resolve(strict=True)
+        require(not os.path.lexists(args.output), "fresh output directory required")
+        proposed = args.output.parent.resolve(strict=True) / args.output.name
+        require(all(separate(a, b) for a, b in ((root, mqtt), (root, proposed), (mqtt, proposed))),
+                "source/vendor/output must be separate")
+        proposed.mkdir(exist_ok=False)
+        out = proposed
+        original = identities(root, mqtt, args.source_commit)
+        report.update(original)
+        compiler = args.compiler.resolve(strict=True)
+        require(compiler.is_file() and os.access(compiler, os.X_OK), "compiler unavailable")
+        require(compiler.stat().st_size <= 128 * 1024 * 1024, "compiler executable size invalid")
+        nm = shutil.which("nm")
+        require(nm is not None, "nm required")
+        report["compiler"] = {"path": str(compiler), "sha256": digest(compiler.read_bytes()), "machine": platform.machine()}
+        env = dict(os.environ, **SANITIZER_ENV, GIT_OPTIONAL_LOCKS="0", PYTHONDONTWRITEBYTECODE="1")
+        report["sanitizer_environment"] = SANITIZER_ENV
+        location = root / PROJECT
+        with tempfile.TemporaryDirectory(prefix="luma-mqtt-helper-") as temporary:
+            work = Path(temporary).resolve(strict=True)
+            require(all(separate(work, p) for p in (root, mqtt, out)), "scratch directory not separate")
+            command, version, _ = run([compiler, "--version"], cwd=work, evidence=out,
+                                      label="compiler-version", timeout=30, env=env)
+            require(command["exit_code"] == 0 and
+                    re.search(rb"(gcc|GCC|clang|Clang|Free Software Foundation)", version), "expected GCC/Clang")
+            report["compile"]["compiler_version"] = command
+            common = [compiler, "-std=c11", "-O1", "-g", "-fsanitize=address,undefined",
+                      "-fno-sanitize-recover=all", "-fno-omit-frame-pointer", "-fno-pie",
+                      "-ffunction-sections", "-fdata-sections", "-Werror=implicit-function-declaration",
+                      "-I", location / "shims", "-I", mqtt / "include", "-I", mqtt / "lib/include",
+                      "-include", location / "host_declarations.h"]
+            for label, source, obj in (("vendor-compile", mqtt / "lib/mqtt_msg.c", work / "vendor.o"),
+                                       ("fixture-compile", location / "parser_conformance.c", work / "fixture.o")):
+                command, _, _ = run([*common, "-c", source, "-o", obj], cwd=work, evidence=out,
+                                    label=label, timeout=90, env=env)
+                report["compile"][label] = command
+                require(command["exit_code"] == 0 and obj.is_file(), label + " failed")
+                report["compile"][label]["object_sha256"] = digest(obj.read_bytes())
+            exe = work / "qualification"
+            command, _, _ = run([compiler, "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                                  "-fno-pie", "-no-pie", "-Wl,--gc-sections", work / "fixture.o",
+                                  work / "vendor.o", "-o", exe], cwd=work, evidence=out, label="link",
+                                timeout=90, env=env)
+            report["compile"]["link"] = command
+            require(command["exit_code"] == 0 and exe.is_file(), "whole-TU host link failed")
+            report["compile"]["link"]["executable_sha256"] = digest(exe.read_bytes())
+            # Check linked binary does not depend on shim/vendor outbound,
+            # transport or native SDK symbols. No fake platform_random definition.
+            command, symbols, _ = run([nm, "-u", exe], cwd=work, evidence=out, label="undefined-symbols",
+                                       timeout=30, env=env)
+            report["compile"]["undefined_symbols"] = command
+            require(command["exit_code"] == 0, "undefined symbol inspection failed")
+            undefined = [row.split()[-1].split("@")[0] for row in symbols.decode("utf-8").splitlines() if row.strip()]
+            report["undefined_symbol_names"] = undefined
+            require(not any(x.startswith(("esp_", "platform_", "xTask", "vTask")) or
+                            x in {"socket", "connect", "send", "recv", "bind", "listen", "accept", "getaddrinfo"}
+                            for x in undefined), "network/native dependency in host executable")
+            for name in CASES:
+                command, stdout, stderr = run([exe, name], cwd=work, evidence=out, label=name, timeout=10, env=env)
+                report["cases"].append(classify(name, command, stdout, stderr))
+        require(identities(root, mqtt, args.source_commit) == original, "checkout changed during qualification")
+        report["source_unchanged"] = True
+        report["summary"] = {
+            "total": len(CASES), "observed": len(report["cases"]),
+            "pass": sum(row["status"] == "PASS" for row in report["cases"]),
+            "fail": sum(row["status"] != "PASS" for row in report["cases"]),
+            "control_cases": len(VALID_HEADERS) + len(WINDOW_CASES), "rejected_oracle_cases": len(REJECT_HEADERS),
+            "control_pass": sum(row["status"] == "PASS" and row["oracle_case"] == "control" for row in report["cases"]),
+            "sanitizer_diagnostics": sum(row["sanitizer_diagnostic"] for row in report["cases"]),
+        }
+        if report["summary"]["fail"] == 0:
+            report["status"] = "PASS"
+    except (Rejected, OSError, subprocess.SubprocessError, ValueError) as error:
+        report["error"] = str(error)
+    finally:
+        if out is not None:
+            report_write(out, report)
+    print(json.dumps({"status": report["status"], "summary": report.get("summary"), "error": report.get("error"),
+                      "receipt": str(out / "receipt.json") if out else None, "native_runtime": "NOT RUN"}))
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
