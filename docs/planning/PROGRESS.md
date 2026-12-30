@@ -541,3 +541,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-157D: actual isolated Xtensa static object comparison 12/12 PASS; .text 3187→2894 B, unchanged literals and measured static stack; no adoption, target timing or runtime. [Evidence](../validation/EV-ESP32-157D-public-static-narrow-accumulator-comparison-pass.md).
 
 - EV-ESP32-159: isolated typed DSP bridge native link witness, author-reported local static fixtures16/16; actual base/owner/bridge public compile/link requested, no execution/consent/product/hardware. [Evidence](../validation/EV-ESP32-159-typed-workspace-dsp-link-qualification-candidate.md).
+
+- EV-HOST-160: WP06.10 exact measured narrow header adopted as development candidate; adjacent asymmetric boundary tests and 11 mutations + 2 probes; actual full dual host and default native CI requested. [Evidence](../validation/EV-HOST-160-narrow-accumulator-adoption-candidate.md).

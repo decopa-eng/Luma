@@ -12,7 +12,10 @@ def main():
     original = (root / "firmware/components/render/include" / relative).read_text(encoding="utf-8")
     cases = (
         ("shared load omitted", "std::uint64_t{total.shared_uA} * 255U", "0", 1),
-        ("red coefficient misapplied", "checked_mul(std::uint64_t{p.red_uA}, red_sum, red)", "checked_mul(std::uint64_t{p.green_uA}, red_sum, red)", 1),
+        ("red coefficient misapplied", "red = std::uint64_t{p.red_uA} * red_sum;", "red = std::uint64_t{p.green_uA} * red_sum;", 1),
+        ("red coefficient misapplied (wide only)", "checked_mul(std::uint64_t{p.red_uA}, std::uint64_t{red_sum}, red)", "checked_mul(std::uint64_t{p.green_uA}, std::uint64_t{red_sum}, red)", 27),
+        ("narrow red product not widened", "red = std::uint64_t{p.red_uA} * red_sum;", "red = p.red_uA * red_sum;", 19),
+        ("narrow capacity threshold off by one", "MaxPixels <= UINT32_MAX / 255U", "MaxPixels <= UINT32_MAX / 255U + 1U", 27),
         ("green channel misaccumulated", "green_sum += pixel.g;", "green_sum += pixel.r;", 1),
         ("blue contribution omitted", "!checked_add(dynamic, blue, dynamic)", "false", 1),
         ("port constraint skipped", "constrain(e, base, dynamic, p.limit_uA);", "", 3),
@@ -52,7 +55,7 @@ def main():
         if run(bypass, ("--fault-probe",)) != 80:
             raise AssertionError("recheck bypass not detected at expected assertion")
         print("broken scaler + recheck bypass: rejected (exit 80)")
-    print("power governor fixtures: 8 exact-exit mutants + 2 recheck probes PASS")
+    print("power governor fixtures: 11 exact-exit mutants + 2 recheck probes PASS")
 
 
 if __name__ == "__main__":

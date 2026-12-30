@@ -223,6 +223,28 @@ int main(int argc, char** argv) {
     // product overflow, sum of separately representable weights, combined
     // idle/dynamic overflow, and final total overflow across two valid ports.
     std::fill(oversized.begin(), oversized.end(), DutyRgb8{255,255,255});
+    // Exact positive boundary of the optional uint32_t sum path, and
+    // first count requiring uint64_t. Each all-white channel contributes
+    // 255*n; 255*n == UINT32_MAX at the narrow threshold. Asymmetric
+    // idle/red/green/blue coefficients 1/2/3/4 also distinguish a wrong
+    // coefficient in either branch. Total and port current equal 10*n.
+    constexpr auto narrow_threshold = UINT32_MAX / 255U;
+    static_assert(overflow_count == narrow_threshold + 1U);
+    static_assert(std::uint64_t{narrow_threshold} * 255U == UINT32_MAX);
+    static_assert(std::uint64_t{overflow_count} * 255U > UINT32_MAX);
+    using ThresholdGovernor = PowerGovernor<narrow_threshold,1>;
+    using WidePositiveGovernor = PowerGovernor<narrow_threshold+1U,1>;
+    const std::array threshold_model{PortBudget{narrow_threshold,1,2,3,4,UINT32_MAX}};
+    const auto threshold = ThresholdGovernor::estimate(std::span<const DutyRgb8>(oversized).first(narrow_threshold),
+                                                      threshold_model,{0,UINT32_MAX});
+    if (!threshold.ok() || threshold.get()->total_uA!=10ULL*narrow_threshold ||
+        threshold.get()->port_uA[0]!=10ULL*narrow_threshold || threshold.get()->ports!=1 ||
+        !threshold.get()->within_limits) return 26;
+    const std::array wide_positive_model{PortBudget{overflow_count,1,2,3,4,UINT32_MAX}};
+    const auto wide_positive = WidePositiveGovernor::estimate(oversized,wide_positive_model,{0,UINT32_MAX});
+    if (!wide_positive.ok() || wide_positive.get()->total_uA!=10ULL*overflow_count ||
+        wide_positive.get()->port_uA[0]!=10ULL*overflow_count || wide_positive.get()->ports!=1 ||
+        !wide_positive.get()->within_limits) return 27;
     using WideGovernor = PowerGovernor<overflow_count,2>;
     const auto unit = std::uint64_t{UINT32_MAX} * 255U;
     const std::array product_overflow{PortBudget{overflow_count,1,UINT32_MAX,1,1,UINT32_MAX}};
@@ -240,5 +262,5 @@ int main(int argc, char** argv) {
         WideGovernor::limit(std::span(oversized).first(combined_count),total_overflow,{0,UINT32_MAX}).status()!=Status::resource_limit ||
         oversized.front()!=DutyRgb8{255,255,255} || oversized[combined_count-1U]!=DutyRgb8{255,255,255}) return 24;
     if (!heterogeneous_oracle()) return 25;
-    std::printf("power governor: %u code/cap combinations, %u effect pixels, 1024 heterogeneous oracle cases, four added overflow groups PASS\n",cases,pixels);
+    std::printf("power governor: %u code/cap combinations, %u effect pixels, 1024 heterogeneous oracle cases, four added overflow groups, two positive sum-boundary cases PASS\n",cases,pixels);
 }

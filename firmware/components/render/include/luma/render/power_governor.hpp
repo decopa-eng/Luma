@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 namespace luma::render {
 
@@ -23,6 +24,8 @@ requires (MaxPixels > 0 && MaxPixels <= UINT32_MAX && MaxPorts > 0 && MaxPorts <
 class PowerGovernor final {
     using Status = contracts::Status;
     static constexpr std::uint16_t full = 65535;
+    static constexpr bool narrow_duty_sums = MaxPixels <= UINT32_MAX / 255U;
+    using DutySum = std::conditional_t<narrow_duty_sums, std::uint32_t, std::uint64_t>;
 public:
     struct Estimate {
         std::uint64_t total_uA{};
@@ -106,20 +109,29 @@ private:
             std::uint64_t base{}, dynamic = 0, numerator{};
             if (!checked_mul(std::uint64_t{p.pixels}, std::uint64_t{p.idle_uA} * 255U, base))
                 return R::failure(Status::resource_limit);
-            // Each channel sum is at most UINT32_MAX * 255, since
-            // MaxPixels bounds the admitted frame. All terms are nonnegative:
-            // distribute the exact weighted sum without introducing rounding.
-            std::uint64_t red_sum = 0, green_sum = 0, blue_sum = 0;
+            // Each channel sum is at most MaxPixels * 255. For a
+            // narrow admitted frame this fits uint32_t; otherwise use
+            // uint64_t. All terms are nonnegative and the sum is exact.
+            DutySum red_sum = 0, green_sum = 0, blue_sum = 0;
             for (auto pixel : frame.subspan(offset, p.pixels)) {
                 red_sum += pixel.r;
                 green_sum += pixel.g;
                 blue_sum += pixel.b;
             }
             std::uint64_t red{}, green{}, blue{};
-            if (!checked_mul(std::uint64_t{p.red_uA}, red_sum, red) ||
-                !checked_mul(std::uint64_t{p.green_uA}, green_sum, green) ||
-                !checked_mul(std::uint64_t{p.blue_uA}, blue_sum, blue) ||
-                !checked_add(red, green, dynamic) || !checked_add(dynamic, blue, dynamic))
+            if constexpr (narrow_duty_sums) {
+                // Both operands are at most UINT32_MAX; widening before
+                // multiplication guarantees each product fits uint64_t.
+                red = std::uint64_t{p.red_uA} * red_sum;
+                green = std::uint64_t{p.green_uA} * green_sum;
+                blue = std::uint64_t{p.blue_uA} * blue_sum;
+            } else {
+                if (!checked_mul(std::uint64_t{p.red_uA}, std::uint64_t{red_sum}, red) ||
+                    !checked_mul(std::uint64_t{p.green_uA}, std::uint64_t{green_sum}, green) ||
+                    !checked_mul(std::uint64_t{p.blue_uA}, std::uint64_t{blue_sum}, blue))
+                    return R::failure(Status::resource_limit);
+            }
+            if (!checked_add(red, green, dynamic) || !checked_add(dynamic, blue, dynamic))
                 return R::failure(Status::resource_limit);
             offset += p.pixels;
             if (!checked_add(base, dynamic, numerator) || !checked_add(total_base, base, total_base) ||
