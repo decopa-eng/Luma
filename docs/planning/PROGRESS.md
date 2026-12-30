@@ -484,3 +484,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-147A: pinned vendor full TU GCC/Clang direct conformance actual18/22 each; both 18/18 control PASS and 0/4 rejected oracle PASS, one diagnostic each. Both exact FAIL archives retained. Upstream validation/mitigation before promotion remains OPEN; not wire impact. [Evidence](../validation/EV-ESP32-147A-public-pinned-mqtt-parser-conformance-failure.md).
 
 - EV-ESP32-146C: corrected dual public focused18/18 each, 14/14 compiled anchor mutants each, 64 releases/16 quarantines/128 races each. Corrected transfer verified, original FAIL preserved. [Evidence](../validation/EV-ESP32-146C-corrected-public-worker-anchor-focused-pass.md).
+
+- EV-ESP32-148: permanent scalar native producer-exit witness candidate, exact prepared/install/owner handoff, pre-stop arm, one-shot independent callback acknowledgment and sticky quarantine. External gate/authentic native provenance still required; 23 targeted host mutations and selected/full dual, TSan and native parse/build CI requested. [Evidence](../validation/EV-ESP32-148-permanent-producer-exit-witness-candidate.md).

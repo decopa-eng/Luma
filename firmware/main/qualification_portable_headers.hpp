@@ -84,6 +84,7 @@
 #include "mqtt_initial_publication.hpp"
 #include "mqtt_light_fragments.hpp"
 #include "mqtt_light_ingress.hpp"
+#include "mqtt_native_producer_exit_witness.hpp"
 #include "mqtt_native_receive.hpp"
 #include "mqtt_native_retirement.hpp"
 #include "mqtt_preset_ingress.hpp"

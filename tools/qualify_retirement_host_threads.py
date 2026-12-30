@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True
 import run_host_qualification as h
 
 TESTS = {
+    "producer-exit": ("mqtt_native_producer_exit_witness_test.cpp", "MQTT portable producer-exit witness tests passed"),
     "mailbox": ("mqtt_retirement_mailbox_test.cpp", "retirement mailbox checks"),
     "executor": ("mqtt_retirement_executor_test.cpp", "retirement executor checks"),
     "anchor": ("mqtt_retirement_worker_anchor_test.cpp", "retirement worker anchor checks"),
