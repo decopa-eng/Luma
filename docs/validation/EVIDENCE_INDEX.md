@@ -1767,3 +1767,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-149](EV-ESP32-149-native-tlsp-deletion-link-candidate.md): exact pinned native TLSP link candidate, explicit positive slot and callbacks configuration, typed ABI and getter/setter/hook owners intended; isolated inert, seven synthetic static controls and link CI pending. No runtime.
 
 - [EV-ESP32-150](EV-ESP32-150-fixed-header-defensive-overlay-candidate.md): isolated exact pinned full-TU one-function overlay candidate, explicit zero rejection and unchanged 22 oracle observations on dual ASan/UBSan requested; no original result erased, native receive/broker/device NOT RUN.
+
+- [EV-ESP32-148A](EV-ESP32-148A-public-producer-witness-selected-native-tsan-pass.md): actual dual focused21/21 each, 23 compiled mutants each, TSan4/4/native16/16 PASS; verified four ZIPs/58 hashes, full-host jobs pending, native runtime NOT RUN.
+- [EV-ESP32-149A](EV-ESP32-149A-public-native-tlsp-deletion-link-pass.md): actual static7/7, native TLSP link PASS, exact 48 B layout, real getter/setter/hook map owners and 7+2 relocs. 3 hashes and ZIP saved; no runtime.
+- [EV-ESP32-150A](EV-ESP32-150A-public-fixed-header-overlay-direct-conformance-pass.md): actual GCC/Clang single helper overlay22/22 each, static8/8, zero observed sanitizer findings, 116 outer+110 inner hashes and originals saved. EV147A FAIL unchanged. No native receive path.

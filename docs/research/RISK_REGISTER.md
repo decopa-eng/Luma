@@ -211,3 +211,5 @@ EV-ESP32-148: R10/R29/R30/R35 remain OPEN. Portable task deletion receipt is a c
 EV-ESP32-149: R10/R29/R30/R35 remain open. A separate configured native TLSP compile/link witness is not a product slot reservation, producer identity, actual callback/termination or reclaim proof. [Evidence](../validation/EV-ESP32-149-native-tlsp-deletion-link-candidate.md).
 
 EV-ESP32-150: R17/R30/R35 remain OPEN. Isolated fixed-header helper candidate tests cannot establish actual complete receive validation or native product remediation. Original EV147A FAIL unchanged. [Evidence](../validation/EV-ESP32-150-fixed-header-defensive-overlay-candidate.md).
+
+EV-ESP32-148A/149A: portable thread observations and isolated TLSP native link pass, still not actual producer/runtime/ownership proof. R10/R29/R30/R35 open. EV150A direct-helper overlay passed dual sanitizer fixtures; EV147A unmodified baseline FAIL remains, other vendor receive helpers and actual receive integration unresolved, R17/R30/R35 open. No risk closure or acceptance. [Evidence](../validation/EV-ESP32-150A-public-fixed-header-overlay-direct-conformance-pass.md).
