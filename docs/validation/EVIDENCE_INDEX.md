@@ -1806,3 +1806,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-156B](EV-HOST-156B-public-corrected-workspace-bridge-pass.md): actual GCC/Clang synthetic two cases5298 assertions and four exact-diagnostic mutants each; 26 inner hashes verified, vendor/native/product NOT RUN.
 
 - [EV-HOST-157](EV-HOST-157-isolated-narrow-power-comparison-candidate.md): candidate narrow accumulation comparison, 27 workloads and two boundary positives; actual CI pending, target/performance adoption NOT RUN.
+
+- [EV-HOST-157A](EV-HOST-157A-public-narrow-power-comparison-pass.md): actual isolated four host unit runs and two compiler27-case paired comparisons, exact checksums and 51 hashes verified; target adoption not established.
+- [EV-ESP32-157B](EV-ESP32-157B-static-narrow-accumulator-comparison-candidate.md): isolated paired target object/static stack comparison requested; no linked/executed product.
+- [EV-HOST-158](EV-HOST-158-explicit-workspace-actual-ansi-parity-candidate.md): isolated real pinned ANSI three-way typed bridge parity candidate; actual public CI pending, no physical/native claim.

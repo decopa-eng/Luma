@@ -529,3 +529,7 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-156B: actual dual isolated corrected host PASS, two synthetic cases 5298 checks and 4/4 compiled mutants each; original failed expectation retained. WP07 vendor/native/consent/resource qualification OPEN. [Evidence](../validation/EV-HOST-156B-public-corrected-workspace-bridge-pass.md).
 
 - EV-HOST-157: isolated exact baseline-versus-narrow power sum experiment; no primary header mutation; actual dual host tests and paired measurements requested. Source hashes verified; target/runtime/physical NOT RUN. [Evidence](../validation/EV-HOST-157-isolated-narrow-power-comparison-candidate.md).
+
+- EV-HOST-157A: actual GCC/Clang baseline/narrow comparison PASS, 27 workloads and five alternating pairs each, numerical/host stack evidence; no primary adoption or measured target speed. [Evidence](../validation/EV-HOST-157A-public-narrow-power-comparison-pass.md).
+- EV-ESP32-157B: isolated paired Xtensa object comparison requested, no link/execution. [Evidence](../validation/EV-ESP32-157B-static-narrow-accumulator-comparison-candidate.md).
+- EV-HOST-158: separate actual pinned ANSI typed bridge numerical parity runner candidate, author-reported local parser and declaration-only checks PASS; CI pending, product/native NOT RUN. [Evidence](../validation/EV-HOST-158-explicit-workspace-actual-ansi-parity-candidate.md).
