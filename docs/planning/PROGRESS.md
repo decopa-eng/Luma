@@ -509,3 +509,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 - EV-ESP32-148B: completed original EV148 dual full host227/227 each (454 across both); original archives preserved. [Evidence](../validation/EV-ESP32-148B-public-producer-witness-full-host-pass.md).
 - EV-ESP32-153A: actual dual isolated direct helper44/44 each, 24 valid/20 reject, zero sanitizer diagnostics; receive integration OPEN. [Evidence](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).
+
+- EV-ESP32-154: three exact source candidate overlays preserved (receive, PUBLISH delivery and identifier caller); bounded EV152 plan + EV153 helper integration scope. Independent mock regression and native compile/link pending; no promotion. [Evidence](../validation/EV-ESP32-154-native-receive-consumer-overlay-candidate.md).

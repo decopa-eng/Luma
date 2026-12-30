@@ -1786,3 +1786,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 
 - [EV-ESP32-148B](EV-ESP32-148B-public-producer-witness-full-host-pass.md): actual full host227/227 each GCC/Clang on original EV148 commit; two exact ZIPs/46 inner hashes verified and preserved in Git. No later-revision full claim.
 - [EV-ESP32-153A](EV-ESP32-153A-public-bounded-publish-window-pass.md): actual dual direct-overlay44/44 each (24 valid,20 reject; zero diagnostic), 204 outer+198 inner hashes; original public logs ZIPs in Git. Actual native receiver not qualified.
+
+- [EV-ESP32-154](EV-ESP32-154-native-receive-consumer-overlay-candidate.md): source-only exact pinned client receive and PUBLISH caller isolated candidate, three unique ranges; independent mock host and native compile/link NOT RUN. Original FAIL preserved.

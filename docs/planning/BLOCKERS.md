@@ -263,3 +263,5 @@ EV-ESP32-152A: independent bounded model dual sanitizer PASS; real vendor receiv
 EV-ESP32-148B: original full host PASS, no later-revision full suite or producer/native/task-runtime proof. [Evidence](../validation/EV-ESP32-148B-public-producer-witness-full-host-pass.md).
 
 EV-ESP32-153A: both scoped direct parser overlay qualification PASS, but no actual vendor receiver integration or native runtime. Original EV147A FAIL retained; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).
+
+EV-ESP32-154: candidate source ranges retained, actual native and scripted host qualification still NOT RUN; real producer, transport, consumer and runtime remain OPEN. [Evidence](../validation/EV-ESP32-154-native-receive-consumer-overlay-candidate.md).
