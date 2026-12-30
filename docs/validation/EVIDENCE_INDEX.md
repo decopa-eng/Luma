@@ -1797,3 +1797,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-155](EV-HOST-155-exact-power-channel-aggregation-candidate.md): exact power numerator aggregation candidate; 1024 additional oracle cases, four overflow groups, two additional mutants; actual focused CI pending, target performance and HIL NOT RUN.
 
 - [EV-HOST-155A](EV-HOST-155A-public-exact-power-aggregation-pass.md): dual selected 13/13 each; independent exact 1024-case oracle, four overflow groups, eight mutants and two fault probes each; original ZIP manifests verified. Full native and later full host requested; physical NOT RUN.
+
+- [EV-HOST-156](EV-HOST-156-explicit-dsp-owner-workspace-bridge-candidate.md): qualification-only typed/flat workspace bridge candidate, synthetic two fault modes with author-reported 2649 checks each; independent dual host CI pending; actual vendor/native/product NOT RUN.
