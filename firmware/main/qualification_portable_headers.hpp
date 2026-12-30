@@ -90,6 +90,7 @@
 #include "mqtt_preset_publication.hpp"
 #include "mqtt_retirement_executor.hpp"
 #include "mqtt_retirement_mailbox.hpp"
+#include "mqtt_retirement_worker_anchor.hpp"
 #include "mqtt_startup_commands.hpp"
 #include "output_owner.hpp"
 #include "owner_command_admission.hpp"

@@ -226,3 +226,5 @@ EV-ESP32-145: actual native MQTT API compile/link witness candidate; native task
 EV-ESP32-144A: actual complete host and focused/native default source evidence PASS. Actual native worker, independently proven native producers and task/context detachment, resource/security/HIL remain OPEN. [Evidence](../validation/EV-ESP32-144A-public-retirement-executor-selected-full-host-native-pass.md).
 
 EV-ESP32-145A: actual pinned MQTT native API link and emitted atomic target instructions PASS, not runtime progress or native producer/task lifetime proof. B02/B07/B09 remain OPEN; no firmware promotion. [Evidence](../validation/EV-ESP32-145A-public-exact-mqtt-native-api-link-pass.md).
+
+EV-ESP32-146: source candidate separates local worker detach from actual native producer termination. Pinned STOPPED signal alone is insufficient final-access proof; task-local-storage deletion witness still requires separate qualification. B02/B07/B09 and runtime/HIL remain OPEN. [Evidence](../validation/EV-ESP32-146-permanent-worker-anchor-candidate.md).

@@ -133,6 +133,19 @@ public:
         return Status::ok;
     }
 
+    // Owner-only admission for requesting a worker-side logical context
+    // detach. Same single deadline, exact destroy ticket and gate phase;
+    // this neither advances the phase nor creates a detach receipt.
+    [[nodiscard]] Status admit_worker_detach_request(MqttRetireWork destroy,
+                                                    std::uint64_t now) noexcept {
+        const auto s=check_time(now);
+        if (s!=Status::ok) return s;
+        if (state_!=State::worker_detach || destroy!=work(MqttRetireStep::destroy) ||
+            !local_drained())
+            return quarantine(Status::driver_fault);
+        return Status::ok;
+    }
+
     // Destroy success is still not worker-context detachment. The independent
     // receipt must attest the worker no longer references registration/graph.
     [[nodiscard]] Status confirm_worker_detach(MqttWorkerDetachReceipt receipt,
