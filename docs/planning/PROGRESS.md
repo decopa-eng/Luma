@@ -496,3 +496,6 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-150A: actual dual overlay conformance22/22 each incl original18 controls and four candidate rejects, no observed diagnostic; original pinned EV147A FAIL retained. Receive integration/remediation still OPEN. [Evidence](../validation/EV-ESP32-150A-public-fixed-header-overlay-direct-conformance-pass.md).
 
 - EV-ESP32-151: explicit typed gate candidate arms actual modeled witness before issuing exact stop ticket and admits destroy only after successful prior operations, local and independent external exclusion and one-shot receipt; typed mode rejects legacy assertion. 11 mutants and dual focused/native CI requested. [Evidence](../validation/EV-ESP32-151-typed-producer-retirement-gate-candidate.md).
+
+- EV-ESP32-151A: original actual dual focused24/24 each, 241 typed checks/11 compiled mutants each, native16/16; independent review found uncovered active witness-fault revocation gap. [Evidence](../validation/EV-ESP32-151A-public-typed-producer-gate-selected-native-pass.md).
+- EV-ESP32-151B: local revoke on both begin and quarantine, five active-phase regression paths and twelfth mutant, fresh CI pending. Do not promote EV151A. [Evidence](../validation/EV-ESP32-151B-revoke-local-on-active-witness-quarantine.md).

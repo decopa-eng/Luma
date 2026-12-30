@@ -79,8 +79,7 @@ public:
             return s==Status::ok?Status::conflict:s;
         }
         // Revoke local effects even when native retirement cannot be admitted.
-        session_.retire_local();
-        fence_.close();
+        revoke_local();
         if (!identity_.client || !identity_.session || observed_running!=identity_)
             return quarantine(Status::driver_fault);
         if (producer_witness_ && (producer_registration_.session!=identity_.session ||
@@ -205,11 +204,19 @@ public:
     [[nodiscard]] bool release_ready() const noexcept {
         return state_==State::release_ready && (!producer_witness_ || !producer_witness_->quarantined());
     }
+    // Snapshot only: a fault while active does not itself mutate the local
+    // owner state. Every subsequent owner operation revokes it on quarantine.
     [[nodiscard]] bool quarantined() const noexcept {
         return state_==State::quarantined || (producer_witness_ && producer_witness_->quarantined());
     }
 
 private:
+    // Idempotent owner-side revocation, including a sticky witness failure
+    // first observed by an owner operation while the gate is still active.
+    void revoke_local() noexcept {
+        session_.retire_local();
+        fence_.close();
+    }
     [[nodiscard]] bool local_drained() const noexcept {
         return session_.local_retired_idle() && fence_.drained();
     }
@@ -221,6 +228,7 @@ private:
         return WorkResult::success(work(step));
     }
     [[nodiscard]] Status quarantine(Status error) noexcept {
+        revoke_local();
         if (producer_witness_) producer_witness_->quarantine();
         state_=State::quarantined;error_=error;
         return error;
@@ -249,3 +257,4 @@ private:
 };
 
 } // namespace luma::app
+

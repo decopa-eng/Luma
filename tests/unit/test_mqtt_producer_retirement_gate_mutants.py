@@ -45,6 +45,10 @@ MUTANTS = {
         "if (state_!=State::quarantined && producer_witness_ && producer_witness_->quarantined())",
         "if (state_!=State::quarantined && producer_witness_ && producer_registration_.session==0U)"
     ],
+    "active_fault_skips_local_revocation": [
+        "revoke_local();\n        if (producer_witness_) producer_witness_->quarantine();",
+        "if (producer_witness_) producer_witness_->quarantine();"
+    ],
     "omit_witness_quarantine": [
         "if (producer_witness_) producer_witness_->quarantine();",
         "/* omitted witness quarantine */"
@@ -97,3 +101,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

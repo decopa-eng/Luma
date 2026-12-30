@@ -149,6 +149,38 @@ void reject_mixed_or_missing_proof() {
     }
 }
 
+void active_witness_fault_revokes_local() {
+    // A witness may fault BEFORE begin. A query/operation that observes
+    // the sticky fault must not make begin skip local revocation forever.
+    for (unsigned operation=0; operation<5; ++operation) {
+        Fixture f;
+        CHECK(!f.session.retired() && f.fence.healthy());
+        f.witness.quarantine();
+        CHECK(f.gate.quarantined() && !f.gate.release_ready());
+        const MqttRetireWork stop{session_id,MqttRetireStep::stop};
+        const MqttRetireWork unreg{session_id,MqttRetireStep::unregister_handler};
+        const MqttRetireWork destroy{session_id,MqttRetireStep::destroy};
+        Status status=Status::invalid;
+        switch (operation) {
+            case 0: status=f.gate.poll(99).status(); break;
+            case 1: status=f.gate.complete({stop,Status::ok},99); break;
+            case 2: status=f.gate.confirm_native_detach_from_producer(unreg,true,true,99); break;
+            case 3: status=f.gate.admit_worker_detach_request(destroy,99); break;
+            case 4: status=f.gate.confirm_worker_detach({destroy,true},99); break;
+            default: std::exit(2);
+        }
+        CHECK(status==Status::driver_fault);
+        f.denied();
+        CHECK(f.session.retired() && f.session.local_retired_idle());
+        CHECK(!f.fence.healthy() && f.fence.drained());
+        bool delivered=false;
+        CHECK(f.fence.deliver([&]() noexcept {delivered=true;return Status::ok;})==Status::conflict);
+        CHECK(!delivered);
+        CHECK(f.gate.begin(f.identity,100,150)==Status::driver_fault);
+        CHECK(f.session.retired() && f.fence.drained());
+    }
+}
+
 void exact_arm_and_fault_propagation() {
     for (auto mode:{Binding::bad_task,Binding::not_committed}) {
         Fixture f(mode); f.begin();
@@ -198,5 +230,7 @@ int main() {
     normal_and_pending();
     reject_mixed_or_missing_proof();
     exact_arm_and_fault_propagation();
+    active_witness_fault_revokes_local();
     std::printf("%u typed producer retirement gate checks; portable only; SDK NOT RUN\n",checks);
 }
+

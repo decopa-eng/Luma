@@ -1,0 +1,226 @@
+# EV151B portable MQTT producer retirement gate admission and native parse-only qualification.
+# Trigger only when this workflow is explicitly changed on the development branch.
+name: EV151B MQTT producer retirement gate qualification (standard public runner)
+
+on:
+  push:
+    branches:
+      - docs/wp01-execution-readiness
+    paths:
+      - .github/workflows/ev151b-mqtt-producer-retirement-gate.yml
+
+# Public, immutable HTTPS source fetches; no repository credentials or secrets.
+permissions: {}
+
+jobs:
+  experiment:
+    name: EV151B ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [native, probe-gcc, probe-clang]
+    env:
+      EV151B_PROFILE: ${{ matrix.profile }}
+      LUMA_REPOSITORY: https://github.com/decopa-eng/Luma.git
+      SDK_REPOSITORY: https://github.com/espressif/esp-idf.git
+      SDK_COMMIT: 051e4c4eb20346e043cdd47bc388fde75ff8af63
+      SDK_TREE: 798452144f9675ca32cd3700eac2f0b961da279a
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+      IDF_COMPONENT_MANAGER: "0"
+    steps:
+      - name: Fetch exact public inputs and record runner identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev151b"
+          mkdir "$work"
+          fetch_exact() {
+            local repo="$1" sha="$2" destination="$3" expected_tree="${4:-}"
+            git init -q "$destination"
+            git -C "$destination" remote add origin "$repo"
+            git -C "$destination" fetch --no-tags --depth=1 origin "$sha"
+            git -C "$destination" checkout --detach -q "$sha"
+            git -C "$destination" submodule update --init --recursive --depth=1 --jobs 4
+            [[ "$(git -C "$destination" rev-parse HEAD)" == "$sha" ]]
+            if [[ -n "$expected_tree" ]]; then
+              [[ "$(git -C "$destination" rev-parse HEAD^{tree})" == "$expected_tree" ]]
+            fi
+            [[ -z "$(git -C "$destination" status --porcelain --untracked-files=normal --ignore-submodules=none)" ]]
+            printf 'checkout %s commit=%s tree=%s\n' "$destination" "$sha" "$(git -C "$destination" rev-parse HEAD^{tree})"
+          }
+          fetch_exact "$LUMA_REPOSITORY" "$GITHUB_SHA" "$work/luma"
+          printf 'Runner image: %s %s; profile=%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "$EV151B_PROFILE"
+          uname -sm
+          git --version
+          python3 --version
+          case "$EV151B_PROFILE" in
+            probe-gcc|probe-clang|tsan-gcc|host-gcc|host-clang)
+              command -v cmake ctest ninja
+              cmake --version
+              ninja --version
+              if [[ "$EV151B_PROFILE" == "probe-gcc" || "$EV151B_PROFILE" == "tsan-gcc" || "$EV151B_PROFILE" == "host-gcc" ]]; then
+                command -v g++
+                g++ --version
+              else
+                command -v clang++
+                clang++ --version
+              fi
+              ;;
+            native)
+              fetch_exact "$SDK_REPOSITORY" "$SDK_COMMIT" "$work/esp-idf" "$SDK_TREE"
+              # The verified SDK installer selects packages from its pinned
+              # tools.json and validates the listed download size/hash.
+              # Isolated ephemeral tools directory, no existing owner SDK mutation.
+              export IDF_TOOLS_PATH="$work/esp-tools"
+              bash "$work/esp-idf/install.sh" esp32
+              ;;
+            *) exit 2 ;;
+          esac
+
+      - name: Selected MQTT producer retirement gate and TSan and native-build evidence (never flash)
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev151b"
+          output="$work/$EV151B_PROFILE-evidence.zip"
+          case "$EV151B_PROFILE" in
+            native)
+              export IDF_TOOLS_PATH="$work/esp-tools"
+              set +u
+              source "$work/esp-idf/export.sh"
+              set -u
+              [[ "$(realpath "$IDF_PATH")" == "$work/esp-idf" ]]
+              [[ "$(xtensa-esp32-elf-g++ -dumpfullversion)" == "15.2.0" ]]
+              python -B "$work/luma/tools/run_evidence_batch.py" \
+                --profile native-increment --source-commit "$GITHUB_SHA" \
+                --output "$output" --jobs 3
+              ;;
+            tsan-gcc)
+              python3 -B "$work/luma/tools/qualify_retirement_host_threads.py" \
+                --source-commit "$GITHUB_SHA" --output "$output"
+              ;;
+            host-gcc|host-clang)
+              compiler="${EV151B_PROFILE#host-}"
+              rc=0
+              python3 -B "$work/luma/tools/run_host_qualification.py" \
+                --source-commit "$GITHUB_SHA" --output "$work/$EV151B_PROFILE" \
+                --compiler "$compiler" --jobs 3 || rc=$?
+              if [[ -f "$work/$EV151B_PROFILE/host-evidence.zip" ]]; then
+                cp "$work/$EV151B_PROFILE/host-evidence.zip" "$output"
+              fi
+              exit "$rc"
+              ;;
+            probe-gcc|probe-clang)
+              python3 -B - "$work" "$output" <<'PY'
+          import json
+          import os
+          import pathlib
+          import shutil
+          import sys
+          work = pathlib.Path(sys.argv[1])
+          archive = pathlib.Path(sys.argv[2])
+          source = work / "luma"
+          sys.path.insert(0, str(source / "tools"))
+          import run_host_qualification as h
+          commit = os.environ["GITHUB_SHA"]
+          rows, tree = h.checkout(source, commit)
+          compiler_name = "g++" if os.environ["EV151B_PROFILE"] == "probe-gcc" else "clang++"
+          tools = {key: shutil.which(key) for key in (compiler_name, "cmake", "ctest", "ninja")}
+          assert all(tools.values()), "required host tools missing"
+          compiler = tools[compiler_name]
+          evidence = work / "probe-evidence"
+          evidence.mkdir()
+          build = work / "probe-build"
+          env = h.environment()
+          env["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+          env["UBSAN_OPTIONS"] = "halt_on_error=1"
+          tests = ["mqtt_producer_retirement_gate_test", "mqtt_producer_retirement_gate_mutants",
+                   "qualification_esp_tlsp_deletion_qualification", "mqtt_native_producer_exit_witness_test", "mqtt_native_producer_exit_witness_mutants",
+                   "qualification_esp_mqtt_parser_qualification", "mqtt_retirement_worker_anchor_test", "mqtt_retirement_worker_anchor_mutants",
+                   "qualification_esp_mqtt_retirement_qualification",
+                   "mqtt_retirement_executor_test", "mqtt_retirement_executor_mutants",
+                   "mqtt_retirement_mailbox_test", "mqtt_retirement_mailbox_mutants",
+                   "mqtt_native_retirement_test", "mqtt_native_retirement_mutants",
+                   "mqtt_callback_session_test", "mqtt_callback_session_mutants",
+                   "mqtt_native_receive_test", "mqtt_native_callback_reentrancy_test",
+                   "mqtt_bootstrap_test", "mqtt_publication_test", "mqtt_coherent_startup_test",
+                   "mqtt_native_observation_test", "mqtt_native_birth_failure_test"]
+          targets = [name for name in tests if name.endswith("_test")]
+          steps = []
+          def step(name, argv, limit=1200):
+              observation = h.run(argv, source, env, evidence / (name + ".log"), limit)
+              steps.append(observation)
+              return observation["status"] == "PASS"
+          status = "FAIL"
+          junit = None
+          error = None
+          try:
+              if (step("compiler-version", [compiler, "--version"], 60) and
+                  step("configure", [tools["cmake"], "-G", "Ninja", "-S", str(source / "tests/unit"),
+                                    "-B", str(build), "-DCMAKE_CXX_COMPILER=" + compiler,
+                                    "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DLUMA_HOST_SANITIZERS=ON"]) and
+                  step("build", [tools["cmake"], "--build", str(build), "--target", *targets, "--parallel", "3"])):
+                  shutil.copyfile(build / "compile_commands.json", evidence / "compile_commands.json")
+                  xml = evidence / "selected.xml"
+                  passed = step("selected-tests", [tools["ctest"], "--test-dir", str(build),
+                                "--verbose", "--output-on-failure", "--output-junit", str(xml), "--no-tests=error",
+                                "-R", "^(" + "|".join(tests) + ")$", "--timeout", "1200"], 2100)
+                  junit = h.junit_check(xml, tests)
+                  if passed and not junit["not_passed"]:
+                      status = "PASS"
+          except (OSError, ValueError) as exc:
+              error = str(exc)
+          unchanged = h.checkout(source, commit) == (rows, tree)
+          if not unchanged:
+              status = "FAIL"
+          receipt = {"schema": 1, "kind": "selected-mqtt-producer-retirement-gate-host-probe",
+                     "commit": commit, "tree": tree, "compiler": compiler_name,
+                     "status": status, "source_unchanged": unchanged, "selected_tests": tests,
+                     "steps": steps, "junit": junit, "error": error, "sanitizers": ["address", "undefined"],
+                     "leak_detection_requested": True, "full_host": "NOT RUN", "native": "NOT RUN",
+                     "physical": "NOT RUN", "product": "NOT RUN", "flash_authorized": False}
+          (evidence / "probe_receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          h.evidence_zip(evidence, archive)
+          print(json.dumps({"status": status, "compiler": compiler_name, "receipt": str(archive)}))
+          raise SystemExit(0 if status == "PASS" else 1)
+          PY
+              ;;
+            *) exit 2 ;;
+          esac
+
+      # Instead of billable artifact storage, emit a bounded transport envelope
+      # in normal job logs. The archive contains receipt/log hashes, not binaries.
+      # Decode only the numbered EV151B_ZIP_CHUNK records and compare size+SHA256.
+      - name: Export bounded evidence transport in job log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev151b/$EV151B_PROFILE-evidence.zip" <<'PY'
+          import base64
+          import hashlib
+          import pathlib
+          import sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink():
+              print("EV151B_ZIP_NOT_PRODUCED")
+              raise SystemExit(1)
+          size = path.stat().st_size
+          if not 0 < size <= 1024 * 1024:
+              print(f"EV151B_ZIP_TRANSPORT_REJECTED bytes={size}")
+              raise SystemExit(1)
+          b = path.read_bytes()
+          digest = hashlib.sha256(b).hexdigest()
+          chunks = [b[i:i+1536] for i in range(0, len(b), 1536)]
+          print(f"EV151B_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV151B_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV151B_ZIP_END sha256={digest}")
+          PY
