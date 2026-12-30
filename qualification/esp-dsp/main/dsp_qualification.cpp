@@ -42,8 +42,13 @@ static_assert(sizeof(Workspace512) == 3072 && offsetof(Workspace512, table) == 2
 }
 
 #ifdef LUMA_DSP_OWNER_LINK_QUALIFICATION
-extern "C" std::uint32_t luma_dsp_owner_link_probe() noexcept;
 extern "C" const std::uint32_t luma_dsp_owner_target_layout[7];
+#ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+extern "C" std::uint32_t luma_dsp_bridge_link_probe() noexcept;
+extern "C" const std::uint32_t luma_dsp_bridge_target_layout[12];
+#else
+extern "C" std::uint32_t luma_dsp_owner_link_probe() noexcept;
+#endif
 #endif
 
 extern "C" void app_main() {
@@ -60,8 +65,15 @@ extern "C" void app_main() {
     (void)ansi; (void)ae32; (void)reverse;
 #ifdef LUMA_DSP_OWNER_LINK_QUALIFICATION
     using OwnerProbe = std::uint32_t (*)() noexcept;
-    OwnerProbe volatile owner_probe = &luma_dsp_owner_link_probe;
     const std::uint32_t* volatile owner_layout = luma_dsp_owner_target_layout;
-    (void)owner_probe; (void)owner_layout;
+    (void)owner_layout;
+#ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+    OwnerProbe volatile bridge_probe = &luma_dsp_bridge_link_probe;
+    const std::uint32_t* volatile bridge_layout = luma_dsp_bridge_target_layout;
+    (void)bridge_probe; (void)bridge_layout;
+#else
+    OwnerProbe volatile owner_probe = &luma_dsp_owner_link_probe;
+    (void)owner_probe;
+#endif
 #endif
 }

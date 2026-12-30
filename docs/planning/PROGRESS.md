@@ -539,3 +539,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-157C: static object runner FAIL pre-compilation due wrong machine string expectation; exact compiler observed and improved object identity check. Original archive retained, rerun requested. [Evidence](../validation/EV-ESP32-157C-target-object-toolchain-machine-check-fail.md).
 
 - EV-ESP32-157D: actual isolated Xtensa static object comparison 12/12 PASS; .text 3187→2894 B, unchanged literals and measured static stack; no adoption, target timing or runtime. [Evidence](../validation/EV-ESP32-157D-public-static-narrow-accumulator-comparison-pass.md).
+
+- EV-ESP32-159: isolated typed DSP bridge native link witness, author-reported local static fixtures16/16; actual base/owner/bridge public compile/link requested, no execution/consent/product/hardware. [Evidence](../validation/EV-ESP32-159-typed-workspace-dsp-link-qualification-candidate.md).

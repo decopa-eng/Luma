@@ -1816,3 +1816,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-157C](EV-ESP32-157C-target-object-toolchain-machine-check-fail.md): actual preflight FAIL before object compilation; precise machine diagnostic retained, corrected runner rerun requested.
 
 - [EV-ESP32-157D](EV-ESP32-157D-public-static-narrow-accumulator-comparison-pass.md): actual paired Xtensa static object comparison PASS, 17 inner hashes verified, .text -293 B, static stack unchanged; no link/execution/adoption.
+
+- [EV-ESP32-159](EV-ESP32-159-typed-workspace-dsp-link-qualification-candidate.md): qualification-only explicit target typed bridge candidate, 16 local static fixtures; actual pinned target compile/link pending, no execution.

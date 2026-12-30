@@ -3,6 +3,9 @@
 #include "sdkconfig.h"
 #include "dsps_fft2r.h"
 #include "esp_dsp_table_owner.hpp"
+#ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+#include "owner_workspace_bridge.hpp"
+#endif
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +30,13 @@ using luma::contracts::Status;
 using Owner=EspDspTableOwner;
 static_assert(Owner::size==512 && Owner::data_elements==1024 && Owner::alignment==16);
 static_assert(sizeof(std::int16_t)==2 && sizeof(void*)==4 && alignof(Owner)==16);
+#ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+using Bridge=luma::qualification::OwnerWorkspaceBridge512;
+using Workspace=luma::audio_dsp::FftWorkspace;
+using Component=luma::audio_dsp::ComplexQ15;
+static_assert(Bridge::payload_bytes==2048 && alignof(Bridge)==16);
+static_assert(sizeof(Workspace)==2048 && sizeof(Component)==4);
+#endif
 
 EspDspTableState observe() noexcept {
     const bool live=dsps_fft2r_sc16_initialized!=0;
@@ -52,8 +62,50 @@ extern const std::uint32_t luma_dsp_owner_target_layout[7]={
     static_cast<std::uint32_t>(Owner::data_elements*sizeof(std::int16_t)),
     static_cast<std::uint32_t>(sizeof(void*))
 };
+#ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+// Extents of the actual compiled first-party types. This does not measure
+// simultaneous stack/RAM usage or establish a native resource admission.
+extern const std::uint32_t luma_dsp_bridge_target_layout[12]={
+    0x4c445342U,1U,static_cast<std::uint32_t>(sizeof(Bridge)),
+    static_cast<std::uint32_t>(alignof(Bridge)),
+    static_cast<std::uint32_t>(Bridge::payload_bytes),
+    static_cast<std::uint32_t>(sizeof(Workspace)),
+    static_cast<std::uint32_t>(alignof(Workspace)),
+    static_cast<std::uint32_t>(sizeof(Component)),
+    static_cast<std::uint32_t>(sizeof(EspDspTableToken)),
+    static_cast<std::uint32_t>(sizeof(Owner)),
+    static_cast<std::uint32_t>(sizeof(void*)),
+    static_cast<std::uint32_t>(sizeof(Bridge)+sizeof(Workspace)+sizeof(Owner))
+};
+#endif
 }
 
+#ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_bridge_link_probe() noexcept {
+    // Address-only compile/link witness. No app_main call, actual vendor
+    // execution, scheduling, task/stack budget, or microphone permission.
+    auto& owner=Owner::instance();
+    auto lease=owner.open(EspDspTableOps{observe,initialize,transform,deinitialize});
+    if(!lease.ok()) return static_cast<std::uint32_t>(lease.status());
+    Bridge bridge(*lease.get());
+    Workspace workspace{};
+    const auto status=bridge.transform(workspace);
+    if(status!=Status::ok) return static_cast<std::uint32_t>(status);
+    if(!bridge.scratch_clear()) return static_cast<std::uint32_t>(Status::driver_fault);
+    const auto retired=owner.retire(*lease.get());
+    if(retired!=Status::ok) return static_cast<std::uint32_t>(retired);
+    // Consume every typed output component so the hypothetical transfer
+    // cannot simply discard the successful canonical output as unused.
+    std::uint32_t checksum=0x4c445342U;
+    for(const auto& component:workspace) {
+        checksum=(checksum<<1)|(checksum>>31);
+        checksum^=static_cast<std::uint16_t>(component.re);
+        checksum=(checksum<<1)|(checksum>>31);
+        checksum^=static_cast<std::uint16_t>(component.im);
+    }
+    return checksum;
+}
+#else
 extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_owner_link_probe() noexcept {
     // Compile/link the real portable gate with exact actual vendor symbols.
     // This hypothetical zero workspace has no native timing/stack admission.
@@ -65,3 +117,4 @@ extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_owner_link_probe() noexcept 
     if(s!=Status::ok) return static_cast<std::uint32_t>(s);
     return static_cast<std::uint32_t>(owner.retire(*lease.get()));
 }
+#endif

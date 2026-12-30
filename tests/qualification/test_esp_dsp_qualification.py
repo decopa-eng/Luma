@@ -7,6 +7,7 @@ import sys
 import tempfile
 from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -209,6 +210,136 @@ class DspFixtures(unittest.TestCase):
                     row+row.split("\n",1)[1], row.replace(".bss.owner", ".text.owner")):
             with self.assertRaises(q.Rejected):
                 q.map_data_member(bad, sym, archive, member, Path("/tmp/esp32"))
+
+
+    def test_bridge_source_has_distinct_address_only_mode(self):
+        main = (ROOT / q.MAIN_SOURCE).read_text()
+        owner = (ROOT / q.OWNER_SOURCE).read_text()
+        cmake = (ROOT / q.PROJECT_PATH / "main/CMakeLists.txt").read_text()
+        self.assertIn("if(LUMA_DSP_BRIDGE_LINK_QUALIFICATION AND NOT LUMA_DSP_OWNER_LINK_QUALIFICATION)", cmake)
+        self.assertIn("if(LUMA_DSP_BRIDGE_LINK_QUALIFICATION)", cmake)
+        self.assertEqual(main.count("= &" + q.BRIDGE_PROBE + ";"), 1)
+        self.assertEqual(main.count("= " + q.BRIDGE_LAYOUT + ";"), 1)
+        self.assertEqual(len(re.findall(r"\b" + q.BRIDGE_PROBE + r"\s*\(", main)), 1)
+        self.assertEqual(len(re.findall(r"\b" + q.OWNER_PROBE + r"\s*\(", main)), 1)
+        self.assertIn("Bridge bridge(*lease.get());", owner)
+        self.assertIn("Workspace workspace{};", owner)
+        self.assertIn("bridge.transform(workspace)", owner)
+        self.assertIn("bridge.scratch_clear()", owner)
+        self.assertIn("for(const auto& component:workspace)", owner)
+        self.assertNotIn("app_main()", owner)
+
+    def test_bridge_layout_exact_and_mutants(self):
+        sym = NS(name=q.BRIDGE_LAYOUT, size=48, kind=1, binding=1, value=0, section=1)
+        sec = NS(name=".rodata.luma_dsp_bridge_target_layout", kind=1, flags=2, addr=0, offset=0, size=48)
+        elf = NS(symbols=[sym], sections=[None, sec])
+        values = (0x4c445342, 1, 2064, 16, 2048, 2048, 2, 4, 4, 1056, 4, 5168)
+        raw = struct.pack("<12I", *values)
+        record = q.bridge_layout(raw, elf, False, 1056)
+        self.assertEqual(record["bridge_bytes"], 2064)
+        self.assertEqual(record["sum_of_compiled_object_extents_bytes"], 5168)
+        for index in range(len(values)):
+            changed = list(values)
+            changed[index] += 1
+            with self.subTest(index=index), self.assertRaises(q.Rejected):
+                q.bridge_layout(struct.pack("<12I", *changed), elf, False, 1056)
+        with self.assertRaises(q.Rejected):
+            q.bridge_layout(raw, elf, False, 1072)
+        with self.assertRaises(q.Rejected):
+            q.bridge_layout(raw[:-1], elf, False, 1056)
+        sec.flags = 3
+        with self.assertRaises(q.Rejected):
+            q.bridge_layout(raw, elf, False, 1056)
+        sec.name = ".flash.rodata"
+        self.assertEqual(q.bridge_layout(raw, elf, True, 1056), record)
+        for name, flags, kind in ((".dram0.data", 3, 1), (".flash.rodata", 7, 1),
+                                  (".flash.rodata", 1, 1), (".flash.rodata", 3, 8)):
+            sec.name, sec.flags, sec.kind = name, flags, kind
+            with self.subTest(name=name, flags=flags, kind=kind), self.assertRaises(q.Rejected):
+                q.bridge_layout(raw, elf, True, 1056)
+
+    def test_explicit_bridge_and_owner_compile_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp).resolve()
+            root, sdk, dsp, build, compiler = [parent / x for x in ("luma", "sdk", "esp-dsp", "esp32", "tools")]
+            for p in (root, sdk, dsp, build, compiler):
+                p.mkdir()
+            for ext in ("gcc", "g++"):
+                (compiler / ("xtensa-esp32-elf-" + ext)).write_bytes(b"inert compiler fixture")
+            base_flags = ["-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1"]
+            owner_flag = "-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1"
+            bridge_flag = "-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1"
+            rows = []
+            for source, owner, ext in [(root/q.MAIN_SOURCE,"main","g++"), (root/q.OWNER_SOURCE,"main","g++"),
+                                       (dsp/q.ANSI,"esp-dsp","gcc"), (dsp/q.AE32,"esp-dsp","gcc"),
+                                       (dsp/q.COMMON,"esp-dsp","g++")]:
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_bytes(b"inert source")
+                obj = build / f"esp-idf/{owner}/CMakeFiles/__idf_{owner}.dir" / (source.name + ".obj")
+                obj.parent.mkdir(parents=True, exist_ok=True)
+                obj.write_bytes(b"inert object")
+                flags = [*base_flags, owner_flag] if owner == "main" else []
+                rows.append({"directory": str(build), "file": str(source), "arguments":
+                             [str(compiler / ("xtensa-esp32-elf-" + ext)), *flags, "-o", str(obj), "-c", str(source)]})
+            def audit(items, owner=False, bridge=False):
+                return q.inspect_compile_db(json.dumps(items).encode(), root, sdk, dsp, build, owner, bridge)
+            self.assertEqual(audit(rows, owner=True)["first_party_translation_units"], 2)
+            with self.assertRaises(q.Rejected):
+                audit(rows, bridge=True)
+            for row in rows[:2]:
+                row["arguments"].insert(1, bridge_flag)
+            result = audit(rows, bridge=True)
+            self.assertEqual(result["first_party_translation_units"], 2)
+            self.assertEqual(set(result["selected_rows"]), {q.MAIN_SOURCE, q.OWNER_SOURCE, q.ANSI, q.AE32, q.COMMON})
+            for owner, bridge in ((True, False), (False, False), (True, True)):
+                with self.assertRaises(q.Rejected):
+                    audit(rows, owner, bridge)
+            rows[1]["arguments"].remove(owner_flag)
+            with self.assertRaises(q.Rejected):
+                audit(rows, bridge=True)
+
+    def test_bridge_pointer_relocations_distinct_layouts(self):
+        names = (q.BRIDGE_PROBE, q.OWNER_LAYOUT, q.BRIDGE_LAYOUT)
+        symbols = [NS(name="", binding=0, section=0), NS(name="", binding=0, section=2)]
+        symbols += [NS(name=s, binding=1, section=0) for s in names]
+        sections = [NS(name=""), NS(name=".text.app_main"), NS(name=".literal.app_main")]
+        relocations = [NS(kind=11, section=1, symbol=1, offset=23)]
+        relocations += [NS(kind=1, section=2, symbol=i, offset=4*i) for i in range(2, len(symbols))]
+        obj = NS(symbols=symbols, sections=sections, relocations=relocations)
+        self.assertEqual(set(q.pointer_witness(obj, NS(section=1), names)), set(names))
+        for removed in range(1, len(relocations)):
+            obj.relocations = [r for i, r in enumerate(relocations) if i != removed]
+            with self.assertRaises(q.Rejected):
+                q.pointer_witness(obj, NS(section=1), names)
+
+    def test_bridge_selected_header_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp).resolve()
+            root, dsp, build = [parent / x for x in ("luma", "esp-dsp", "esp32")]
+            for path in (root, dsp, build):
+                path.mkdir()
+            headers = (q.OWNER_HEADER, q.OWNER_RESULT_HEADER, *q.BRIDGE_DEPENDENCIES)
+            vendor = dsp / "modules/fft/include/dsps_fft2r.h"
+            dependencies = [*(root / name for name in headers), vendor]
+            for i, path in enumerate(dependencies):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(f"inert dependency fixture {i}".encode())
+            def blob(_, operation, ref):
+                self.assertEqual(operation, "rev-parse")
+                self.assertTrue(ref.startswith("HEAD:"))
+                return q.git_blob((root / ref.removeprefix("HEAD:")).read_bytes())
+            def audit(paths):
+                result = NS(stdout="inert object deps\n" + "".join(f"    {p}\n" for p in paths), stderr="")
+                with patch.object(q.subprocess, "run", return_value=result), patch.object(q, "git_text", side_effect=blob):
+                    return q.owner_dependencies(root, dsp, build, "fixture.obj", True)
+            report = audit(dependencies)
+            self.assertEqual(set(report["selected_first_party_headers"]), set(headers))
+            self.assertEqual(report["selected_dependency_count"], len(dependencies))
+            for n in range(len(dependencies)):
+                with self.subTest(missing=n), self.assertRaises(q.Rejected):
+                    audit(dependencies[:n] + dependencies[n + 1:])
+            with self.assertRaises(q.Rejected):
+                audit(dependencies + dependencies[:1])
 
 
 if __name__ == "__main__":

@@ -29,6 +29,13 @@ MAIN_SOURCE = PROJECT_PATH + "/main/dsp_qualification.cpp"
 OWNER_SOURCE = PROJECT_PATH + "/main/dsp_owner_link_qualification.cpp"
 OWNER_HEADER = "firmware/main/esp_dsp_table_owner.hpp"
 OWNER_RESULT_HEADER = "firmware/components/contracts/include/luma/contracts/result.hpp"
+BRIDGE_HEADER = PROJECT_PATH + "/owner_workspace_bridge.hpp"
+BRIDGE_DEPENDENCIES = (BRIDGE_HEADER,
+                       "firmware/components/audio_dsp/include/luma/audio_dsp/reference_fft.hpp",
+                       "firmware/components/audio_dsp/include/luma/audio_dsp/stream_window.hpp",
+                       "firmware/components/contracts/include/luma/contracts/audio_block.hpp")
+BRIDGE_PROBE = "luma_dsp_bridge_link_probe"
+BRIDGE_LAYOUT = "luma_dsp_bridge_target_layout"
 OWNER_PROBE = "luma_dsp_owner_link_probe"
 OWNER_LAYOUT = "luma_dsp_owner_target_layout"
 OWNER_STORAGE = "_ZZN4luma3app16EspDspTableOwner8instanceEvE5owner"
@@ -128,11 +135,13 @@ def object_rel(build, cwd, argv, name, owner):
     return rel
 
 
-def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False):
+def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False, typed_bridge_link=False):
+    require(not (table_owner_link and typed_bridge_link), "DSP qualification modes are exclusive")
+    owner_enabled = table_owner_link or typed_bridge_link
     expected = {root / MAIN_SOURCE: ("main", "g++"), dsp / ANSI: ("esp-dsp", "gcc"),
                 dsp / AE32: ("esp-dsp", "gcc"), dsp / COMMON: ("esp-dsp", "g++")}
     first_party = {root / MAIN_SOURCE}
-    if table_owner_link:
+    if owner_enabled:
         first_party.add(root / OWNER_SOURCE)
         expected[root / OWNER_SOURCE] = ("main", "g++")
     found, hashes, compilers = {}, {}, {}
@@ -168,8 +177,10 @@ def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False):
                     {"-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1"} <= set(argv) and
                     not {"-fexceptions", "-frtti", "-ffast-math", "-Ofast", "-flto", "-flto=auto"}.intersection(argv),
                     "DSP first-party effective flags")
-            require(("-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1" in argv) == table_owner_link,
+            require(("-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1" in argv) == owner_enabled,
                     "DSP owner-link explicit mode flag mismatch")
+            require(("-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1" in argv) == typed_bridge_link,
+                    "DSP typed bridge explicit mode flag mismatch")
         require(argv.count("-c") == 1 and argv.index("-c") + 1 < len(argv) and
                 (cwd / argv[argv.index("-c") + 1]).resolve(strict=True) == src, "DSP compile source argument")
         rel = src.relative_to(root).as_posix() if owner == "main" else src.relative_to(dsp).as_posix()
@@ -297,18 +308,42 @@ def owner_layout(raw, elf, linked):
             "table_payload_bytes": table, "workspace_candidate_bytes": workspace, "pointer_bytes": pointer}
 
 
-def owner_dependencies(root, dsp, build, obj):
+def bridge_layout(raw, elf, linked, owner_bytes):
+    # Same exact read-only input / nonexecuting file-backed flash output
+    # contract as the retained owner layout. Output SHF_WRITE may aggregate
+    # constructor tables; it is not the input constness witness.
+    sym, sec, off = object_symbol(elf, BRIDGE_LAYOUT, 48, linked, writable=None if linked else False)
+    require(sec.name == ".flash.rodata" if linked else sec.name.startswith(".rodata"),
+            "DSP bridge layout named read-only input/flash output: " + sec.name)
+    require(sec.kind == 1 and not (sec.flags & 4) and sec.offset+off+sym.size <= len(raw),
+            "file-backed nonexecutable DSP bridge layout")
+    values = struct.unpack_from("<12I", raw, sec.offset+off)
+    magic, schema, size, alignment, payload, canonical, canonical_align, component, token, resident, pointer, total = values
+    require(magic == 0x4c445342 and schema == 1 and alignment == 16 and
+            payload == 2048 and payload < size <= payload + 64 and size % alignment == 0 and
+            canonical == 2048 and canonical_align in (2, 4, 8, 16) and component == 4 and
+            token == 4 and resident == owner_bytes and pointer == 4 and
+            total == size + canonical + resident, "DSP typed bridge layout record")
+    return {"magic": magic, "schema": schema, "bridge_bytes": size, "bridge_alignment": alignment,
+            "flat_payload_bytes": payload, "canonical_workspace_bytes": canonical,
+            "canonical_workspace_alignment": canonical_align, "canonical_component_bytes": component,
+            "token_bytes": token, "owner_bytes": resident, "pointer_bytes": pointer,
+            "sum_of_compiled_object_extents_bytes": total}
+
+
+def owner_dependencies(root, dsp, build, obj, typed_bridge_link=False):
     result = subprocess.run(["ninja", "-C", str(build), "-t", "deps", obj],
                             check=True, capture_output=True, text=True, timeout=120)
     require(result.stdout and len(result.stdout) <= 1024*1024 and not result.stderr,
             "DSP owner selected ninja dependency evidence")
     dependencies = [Path(row.strip()) for row in result.stdout.splitlines() if row.startswith("    ")]
     resolved = [(build / path).resolve(strict=True) for path in dependencies]
-    required = {root / OWNER_HEADER, root / OWNER_RESULT_HEADER,
+    headers = (OWNER_HEADER, OWNER_RESULT_HEADER, *BRIDGE_DEPENDENCIES) if typed_bridge_link else (OWNER_HEADER, OWNER_RESULT_HEADER)
+    required = {*(root / header for header in headers),
                 dsp / "modules/fft/include/dsps_fft2r.h"}
     require(all(resolved.count(path) == 1 for path in required), "DSP owner exact header dependencies")
     observed = {}
-    for rel in (OWNER_HEADER, OWNER_RESULT_HEADER):
+    for rel in headers:
         raw = read_local(root, rel, 1024*1024)
         blob = git_text(root, "rev-parse", "HEAD:" + rel)
         require(git_blob(raw) == blob, "DSP owner selected dependency blob")
@@ -317,11 +352,16 @@ def owner_dependencies(root, dsp, build, obj):
             "selected_dependency_count": len(resolved)}
 
 
-def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked, map_text):
+def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked, map_text,
+                       typed_bridge_link=False):
     obj_raw = raw[objects[OWNER_SOURCE]]
     exe_raw = raw[PROJECT + ".elf"]
     obj = NativeELF(obj_raw, 1)
-    probe = obj.function(OWNER_PROBE)
+    probe_name = BRIDGE_PROBE if typed_bridge_link else OWNER_PROBE
+    excluded_probe = OWNER_PROBE if typed_bridge_link else BRIDGE_PROBE
+    probe = obj.function(probe_name)
+    require(not any(s.name == excluded_probe for s in obj.symbols) and
+            not any(s.name == excluded_probe for s in linked.symbols), "DSP absent alternate mode probe")
     owner_layout_obj = owner_layout(obj_raw, obj, False)
     require(owner_layout(exe_raw, linked, True) == owner_layout_obj, "DSP owner linked layout mismatch")
     main_archive = "esp-idf/main/libmain.a"
@@ -336,6 +376,22 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
     require(layout_map["section"] == layout_input.name, "DSP layout exact read-only input map section")
     layout_map.update({"input_section_flags": layout_input.flags, "output_section": layout_output.name,
                        "output_section_flags": layout_output.flags})
+    bridge_record = {}
+    if typed_bridge_link:
+        actual_layout = bridge_layout(obj_raw, obj, False, owner_size)
+        require(bridge_layout(exe_raw, linked, True, owner_size) == actual_layout,
+                "DSP bridge linked layout mismatch")
+        _, bridge_input, _ = object_symbol(obj, BRIDGE_LAYOUT, 48, False, writable=False)
+        bridge_sym, bridge_output, _ = object_symbol(linked, BRIDGE_LAYOUT, 48, True)
+        bridge_map = map_data_member(map_text, bridge_sym, main_archive, member, build)
+        require(bridge_map["section"] == bridge_input.name, "DSP bridge exact read-only input map section")
+        bridge_map.update({"input_section_flags": bridge_input.flags, "output_section": bridge_output.name,
+                           "output_section_flags": bridge_output.flags})
+        bridge_record = {"bridge_layout": actual_layout, "bridge_layout_record_linked": bridge_map,
+                         "compiled_object_extents_not_stack_or_peak_ram": True}
+    else:
+        require(not any(s.name == BRIDGE_LAYOUT for s in obj.symbols) and
+                not any(s.name == BRIDGE_LAYOUT for s in linked.symbols), "DSP bridge layout in owner-only mode")
     vendor_obj = NativeELF(raw[objects[ANSI]], 1)
     vendor_archive = "esp-idf/esp-dsp/libesp-dsp.a"
     vendor_member = Path(ANSI).name + ".obj"
@@ -349,6 +405,9 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
     require(names <= undefined and not {"malloc", "calloc", "free", "realloc", "memalign", "__cxa_guard_acquire",
                                         "_Znwj", "_Znaj"}.intersection(undefined),
             "DSP owner selected exact vendor references or unexpected direct heap/guard")
+    if typed_bridge_link:
+        require(undefined - names <= {"memset", "memcpy", "memmove"},
+                "DSP bridge unexpected undefined symbol")
     vendor_refs = {}
     for name in sorted(names):
         ids = [idx for idx, sym in enumerate(obj.symbols) if sym.name == name and sym.section == 0 and sym.binding == 1]
@@ -357,26 +416,34 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
                   for r in obj.relocations if r.symbol == ids[0] and r.kind]
         require(relocs, "DSP owner actual vendor relocation missing: " + name)
         vendor_refs[name] = relocs
-    return {"scope": "NATIVE_COMPILE_LINK_ONLY", "layout": owner_layout_obj,
-            "owner_probe_object_bytes": probe.size,
-            "owner_probe_linked": map_member(map_text, linked_function(linked, OWNER_PROBE),
-                                             main_archive, member, build),
+    entry_names = (BRIDGE_PROBE, OWNER_LAYOUT, BRIDGE_LAYOUT) if typed_bridge_link else (OWNER_PROBE, OWNER_LAYOUT)
+    # Owner-only report shape remains unchanged; bridge declares its actual
+    # typed entry probe and distinct layout rather than substituting metadata.
+    probe_fields = ({"bridge_probe_object_bytes": probe.size,
+                     "bridge_probe_linked": map_member(map_text, linked_function(linked, probe_name),
+                                                       main_archive, member, build)}
+                    if typed_bridge_link else
+                    {"owner_probe_object_bytes": probe.size,
+                     "owner_probe_linked": map_member(map_text, linked_function(linked, probe_name),
+                                                      main_archive, member, build)})
+    return {"scope": "NATIVE_COMPILE_LINK_ONLY", "layout": owner_layout_obj, **probe_fields, **bridge_record,
             "layout_record_linked": layout_map,
             "resident_storage_linked": map_data_member(map_text, resident, main_archive, member, build),
             "vendor_globals_linked": globals_observed, "vendor_undefined_relocations": vendor_refs,
-            "entry_address_only_witnesses": pointer_witness(entry_obj, entry, (OWNER_PROBE, OWNER_LAYOUT)),
+            "entry_address_only_witnesses": pointer_witness(entry_obj, entry, entry_names),
             "owner_undefined_symbols": sorted(undefined),
-            "owner_dependencies": owner_dependencies(root, dsp, build, objects[OWNER_SOURCE]),
+            "owner_dependencies": owner_dependencies(root, dsp, build, objects[OWNER_SOURCE], typed_bridge_link),
             "runtime_call_graph_or_execution": "NOT ATTESTED", "native_owner_task_admission": "NOT RUN"}
 
 
-def inspect_outputs(root, sdk, dsp, build, table_owner_link=False):
+def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_link=False):
+    require(not (table_owner_link and typed_bridge_link), "DSP qualification modes are exclusive")
     names = ["compile_commands.json", "sdkconfig", PROJECT + ".elf", PROJECT + ".map",
              PROJECT + ".bin", "partition_table/partition-table.bin"]
     raw = {name: read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT)
            for name in names}
     low, high = check_config(raw["sdkconfig"])
-    compile_info = inspect_compile_db(raw["compile_commands.json"], root, sdk, dsp, build, table_owner_link)
+    compile_info = inspect_compile_db(raw["compile_commands.json"], root, sdk, dsp, build, table_owner_link, typed_bridge_link)
     objects = {key: val["object"] for key, val in compile_info["selected_rows"].items()}
     for rel in objects.values():
         raw[rel] = read_local(build, rel, MAX_ARTIFACT)
@@ -393,7 +460,8 @@ def inspect_outputs(root, sdk, dsp, build, table_owner_link=False):
     image = verify_image(raw[PROJECT + ".bin"], "esp32", low, high, verify_elf(raw[PROJECT + ".elf"], "esp32"))
     part = verify_partitions(raw["partition_table/partition-table.bin"],
                              read_local(root, "docs/research/DUAL_PARTITIONS_CANDIDATE.csv", 1024 * 1024))
-    owner_link = inspect_owner_link(root, dsp, build, raw, objects, obj, main, linked, map_text) if table_owner_link else None
+    owner_link = (inspect_owner_link(root, dsp, build, raw, objects, obj, main, linked, map_text, typed_bridge_link)
+                  if table_owner_link or typed_bridge_link else None)
     hashes = {name: sha(data) for name, data in raw.items()}
     for name, before in raw.items():
         require(read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT) == before,
@@ -402,7 +470,8 @@ def inspect_outputs(root, sdk, dsp, build, table_owner_link=False):
             "entry_pointer_section_relocations": witness, "image": image, "partitions": part,
             "output_sha256": hashes, "caller_workspace_candidate_bytes": 3072,
             "first_party_undefined_symbols": obj.undefined_names(),
-            **({"table_owner_link": owner_link} if table_owner_link else {})}
+            **({"table_owner_link": owner_link} if table_owner_link else {}),
+            **({"typed_bridge_link": owner_link} if typed_bridge_link else {})}
 
 
 def main(argv=None):
@@ -410,7 +479,9 @@ def main(argv=None):
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--esp-dsp", required=True, type=Path, help="existing exact clean checkout named esp-dsp")
     parser.add_argument("--output", required=True, type=Path, help="fresh absolute esp32 build directory")
-    parser.add_argument("--table-owner-link", action="store_true", help="explicit isolated AE32 owner function/data link witness")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--table-owner-link", action="store_true", help="explicit isolated AE32 owner function/data link witness")
+    modes.add_argument("--typed-bridge-link", action="store_true", help="explicit isolated AE32 typed workspace bridge function/data link witness")
     args = parser.parse_args(argv)
     try:
         require(sys.platform == "linux", "Linux host required (use inside WSL)")
@@ -432,18 +503,23 @@ def main(argv=None):
         command = [sys.executable, str(sdk / "tools/idf.py"), "-G", "Ninja", "-C", str(ROOT / PROJECT_PATH),
                    "-B", str(out), "-DLUMA_BUILD_MODE=esp-dsp-qualification", "-DIDF_TARGET=esp32",
                    "-DLUMA_ESP_DSP_SOURCE=" + str(dsp), "-DSDKCONFIG=" + str(out / "sdkconfig"), "build"]
-        if args.table_owner_link:
+        if args.table_owner_link or args.typed_bridge_link:
             command.insert(-1, "-DLUMA_DSP_OWNER_LINK_QUALIFICATION=ON")
+        if args.typed_bridge_link:
+            command.insert(-1, "-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=ON")
         env = dict(os.environ, IDF_COMPONENT_MANAGER="0", PYTHONDONTWRITEBYTECODE="1")
         print("ESP-DSP non-product compile/link, no managed component downloads or flash", flush=True)
         print(command, flush=True)
         result = subprocess.run(command, check=False, env=env).returncode
         if result:
             return result
-        report = inspect_outputs(ROOT, sdk, dsp, out, args.table_owner_link)
+        report = inspect_outputs(ROOT, sdk, dsp, out, args.table_owner_link, args.typed_bridge_link)
         require(verify_checkout(ROOT, args.source_commit) == source_id and verify_checkout(sdk, CANDIDATE) == sdk_id and
                 vendor_identity(dsp) == dsp_id, "checkout changed during DSP qualification")
-        receipt = {"schema": 1, "kind": ("esp-dsp-table-owner-qualification-compile-link-only" if args.table_owner_link else "esp-dsp-qualification-compile-link-only"), "status": "PASS", "target": "esp32",
+        kind = ("esp-dsp-typed-workspace-bridge-qualification-compile-link-only" if args.typed_bridge_link else
+                "esp-dsp-table-owner-qualification-compile-link-only" if args.table_owner_link else
+                "esp-dsp-qualification-compile-link-only")
+        receipt = {"schema": 1, "kind": kind, "status": "PASS", "target": "esp32",
                    "source_checkout": source_id, "sdk_checkout": sdk_id, "dsp_checkout": dsp_id,
                    "managed_component_manager": "disabled", **report,
                    "vendor_runtime_global_state_allocation_numeric_scaling": "NOT RUN",
