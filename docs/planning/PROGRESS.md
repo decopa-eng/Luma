@@ -518,3 +518,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-154B: actual isolated ESP32 receive-overlay compile/link PASS, eight client direct API references/28 relocations, inert entry, unsigned isolated image 397440 B; actual receive/transport/runtime, independent host consumer and device tests NOT RUN. [Evidence](../validation/EV-ESP32-154B-public-isolated-native-receive-link-pass.md).
 
 - EV-HOST-155 (WP06.10): exact per-port channel aggregation power-model optimization candidate; independent 1024-case oracle and expanded overflow/mutation fixtures; actual focused dual compiler CI requested, target/performance/HIL NOT RUN. [Evidence](../validation/EV-HOST-155-exact-power-channel-aggregation-candidate.md).
+
+- EV-HOST-155A: WP06.10 exact power aggregation selected GCC/Clang 13/13 each; verified original runner receipts. Full host and target compile/link requested; no measured performance or physical acceptance. [Evidence](../validation/EV-HOST-155A-public-exact-power-aggregation-pass.md).

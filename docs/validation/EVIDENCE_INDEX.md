@@ -1795,3 +1795,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-154B](EV-ESP32-154B-public-isolated-native-receive-link-pass.md): actual isolated native compile/link PASS, raw ZIP preserved verbatim; runtime/device and independent scripted host consumer NOT RUN, no promotion.
 
 - [EV-HOST-155](EV-HOST-155-exact-power-channel-aggregation-candidate.md): exact power numerator aggregation candidate; 1024 additional oracle cases, four overflow groups, two additional mutants; actual focused CI pending, target performance and HIL NOT RUN.
+
+- [EV-HOST-155A](EV-HOST-155A-public-exact-power-aggregation-pass.md): dual selected 13/13 each; independent exact 1024-case oracle, four overflow groups, eight mutants and two fault probes each; original ZIP manifests verified. Full native and later full host requested; physical NOT RUN.
