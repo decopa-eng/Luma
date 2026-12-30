@@ -1788,3 +1788,6 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-153A](EV-ESP32-153A-public-bounded-publish-window-pass.md): actual dual direct-overlay44/44 each (24 valid,20 reject; zero diagnostic), 204 outer+198 inner hashes; original public logs ZIPs in Git. Actual native receiver not qualified.
 
 - [EV-ESP32-154](EV-ESP32-154-native-receive-consumer-overlay-candidate.md): source-only exact pinned client receive and PUBLISH caller isolated candidate, three unique ranges; independent mock host and native compile/link NOT RUN. Original FAIL preserved.
+
+- [EV-ESP32-154A](EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md): isolated native compile/link qualification runner candidate, independently verified exact source range derivation and Python AST; actual native CI pending, runtime NOT RUN.
+- [EV-SEC-001](EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md): owner-reported completed local Daybreak Standard and Deep scans, zero findings reported; exact scan source/report independently unverified, no gate closure.

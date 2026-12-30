@@ -265,3 +265,5 @@ EV-ESP32-148B: original full host PASS, no later-revision full suite or producer
 EV-ESP32-153A: both scoped direct parser overlay qualification PASS, but no actual vendor receiver integration or native runtime. Original EV147A FAIL retained; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).
 
 EV-ESP32-154: candidate source ranges retained, actual native and scripted host qualification still NOT RUN; real producer, transport, consumer and runtime remain OPEN. [Evidence](../validation/EV-ESP32-154-native-receive-consumer-overlay-candidate.md).
+
+EV-ESP32-154A: isolated compile/link CI requested, not native runtime. EV-SEC-001 owner-reported scans without findings are supplemental and cannot close native/security/product gates. [Native](../validation/EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md); [Scans](../validation/EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md).

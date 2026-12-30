@@ -511,3 +511,6 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-153A: actual dual isolated direct helper44/44 each, 24 valid/20 reject, zero sanitizer diagnostics; receive integration OPEN. [Evidence](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).
 
 - EV-ESP32-154: three exact source candidate overlays preserved (receive, PUBLISH delivery and identifier caller); bounded EV152 plan + EV153 helper integration scope. Independent mock regression and native compile/link pending; no promotion. [Evidence](../validation/EV-ESP32-154-native-receive-consumer-overlay-candidate.md).
+
+- EV-ESP32-154A: separate inert ESP32 native compile/link runner requested; exact 6/6 range identities and candidate TU derived, AST PASS; actual runner pending. [Evidence](../validation/EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md).
+- EV-SEC-001: owner-reported Daybreak Standard/Deep completed, zero findings reported in each. Supplemental evidence only; no product acceptance. [Evidence](../validation/EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md).

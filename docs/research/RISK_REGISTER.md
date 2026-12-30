@@ -227,3 +227,5 @@ EV-ESP32-151C/152A: corrected typed gate and isolated receive model actual scope
 EV-ESP32-148B/153A: original full portable host and isolated direct-helper overlay PASS; R10/R17/R29/R30/R35 remain OPEN, no actual producer/task/SDK receive runtime or mitigation adoption. [Full host](../validation/EV-ESP32-148B-public-producer-witness-full-host-pass.md); [Direct overlay](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).
 
 EV-ESP32-154: R17/R30/R35 OPEN. Source-only consumer/fragment candidate is not evidence of native build or runtime mitigation; prior EV147A original failure retained. [Evidence](../validation/EV-ESP32-154-native-receive-consumer-overlay-candidate.md).
+
+EV-ESP32-154A/EV-SEC-001: owner-reported Standard/Deep scans with zero reported findings and candidate native link runner do not qualify runtime, transport or product security; no risk closure. [Native](../validation/EV-ESP32-154A-isolated-native-receive-link-qualification-candidate.md); [Scans](../validation/EV-SEC-001-owner-reported-daybreak-standard-and-deep-scan.md).
