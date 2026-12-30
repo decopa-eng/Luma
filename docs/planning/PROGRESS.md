@@ -482,3 +482,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 - EV-ESP32-146A: native16/16 and TSan3/3 PASS, dual selected17/18 due solely to transfer SyntaxError, baseline anchor passed each. Original four ZIPs preserved; corrected dual EV146B pending. [Evidence](../validation/EV-ESP32-146A-public-worker-anchor-native-tsan-and-transfer-failure.md).
 - EV-ESP32-147A: pinned vendor full TU GCC/Clang direct conformance actual18/22 each; both 18/18 control PASS and 0/4 rejected oracle PASS, one diagnostic each. Both exact FAIL archives retained. Upstream validation/mitigation before promotion remains OPEN; not wire impact. [Evidence](../validation/EV-ESP32-147A-public-pinned-mqtt-parser-conformance-failure.md).
+
+- EV-ESP32-146C: corrected dual public focused18/18 each, 14/14 compiled anchor mutants each, 64 releases/16 quarantines/128 races each. Corrected transfer verified, original FAIL preserved. [Evidence](../validation/EV-ESP32-146C-corrected-public-worker-anchor-focused-pass.md).

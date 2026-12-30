@@ -235,3 +235,5 @@ EV-ESP32-146B: transfer defect in mutation script corrected; dual selected runs 
 
 EV-ESP32-146A: local worker contract native parse/build and separate host TSan pass, transfer failure retained; corrected selected tests requested. Actual native task/producer/resource proof remains OPEN. [Evidence](../validation/EV-ESP32-146A-public-worker-anchor-native-tsan-and-transfer-failure.md).
 EV-ESP32-147A: reproducible direct helper host FAIL, valid controls PASS. Native promotion blocked pending independently qualified library remediation and provenance, not downstream callback assumption. No live network/native claim. [Evidence](../validation/EV-ESP32-147A-public-pinned-mqtt-parser-conformance-failure.md).
+
+EV-ESP32-146C: corrected dual host focused PASS. Independent native producer proof and actual worker/task/resource integration remain OPEN; no physical promotion. [Evidence](../validation/EV-ESP32-146C-corrected-public-worker-anchor-focused-pass.md).
