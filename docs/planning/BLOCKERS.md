@@ -255,3 +255,7 @@ EV-ESP32-151A/B: selected/native original scope PASS retained; independent revie
 EV-ESP32-152: bounded receive-prefix model local host PASS; actual pinned receive adapter, native I/O/lifetime, variable header and body checks and full product remain OPEN. [Evidence](../validation/EV-ESP32-152-bounded-mqtt-receive-prefix-contract-candidate.md).
 
 EV-ESP32-153: direct PUBLISH overlay candidate only; actual SDK callers must pass readable extents, not capacity/declared size; actual fragmented receive and other protocol/admission still OPEN. [Evidence](../validation/EV-ESP32-153-bounded-direct-publish-window-overlay-candidate.md).
+
+EV-ESP32-151C: corrected portable gate scoped public PASS; native producer identity/slot/runtime/resource proof remains OPEN. [Evidence](../validation/EV-ESP32-151C-public-corrected-typed-gate-pass.md).
+
+EV-ESP32-152A: independent bounded model dual sanitizer PASS; real vendor receive path, variable header/body/transport and product qualification remain OPEN; EV147A original failure retained. [Evidence](../validation/EV-ESP32-152A-public-bounded-receive-prefix-pass.md).

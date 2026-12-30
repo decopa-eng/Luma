@@ -1780,3 +1780,6 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-152](EV-ESP32-152-bounded-mqtt-receive-prefix-contract-candidate.md): isolated C11 bounded receive-prefix model, actual local MSVC2863 checks, 12/12 compiled mutant controls; dual GCC/Clang ASan+UBSan requested. No actual native receive.
 
 - [EV-ESP32-153](EV-ESP32-153-bounded-direct-publish-window-overlay-candidate.md): exact pinned whole-TU isolated fixed-header/PUBLISH candidate expanded44 controls, local static12/12, dual actual sanitizer qualification pending. Original FAIL preserved, actual receiver NOT RUN.
+
+- [EV-ESP32-151C](EV-ESP32-151C-public-corrected-typed-gate-pass.md): corrected actual dual24/24, 316 typed checks/12 mutants each, legacy19 mutants each, native16/16. Original 48 inner hashes and three ZIPs verified; no runtime.
+- [EV-ESP32-152A](EV-ESP32-152A-public-bounded-receive-prefix-pass.md): actual isolated dual C11 sanitizer model2863 checks/12 mutants each; ten inner hashes and two original ZIPs verified. Actual receiver not qualified.
