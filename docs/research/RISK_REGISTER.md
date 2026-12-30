@@ -223,3 +223,5 @@ EV-ESP32-152: R17/R30/R35 OPEN. Receive-prefix model does not itself execute/qua
 EV-ESP32-153: R17/R30/R35 OPEN. Direct PUBLISH window overlay alone does not qualify actual source consumers using actual readable extents or native fragmented receive path; original failure retained. [Evidence](../validation/EV-ESP32-153-bounded-direct-publish-window-overlay-candidate.md).
 
 EV-ESP32-151C/152A: corrected typed gate and isolated receive model actual scoped PASS. R10/R17/R29/R30/R35 remain OPEN: native producer lifecycle/identity, consumer source integration, full protocol verification and hardware/runtime not established. [Gate](../validation/EV-ESP32-151C-public-corrected-typed-gate-pass.md); [Receive model](../validation/EV-ESP32-152A-public-bounded-receive-prefix-pass.md).
+
+EV-ESP32-148B/153A: original full portable host and isolated direct-helper overlay PASS; R10/R17/R29/R30/R35 remain OPEN, no actual producer/task/SDK receive runtime or mitigation adoption. [Full host](../validation/EV-ESP32-148B-public-producer-witness-full-host-pass.md); [Direct overlay](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).

@@ -259,3 +259,7 @@ EV-ESP32-153: direct PUBLISH overlay candidate only; actual SDK callers must pas
 EV-ESP32-151C: corrected portable gate scoped public PASS; native producer identity/slot/runtime/resource proof remains OPEN. [Evidence](../validation/EV-ESP32-151C-public-corrected-typed-gate-pass.md).
 
 EV-ESP32-152A: independent bounded model dual sanitizer PASS; real vendor receive path, variable header/body/transport and product qualification remain OPEN; EV147A original failure retained. [Evidence](../validation/EV-ESP32-152A-public-bounded-receive-prefix-pass.md).
+
+EV-ESP32-148B: original full host PASS, no later-revision full suite or producer/native/task-runtime proof. [Evidence](../validation/EV-ESP32-148B-public-producer-witness-full-host-pass.md).
+
+EV-ESP32-153A: both scoped direct parser overlay qualification PASS, but no actual vendor receiver integration or native runtime. Original EV147A FAIL retained; B02/B07/B09 OPEN. [Evidence](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).

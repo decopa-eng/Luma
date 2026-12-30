@@ -506,3 +506,6 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 - EV-ESP32-151C: actual corrected dual selected24/24, 316 typed checks/12 typed mutants each and native16/16; original failing regression reproduced before correction. [Evidence](../validation/EV-ESP32-151C-public-corrected-typed-gate-pass.md).
 - EV-ESP32-152A: dual actual isolated model2863 assertions and12/12 compiled mutants each, original archives verified. Actual receive integration remains OPEN. [Evidence](../validation/EV-ESP32-152A-public-bounded-receive-prefix-pass.md).
+
+- EV-ESP32-148B: completed original EV148 dual full host227/227 each (454 across both); original archives preserved. [Evidence](../validation/EV-ESP32-148B-public-producer-witness-full-host-pass.md).
+- EV-ESP32-153A: actual dual isolated direct helper44/44 each, 24 valid/20 reject, zero sanitizer diagnostics; receive integration OPEN. [Evidence](../validation/EV-ESP32-153A-public-bounded-publish-window-pass.md).
