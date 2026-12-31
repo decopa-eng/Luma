@@ -566,3 +566,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-162C: actual 19/19 target static object comparison PASS,64-bit division-helper relocation records4→0 but .text+212 B/literal+24 B and wrapper stack+16 B each; baseline retained until actual target timing justifies tradeoff. [Evidence](../validation/EV-ESP32-162C-public-gradient-static-tradeoff-pass-no-adoption.md).
 
 - EV-ESP32-164: isolated fourth caller-owned DSP workspace profile candidate; author local22 parser fixtures and6 MSVC synthetic scenarios PASS, independent target and host runner pending. No RAM/peak/product admission. [Evidence](../validation/EV-ESP32-164-isolated-caller-owned-dsp-workspace-placement-candidate.md).
+
+- EV-HOST-165 / WP09: exact375/320 CSS px normal-sandbox local Edge,39/39 checks each including synthesized native keyboard; public Chrome runner pending. No real mobile/human/AT/product acceptance. [Evidence](../validation/EV-HOST-165-exact-narrow-web-mock-synthesized-key-candidate.md).
