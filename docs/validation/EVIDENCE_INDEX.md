@@ -1851,3 +1851,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-164A](EV-ESP32-164A-public-caller-owned-dsp-placement-pass.md): four actual isolated target profiles,22 parser fixtures and dual host6/6 each,11 inner hashes, caller-resident static tradeoff; no runtime/physical/product admission.
 
 - [EV-HOST-166](EV-HOST-166-isolated-original-ocean-dynamics-candidate.md): original qualification-only Ocean Dynamics candidate, supplemental author MSVC and independent runner pending; no product adoption.
+
+- [EV-HOST-167](EV-HOST-167-isolated-daily-wall-observation-candidate.md): isolated daily wall observation candidate, zero local execution, dual compiler requested; no clock resolution/command/product authority or persistence.
