@@ -1835,3 +1835,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-162A](EV-HOST-162A-public-paired-gradient-normalized-position-pass.md): actual paired host equality and mixed performance/size tradeoff, 85 verified hashes; production untouched, target NOT RUN.
 
 - [EV-HOST-163](EV-HOST-163-isolated-registry-driven-web-mock-candidate.md): isolated local registry-driven UI mock, actual author exporter/model/Edge DOM checks, independent public runner pending; no product/device/network.
+
+- [EV-ESP32-162B](EV-ESP32-162B-paired-gradient-target-object-candidate.md): paired target static gradient candidate, actual runner pending, no adoption.

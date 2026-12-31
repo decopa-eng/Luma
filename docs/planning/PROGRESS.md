@@ -558,3 +558,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-162A: actual four host oracle runs and 12 existing golden executions,5 exact mutants each, 64×5 paired timing each; mixed GCC/Clang performance and increased host static code; no adoption, actual Xtensa comparison next. [Evidence](../validation/EV-HOST-162A-public-paired-gradient-normalized-position-pass.md).
 
 - EV-HOST-163 / WP09.01/.02/.05/.07/.14/.15: separate registry-driven file-only TR/EN UI mock, author actual exporter/12 Node/24+24 Edge DOM checks; public dual compiler/Chromium runner requested. No real device/network, integration or product UX qualification. [Evidence](../validation/EV-HOST-163-isolated-registry-driven-web-mock-candidate.md).
+
+- EV-ESP32-162B: separate exact paired Xtensa gradient object/static comparison candidate;12 local parser checks, actual target runner requested; no link/timing/adoption. [Evidence](../validation/EV-ESP32-162B-paired-gradient-target-object-candidate.md).
