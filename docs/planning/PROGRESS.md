@@ -550,3 +550,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-REF-160B: reconcile stale package summary with existing detailed evidence and actual exact-input Node CLI three reference checks PASS (15 verified Git inputs; 10+10 negative checks,42 operational). No package completion or product gate. [Evidence](../validation/EV-REF-160B-current-design-and-plan-reference-replay.md).
 
 - EV-ESP32-161: isolated DSP first-party compiler per-function stack candidate; author local18/18 static fixtures, actual three-profile target compile/link stack runner requested. Peak/vendor/task/runtime/physical NOT RUN. [Evidence](../validation/EV-ESP32-161-isolated-dsp-static-stack-qualification-candidate.md).
+
+- EV-ESP32-161A: actual three isolated DSP link+compiler stack profiles PASS; app_main64/64/80 B, owner/bridge probe2160/4240 B static frames; real task peak/vendor/execution/physical NOT RUN. [Evidence](../validation/EV-ESP32-161A-public-isolated-dsp-first-party-stack-pass.md).
