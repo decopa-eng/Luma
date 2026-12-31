@@ -10,3 +10,7 @@ GCC 13.3.0 and Clang 18.1.3 strict C++20 ASan/UBSan each actual original PASS:
 Local author's supplemental prior MSVC pass remains reported separately; actual remote candidate now independently tested despite inability to compare pre-disconnection local file hash. This is an original effect witness only; no public/persisted effect ID, registry, product default, production adoption, actual Xtensa code-size/timing, actual power/driver, native/physical/product or release qualification. No product gate changes. Next independent decision: paired target static cost and performance plan before integration.
 
 [Original bounded ZIP](artifacts/EV-HOST-166A-CI-Ocean-Oracle-Result-52981363242.zip) 13422 B, SHA-256 `331604daea2b370e727bfc9a86344c01968d3395fd9081421fcabc472c6d14d8`, 9 ordered chunks. All 31 archive entry CRCs/sizes and 30 inner SHA-256 records verified, exact candidate and baseline identities and original/expected mutant results independently checked in JS execution; raw blob `ec6b2a6188e5cca9acec1d4f0135966316b04ea1`.
+
+## Later provenance follow-up (EV167A)
+
+The reconnected local execution host independently hashed the original author header and test. Both exactly match the actual EV166A remote receipt SHA-256 (header `507c4083c0b885e84aa284484ef221bc92661c154eb14bb0fccd440340eb2579`, test `1e1d756b62a18638e814649a84f8f3c5aff429d220a764c6f423b43e734531db`). The prior local source provenance uncertainty is resolved for these two files only. See [EV167A](EV-HOST-167A-public-inert-wall-observation-pass.md). Actual target/product status unchanged.
