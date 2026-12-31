@@ -576,3 +576,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-166 / WP06: original isolated ocean wave candidate, supplemental author MSVC results reported and source handed through chat after local disconnect; exact independent dual compiler +5 mutations requested. No production registry/adoption/native. [Evidence](../validation/EV-HOST-166-isolated-original-ocean-dynamics-candidate.md).
 
 - EV-HOST-167 / WP11: inert one-daily-minute observation candidate, explicit synthetic clock/continuity/veto inputs; 60078 expected checks, no local execution, public dual compiler requested. Conservative sampling/high-water not adopted policy, actual timezone/command/persistence/product NOT RUN. [Evidence](../validation/EV-HOST-167-isolated-daily-wall-observation-candidate.md).
+
+- EV-HOST-166A / WP06: actual dual compiler original ocean oracle65536 phases/26502 frames/1670331 pixels each, six goldens and5 exact mutations per compiler,30 inner hashes. No production adoption/target/physical. [Evidence](../validation/EV-HOST-166A-public-ocean-dynamics-oracle-pass.md).

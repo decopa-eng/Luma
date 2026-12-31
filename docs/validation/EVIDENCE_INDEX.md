@@ -1853,3 +1853,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-166](EV-HOST-166-isolated-original-ocean-dynamics-candidate.md): original qualification-only Ocean Dynamics candidate, supplemental author MSVC and independent runner pending; no product adoption.
 
 - [EV-HOST-167](EV-HOST-167-isolated-daily-wall-observation-candidate.md): isolated daily wall observation candidate, zero local execution, dual compiler requested; no clock resolution/command/product authority or persistence.
+
+- [EV-HOST-166A](EV-HOST-166A-public-ocean-dynamics-oracle-pass.md): exact-source dual strict GCC/Clang original ocean oracle PASS and5 exact mutations each,30 inner hashes; target and product NOT RUN.
