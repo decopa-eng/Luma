@@ -1845,3 +1845,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-164](EV-ESP32-164-isolated-caller-owned-dsp-workspace-placement-candidate.md): isolated fourth caller-owned DSP workspace candidate,22 local parser fixtures and6 synthetic MSVC scenarios; target and dual compiler runner pending, no product change.
 
 - [EV-HOST-165](EV-HOST-165-exact-narrow-web-mock-synthesized-key-candidate.md): actual author local Edge exact375/320 CSS px 78/78, separate public runner pending; no human/AT/product/device test.
+
+- [EV-HOST-165A](EV-HOST-165A-public-exact-narrow-viewport-keyboard-pass.md): actual independent Chrome exact375/320 CSS px78/78, nine inner hashes verified; no integrated product, actual human or AT test.
