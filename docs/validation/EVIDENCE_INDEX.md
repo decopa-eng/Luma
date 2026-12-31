@@ -1823,3 +1823,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 
 - [EV-ESP32-159A](EV-ESP32-159A-public-three-profile-dsp-typed-bridge-link-pass.md): actual base/owner/typed DSP target link PASS,16 static fixtures,7 inner hashes, exact compiled type sizes, no runtime/physical.
 - [EV-HOST-160A](EV-HOST-160A-public-dual-full-and-default-native-narrow-pass.md): exact-source actual dual full230/230 each and default native16/16, all 80 inner hashes, new mutations exact exits, no HIL/product.
+
+- [EV-REF-160B](EV-REF-160B-current-design-and-plan-reference-replay.md): actual exact-input Node CLI reference suite3/3; corrected stale progress summary, no product gate promotion.

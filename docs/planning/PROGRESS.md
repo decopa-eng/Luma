@@ -6,22 +6,22 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 
 | Paket | İş durumu | Uygulama | Hedef/ürün yeterliliği | Not |
 |---|---|---|---|---|
-| WP01 | IN_PROGRESS | Plan kayıtları teslim; kalan hazırlık açık | NOT RUN | G1 kapısı açık |
-| WP02 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP03 | IN_PROGRESS | WP03.02 portable contracts host increment | NOT RUN | WP02 target skeleton / full guard pending |
-| WP04 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP05 | BACKLOG | NOT STARTED | NOT RUN | Kart/izin/araç koşulları |
-| WP06 | IN_PROGRESS | Portable host increments EV-HOST-016/018/019/020/021 | NOT RUN | Registry/color/basic effects/power model partial; target driver, scheduler and physical gates open |
-| WP07 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP08 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP09 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP10 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP11 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP12 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP13 | BACKLOG | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP14 | DEFERRED | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP15 | DEFERRED | NOT STARTED | NOT RUN | Ön koşullar bekler |
-| WP16 | BACKLOG | NOT STARTED | NOT RUN | WP01 ile başlayan sürekli yönetişim |
+| WP01 | IN_PROGRESS | Plan/otorite/köken kayıtları; gerçek host ve public runner kanıtı | NOT RUN | G1; B07/B09 ve diğer engeller açık; EV-ESP32-127/EV-HOST-160A |
+| WP02 | IN_PROGRESS | Native esp32 qualification-only skeleton, SDK/component adayı, gerçek izole build/link | NOT RUN | EV127/128A/159A/160A; nihai lock, lisans, signed size, kart admission açık |
+| WP03 | IN_PROGRESS | Portable contracts/state/resource/runtime/root, Virtual Luma ve guard; gerçek full dual host | NOT RUN | EV040/098/128A/136A/160A; native composition/admission ve merge kuralları açık |
+| WP04 | IN_PROGRESS | Portable scoped admission/replay/consent/OFF ve negatif fixture | NOT RUN | EV036–040/077/151C; EV-SEC-001 ek kanıt, trust/bootstrap/native ve fiziksel güvenlik açık |
+| WP05 | IN_PROGRESS | Owner-reported chip/rev/flash; VirtualBoard fixture | NOT RUN | ADR0080/EV017; B03–05/B10; pin/backup/restore ve fiziksel ölçüm doğrulanmadı |
+| WP06 | IN_PROGRESS | Portable renderer/effect/scene, güç modeli ve host doğrulaması | NOT RUN | EV046/072/080/155A/160A; gerçek RMT/cadence/power/fiziksel açık |
+| WP07 | IN_PROGRESS | Portable capture/spectral/consent/modulation, host ANSI parite ve izole ESP32 DSP link | NOT RUN | EV031–035/137A/158A/159A; AE32 execution, native I2S/mic, task resource/physical açık |
+| WP08 | IN_PROGRESS | Portable preset/catalog/scene/access, storage/rotation ve aynı şema OTA modelleri | NOT RUN | EV053–055/069–071/075–080; gerçek NVS/LittleFS, cross-schema/anchor/reset açık |
+| WP09 | BACKLOG | NOT STARTED (web-specific uygulama) | NOT RUN | Ortak kontratlar/izole SDK link gerçek Web UI/API değildir; B06/B12 |
+| WP10 | IN_PROGRESS | Portable MQTT/HA ingress/discovery/state/availability ve izole native link | NOT RUN | EV081–107/145A/151C/154B; gerçek transport/broker/HA/TLS açık; EV147A FAIL korunur |
+| WP11 | IN_PROGRESS | Portable ortak clock/deadline/Manual/OFF admission ve seçili host fixture | NOT RUN | EV036–040, WP11.01/.03/.08; timer/DST/diagnostics/telemetry/automation açık |
+| WP12 | IN_PROGRESS | Portable maintenance/quiescence, OTA/retirement/selector-floor ve recovery modelleri | NOT RUN | EV040/067–071; native retention/quiescence/auth/signed/release/power cut açık |
+| WP13 | BACKLOG | NOT STARTED (entegre ürün yeterliliği) | NOT RUN | G3 için WP01–12 ve gerçek HIL/ürün kanıtı gerekir |
+| WP14 | DEFERRED | NOT STARTED | NOT RUN | WP13 ön koşul |
+| WP15 | DEFERRED | NOT STARTED | NOT RUN | WP13/14 ön koşullar |
+| WP16 | IN_PROGRESS | Sürekli yönetişim, köken/kanıt/risk/regresyon kayıtları | NOT RUN | Ana plan WP01'den itibaren continuous; ADR0006, B07/B13 ve release lifecycle açık; paket DONE olmaz |
 
 ## Tamamlanan planlama alt görevleri (belge kapsamı)
 | Görev | Durum | Kanıt |
@@ -32,14 +32,14 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | WP01.04 | DONE | [İş paketleri](WORK_PACKAGES.md) / [machine plan](work-packages.json) |
 | WP01.05 | DONE (plan yapısı) | [İzlenebilirlik](TRACEABILITY_MATRIX.md), yapısal test; uzman test applicability daha sonra |
 | WP01.06 | IN_PROGRESS | [Engeller](BLOCKERS.md), teknik kararların çözümü açık |
-| WP01.07 | IN_PROGRESS | EV-ENV-001: host araçları ve GitHub connector erişimi doğrulandı; SDK ve doğrudan Git ağ erişimi açık |
+| WP01.07 | IN_PROGRESS | EV-ENV-001 tarihsel; EV127/160A gerçek pinned SDK qualification-only ve public runner; nihai lock ve yerel araç/direct Git erişimi ayrı açık |
 | WP01.08 | IN_PROGRESS | [Provenance inventory](PROVENANCE.md); owner license and full audit pending |
 | WP01.09 | IN_PROGRESS | SECURITY_MODEL initial increment review; full threat model/fixtures pending |
 | WP01.10 | DONE (şablon) | [Evidence index](../validation/EVIDENCE_INDEX.md) |
-| WP01.11 | IN_PROGRESS | İş akışı tanımlı, gerçek repo rule/CI doğrulaması yok |
+| WP01.11 | IN_PROGRESS | Actual public standard runner CI EV160A; required checks, branch protection ve merge rules doğrulaması açık |
 | WP01.12 | DONE (politika) | [Engeller](BLOCKERS.md) ve AGENTS; izin verilmiş sayılmaz |
 
-Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum değişikliği ID, kapsam, commit, evidence ID ve açıklamayla eklenir. G0 belgeler mevcut; G1–G3 çıkış koşulları açık; G4/G5 deferred. Sonraki bağımsız planlama görevi WP01.07 ortam ve erişim envanteri; WP01.08 lisans hak sahibi kararı ayrı; üretim/build yetkisi B01 ile verilmiştir. Host implementation increments are recorded below; actual CI and board build/flash/HA/HIL remain pending.
+Listelenmeyen alt görevler BACKLOG (deferred package ise DEFERRED); özel durum değişikliği ID, kapsam, commit, evidence ID ve açıklamayla eklenir. G0 belgeler mevcut; G1–G3 çıkış koşulları açık; G4/G5 deferred. Sonraki bağımsız planlama görevi WP01.07 ortam ve erişim envanteri; WP01.08 lisans hak sahibi kararı ayrı; üretim/build yetkisi B01 ile verilmiştir. Actual host and qualification-only native runner/build increments are recorded below; physical board operations, HA, HIL, product qualification and release remain pending.
 
 ## Güncelleme biçimi
 Görev ID / iş durumu / uygulama durumu / test sonucu ve evidence ID / girdi HEAD ve değişiklik commit / engel ID / sonraki hazır görev. Değişiklikler aynı yetkili commit/PR ile ilgili sözleşme/test/risk/index kayıtlarına bağlanır. Birden fazla sohbet aynı paket üzerinde çalışıyorsa görev sahipliği/branch notunu koordine et; stale update yok.
@@ -546,3 +546,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 - EV-ESP32-159A: actual three separate isolated DSP link profiles PASS,16/16 inspection fixtures; target owner1056 B, bridge2064 B, canonical workspace2048 B; native execution/resource admission/physical NOT RUN. [Evidence](../validation/EV-ESP32-159A-public-three-profile-dsp-typed-bridge-link-pass.md).
 - EV-HOST-160A: actual exact-source full GCC/Clang230/230 each,11 power fault mutants +2 rechecks each and native-increment16/16 PASS; unsigned default image149488 B. No physical/runtime/release promotion. [Evidence](../validation/EV-HOST-160A-public-dual-full-and-default-native-narrow-pass.md).
+
+- EV-REF-160B: reconcile stale package summary with existing detailed evidence and actual exact-input Node CLI three reference checks PASS (15 verified Git inputs; 10+10 negative checks,42 operational). No package completion or product gate. [Evidence](../validation/EV-REF-160B-current-design-and-plan-reference-replay.md).
