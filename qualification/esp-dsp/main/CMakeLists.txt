@@ -9,6 +9,9 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_DSP_LINK_QUALIFICATION_
 if(LUMA_DSP_BRIDGE_LINK_QUALIFICATION AND NOT LUMA_DSP_OWNER_LINK_QUALIFICATION)
     message(FATAL_ERROR "Explicit table owner mode is required for typed bridge witness")
 endif()
+if(LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION AND NOT LUMA_DSP_BRIDGE_LINK_QUALIFICATION)
+    message(FATAL_ERROR "Explicit typed bridge mode is required for caller storage witness")
+endif()
 
 if(LUMA_DSP_OWNER_LINK_QUALIFICATION)
     target_sources(${COMPONENT_LIB} PRIVATE "dsp_owner_link_qualification.cpp")
@@ -19,5 +22,8 @@ if(LUMA_DSP_OWNER_LINK_QUALIFICATION)
         target_include_directories(${COMPONENT_LIB} PRIVATE
             ".." "../../../firmware/components/audio_dsp/include")
         target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_DSP_BRIDGE_LINK_QUALIFICATION=1)
+        if(LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION)
+            target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION=1)
+        endif()
     endif()
 endif()

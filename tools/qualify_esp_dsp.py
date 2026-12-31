@@ -36,6 +36,10 @@ BRIDGE_DEPENDENCIES = (BRIDGE_HEADER,
                        "firmware/components/contracts/include/luma/contracts/audio_block.hpp")
 BRIDGE_PROBE = "luma_dsp_bridge_link_probe"
 BRIDGE_LAYOUT = "luma_dsp_bridge_target_layout"
+RESIDENT_HEADER = PROJECT_PATH + "/caller_workspace_storage.hpp"
+RESIDENT_PROBE = "luma_dsp_resident_bridge_link_probe"
+RESIDENT_LAYOUT = "luma_dsp_resident_bridge_target_layout"
+RESIDENT_STORAGE = "luma_dsp_resident_bridge_storage"
 OWNER_PROBE = "luma_dsp_owner_link_probe"
 OWNER_LAYOUT = "luma_dsp_owner_target_layout"
 OWNER_STORAGE = "_ZZN4luma3app16EspDspTableOwner8instanceEvE5owner"
@@ -136,9 +140,10 @@ def object_rel(build, cwd, argv, name, owner):
     return rel
 
 
-def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False, typed_bridge_link=False):
-    require(not (table_owner_link and typed_bridge_link), "DSP qualification modes are exclusive")
-    owner_enabled = table_owner_link or typed_bridge_link
+def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False, typed_bridge_link=False,
+                       resident_bridge_link=False):
+    require(sum((table_owner_link, typed_bridge_link, resident_bridge_link)) <= 1, "DSP qualification modes are exclusive")
+    owner_enabled = table_owner_link or typed_bridge_link or resident_bridge_link
     expected = {root / MAIN_SOURCE: ("main", "g++"), dsp / ANSI: ("esp-dsp", "gcc"),
                 dsp / AE32: ("esp-dsp", "gcc"), dsp / COMMON: ("esp-dsp", "g++")}
     first_party = {root / MAIN_SOURCE}
@@ -180,8 +185,15 @@ def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False, typed
                     "DSP first-party effective flags")
             require(("-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1" in argv) == owner_enabled,
                     "DSP owner-link explicit mode flag mismatch")
-            require(("-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1" in argv) == typed_bridge_link,
+            require(("-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1" in argv) == (typed_bridge_link or resident_bridge_link),
                     "DSP typed bridge explicit mode flag mismatch")
+            resident_define = "-DLUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION"
+            require([a for a in argv if a.split("=", 1)[0] == resident_define] ==
+                    ([resident_define + "=1"] if resident_bridge_link else []) and
+                    "LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION" not in argv and
+                    not any(a.startswith("LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION=") for a in argv) and
+                    "-ULUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION" not in argv,
+                    "DSP caller storage explicit mode flag mismatch")
             require(argv.count("-fstack-usage") == 1 and "-fno-stack-usage" not in argv,
                     "DSP first-party stack usage flag")
         require(argv.count("-c") == 1 and argv.index("-c") + 1 < len(argv) and
@@ -241,11 +253,12 @@ def stack_records(raw, root, build, source_rel, expected_symbol):
             "other_unbounded_records": sum(not row["bounded"] for row in records)}
 
 
-def inspect_stack_usage(root, build, compile_info, raw, table_owner_link=False, typed_bridge_link=False):
-    require(not (table_owner_link and typed_bridge_link), "DSP qualification modes are exclusive")
+def inspect_stack_usage(root, build, compile_info, raw, table_owner_link=False, typed_bridge_link=False,
+                        resident_bridge_link=False):
+    require(sum((table_owner_link, typed_bridge_link, resident_bridge_link)) <= 1, "DSP qualification modes are exclusive")
     required = {MAIN_SOURCE: "app_main"}
-    if table_owner_link or typed_bridge_link:
-        required[OWNER_SOURCE] = BRIDGE_PROBE if typed_bridge_link else OWNER_PROBE
+    if table_owner_link or typed_bridge_link or resident_bridge_link:
+        required[OWNER_SOURCE] = RESIDENT_PROBE if resident_bridge_link else BRIDGE_PROBE if typed_bridge_link else OWNER_PROBE
     result = {}
     for rel, symbol in required.items():
         selected = compile_info["selected_rows"][rel]
@@ -402,14 +415,72 @@ def bridge_layout(raw, elf, linked, owner_bytes):
             "sum_of_compiled_object_extents_bytes": total}
 
 
-def owner_dependencies(root, dsp, build, obj, typed_bridge_link=False):
+def resident_layout(raw, elf, linked, bridge):
+    sym, sec, off = object_symbol(elf, RESIDENT_LAYOUT, 60, linked, writable=None if linked else False)
+    require(sec.name == ".flash.rodata" if linked else sec.name.startswith(".rodata"),
+            "DSP caller storage layout named read-only input/flash output")
+    require(sec.kind == 1 and not (sec.flags & 4) and sec.offset+off+sym.size <= len(raw),
+            "file-backed nonexecutable DSP caller storage layout")
+    values = struct.unpack_from("<15I", raw, sec.offset+off)
+    (magic, schema, size, alignment, bridge_offset, bridge_bytes, canonical_offset, canonical_bytes,
+     busy_offset, busy_bytes, owner_bytes, pointer_bytes, total, payload, padding) = values
+    require(magic == 0x4c445352 and schema == 1 and alignment == bridge["bridge_alignment"] == 16 and
+            bridge_offset == 0 and bridge_bytes == bridge["bridge_bytes"] and canonical_offset == bridge_bytes and
+            canonical_bytes == bridge["canonical_workspace_bytes"] and busy_offset == bridge_bytes+canonical_bytes and
+            busy_bytes == 1 and padding == (-(busy_offset+busy_bytes)) % alignment and
+            size == busy_offset+busy_bytes+padding and owner_bytes == bridge["owner_bytes"] and pointer_bytes == 4 and
+            total == size+owner_bytes and payload == bridge_bytes+canonical_bytes,
+            "DSP caller storage exact offset/extent record")
+    return {"magic": magic, "schema": schema, "storage_bytes": size, "storage_alignment": alignment,
+            "bridge_offset": bridge_offset, "bridge_bytes": bridge_bytes, "canonical_offset": canonical_offset,
+            "canonical_bytes": canonical_bytes, "busy_offset": busy_offset, "busy_bytes": busy_bytes,
+            "tail_padding_bytes": padding, "owner_bytes": owner_bytes, "pointer_bytes": pointer_bytes,
+            "bridge_plus_canonical_object_extents_bytes": payload,
+            "sum_of_resident_compiled_object_extents_bytes": total}
+
+
+def caller_storage_symbol(elf, size, linked):
+    sym, sec, off = object_symbol(elf, RESIDENT_STORAGE, size, linked, writable=True)
+    require(sec.kind == 8 and not (sec.flags & 4) and sym.value % 16 == 0 and
+            (sec.name == ".dram0.bss" if linked else sec.name == ".bss."+RESIDENT_STORAGE and off == 0 and sec.size == size),
+            "DSP exact aligned zero-initialized caller storage extent")
+    return sym, sec
+
+
+def caller_storage_reference(obj, probe, storage):
+    literal = {i for i, sec in enumerate(obj.sections) if sec.name == ".literal."+RESIDENT_PROBE}
+    require(len(literal) <= 1, "DSP caller storage probe literal ambiguity")
+    # The same-TU linker may represent the address using the name or its
+    # exact offset-zero, full-size section symbol; caller_storage_symbol has
+    # already established that no other object extent shares that section.
+    # This is section-level association evidence, not an instruction/addend
+    # audit or proof of a runtime reference value.
+    ids = {i for i, sym in enumerate(obj.symbols) if sym.name == RESIDENT_STORAGE or
+           (sym.kind == 3 and sym.section == storage.section and sym.value == 0)}
+    rows = []
+    for r in obj.relocations:
+        if r.symbol not in ids or not r.kind:
+            continue
+        if r.section in literal:
+            require(any(x.kind and x.section == probe.section and obj.symbols[x.symbol].section == r.section
+                        for x in obj.relocations), "DSP caller storage probe literal lacks code reference")
+        elif r.section != probe.section:
+            continue
+        rows.append({"section": obj.sections[r.section].name, "offset": r.offset, "type": r.kind})
+    require(rows, "DSP caller storage probe section relocation")
+    return rows
+
+
+def owner_dependencies(root, dsp, build, obj, typed_bridge_link=False, resident_bridge_link=False):
     result = subprocess.run(["ninja", "-C", str(build), "-t", "deps", obj],
                             check=True, capture_output=True, text=True, timeout=120)
     require(result.stdout and len(result.stdout) <= 1024*1024 and not result.stderr,
             "DSP owner selected ninja dependency evidence")
     dependencies = [Path(row.strip()) for row in result.stdout.splitlines() if row.startswith("    ")]
     resolved = [(build / path).resolve(strict=True) for path in dependencies]
-    headers = (OWNER_HEADER, OWNER_RESULT_HEADER, *BRIDGE_DEPENDENCIES) if typed_bridge_link else (OWNER_HEADER, OWNER_RESULT_HEADER)
+    headers = (OWNER_HEADER, OWNER_RESULT_HEADER, *BRIDGE_DEPENDENCIES) if typed_bridge_link or resident_bridge_link else (OWNER_HEADER, OWNER_RESULT_HEADER)
+    if resident_bridge_link:
+        headers = (*headers, RESIDENT_HEADER)
     required = {*(root / header for header in headers),
                 dsp / "modules/fft/include/dsps_fft2r.h"}
     require(all(resolved.count(path) == 1 for path in required), "DSP owner exact header dependencies")
@@ -424,15 +495,15 @@ def owner_dependencies(root, dsp, build, obj, typed_bridge_link=False):
 
 
 def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked, map_text,
-                       typed_bridge_link=False):
+                       typed_bridge_link=False, resident_bridge_link=False):
     obj_raw = raw[objects[OWNER_SOURCE]]
     exe_raw = raw[PROJECT + ".elf"]
     obj = NativeELF(obj_raw, 1)
-    probe_name = BRIDGE_PROBE if typed_bridge_link else OWNER_PROBE
-    excluded_probe = OWNER_PROBE if typed_bridge_link else BRIDGE_PROBE
+    probe_name = RESIDENT_PROBE if resident_bridge_link else BRIDGE_PROBE if typed_bridge_link else OWNER_PROBE
+    excluded_probes = {OWNER_PROBE, BRIDGE_PROBE, RESIDENT_PROBE} - {probe_name}
     probe = obj.function(probe_name)
-    require(not any(s.name == excluded_probe for s in obj.symbols) and
-            not any(s.name == excluded_probe for s in linked.symbols), "DSP absent alternate mode probe")
+    require(not any(s.name in excluded_probes for s in obj.symbols) and
+            not any(s.name in excluded_probes for s in linked.symbols), "DSP absent alternate mode probe")
     owner_layout_obj = owner_layout(obj_raw, obj, False)
     require(owner_layout(exe_raw, linked, True) == owner_layout_obj, "DSP owner linked layout mismatch")
     main_archive = "esp-idf/main/libmain.a"
@@ -448,7 +519,7 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
     layout_map.update({"input_section_flags": layout_input.flags, "output_section": layout_output.name,
                        "output_section_flags": layout_output.flags})
     bridge_record = {}
-    if typed_bridge_link:
+    if typed_bridge_link or resident_bridge_link:
         actual_layout = bridge_layout(obj_raw, obj, False, owner_size)
         require(bridge_layout(exe_raw, linked, True, owner_size) == actual_layout,
                 "DSP bridge linked layout mismatch")
@@ -463,6 +534,34 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
     else:
         require(not any(s.name == BRIDGE_LAYOUT for s in obj.symbols) and
                 not any(s.name == BRIDGE_LAYOUT for s in linked.symbols), "DSP bridge layout in owner-only mode")
+    resident_record = {}
+    if resident_bridge_link:
+        actual_resident = resident_layout(obj_raw, obj, False, actual_layout)
+        require(resident_layout(exe_raw, linked, True, actual_layout) == actual_resident,
+                "DSP caller storage linked layout mismatch")
+        storage_input, storage_input_section = caller_storage_symbol(obj, actual_resident["storage_bytes"], False)
+        storage, storage_output_section = caller_storage_symbol(linked, actual_resident["storage_bytes"], True)
+        require(storage.value+storage.size <= resident.value or resident.value+resident.size <= storage.value,
+                "DSP caller storage overlaps owner")
+        storage_map = map_data_member(map_text, storage, main_archive, member, build)
+        require(storage_map["section"] == storage_input_section.name and storage_map["map_input_bytes"] == storage.size,
+                "DSP exact caller storage input map section/extent")
+        storage_map.update({"input_section_flags": storage_input_section.flags,
+                            "output_section": storage_output_section.name, "output_section_flags": storage_output_section.flags})
+        _, resident_input, _ = object_symbol(obj, RESIDENT_LAYOUT, 60, False, writable=False)
+        resident_layout_sym, resident_output, _ = object_symbol(linked, RESIDENT_LAYOUT, 60, True)
+        resident_map = map_data_member(map_text, resident_layout_sym, main_archive, member, build)
+        require(resident_map["section"] == resident_input.name, "DSP exact caller layout input map section")
+        resident_map.update({"input_section_flags": resident_input.flags, "output_section": resident_output.name,
+                             "output_section_flags": resident_output.flags})
+        resident_record = {"caller_storage_layout": actual_resident, "caller_storage_layout_record_linked": resident_map,
+                           "caller_storage_bss_linked": storage_map,
+                           "caller_storage_probe_section_relocations": caller_storage_reference(obj, probe, storage_input),
+                           "caller_storage_probe_reference_scope": "SECTION_LEVEL_ONLY_NOT_INSTRUCTION_OR_ADDEND_ATTESTATION",
+                           "system_resource_admission": "NOT RUN", "total_peak_ram_or_stack": "NOT ATTESTED"}
+    else:
+        require(not any(s.name in {RESIDENT_LAYOUT, RESIDENT_STORAGE} for s in obj.symbols+linked.symbols),
+                "DSP caller storage data in alternate mode")
     vendor_obj = NativeELF(raw[objects[ANSI]], 1)
     vendor_archive = "esp-idf/esp-dsp/libesp-dsp.a"
     vendor_member = Path(ANSI).name + ".obj"
@@ -476,7 +575,7 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
     require(names <= undefined and not {"malloc", "calloc", "free", "realloc", "memalign", "__cxa_guard_acquire",
                                         "_Znwj", "_Znaj"}.intersection(undefined),
             "DSP owner selected exact vendor references or unexpected direct heap/guard")
-    if typed_bridge_link:
+    if typed_bridge_link or resident_bridge_link:
         require(undefined - names <= {"memset", "memcpy", "memmove"},
                 "DSP bridge unexpected undefined symbol")
     vendor_refs = {}
@@ -487,38 +586,45 @@ def inspect_owner_link(root, dsp, build, raw, objects, entry_obj, entry, linked,
                   for r in obj.relocations if r.symbol == ids[0] and r.kind]
         require(relocs, "DSP owner actual vendor relocation missing: " + name)
         vendor_refs[name] = relocs
-    entry_names = (BRIDGE_PROBE, OWNER_LAYOUT, BRIDGE_LAYOUT) if typed_bridge_link else (OWNER_PROBE, OWNER_LAYOUT)
+    entry_names = ((RESIDENT_PROBE, OWNER_LAYOUT, BRIDGE_LAYOUT, RESIDENT_LAYOUT, RESIDENT_STORAGE) if resident_bridge_link else
+                   (BRIDGE_PROBE, OWNER_LAYOUT, BRIDGE_LAYOUT) if typed_bridge_link else (OWNER_PROBE, OWNER_LAYOUT))
     # Owner-only report shape remains unchanged; bridge declares its actual
     # typed entry probe and distinct layout rather than substituting metadata.
-    probe_fields = ({"bridge_probe_object_bytes": probe.size,
+    probe_fields = ({"caller_storage_probe_object_bytes": probe.size,
+                     "caller_storage_probe_linked": map_member(map_text, linked_function(linked, probe_name),
+                                                               main_archive, member, build)} if resident_bridge_link else
+                    {"bridge_probe_object_bytes": probe.size,
                      "bridge_probe_linked": map_member(map_text, linked_function(linked, probe_name),
                                                        main_archive, member, build)}
                     if typed_bridge_link else
                     {"owner_probe_object_bytes": probe.size,
                      "owner_probe_linked": map_member(map_text, linked_function(linked, probe_name),
                                                       main_archive, member, build)})
-    return {"scope": "NATIVE_COMPILE_LINK_ONLY", "layout": owner_layout_obj, **probe_fields, **bridge_record,
+    return {"scope": "NATIVE_COMPILE_LINK_ONLY", "layout": owner_layout_obj, **probe_fields, **bridge_record, **resident_record,
             "layout_record_linked": layout_map,
             "resident_storage_linked": map_data_member(map_text, resident, main_archive, member, build),
             "vendor_globals_linked": globals_observed, "vendor_undefined_relocations": vendor_refs,
             "entry_address_only_witnesses": pointer_witness(entry_obj, entry, entry_names),
             "owner_undefined_symbols": sorted(undefined),
-            "owner_dependencies": owner_dependencies(root, dsp, build, objects[OWNER_SOURCE], typed_bridge_link),
+            "owner_dependencies": owner_dependencies(root, dsp, build, objects[OWNER_SOURCE], typed_bridge_link, resident_bridge_link),
             "runtime_call_graph_or_execution": "NOT ATTESTED", "native_owner_task_admission": "NOT RUN"}
 
 
-def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_link=False):
-    require(not (table_owner_link and typed_bridge_link), "DSP qualification modes are exclusive")
+def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_link=False,
+                    resident_bridge_link=False):
+    require(sum((table_owner_link, typed_bridge_link, resident_bridge_link)) <= 1, "DSP qualification modes are exclusive")
     names = ["compile_commands.json", "sdkconfig", PROJECT + ".elf", PROJECT + ".map",
              PROJECT + ".bin", "partition_table/partition-table.bin"]
     raw = {name: read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT)
            for name in names}
     low, high = check_config(raw["sdkconfig"])
-    compile_info = inspect_compile_db(raw["compile_commands.json"], root, sdk, dsp, build, table_owner_link, typed_bridge_link)
+    compile_info = inspect_compile_db(raw["compile_commands.json"], root, sdk, dsp, build,
+                                      table_owner_link, typed_bridge_link, resident_bridge_link)
     objects = {key: val["object"] for key, val in compile_info["selected_rows"].items()}
     for rel in objects.values():
         raw[rel] = read_local(build, rel, MAX_ARTIFACT)
-    stack_usage = inspect_stack_usage(root, build, compile_info, raw, table_owner_link, typed_bridge_link)
+    stack_usage = inspect_stack_usage(root, build, compile_info, raw, table_owner_link,
+                                      typed_bridge_link, resident_bridge_link)
     obj = NativeELF(raw[objects[MAIN_SOURCE]], 1)
     main = obj.function("app_main")
     witness = pointer_witness(obj, main)
@@ -532,8 +638,9 @@ def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_
     image = verify_image(raw[PROJECT + ".bin"], "esp32", low, high, verify_elf(raw[PROJECT + ".elf"], "esp32"))
     part = verify_partitions(raw["partition_table/partition-table.bin"],
                              read_local(root, "docs/research/DUAL_PARTITIONS_CANDIDATE.csv", 1024 * 1024))
-    owner_link = (inspect_owner_link(root, dsp, build, raw, objects, obj, main, linked, map_text, typed_bridge_link)
-                  if table_owner_link or typed_bridge_link else None)
+    owner_link = (inspect_owner_link(root, dsp, build, raw, objects, obj, main, linked, map_text,
+                                     typed_bridge_link, resident_bridge_link)
+                  if table_owner_link or typed_bridge_link or resident_bridge_link else None)
     hashes = {name: sha(data) for name, data in raw.items()}
     for name, before in raw.items():
         require(read_local(build, name, MAX_DB if name == "compile_commands.json" else
@@ -545,7 +652,8 @@ def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_
             "output_sha256": hashes, "caller_workspace_candidate_bytes": 3072,
             "first_party_undefined_symbols": obj.undefined_names(),
             **({"table_owner_link": owner_link} if table_owner_link else {}),
-            **({"typed_bridge_link": owner_link} if typed_bridge_link else {})}
+            **({"typed_bridge_link": owner_link} if typed_bridge_link else {}),
+            **({"resident_bridge_link": owner_link} if resident_bridge_link else {})}
 
 
 def main(argv=None):
@@ -556,6 +664,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--table-owner-link", action="store_true", help="explicit isolated AE32 owner function/data link witness")
     modes.add_argument("--typed-bridge-link", action="store_true", help="explicit isolated AE32 typed workspace bridge function/data link witness")
+    modes.add_argument("--resident-bridge-link", action="store_true", help="explicit isolated caller-owned resident bridge workspace function/data link witness")
     args = parser.parse_args(argv)
     try:
         require(sys.platform == "linux", "Linux host required (use inside WSL)")
@@ -577,20 +686,24 @@ def main(argv=None):
         command = [sys.executable, str(sdk / "tools/idf.py"), "-G", "Ninja", "-C", str(ROOT / PROJECT_PATH),
                    "-B", str(out), "-DLUMA_BUILD_MODE=esp-dsp-qualification", "-DIDF_TARGET=esp32",
                    "-DLUMA_ESP_DSP_SOURCE=" + str(dsp), "-DSDKCONFIG=" + str(out / "sdkconfig"), "build"]
-        if args.table_owner_link or args.typed_bridge_link:
+        if args.table_owner_link or args.typed_bridge_link or args.resident_bridge_link:
             command.insert(-1, "-DLUMA_DSP_OWNER_LINK_QUALIFICATION=ON")
-        if args.typed_bridge_link:
+        if args.typed_bridge_link or args.resident_bridge_link:
             command.insert(-1, "-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=ON")
+        if args.resident_bridge_link:
+            command.insert(-1, "-DLUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION=ON")
         env = dict(os.environ, IDF_COMPONENT_MANAGER="0", PYTHONDONTWRITEBYTECODE="1")
         print("ESP-DSP non-product compile/link, no managed component downloads or flash", flush=True)
         print(command, flush=True)
         result = subprocess.run(command, check=False, env=env).returncode
         if result:
             return result
-        report = inspect_outputs(ROOT, sdk, dsp, out, args.table_owner_link, args.typed_bridge_link)
+        report = inspect_outputs(ROOT, sdk, dsp, out, args.table_owner_link,
+                                 args.typed_bridge_link, args.resident_bridge_link)
         require(verify_checkout(ROOT, args.source_commit) == source_id and verify_checkout(sdk, CANDIDATE) == sdk_id and
                 vendor_identity(dsp) == dsp_id, "checkout changed during DSP qualification")
-        kind = ("esp-dsp-typed-workspace-bridge-qualification-compile-link-only" if args.typed_bridge_link else
+        kind = ("esp-dsp-caller-storage-bridge-qualification-compile-link-only" if args.resident_bridge_link else
+                "esp-dsp-typed-workspace-bridge-qualification-compile-link-only" if args.typed_bridge_link else
                 "esp-dsp-table-owner-qualification-compile-link-only" if args.table_owner_link else
                 "esp-dsp-qualification-compile-link-only")
         receipt = {"schema": 1, "kind": kind, "status": "PASS", "target": "esp32",

@@ -564,3 +564,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-163A: actual strict GCC/Clang exporter+Node12/12 each, public Chrome24/24 each at1280/500 measured CSS px; five local mock assets8087 B deterministic gzip; exact375, actual keyboard/AT, product integration/device NOT RUN. [Evidence](../validation/EV-HOST-163A-public-registry-driven-web-mock-pass.md).
 
 - EV-ESP32-162C: actual 19/19 target static object comparison PASS,64-bit division-helper relocation records4→0 but .text+212 B/literal+24 B and wrapper stack+16 B each; baseline retained until actual target timing justifies tradeoff. [Evidence](../validation/EV-ESP32-162C-public-gradient-static-tradeoff-pass-no-adoption.md).
+
+- EV-ESP32-164: isolated fourth caller-owned DSP workspace profile candidate; author local22 parser fixtures and6 MSVC synthetic scenarios PASS, independent target and host runner pending. No RAM/peak/product admission. [Evidence](../validation/EV-ESP32-164-isolated-caller-owned-dsp-workspace-placement-candidate.md).

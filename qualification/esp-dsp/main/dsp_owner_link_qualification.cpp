@@ -5,6 +5,9 @@
 #include "esp_dsp_table_owner.hpp"
 #ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
 #include "owner_workspace_bridge.hpp"
+#ifdef LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION
+#include "caller_workspace_storage.hpp"
+#endif
 #endif
 #include <array>
 #include <cstddef>
@@ -36,6 +39,11 @@ using Workspace=luma::audio_dsp::FftWorkspace;
 using Component=luma::audio_dsp::ComplexQ15;
 static_assert(Bridge::payload_bytes==2048 && alignof(Bridge)==16);
 static_assert(sizeof(Workspace)==2048 && sizeof(Component)==4);
+#ifdef LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION
+using CallerStorage=luma::qualification::CallerWorkspaceStorage512;
+static_assert(sizeof(bool)==1 && alignof(CallerStorage)==alignof(Bridge));
+static_assert(sizeof(CallerStorage)==((sizeof(Bridge)+sizeof(Workspace)+sizeof(bool)+15U)/16U)*16U);
+#endif
 #endif
 
 EspDspTableState observe() noexcept {
@@ -77,10 +85,35 @@ extern const std::uint32_t luma_dsp_bridge_target_layout[12]={
     static_cast<std::uint32_t>(sizeof(void*)),
     static_cast<std::uint32_t>(sizeof(Bridge)+sizeof(Workspace)+sizeof(Owner))
 };
+#ifdef LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION
+// One distinct caller-owned fixture, zero-initialized with no heap or dynamic
+// constructors. It is retained by address, never accessed by app_main.
+constinit CallerStorage luma_dsp_resident_bridge_storage{};
+extern const std::uint32_t luma_dsp_resident_bridge_target_layout[15]={
+    0x4c445352U,1U,static_cast<std::uint32_t>(sizeof(CallerStorage)),
+    static_cast<std::uint32_t>(alignof(CallerStorage)),
+    static_cast<std::uint32_t>(CallerStorage::bridge_offset()),static_cast<std::uint32_t>(sizeof(Bridge)),
+    static_cast<std::uint32_t>(CallerStorage::canonical_offset()),static_cast<std::uint32_t>(sizeof(Workspace)),
+    static_cast<std::uint32_t>(CallerStorage::busy_offset()),static_cast<std::uint32_t>(sizeof(bool)),
+    static_cast<std::uint32_t>(sizeof(Owner)),static_cast<std::uint32_t>(sizeof(void*)),
+    static_cast<std::uint32_t>(sizeof(CallerStorage)+sizeof(Owner)),
+    static_cast<std::uint32_t>(sizeof(Bridge)+sizeof(Workspace)),
+    static_cast<std::uint32_t>(sizeof(CallerStorage)-CallerStorage::busy_offset()-sizeof(bool))
+};
+#endif
 #endif
 }
 
 #ifdef LUMA_DSP_BRIDGE_LINK_QUALIFICATION
+#ifdef LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION
+extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_resident_bridge_link_probe() noexcept {
+    // Hypothetical serialized caller with explicit resident storage. The
+    // fixture is never called; app_main only retains addresses.
+    auto& caller_storage=luma_dsp_resident_bridge_storage;
+    const auto result=caller_storage.run(EspDspTableOps{observe,initialize,transform,deinitialize});
+    return result.ok()?*result.get():static_cast<std::uint32_t>(result.status());
+}
+#else
 extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_bridge_link_probe() noexcept {
     // Address-only compile/link witness. No app_main call, actual vendor
     // execution, scheduling, task/stack budget, or microphone permission.
@@ -105,6 +138,7 @@ extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_bridge_link_probe() noexcept
     }
     return checksum;
 }
+#endif
 #else
 extern "C" [[gnu::noinline]] std::uint32_t luma_dsp_owner_link_probe() noexcept {
     // Compile/link the real portable gate with exact actual vendor symbols.

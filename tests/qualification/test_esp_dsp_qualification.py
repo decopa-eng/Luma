@@ -255,6 +255,15 @@ class DspFixtures(unittest.TestCase):
             (build / artifacts[q.OWNER_SOURCE][0]).write_bytes(artifacts[q.OWNER_SOURCE][1].replace(q.OWNER_PROBE.encode(), q.BRIDGE_PROBE.encode()))
             bridge = q.inspect_stack_usage(root, build, info, {}, typed_bridge_link=True)
             self.assertEqual(bridge["translation_units"][q.OWNER_SOURCE]["required_witness"]["symbol"], q.BRIDGE_PROBE)
+            with self.assertRaises(q.Rejected):
+                q.inspect_stack_usage(root, build, info, {}, resident_bridge_link=True)
+            (root / q.OWNER_SOURCE).write_text(f"uint32_t {q.RESIDENT_PROBE}() {{}}\n")
+            (build / artifacts[q.OWNER_SOURCE][0]).write_bytes(artifacts[q.OWNER_SOURCE][1].replace(q.OWNER_PROBE.encode(), q.RESIDENT_PROBE.encode()))
+            resident = q.inspect_stack_usage(root, build, info, {}, resident_bridge_link=True)
+            self.assertEqual(resident["translation_units"][q.OWNER_SOURCE]["required_witness"]["symbol"], q.RESIDENT_PROBE)
+            for flags in ({"typed_bridge_link": True}, {"table_owner_link": True}, {"typed_bridge_link": True, "resident_bridge_link": True}):
+                with self.assertRaises(q.Rejected):
+                    q.inspect_stack_usage(root, build, info, {}, **flags)
             with self.assertRaisesRegex(q.Rejected, "duplicate stack usage artifact"):
                 q.inspect_stack_usage(root, build, info, raw)
             (build / artifacts[q.MAIN_SOURCE][0]).unlink()
@@ -315,6 +324,19 @@ class DspFixtures(unittest.TestCase):
         self.assertIn("for(const auto& component:workspace)", owner)
         self.assertNotIn("app_main()", owner)
 
+    def test_resident_mode_address_only_in_entry(self):
+        main = (ROOT / q.MAIN_SOURCE).read_text()
+        owner = (ROOT / q.OWNER_SOURCE).read_text()
+        cmake = (ROOT / q.PROJECT_PATH / "main/CMakeLists.txt").read_text()
+        self.assertIn("LUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION", cmake)
+        self.assertEqual(main.count("= &" + q.RESIDENT_PROBE + ";"), 1)
+        self.assertEqual(main.count("= " + q.RESIDENT_LAYOUT + ";"), 1)
+        self.assertEqual(main.count("= &" + q.RESIDENT_STORAGE + ";"), 1)
+        self.assertEqual(len(re.findall(r"\b" + q.RESIDENT_PROBE + r"\s*\(", main)), 1)
+        self.assertIn("constinit CallerStorage " + q.RESIDENT_STORAGE + "{};", owner)
+        self.assertIn("caller_storage.run(EspDspTableOps", owner)
+        self.assertNotIn("app_main()", owner)
+
     def test_bridge_layout_exact_and_mutants(self):
         sym = NS(name=q.BRIDGE_LAYOUT, size=48, kind=1, binding=1, value=0, section=1)
         sec = NS(name=".rodata.luma_dsp_bridge_target_layout", kind=1, flags=2, addr=0, offset=0, size=48)
@@ -355,6 +377,7 @@ class DspFixtures(unittest.TestCase):
             base_flags = ["-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1", "-fstack-usage"]
             owner_flag = "-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1"
             bridge_flag = "-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1"
+            resident_flag = "-DLUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION=1"
             rows = []
             for source, owner, ext in [(root/q.MAIN_SOURCE,"main","g++"), (root/q.OWNER_SOURCE,"main","g++"),
                                        (dsp/q.ANSI,"esp-dsp","gcc"), (dsp/q.AE32,"esp-dsp","gcc"),
@@ -367,8 +390,8 @@ class DspFixtures(unittest.TestCase):
                 flags = [*base_flags, owner_flag] if owner == "main" else []
                 rows.append({"directory": str(build), "file": str(source), "arguments":
                              [str(compiler / ("xtensa-esp32-elf-" + ext)), *flags, "-o", str(obj), "-c", str(source)]})
-            def audit(items, owner=False, bridge=False):
-                return q.inspect_compile_db(json.dumps(items).encode(), root, sdk, dsp, build, owner, bridge)
+            def audit(items, owner=False, bridge=False, resident=False):
+                return q.inspect_compile_db(json.dumps(items).encode(), root, sdk, dsp, build, owner, bridge, resident)
             self.assertEqual(audit(rows, owner=True)["first_party_translation_units"], 2)
             with self.assertRaises(q.Rejected):
                 audit(rows, bridge=True)
@@ -380,6 +403,26 @@ class DspFixtures(unittest.TestCase):
             for owner, bridge in ((True, False), (False, False), (True, True)):
                 with self.assertRaises(q.Rejected):
                     audit(rows, owner, bridge)
+            with self.assertRaises(q.Rejected):
+                audit(rows, resident=True)
+            for row in rows[:2]:
+                row["arguments"].insert(1, resident_flag)
+            self.assertEqual(audit(rows, resident=True)["first_party_translation_units"], 2)
+            for modes in ((True,False,False), (False,True,False), (False,False,False), (True,False,True), (False,True,True)):
+                with self.assertRaises(q.Rejected):
+                    audit(rows, *modes)
+            for flag in (owner_flag, bridge_flag, resident_flag):
+                rows[1]["arguments"].remove(flag)
+                with self.assertRaises(q.Rejected):
+                    audit(rows, resident=True)
+                rows[1]["arguments"].insert(1, flag)
+            for bad in (resident_flag, resident_flag[:-1] + "0", "-ULUMA_DSP_RESIDENT_BRIDGE_LINK_QUALIFICATION"):
+                rows[0]["arguments"].insert(1, bad)
+                with self.assertRaises(q.Rejected):
+                    audit(rows, resident=True)
+                rows[0]["arguments"].pop(1)
+            for row in rows[:2]:
+                row["arguments"].remove(resident_flag)
             rows[1]["arguments"].remove(owner_flag)
             with self.assertRaises(q.Rejected):
                 audit(rows, bridge=True)
@@ -395,6 +438,20 @@ class DspFixtures(unittest.TestCase):
         self.assertEqual(set(q.pointer_witness(obj, NS(section=1), names)), set(names))
         for removed in range(1, len(relocations)):
             obj.relocations = [r for i, r in enumerate(relocations) if i != removed]
+            with self.assertRaises(q.Rejected):
+                q.pointer_witness(obj, NS(section=1), names)
+
+    def test_resident_pointer_relocations_distinct_layouts_and_storage(self):
+        names = (q.RESIDENT_PROBE, q.OWNER_LAYOUT, q.BRIDGE_LAYOUT, q.RESIDENT_LAYOUT, q.RESIDENT_STORAGE)
+        symbols = [NS(name="", binding=0, section=0), NS(name="", binding=0, section=2)]
+        symbols += [NS(name=s, binding=1, section=0) for s in names]
+        sections = [NS(name=""), NS(name=".text.app_main"), NS(name=".literal.app_main")]
+        relocs = [NS(kind=11, section=1, symbol=1, offset=23)]
+        relocs += [NS(kind=1, section=2, symbol=i, offset=4*i) for i in range(2, len(symbols))]
+        obj = NS(symbols=symbols, sections=sections, relocations=relocs)
+        self.assertEqual(set(q.pointer_witness(obj, NS(section=1), names)), set(names))
+        for removed in range(len(relocs)):
+            obj.relocations = [r for i, r in enumerate(relocs) if i != removed]
             with self.assertRaises(q.Rejected):
                 q.pointer_witness(obj, NS(section=1), names)
 
@@ -414,10 +471,12 @@ class DspFixtures(unittest.TestCase):
                 self.assertEqual(operation, "rev-parse")
                 self.assertTrue(ref.startswith("HEAD:"))
                 return q.git_blob((root / ref.removeprefix("HEAD:")).read_bytes())
-            def audit(paths):
+            resident = root / q.RESIDENT_HEADER
+            resident.write_bytes(b"inert resident fixture")
+            def audit(paths, resident_mode=False):
                 result = NS(stdout="inert object deps\n" + "".join(f"    {p}\n" for p in paths), stderr="")
                 with patch.object(q.subprocess, "run", return_value=result), patch.object(q, "git_text", side_effect=blob):
-                    return q.owner_dependencies(root, dsp, build, "fixture.obj", True)
+                    return q.owner_dependencies(root, dsp, build, "fixture.obj", not resident_mode, resident_mode)
             report = audit(dependencies)
             self.assertEqual(set(report["selected_first_party_headers"]), set(headers))
             self.assertEqual(report["selected_dependency_count"], len(dependencies))
@@ -426,6 +485,71 @@ class DspFixtures(unittest.TestCase):
                     audit(dependencies[:n] + dependencies[n + 1:])
             with self.assertRaises(q.Rejected):
                 audit(dependencies + dependencies[:1])
+            resident_paths = [*dependencies, resident]
+            report = audit(resident_paths, True)
+            self.assertEqual(set(report["selected_first_party_headers"]), {*headers, q.RESIDENT_HEADER})
+            for n in range(len(resident_paths)):
+                with self.subTest(missing_resident_mode=n), self.assertRaises(q.Rejected):
+                    audit(resident_paths[:n] + resident_paths[n+1:], True)
+
+    def test_resident_layout_exact_and_mutants(self):
+        bridge = {"bridge_bytes": 2064, "bridge_alignment": 16, "canonical_workspace_bytes": 2048, "owner_bytes": 1056}
+        sym = NS(name=q.RESIDENT_LAYOUT, size=60, kind=1, binding=1, value=0, section=1)
+        sec = NS(name=".rodata." + q.RESIDENT_LAYOUT, kind=1, flags=2, addr=0, offset=0, size=60)
+        elf = NS(symbols=[sym], sections=[None, sec])
+        values = (0x4c445352, 1, 4128, 16, 0, 2064, 2064, 2048, 4112, 1, 1056, 4, 5184, 4112, 15)
+        raw = struct.pack("<15I", *values)
+        record = q.resident_layout(raw, elf, False, bridge)
+        self.assertEqual(record["storage_bytes"], 4128)
+        self.assertEqual(record["sum_of_resident_compiled_object_extents_bytes"], 5184)
+        self.assertEqual(record["tail_padding_bytes"], 15)
+        for i in range(len(values)):
+            changed = list(values)
+            changed[i] += 1
+            with self.subTest(index=i), self.assertRaises(q.Rejected):
+                q.resident_layout(struct.pack("<15I", *changed), elf, False, bridge)
+        sec.flags = 3
+        with self.assertRaises(q.Rejected):
+            q.resident_layout(raw, elf, False, bridge)
+        sec.name = ".flash.rodata"
+        self.assertEqual(q.resident_layout(raw, elf, True, bridge), record)
+        for name, flags, kind in ((".dram0.data", 3, 1), (".flash.rodata", 7, 1), (".flash.rodata", 1, 1), (".flash.rodata", 3, 8)):
+            sec.name, sec.flags, sec.kind = name, flags, kind
+            with self.subTest(name=name, flags=flags, kind=kind), self.assertRaises(q.Rejected):
+                q.resident_layout(raw, elf, True, bridge)
+
+    def test_resident_storage_bss_and_references(self):
+        storage = NS(name=q.RESIDENT_STORAGE, size=4128, kind=1, binding=1, value=0, section=1)
+        sec = NS(name=".bss." + q.RESIDENT_STORAGE, kind=8, flags=3, addr=0, offset=0, size=4128)
+        elf = NS(symbols=[storage], sections=[None, sec])
+        self.assertEqual(q.caller_storage_symbol(elf, 4128, False), (storage, sec))
+        for kind, flags, size in ((1,3,4128), (8,2,4128), (8,7,4128), (8,3,4144)):
+            sec.kind, sec.flags, sec.size = kind, flags, size
+            with self.subTest(kind=kind, flags=flags, size=size), self.assertRaises(q.Rejected):
+                q.caller_storage_symbol(elf, 4128, False)
+        sec.kind, sec.flags, sec.size = 8, 3, 4128
+        sec.name, sec.addr, storage.value = ".dram0.bss", 0x4000, 0x4000
+        self.assertEqual(q.caller_storage_symbol(elf, 4128, True), (storage, sec))
+        sec.size += 4
+        storage.value += 4
+        with self.assertRaises(q.Rejected):
+            q.caller_storage_symbol(elf, 4128, True)
+        sec.name = ".bss." + q.RESIDENT_STORAGE
+        sec.addr, storage.value, sec.size = 0, 0, 4128
+        probe = NS(section=2)
+        sections = [NS(name=""), sec, NS(name=".text." + q.RESIDENT_PROBE), NS(name=".literal." + q.RESIDENT_PROBE), NS(name=".text.other")]
+        symbols = [NS(name="", kind=0, section=0, value=0), storage,
+                   NS(name="", kind=3, section=1, value=0), NS(name="", kind=3, section=3, value=0)]
+        ref = NS(kind=1, section=3, symbol=2, offset=0)
+        code = NS(kind=11, section=2, symbol=3, offset=23)
+        obj = NS(symbols=symbols, sections=sections, relocations=[ref, code])
+        self.assertEqual(q.caller_storage_reference(obj, probe, storage), [{"section": sections[3].name, "offset": 0, "type": 1}])
+        obj.relocations = [NS(kind=1, section=2, symbol=1, offset=4)]
+        self.assertEqual(q.caller_storage_reference(obj, probe, storage)[0]["section"], sections[2].name)
+        for relocs in ([ref], [code], [NS(kind=1, section=4, symbol=1, offset=0)], [NS(kind=0, section=2, symbol=1, offset=0)]):
+            obj.relocations = relocs
+            with self.assertRaises(q.Rejected):
+                q.caller_storage_reference(obj, probe, storage)
 
 
 if __name__ == "__main__":
