@@ -2,7 +2,8 @@ idf_component_register(SRCS "dsp_qualification.cpp"
                        PRIV_REQUIRES esp-dsp
                        REQUIRED_IDF_TARGETS esp32)
 set_target_properties(${COMPONENT_LIB} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-target_compile_options(${COMPONENT_LIB} PRIVATE -std=c++20 -fno-exceptions -fno-rtti)
+# Compiler-only per-function evidence for these isolated witnesses, not a task budget.
+target_compile_options(${COMPONENT_LIB} PRIVATE -std=c++20 -fno-exceptions -fno-rtti -fstack-usage)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMA_DSP_LINK_QUALIFICATION_ONLY=1)
 
 if(LUMA_DSP_BRIDGE_LINK_QUALIFICATION AND NOT LUMA_DSP_OWNER_LINK_QUALIFICATION)

@@ -49,6 +49,7 @@ class DspFixtures(unittest.TestCase):
         self.assertIn('SRCS "dsp_qualification.cpp"', main)
         self.assertIn("PRIV_REQUIRES esp-dsp", main)
         self.assertIn("-std=c++20 -fno-exceptions -fno-rtti", main)
+        self.assertIn("-fstack-usage", main)
         self.assertIn("CONFIG_DSP_MAX_FFT_SIZE_512=y", defaults)
         self.assertIn("CONFIG_DSP_OPTIMIZED=y", defaults)
         for symbol in q.LINK_SYMBOLS:
@@ -151,7 +152,7 @@ class DspFixtures(unittest.TestCase):
                 obj = build / f"esp-idf/{owner}/CMakeFiles/__idf_{owner}.dir" / (source.name + ".obj")
                 obj.parent.mkdir(parents=True, exist_ok=True)
                 obj.write_bytes(b"inert object")
-                flags = ["-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1"] if owner == "main" else []
+                flags = ["-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1", "-fstack-usage"] if owner == "main" else []
                 rows.append({"directory": str(build), "file": str(source), "arguments": [str(compiler / ("xtensa-esp32-elf-" + ext)), *flags, "-o", str(obj), "-c", str(source)]})
             def audit(items):
                 return q.inspect_compile_db(json.dumps(items).encode(), root, sdk, dsp, build)
@@ -159,9 +160,16 @@ class DspFixtures(unittest.TestCase):
             self.assertEqual(result["first_party_translation_units"], 1)
             self.assertEqual(result["vendor_compile_db_rows"], 3)
             self.assertEqual(set(result["selected_rows"]), {q.MAIN_SOURCE, q.ANSI, q.AE32, q.COMMON})
+            self.assertEqual(result["selected_rows"][q.MAIN_SOURCE]["stack_usage_flag"], "-fstack-usage")
+            self.assertNotIn("stack_usage_flag", result["selected_rows"][q.ANSI])
             for invalid in (rows[:-1], rows + rows[:1]):
                 with self.assertRaises(q.Rejected):
                     audit(invalid)
+            for args in ([a for a in rows[0]["arguments"] if a != "-fstack-usage"],
+                         rows[0]["arguments"] + ["-fstack-usage"],
+                         rows[0]["arguments"] + ["-fno-stack-usage"]):
+                with self.assertRaisesRegex(q.Rejected, "first-party stack usage flag"):
+                    audit([{**rows[0], "arguments": args}, *rows[1:]])
             rows[0]["arguments"].insert(2, "-std=c++23")
             with self.assertRaises(q.Rejected):
                 audit(rows)
@@ -176,6 +184,84 @@ class DspFixtures(unittest.TestCase):
         self.assertEqual(len(re.findall(r"\b" + q.OWNER_PROBE + r"\s*\(", main)), 1) # declaration only
         self.assertNotIn("app_main()", owner)
         self.assertIn("dsps_fft2r_sc16_ae32_(data,n,table)", owner)
+
+    def test_stack_usage_parser_named_and_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, build = Path(tmp).resolve() / "luma", Path(tmp).resolve() / "esp32"
+            build.mkdir()
+            source = root / q.OWNER_SOURCE
+            source.parent.mkdir(parents=True)
+            source.write_text("// qualification only\nextern unsigned int " + q.BRIDGE_PROBE + "() noexcept {}\n")
+            # Real GCC format: path:line:col:signature TAB bytes TAB qualifier.
+            witness = f"{source.as_posix()}:2:21:uint32_t {q.BRIDGE_PROBE}()\t4256\tstatic\n".encode()
+            other = b"/sdk/include/helper.hpp:10:4:void helper() [clone .isra.0]\t64\tdynamic,bounded\n"
+            unknown = b"/sdk/include/helper.hpp:11:5:void unknown()\t16\tdynamic\n"
+            report = q.stack_records(other + witness + unknown, root, build, q.OWNER_SOURCE, q.BRIDGE_PROBE)
+            self.assertEqual(report["required_witness"]["bytes"], 4256)
+            self.assertEqual(report["required_witness"]["classification"], "static")
+            self.assertEqual(report["record_count"], 3)
+            self.assertEqual(report["other_unbounded_records"], 1)
+            self.assertEqual(report["records"][0]["classification"], "dynamic,bounded")
+            self.assertTrue(report["records"][0]["bounded"])
+            self.assertEqual(report["raw_utf8"].encode(), other + witness + unknown)
+            self.assertEqual(report["raw_sha256"], q.sha(other + witness + unknown))
+            self.assertEqual(q.stack_records(witness.replace(b"static", b"dynamic,bounded"), root, build, q.OWNER_SOURCE, q.BRIDGE_PROBE)["required_witness"]["classification"], "dynamic,bounded")
+            wrong = root / q.MAIN_SOURCE
+            wrong.write_text("// wrong TU\nextern unsigned int " + q.BRIDGE_PROBE + "() noexcept {}\n")
+            for bad in (b"", other, witness[:-1], witness + witness,
+                        witness + witness.replace(b":2:21:", b":2:22:"),
+                        witness.replace(b"static", b"dynamic"), witness.replace(b"static", b"unknown"),
+                        witness.replace(b"4256", b"4294967296"), witness.replace(b"4256", b"-1"),
+                        witness.replace(b"\t4256\t", b" 4256 "),
+                        witness + b"malformed\n",
+                        witness.replace(b"()\t", b"() [clone .isra.0]\t"),
+                        witness.replace(q.BRIDGE_PROBE.encode(), q.OWNER_PROBE.encode()),
+                        witness.replace(source.as_posix().encode(), wrong.as_posix().encode()),
+                        witness.replace(b":2:21:", b":1:21:"),
+                        witness.replace(b":2:21:", b":2:0:"),
+                        witness.replace(b"static", b"static\x00")):
+                with self.subTest(bad=bad[-90:]), self.assertRaises(q.Rejected):
+                    q.stack_records(bad, root, build, q.OWNER_SOURCE, q.BRIDGE_PROBE)
+
+    def test_stack_usage_exact_artifact_and_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, build = Path(tmp).resolve() / "luma", Path(tmp).resolve() / "esp32"
+            selection, artifacts = {}, {}
+            for rel, symbol, signature in ((q.MAIN_SOURCE, "app_main", "void"), (q.OWNER_SOURCE, q.OWNER_PROBE, "uint32_t")):
+                src = root / rel
+                src.parent.mkdir(parents=True, exist_ok=True)
+                src.write_text(f"{signature} {symbol}() {{}}\n")
+                obj = Path("esp-idf/main/CMakeFiles/__idf_main.dir") / (src.name + ".obj")
+                (build / obj).parent.mkdir(parents=True, exist_ok=True)
+                (build / obj).write_bytes(b"inert object")
+                artifact = obj.with_suffix(".su")
+                data = f"{src.as_posix()}:1:4:{signature} {symbol}()\t128\tstatic\n".encode()
+                (build / artifact).write_bytes(data)
+                selection[rel] = {"object": obj.as_posix(), "stack_usage_flag": "-fstack-usage"}
+                artifacts[rel] = (artifact, data)
+            info = {"selected_rows": selection}
+            raw = {}
+            report = q.inspect_stack_usage(root, build, info, raw)
+            self.assertEqual(set(report["translation_units"]), {q.MAIN_SOURCE})
+            self.assertEqual(raw, {artifacts[q.MAIN_SOURCE][0].as_posix(): artifacts[q.MAIN_SOURCE][1]})
+            self.assertEqual(report["runtime_high_water_and_task_admission"], "NOT RUN")
+            raw = {}
+            report = q.inspect_stack_usage(root, build, info, raw, table_owner_link=True)
+            self.assertEqual(set(report["translation_units"]), {q.MAIN_SOURCE, q.OWNER_SOURCE})
+            self.assertEqual(len(raw), 2)
+            with self.assertRaisesRegex(q.Rejected, "witness missing/ambiguous"):
+                q.inspect_stack_usage(root, build, info, {}, typed_bridge_link=True)
+            (root / q.OWNER_SOURCE).write_text(f"uint32_t {q.BRIDGE_PROBE}() {{}}\n")
+            (build / artifacts[q.OWNER_SOURCE][0]).write_bytes(artifacts[q.OWNER_SOURCE][1].replace(q.OWNER_PROBE.encode(), q.BRIDGE_PROBE.encode()))
+            bridge = q.inspect_stack_usage(root, build, info, {}, typed_bridge_link=True)
+            self.assertEqual(bridge["translation_units"][q.OWNER_SOURCE]["required_witness"]["symbol"], q.BRIDGE_PROBE)
+            with self.assertRaisesRegex(q.Rejected, "duplicate stack usage artifact"):
+                q.inspect_stack_usage(root, build, info, raw)
+            (build / artifacts[q.MAIN_SOURCE][0]).unlink()
+            # A same-named .su elsewhere is not a fallback.
+            (build / Path(artifacts[q.MAIN_SOURCE][0]).name).write_bytes(artifacts[q.MAIN_SOURCE][1])
+            with self.assertRaises((q.Rejected, OSError)):
+                q.inspect_stack_usage(root, build, info, {})
 
     def test_owner_layout_record_exact_and_mutants(self):
         sym = NS(name=q.OWNER_LAYOUT, size=28, kind=1, binding=1, value=0, section=1)
@@ -266,7 +352,7 @@ class DspFixtures(unittest.TestCase):
                 p.mkdir()
             for ext in ("gcc", "g++"):
                 (compiler / ("xtensa-esp32-elf-" + ext)).write_bytes(b"inert compiler fixture")
-            base_flags = ["-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1"]
+            base_flags = ["-std=c++20", "-Os", "-fno-exceptions", "-fno-rtti", "-DLUMA_DSP_LINK_QUALIFICATION_ONLY=1", "-fstack-usage"]
             owner_flag = "-DLUMA_DSP_OWNER_LINK_QUALIFICATION=1"
             bridge_flag = "-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1"
             rows = []

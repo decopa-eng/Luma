@@ -548,3 +548,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-160A: actual exact-source full GCC/Clang230/230 each,11 power fault mutants +2 rechecks each and native-increment16/16 PASS; unsigned default image149488 B. No physical/runtime/release promotion. [Evidence](../validation/EV-HOST-160A-public-dual-full-and-default-native-narrow-pass.md).
 
 - EV-REF-160B: reconcile stale package summary with existing detailed evidence and actual exact-input Node CLI three reference checks PASS (15 verified Git inputs; 10+10 negative checks,42 operational). No package completion or product gate. [Evidence](../validation/EV-REF-160B-current-design-and-plan-reference-replay.md).
+
+- EV-ESP32-161: isolated DSP first-party compiler per-function stack candidate; author local18/18 static fixtures, actual three-profile target compile/link stack runner requested. Peak/vendor/task/runtime/physical NOT RUN. [Evidence](../validation/EV-ESP32-161-isolated-dsp-static-stack-qualification-candidate.md).

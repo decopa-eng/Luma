@@ -67,6 +67,7 @@ LINK_SYMBOLS = {
 }
 MAX_DB = 128 * 1024 * 1024
 MAX_ARTIFACT = 64 * 1024 * 1024
+MAX_STACK_USAGE = 1024 * 1024
 
 
 def separate(a, b):
@@ -181,15 +182,85 @@ def inspect_compile_db(raw, root, sdk, dsp, build, table_owner_link=False, typed
                     "DSP owner-link explicit mode flag mismatch")
             require(("-DLUMA_DSP_BRIDGE_LINK_QUALIFICATION=1" in argv) == typed_bridge_link,
                     "DSP typed bridge explicit mode flag mismatch")
+            require(argv.count("-fstack-usage") == 1 and "-fno-stack-usage" not in argv,
+                    "DSP first-party stack usage flag")
         require(argv.count("-c") == 1 and argv.index("-c") + 1 < len(argv) and
                 (cwd / argv[argv.index("-c") + 1]).resolve(strict=True) == src, "DSP compile source argument")
         rel = src.relative_to(root).as_posix() if owner == "main" else src.relative_to(dsp).as_posix()
         found[src] = {"source": rel, "source_sha256": sha(src.read_bytes()),
                       "object": object_rel(build, cwd, argv, src.name, owner)}
+        if owner == "main":
+            found[src]["stack_usage_flag"] = "-fstack-usage"
     require(set(found) == set(expected), "selected DSP compile rows missing")
     return {"selected_rows": {v["source"]: v for v in found.values()},
             "vendor_compile_db_rows": vendor_rows, "first_party_translation_units": len(first_party),
             "compiler_sha256": compilers, "response_sha256": hashes}
+
+
+def stack_records(raw, root, build, source_rel, expected_symbol):
+    """Parse GCC .su records; a required witness has one exact bounded row.
+
+    This is compiler-reported per-function usage, not call-chain, vendor,
+    interrupt, runtime high-water or task-stack admission evidence.
+    """
+    require(0 < len(raw) <= MAX_STACK_USAGE, "DSP stack usage size")
+    contents = raw.decode("utf-8")
+    require(contents.endswith("\n") and "\r" not in contents,
+            "DSP stack usage record termination")
+    records, seen, matches = [], set(), []
+    for line in contents[:-1].split("\n"):
+        m = re.fullmatch(r"([^\t\x00-\x1f]+?):([0-9]{1,10}):([0-9]{1,10}):"
+                         r"([^\t\x00-\x1f]+)\t([0-9]{1,10})\t(static|dynamic(?:,bounded)?)", line)
+        require(m is not None, "DSP malformed stack usage record")
+        location, row, col, function, count, classification = m.groups()
+        row, col, count = int(row), int(col), int(count)
+        key = (location, row, col, function)
+        require(key not in seen and count <= 0xffffffff, "DSP duplicate/range stack usage record")
+        seen.add(key)
+        rec = {"source": location, "line": row, "column": col, "function": function,
+               "bytes": count, "classification": classification,
+               "bounded": classification != "dynamic"}
+        records.append(rec)
+        if re.search(r"(?<![\w:])" + re.escape(expected_symbol) + r"\(\)(?=$|\s)", function):
+            matches.append(rec)
+    require(len(matches) == 1, "DSP required stack witness missing/ambiguous: " + expected_symbol)
+    named = matches[0]
+    # No cloned/renamed or alternate-overload row can satisfy a witness.
+    ret = r"void" if expected_symbol == "app_main" else r"(?:std::uint32_t|uint32_t|unsigned int|unsigned long|long unsigned int)"
+    require(re.fullmatch(ret + r" " + re.escape(expected_symbol) + r"\(\)(?: noexcept)?", named["function"]) is not None,
+            "DSP required stack witness signature: " + expected_symbol)
+    loc = (build / named["source"]).resolve(strict=True)
+    expected = (root / source_rel).resolve(strict=True)
+    lines = expected.read_text(encoding="utf-8").splitlines()
+    require(loc == expected and 0 < named["line"] <= len(lines) and named["column"] > 0 and
+            re.search(r"\b" + re.escape(expected_symbol) + r"\s*\(", lines[named["line"] - 1]) is not None,
+            "DSP required stack witness source location: " + expected_symbol)
+    require(named["bounded"], "DSP unbounded required stack witness: " + expected_symbol)
+    return {"raw_sha256": sha(raw), "raw_utf8": contents, "record_count": len(records),
+            "records": records, "required_witness": {"symbol": expected_symbol, **named},
+            "other_unbounded_records": sum(not row["bounded"] for row in records)}
+
+
+def inspect_stack_usage(root, build, compile_info, raw, table_owner_link=False, typed_bridge_link=False):
+    require(not (table_owner_link and typed_bridge_link), "DSP qualification modes are exclusive")
+    required = {MAIN_SOURCE: "app_main"}
+    if table_owner_link or typed_bridge_link:
+        required[OWNER_SOURCE] = BRIDGE_PROBE if typed_bridge_link else OWNER_PROBE
+    result = {}
+    for rel, symbol in required.items():
+        selected = compile_info["selected_rows"][rel]
+        require(selected["stack_usage_flag"] == "-fstack-usage", "DSP stack usage compile evidence")
+        obj = Path(selected["object"])
+        require(obj.name == Path(rel).name + ".obj" and obj.suffix == ".obj", "DSP stack usage object owner")
+        artifact = obj.with_suffix(".su").as_posix()
+        require(artifact not in raw, "DSP duplicate stack usage artifact")
+        data = read_local(build, artifact, MAX_STACK_USAGE)
+        raw[artifact] = data
+        result[rel] = {"object": obj.as_posix(), "artifact": artifact,
+                       **stack_records(data, root, build, rel, symbol)}
+    return {"scope": "COMPILER_REPORTED_FIRST_PARTY_PER_FUNCTION_ONLY", "translation_units": result,
+            "call_chain_peak": "NOT ATTESTED", "vendor_stack": "NOT ATTESTED",
+            "runtime_high_water_and_task_admission": "NOT RUN"}
 
 
 def linked_function(elf, name):
@@ -447,6 +518,7 @@ def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_
     objects = {key: val["object"] for key, val in compile_info["selected_rows"].items()}
     for rel in objects.values():
         raw[rel] = read_local(build, rel, MAX_ARTIFACT)
+    stack_usage = inspect_stack_usage(root, build, compile_info, raw, table_owner_link, typed_bridge_link)
     obj = NativeELF(raw[objects[MAIN_SOURCE]], 1)
     main = obj.function("app_main")
     witness = pointer_witness(obj, main)
@@ -464,9 +536,11 @@ def inspect_outputs(root, sdk, dsp, build, table_owner_link=False, typed_bridge_
                   if table_owner_link or typed_bridge_link else None)
     hashes = {name: sha(data) for name, data in raw.items()}
     for name, before in raw.items():
-        require(read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT) == before,
+        require(read_local(build, name, MAX_DB if name == "compile_commands.json" else
+                           MAX_STACK_USAGE if name.endswith(".su") else MAX_ARTIFACT) == before,
                 "DSP build outputs changed during audit")
     return {"compile": compile_info, "linked_symbol_owners": report,
+            "first_party_stack_usage": stack_usage,
             "entry_pointer_section_relocations": witness, "image": image, "partitions": part,
             "output_sha256": hashes, "caller_workspace_candidate_bytes": 3072,
             "first_party_undefined_symbols": obj.undefined_names(),

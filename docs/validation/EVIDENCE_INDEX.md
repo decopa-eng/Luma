@@ -1825,3 +1825,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-160A](EV-HOST-160A-public-dual-full-and-default-native-narrow-pass.md): exact-source actual dual full230/230 each and default native16/16, all 80 inner hashes, new mutations exact exits, no HIL/product.
 
 - [EV-REF-160B](EV-REF-160B-current-design-and-plan-reference-replay.md): actual exact-input Node CLI reference suite3/3; corrected stale progress summary, no product gate promotion.
+
+- [EV-ESP32-161](EV-ESP32-161-isolated-dsp-static-stack-qualification-candidate.md): separate first-party per-function compiler stack qualification candidate, 18 local fixtures, actual native results pending; no peak/admission claim.
