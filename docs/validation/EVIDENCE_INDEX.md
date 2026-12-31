@@ -1849,3 +1849,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-165A](EV-HOST-165A-public-exact-narrow-viewport-keyboard-pass.md): actual independent Chrome exact375/320 CSS px78/78, nine inner hashes verified; no integrated product, actual human or AT test.
 
 - [EV-ESP32-164A](EV-ESP32-164A-public-caller-owned-dsp-placement-pass.md): four actual isolated target profiles,22 parser fixtures and dual host6/6 each,11 inner hashes, caller-resident static tradeoff; no runtime/physical/product admission.
+
+- [EV-HOST-166](EV-HOST-166-isolated-original-ocean-dynamics-candidate.md): original qualification-only Ocean Dynamics candidate, supplemental author MSVC and independent runner pending; no product adoption.
