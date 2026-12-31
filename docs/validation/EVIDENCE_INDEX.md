@@ -1833,3 +1833,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-162](EV-HOST-162-isolated-gradient-normalized-position-candidate.md): isolated exact normalized position recurrence candidate, actual author local comparisons, independent public host pending; no target/adoption/timing claim.
 
 - [EV-HOST-162A](EV-HOST-162A-public-paired-gradient-normalized-position-pass.md): actual paired host equality and mixed performance/size tradeoff, 85 verified hashes; production untouched, target NOT RUN.
+
+- [EV-HOST-163](EV-HOST-163-isolated-registry-driven-web-mock-candidate.md): isolated local registry-driven UI mock, actual author exporter/model/Edge DOM checks, independent public runner pending; no product/device/network.

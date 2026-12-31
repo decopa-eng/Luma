@@ -14,7 +14,7 @@ Bu dosya görev durumu için tek güncel otorite; [machine plan](work-packages.j
 | WP06 | IN_PROGRESS | Portable renderer/effect/scene, güç modeli ve host doğrulaması | NOT RUN | EV046/072/080/155A/160A; gerçek RMT/cadence/power/fiziksel açık |
 | WP07 | IN_PROGRESS | Portable capture/spectral/consent/modulation, host ANSI parite ve izole ESP32 DSP link | NOT RUN | EV031–035/137A/158A/159A; AE32 execution, native I2S/mic, task resource/physical açık |
 | WP08 | IN_PROGRESS | Portable preset/catalog/scene/access, storage/rotation ve aynı şema OTA modelleri | NOT RUN | EV053–055/069–071/075–080; gerçek NVS/LittleFS, cross-schema/anchor/reset açık |
-| WP09 | BACKLOG | NOT STARTED (web-specific uygulama) | NOT RUN | Ortak kontratlar/izole SDK link gerçek Web UI/API değildir; B06/B12 |
+| WP09 | IN_PROGRESS | Qualification-only TR/EN registry-driven UI mock, local model/DOM fixtures | NOT RUN | EV-HOST-163; gerçek Web/API/trust/HA/renderer ve ürün browser/AT kapıları açık (B06/B12) |
 | WP10 | IN_PROGRESS | Portable MQTT/HA ingress/discovery/state/availability ve izole native link | NOT RUN | EV081–107/145A/151C/154B; gerçek transport/broker/HA/TLS açık; EV147A FAIL korunur |
 | WP11 | IN_PROGRESS | Portable ortak clock/deadline/Manual/OFF admission ve seçili host fixture | NOT RUN | EV036–040, WP11.01/.03/.08; timer/DST/diagnostics/telemetry/automation açık |
 | WP12 | IN_PROGRESS | Portable maintenance/quiescence, OTA/retirement/selector-floor ve recovery modelleri | NOT RUN | EV040/067–071; native retention/quiescence/auth/signed/release/power cut açık |
@@ -556,3 +556,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-162: separate exact gradient position recurrence comparison, author supplemental local baseline/candidate output and5 fault checks PASS; independent strict GCC/Clang paired runner requested, production unchanged. [Evidence](../validation/EV-HOST-162-isolated-gradient-normalized-position-candidate.md).
 
 - EV-HOST-162A: actual four host oracle runs and 12 existing golden executions,5 exact mutants each, 64×5 paired timing each; mixed GCC/Clang performance and increased host static code; no adoption, actual Xtensa comparison next. [Evidence](../validation/EV-HOST-162A-public-paired-gradient-normalized-position-pass.md).
+
+- EV-HOST-163 / WP09.01/.02/.05/.07/.14/.15: separate registry-driven file-only TR/EN UI mock, author actual exporter/12 Node/24+24 Edge DOM checks; public dual compiler/Chromium runner requested. No real device/network, integration or product UX qualification. [Evidence](../validation/EV-HOST-163-isolated-registry-driven-web-mock-candidate.md).
