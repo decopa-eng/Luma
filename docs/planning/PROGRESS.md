@@ -570,3 +570,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-165 / WP09: exact375/320 CSS px normal-sandbox local Edge,39/39 checks each including synthesized native keyboard; public Chrome runner pending. No real mobile/human/AT/product acceptance. [Evidence](../validation/EV-HOST-165-exact-narrow-web-mock-synthesized-key-candidate.md).
 
 - EV-HOST-165A: independent actual Chrome exact375/320 CSS px39/39 each, 4 steps/9 inner hashes verified, no horizontal overflow, browser-synthesized keys only. Human/AT/mobile/product/device NOT RUN. [Evidence](../validation/EV-HOST-165A-public-exact-narrow-viewport-keyboard-pass.md).
+
+- EV-ESP32-164A: actual four DSP native isolated links and22 static parser checks, dual GCC/Clang6/6 synthetic scenarios each; caller BSS4128 B, owner1056 B, resident probe64/run128 B per-function static vs stack probe4240; image+432 B. 11 inner hashes verified; no task/peak/product adoption. [Evidence](../validation/EV-ESP32-164A-public-caller-owned-dsp-placement-pass.md).
