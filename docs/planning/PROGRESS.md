@@ -543,3 +543,6 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-159: isolated typed DSP bridge native link witness, author-reported local static fixtures16/16; actual base/owner/bridge public compile/link requested, no execution/consent/product/hardware. [Evidence](../validation/EV-ESP32-159-typed-workspace-dsp-link-qualification-candidate.md).
 
 - EV-HOST-160: WP06.10 exact measured narrow header adopted as development candidate; adjacent asymmetric boundary tests and 11 mutations + 2 probes; actual full dual host and default native CI requested. [Evidence](../validation/EV-HOST-160-narrow-accumulator-adoption-candidate.md).
+
+- EV-ESP32-159A: actual three separate isolated DSP link profiles PASS,16/16 inspection fixtures; target owner1056 B, bridge2064 B, canonical workspace2048 B; native execution/resource admission/physical NOT RUN. [Evidence](../validation/EV-ESP32-159A-public-three-profile-dsp-typed-bridge-link-pass.md).
+- EV-HOST-160A: actual exact-source full GCC/Clang230/230 each,11 power fault mutants +2 rechecks each and native-increment16/16 PASS; unsigned default image149488 B. No physical/runtime/release promotion. [Evidence](../validation/EV-HOST-160A-public-dual-full-and-default-native-narrow-pass.md).
