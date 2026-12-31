@@ -1831,3 +1831,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-161A](EV-ESP32-161A-public-isolated-dsp-first-party-stack-pass.md): actual target compiler static per-function stack records, 18 fixtures and all 7 inner hashes verified; isolated links PASS, no task/peak/runtime.
 
 - [EV-HOST-162](EV-HOST-162-isolated-gradient-normalized-position-candidate.md): isolated exact normalized position recurrence candidate, actual author local comparisons, independent public host pending; no target/adoption/timing claim.
+
+- [EV-HOST-162A](EV-HOST-162A-public-paired-gradient-normalized-position-pass.md): actual paired host equality and mixed performance/size tradeoff, 85 verified hashes; production untouched, target NOT RUN.

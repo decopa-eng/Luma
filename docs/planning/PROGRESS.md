@@ -554,3 +554,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-161A: actual three isolated DSP link+compiler stack profiles PASS; app_main64/64/80 B, owner/bridge probe2160/4240 B static frames; real task peak/vendor/execution/physical NOT RUN. [Evidence](../validation/EV-ESP32-161A-public-isolated-dsp-first-party-stack-pass.md).
 
 - EV-HOST-162: separate exact gradient position recurrence comparison, author supplemental local baseline/candidate output and5 fault checks PASS; independent strict GCC/Clang paired runner requested, production unchanged. [Evidence](../validation/EV-HOST-162-isolated-gradient-normalized-position-candidate.md).
+
+- EV-HOST-162A: actual four host oracle runs and 12 existing golden executions,5 exact mutants each, 64×5 paired timing each; mixed GCC/Clang performance and increased host static code; no adoption, actual Xtensa comparison next. [Evidence](../validation/EV-HOST-162A-public-paired-gradient-normalized-position-pass.md).
