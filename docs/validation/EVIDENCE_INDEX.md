@@ -1839,3 +1839,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-162B](EV-ESP32-162B-paired-gradient-target-object-candidate.md): paired target static gradient candidate, actual runner pending, no adoption.
 
 - [EV-HOST-163A](EV-HOST-163A-public-registry-driven-web-mock-pass.md): actual dual exporter/Node and browser local mock PASS,15 hashes verified, no integrated product qualification.
+
+- [EV-ESP32-162C](EV-ESP32-162C-public-gradient-static-tradeoff-pass-no-adoption.md): actual paired Xtensa object tradeoff,24 inner hashes verified; candidate NOT ADOPTED, no link/execution/target timing.
