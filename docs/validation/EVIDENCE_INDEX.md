@@ -1837,3 +1837,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-163](EV-HOST-163-isolated-registry-driven-web-mock-candidate.md): isolated local registry-driven UI mock, actual author exporter/model/Edge DOM checks, independent public runner pending; no product/device/network.
 
 - [EV-ESP32-162B](EV-ESP32-162B-paired-gradient-target-object-candidate.md): paired target static gradient candidate, actual runner pending, no adoption.
+
+- [EV-HOST-163A](EV-HOST-163A-public-registry-driven-web-mock-pass.md): actual dual exporter/Node and browser local mock PASS,15 hashes verified, no integrated product qualification.

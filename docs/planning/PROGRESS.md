@@ -560,3 +560,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-163 / WP09.01/.02/.05/.07/.14/.15: separate registry-driven file-only TR/EN UI mock, author actual exporter/12 Node/24+24 Edge DOM checks; public dual compiler/Chromium runner requested. No real device/network, integration or product UX qualification. [Evidence](../validation/EV-HOST-163-isolated-registry-driven-web-mock-candidate.md).
 
 - EV-ESP32-162B: separate exact paired Xtensa gradient object/static comparison candidate;12 local parser checks, actual target runner requested; no link/timing/adoption. [Evidence](../validation/EV-ESP32-162B-paired-gradient-target-object-candidate.md).
+
+- EV-HOST-163A: actual strict GCC/Clang exporter+Node12/12 each, public Chrome24/24 each at1280/500 measured CSS px; five local mock assets8087 B deterministic gzip; exact375, actual keyboard/AT, product integration/device NOT RUN. [Evidence](../validation/EV-HOST-163A-public-registry-driven-web-mock-pass.md).
