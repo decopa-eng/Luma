@@ -33,6 +33,9 @@ ASSETS = ROOT / "qualification/web-ui-mock"
 SYMBOLS = {name: "luma_qual_web_" + ident for name, (_, ident) in PINNED.items()}
 MAX_ARTIFACT = 64 * 1024 * 1024
 MAX_DB = 128 * 1024 * 1024
+# ESP32 pinned SDK memory.ld.in blob 7e79c4ccf8852652ea431c405591d864ea5516a8:
+# CONFIG_APP_BUILD_USE_FLASH_SECTIONS maps default_rodata_seg to drom0_0_seg.
+DROM_START, DROM_END = 0x3f400020, 0x3f800000
 
 
 def separate(a, b):
@@ -43,6 +46,7 @@ def config(raw):
     c = config_values(raw)
     for k, v in {
         "CONFIG_IDF_TARGET": '"esp32"', "CONFIG_IDF_TARGET_ESP32": "y",
+        "CONFIG_APP_BUILD_USE_FLASH_SECTIONS": "y",
         "CONFIG_ESPTOOLPY_FLASHSIZE_4MB": "y", "CONFIG_COMPILER_OPTIMIZATION_SIZE": "y",
         "CONFIG_LIBC_PICOLIBC": "y", "CONFIG_PARTITION_TABLE_CUSTOM": "y",
         "CONFIG_PARTITION_TABLE_MD5": "y",
@@ -135,6 +139,40 @@ def map_symbol(map_raw, name, value, size, build):
             "virtual_address": value, "input_bytes": size}
 
 
+def drom_range(address, size):
+    return 0 < size and DROM_START <= address <= DROM_END - size
+
+
+def input_asset(obj, raw, name, member):
+    """Exact generated immutable relocatable input, independently of the linker."""
+    section_name = ".rodata." + name
+    symbols = [s for s in obj.symbols if s.name == name]
+    indices = [i for i, s in enumerate(obj.sections) if s.name == section_name]
+    require(len(symbols) == len(indices) == 1, "unique generated asset input symbol/section: " + name)
+    sym, index = symbols[0], indices[0]
+    sec = obj.sections[index]
+    size = len(member)
+    require(index > 0 and sym.kind == 1 and sym.binding == 1 and sym.section == index and
+            sym.size == size and sym.value == 0 and sec.addr == 0 and sec.size == size,
+            "generated asset input symbol/section extent: " + name)
+    require(sec.kind == 1 and sec.flags == 2, "generated asset input must be allocatable immutable data: " +
+            json.dumps({"symbol": name, "section_kind": sec.kind, "section_flags": sec.flags}, sort_keys=True))
+    shoff, = struct.unpack_from("<I", raw, 32)
+    shsize, shnum = struct.unpack_from("<HH", raw, 46)
+    require(shsize == 40 and 0 < index < shnum and shoff >= 52 and
+            shoff + shsize * shnum <= len(raw), "generated asset input section table")
+    alignment, = struct.unpack_from("<I", raw, shoff + index * shsize + 32)
+    require(alignment >= 4 and alignment & (alignment - 1) == 0 and sec.offset % alignment == 0,
+            "generated asset input alignment: " + name)
+    require(not any(r.section == index for r in obj.relocations), "generated asset input contains relocation: " + name)
+    require(0 <= sec.offset <= len(raw) - size and raw[sec.offset:sec.offset + size] == member,
+            "generated asset input bytes: " + name)
+    return {"generated_input_section": section_name, "generated_input_section_flags": sec.flags,
+            "generated_input_section_kind": sec.kind, "generated_input_section_alignment": alignment,
+            "generated_input_symbol_bytes": size, "generated_input_file_offset": sec.offset,
+            "generated_input_sha256": sha(member)}
+
+
 def linked_asset(elf, elf_raw, image, map_raw, name, member, build):
     matches = [s for s in elf.symbols if s.name == name]
     require(len(matches) == 1, "exact asset symbol: " + name)
@@ -145,34 +183,50 @@ def linked_asset(elf, elf_raw, image, map_raw, name, member, build):
             "asset symbol extent/type/alignment")
     sec = elf.sections[sym.section]
     offset = sym.value - sec.addr
-    # Report factual linker metadata before rejecting any mismatched placement.
-    # The acceptance predicate is unchanged; this is diagnosis, not a waiver.
-    require(sec.name == ".flash.rodata" and sec.kind == 1 and sec.flags & 7 == 2
+    # EV142C established that the SDK aggregate .flash.rodata output inherits
+    # SHF_WRITE from other constituents. Only the independent generated input
+    # must be immutable; the output must be file-backed, allocated, nonexec
+    # and entirely in the exact pinned DROM interval. No runtime protection claim.
+    require(sec.name == ".flash.rodata" and sec.kind == 1 and sec.flags in (2, 3)
+            and drom_range(sec.addr, sec.size) and drom_range(sym.value, size)
             and 0 <= offset <= sec.size - size,
-            "read-only flash section extent: " + json.dumps({
+            "flash DROM section extent: " + json.dumps({
                 "symbol": name, "symbol_address": sym.value, "symbol_bytes": size,
                 "section": sec.name, "section_kind": sec.kind, "section_flags": sec.flags,
                 "section_address": sec.addr, "section_bytes": sec.size,
                 "offset": offset}, sort_keys=True))
     file_off = sec.offset + offset
-    require(elf_raw[file_off:file_off + size] == member, "ELF asset bytes")
-    # Independent file-backed read-only PT_LOAD range; section flags alone
-    # cannot distinguish resident placement from read-only flash.
+    require(0 <= file_off <= len(elf_raw) - size and elf_raw[file_off:file_off + size] == member, "ELF asset bytes")
+    # File-backed exact section/symbol address mapping to a unique nonexecuting
+    # ELF load segment. Both R and aggregate RW flags may be recorded; these
+    # describe ELF metadata, not runtime DROM access permissions.
     phoff, = struct.unpack_from("<I", elf_raw, 28)
     phsize, phnum = struct.unpack_from("<HH", elf_raw, 42)
-    matches = []
+    require(phsize == 32 and 0 < phnum <= 128 and phoff >= 52 and
+            phoff + phsize * phnum <= len(elf_raw), "asset ELF load table")
+    loads = []
     for i in range(phnum):
-        ptype, off, va, _, filesz, _, flags, _ = struct.unpack_from("<8I", elf_raw, phoff + i * phsize)
+        ptype, off, va, _, filesz, memsz, flags, _ = struct.unpack_from("<8I", elf_raw, phoff + i * phsize)
         if ptype == 1 and va <= sym.value <= va + filesz - size and off + sym.value - va == file_off:
-            matches.append(flags)
-    require(matches == [4], "asset read-only ELF load mapping")
+            loads.append({"flags": flags, "address": va, "file_offset": off,
+                          "file_bytes": filesz, "memory_bytes": memsz})
+    require(len(loads) == 1 and loads[0]["flags"] in (4, 6),
+            "asset nonexecutable file-backed ELF load mapping: " + json.dumps(loads, sort_keys=True))
+    load = loads[0]
+    require(load["file_bytes"] <= load["memory_bytes"] and
+            load["file_offset"] + load["file_bytes"] <= len(elf_raw) and
+            load["address"] <= sec.addr <= load["address"] + load["file_bytes"] - sec.size and
+            load["file_offset"] + sec.addr - load["address"] == sec.offset,
+            "asset full output/file-backed ELF load extent")
     image_matches = [off + sym.value - va for va, off, n in image_segments(image)
                      if va <= sym.value <= va + n - size]
     require(len(image_matches) == 1 and image[image_matches[0]:image_matches[0] + size] == member,
             "exact asset bytes in corresponding ESP image segment")
     return {**map_symbol(map_raw, name, sym.value, size, build), "linked_output_section": sec.name,
-            "linked_section_bytes": sec.size, "elf_file_offset": file_off,
-            "image_file_offset": image_matches[0], "sha256": sha(member)}
+            "linked_section_bytes": sec.size, "linked_section_address": sec.addr,
+            "linked_section_kind": sec.kind, "linked_section_flags": sec.flags,
+            "elf_load": load, "elf_file_offset": file_off, "image_file_offset": image_matches[0],
+            "sha256": sha(member)}
 
 
 def pointer_relocations(obj, names):
@@ -222,20 +276,33 @@ def inspect(build, sdk, generated, members, embedded):
     if embedded:
         obj = NativeELF(raw[ci["rows"][MAIN.name]["object"]], 1)
         refs = pointer_relocations(obj, SYMBOLS.values())
+        generated_raw = raw[ci["rows"][generated.name]["object"]]
+        generated_obj = NativeELF(generated_raw, 1)
+        require({s.name for s in generated_obj.symbols if s.name.startswith("luma_qual_web_")} == set(SYMBOLS.values()),
+                "generated asset input symbol closure")
+        require({s.name for s in generated_obj.sections if s.name.startswith(".rodata.luma_qual_web_")} ==
+                {".rodata." + sym for sym in SYMBOLS.values()}, "generated asset input section closure")
         for name, sym in SYMBOLS.items():
-            placements[name] = linked_asset(elf, elf_raw, image_raw, raw[PROJECT + ".map"],
-                                            sym, members[name], build)
+            placements[name] = {**input_asset(generated_obj, generated_raw, sym, members[name]),
+                                **linked_asset(elf, elf_raw, image_raw, raw[PROJECT + ".map"],
+                                               sym, members[name], build)}
         intervals = sorted((v["virtual_address"], v["virtual_address"] + v["input_bytes"])
                            for v in placements.values())
         require(all(a[1] <= b[0] for a, b in zip(intervals, intervals[1:])), "asset symbol overlap")
-    rodata = [s.size for s in elf.sections if s.name == ".flash.rodata"]
-    require(len(rodata) == 1, "unique flash rodata")
+    rodata = [s for s in elf.sections if s.name == ".flash.rodata"]
+    require(len(rodata) == 1 and rodata[0].kind == 1 and rodata[0].flags in (2, 3) and
+            drom_range(rodata[0].addr, rodata[0].size), "unique file-backed nonexecuting flash DROM rodata")
     hashes = {name: sha(data) for name, data in raw.items()}
     for name, before in raw.items():
         require(read_local(build, name, MAX_DB if name == "compile_commands.json" else MAX_ARTIFACT) == before,
                 "artifact changed during inspect")
     result = {"status": "PASS", "mode": "embedded" if embedded else "baseline",
-              "compile": ci, "image": image, "partitions": parts, "flash_rodata_bytes": rodata[0],
+              "compile": ci, "image": image, "partitions": parts, "flash_rodata_bytes": rodata[0].size,
+              "flash_rodata_metadata": {"flags": rodata[0].flags, "kind": rodata[0].kind,
+                                        "address": rodata[0].addr},
+              "pinned_flash_config": resolved["CONFIG_APP_BUILD_USE_FLASH_SECTIONS"],
+              "pinned_drom_range": {"begin": DROM_START, "end_exclusive": DROM_END},
+              "placement_interpretation": "immutable generated input; aggregate nonexecuting DROM ELF output and exact image bytes; runtime memory protection NOT ATTESTED",
               "observed_asset_extent_bytes": sum(x["input_bytes"] for x in placements.values()),
               "asset_placements": placements, "entry_address_section_relocations": refs,
               "output_sha256": hashes, "instruction_or_runtime_attestation": "NOT RUN"}
@@ -315,3 +382,4 @@ if __name__ == "__main__":
             struct.error, subprocess.SubprocessError) as exc:
         print(f"asset witness rejected: {exc}", file=sys.stderr)
         sys.exit(1)
+

@@ -1871,3 +1871,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-168B](EV-ESP32-168B-public-aggregate-flash-section-rejection-diagnosed.md): actual repeated failure; exact .flash.rodata aggregate flags3 identified, 8 inner hashes verified, prior EV142B/C precedent, strict new static proof pending.
 
 - [EV-ESP32-170](EV-ESP32-170-isolated-nvs-type-address-witness-candidate.md): isolated NVS source/build-only witness candidate,13 synthetic PASS, actual native pending; exact 15-blob Node reference replay 3/3 PASS independently.
+
+- [EV-ESP32-168C](EV-ESP32-168C-exact-immutable-input-drom-placement-correction.md): new static predicate with independently immutable input, mapped nonexecuting DROM and exact byte checks,15 local synthetic fixtures PASS, native pending; both prior FAIL retained.

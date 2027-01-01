@@ -1,4 +1,4 @@
-# EV168A: preserve first failure; exact same acceptance with factual section diagnostic.
+# EV168C: exact input immutability + pinned flash DROM placement (EV142C aggregate flag distinction).
 name: EV168 isolated web asset compression and ESP32 embedding (standard public runner)
 on:
   push:
@@ -96,3 +96,4 @@ jobs:
               print(f'EV168_ZIP_CHUNK {i:06d} '+base64.b64encode(chunk).decode('ascii'))
           print(f'EV168_ZIP_END sha256={digest}')
           PY
+
