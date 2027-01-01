@@ -1,0 +1,73 @@
+{
+  "a11_initial_and_total_comparison_only": "UNDER_GOALS_FOR_FIVE_MOCK_ASSETS",
+  "a11_initial_goal_bytes": 49152,
+  "a11_recovery_goal_bytes": 12288,
+  "a11_total_goal_bytes": 98304,
+  "actual_a11_acceptance": "NOT RUN",
+  "all_seven_output_files_byte_equal": true,
+  "asset_order": [
+    "index.html",
+    "app.js",
+    "style.css",
+    "demo-model.js",
+    "registry.generated.js"
+  ],
+  "assets": {
+    "app.js": {
+      "gzip_bytes": 2840,
+      "gzip_sha256": "0d9a6b6e56a34977d7c7bfc7752d11b51ca277986a213652279e78cd065fefa6",
+      "raw_bytes": 8288,
+      "raw_sha256": "c9fb15fe9678f21877c590addba044d98ec46ab8e173a7b6acfb4326c91e798c",
+      "source_git_blob": "68f07a7ad6dac5bd030da314c1d317abea9e5533",
+      "symbol": "luma_qual_web_app_js"
+    },
+    "demo-model.js": {
+      "gzip_bytes": 1464,
+      "gzip_sha256": "57e6e310c6b2c97fa00a4fc666c0f71b43ab1d9b9c1d731a4b7042c876336ae0",
+      "raw_bytes": 3742,
+      "raw_sha256": "9a8e40634448f568a56e2030c08bae3a42289c33ed5e3bdcbedc3f132db6dc7a",
+      "source_git_blob": "0d9897421fb79403b8c9b3d02d0facb3ba7d84af",
+      "symbol": "luma_qual_web_demo_model_js"
+    },
+    "index.html": {
+      "gzip_bytes": 1660,
+      "gzip_sha256": "8d09b52a1c7829d5d767c30d9b659410267caacb25af478b658f6c1fe1aeb7f0",
+      "raw_bytes": 4726,
+      "raw_sha256": "754f7e66ee2b4d5eee72eaf12f24f52d20e5c338737f77ad505b96a4c0b5ef74",
+      "source_git_blob": "2081c905692d7a6354e0580e53131367489ac085",
+      "symbol": "luma_qual_web_index_html"
+    },
+    "registry.generated.js": {
+      "gzip_bytes": 315,
+      "gzip_sha256": "d4d1650bfa73ca3dd78650928f2e4fe428c1bd73acaaf3eb7aef75a2be023b4e",
+      "raw_bytes": 906,
+      "raw_sha256": "7872cf0a3dbd3e4eb75d9e1b9bb7d95bce45419a2a88cae1b5822b7705174234",
+      "source_git_blob": "4b16d6abe5c65ddb7bcf495117e0f8c66192e5cc",
+      "symbol": "luma_qual_web_registry_generated_js"
+    },
+    "style.css": {
+      "gzip_bytes": 1809,
+      "gzip_sha256": "21d61d356b0dea0efd6b9fe5137079eaf94b493498e8627ed3b434d66535a2b9",
+      "raw_bytes": 5725,
+      "raw_sha256": "7f4c8d7bfd80c0841a8375dee85b99dc782ff5053366035ad2f58d842fce9aac",
+      "source_git_blob": "b32688740fcb7e396eead24273bf3d895acdefe3",
+      "symbol": "luma_qual_web_style_css"
+    }
+  },
+  "bundle_sha256": "ecb6d0ed33bcfb41ebdedec143097fae80de9bbfbcb09baa1cf6019cf52fc5c5",
+  "cross_zlib_reproducibility": "NOT ATTESTED",
+  "flash_authorized": false,
+  "generator_cpp_sha256": "a21fcdae123093e6d7fa680f04ca96f30c3d28e7a9cbc288e193e3e9ae46ced5",
+  "gzip_profile": "raw-deflate-level9-mem8-default; mtime0-xfl2-os255",
+  "gzip_total_bytes": 8088,
+  "independent_emissions": 2,
+  "independent_raw_and_gzip_roundtrips_per_emission": 5,
+  "physical": "NOT RUN",
+  "product_delivery": "NOT RUN",
+  "raw_total_bytes": 23387,
+  "recovery_bundle": "NOT INCLUDED",
+  "schema": 1,
+  "scope": "PINNED_FIVE_MOCK_ASSETS_ONLY",
+  "zlib_compile_version": "1.3.1.zlib-ng",
+  "zlib_runtime_version": "1.3.1.zlib-ng"
+}

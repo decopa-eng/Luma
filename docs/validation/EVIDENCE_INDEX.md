@@ -1857,3 +1857,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-166A](EV-HOST-166A-public-ocean-dynamics-oracle-pass.md): exact-source dual strict GCC/Clang original ocean oracle PASS and5 exact mutations each,30 inner hashes; target and product NOT RUN.
 
 - [EV-HOST-167A](EV-HOST-167A-public-inert-wall-observation-pass.md): actual exact-source dual compiler daily wall observation fixture PASS60078 each,11 hashes verified; no schedule authority, actual clock or product. EV166 local header/test hash follow-up.
+
+- [EV-ESP32-168](EV-ESP32-168-isolated-web-asset-compression-and-embedding-candidate.md): isolated deterministic local gzip and target static embedding candidate, local11 PASS/1 skip+7 parser PASS; actual independent runner pending, no product/recovery/A11.

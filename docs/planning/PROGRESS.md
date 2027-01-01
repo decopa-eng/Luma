@@ -580,3 +580,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-166A / WP06: actual dual compiler original ocean oracle65536 phases/26502 frames/1670331 pixels each, six goldens and5 exact mutations per compiler,30 inner hashes. No production adoption/target/physical. [Evidence](../validation/EV-HOST-166A-public-ocean-dynamics-oracle-pass.md).
 
 - EV-HOST-167A / WP11: actual dual strict GCC/Clang1/1 each and60078 exact synthetic observations each; 11 inner hashes verified; 32 B host object. No actual clock/DST/command/persistence/product; policy unresolved. EV166 original local header/test hashes now match actual remote receipt. [Evidence](../validation/EV-HOST-167A-public-inert-wall-observation-pass.md).
+
+- EV-ESP32-168 / WP09.16: recovered isolated exact five-mock-asset gzip+ESP32 embedding candidate; actual local23387→8088 B, two byte-exact emissions,11 gzip PASS/1 Windows skip,7 parser PASS; independent native/host runner requested. No A11/product/physical admission. [Evidence](../validation/EV-ESP32-168-isolated-web-asset-compression-and-embedding-candidate.md).
