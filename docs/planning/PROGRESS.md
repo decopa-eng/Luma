@@ -596,3 +596,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-170 / WP08.03: isolated pinned NVS five API type/address link candidate; local synthetic13/13; public actual build pending. No storage operation, resource/A09/runtime/physical or adoption. Separate exact15-blob Node reference replay 3/3 PASS (42 model,225 plan tasks). [Evidence](../validation/EV-ESP32-170-isolated-nvs-type-address-witness-candidate.md).
 
 - EV-ESP32-168C / WP09.16: corrected precise static semantics using prior actual EV142C precedent and exact original immutable object, DROM config/range, load/map/image bytes. Local15/15, actual third native run pending; no runtime protection/A11/product claim. [Evidence](../validation/EV-ESP32-168C-exact-immutable-input-drom-placement-correction.md).
+
+- EV-ESP32-170A / WP08.03: actual isolated pinned SDK NVS five type/address relocations and linked vendor owners PASS, Linux13/13,6 inner hashes; unsigned 121104 B, board rev300–399. No NVS API invocation, actual storage/runtime/product or A09. [Evidence](../validation/EV-ESP32-170A-public-nvs-type-address-link-pass.md).

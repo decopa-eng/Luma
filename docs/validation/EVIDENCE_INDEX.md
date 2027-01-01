@@ -1873,3 +1873,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-170](EV-ESP32-170-isolated-nvs-type-address-witness-candidate.md): isolated NVS source/build-only witness candidate,13 synthetic PASS, actual native pending; exact 15-blob Node reference replay 3/3 PASS independently.
 
 - [EV-ESP32-168C](EV-ESP32-168C-exact-immutable-input-drom-placement-correction.md): new static predicate with independently immutable input, mapped nonexecuting DROM and exact byte checks,15 local synthetic fixtures PASS, native pending; both prior FAIL retained.
+
+- [EV-ESP32-170A](EV-ESP32-170A-public-nvs-type-address-link-pass.md): actual isolated NVS public type/address compile/link PASS (5 relocations,13 parser,6 inner hashes); no storage operation or product qualification.
