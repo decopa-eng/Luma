@@ -1,0 +1,167 @@
+# Focused pure 1D digital-preview projector and exact-TU include guard. No target execution.
+name: EV171 isolated preview sample projector host qualification (standard public runner)
+
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev171-preview-samples.yml]
+
+permissions: {}
+
+jobs:
+  host:
+    name: EV171 ${{ matrix.compiler }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    env:
+      EV171_COMPILER: ${{ matrix.compiler }}
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev171"
+          mkdir "$work"
+          git init -q "$work/luma"
+          git -C "$work/luma" remote add origin https://github.com/decopa-eng/Luma.git
+          git -C "$work/luma" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$work/luma" checkout --detach -q "$GITHUB_SHA"
+          [[ "$(git -C "$work/luma" rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git -C "$work/luma" status --porcelain --untracked-files=all)" ]]
+          git -C "$work/luma" rev-parse HEAD HEAD^{tree}
+          uname -sm
+
+      - name: Pure preview oracle, compiled mutants and compiler-observed selected include guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - "$RUNNER_TEMP/luma-ev171" <<'PY'
+          import json
+          import os
+          import pathlib
+          import shutil
+          import sys
+          work = pathlib.Path(sys.argv[1])
+          source = work / "luma"
+          sys.path.insert(0, str(source / "tools"))
+          import run_host_qualification as h
+          commit = os.environ["GITHUB_SHA"]
+          rows, tree = h.checkout(source, commit)
+          h.copy_verified(source, None, rows)
+          profile = os.environ["EV171_COMPILER"]
+          compiler = shutil.which({"gcc":"g++", "clang":"clang++"}[profile])
+          cmake, ctest, ninja = [shutil.which(k) for k in ("cmake","ctest","ninja")]
+          if not all((compiler,cmake,ctest,ninja)):
+              raise ValueError("required host tools missing")
+          evidence = work / "evidence"
+          evidence.mkdir()
+          build = work / "build"
+          env = h.environment()
+          env["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+          env["UBSAN_OPTIONS"] = "halt_on_error=1"
+          tests = ["preview_samples_test","preview_samples_mutants"]
+          steps = []
+          junit = None
+          guard_status = "NOT RUN"
+          status = "FAIL"
+          error = None
+          def step(name, argv, limit=240):
+              observation = h.run(argv, source, env, evidence / (name + ".log"), limit)
+              steps.append(observation)
+              print(name, observation["status"], flush=True)
+              return observation["status"] == "PASS"
+          try:
+              version_ok = all([step("compiler",[compiler,"--version"]),
+                                step("machine",[compiler,"-dumpmachine"]),
+                                step("cmake",[cmake,"--version"]),
+                                step("ninja",[ninja,"--version"])])
+              if version_ok and step("configure",[cmake,"-G","Ninja","-S",str(source/"tests"/"unit"),"-B",str(build),
+                                    "-DCMAKE_CXX_COMPILER="+compiler,"-DLUMA_HOST_SANITIZERS=ON",
+                                    "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]) and \
+                      step("build",[cmake,"--build",str(build),"--parallel","3","--target","preview_samples_test"],600):
+                  xml = evidence / "selected.xml"
+                  passed = step("ctest",[ctest,"--test-dir",str(build),"--output-on-failure","--verbose",
+                                  "--output-junit",str(xml),"--no-tests=error","-R",
+                                  "^(preview_samples_test|preview_samples_mutants)$","--timeout","120"],600)
+                  junit = h.junit_check(xml, tests)
+
+                  # Actual compiler-observed guard of exactly the new test TU;
+                  # do not claim this is the full CMake registry/guard.
+                  db = json.loads((build/"compile_commands.json").read_text(encoding="utf-8"))
+                  wanted = (source/"tests/unit/preview_samples_test.cpp").resolve(strict=True)
+                  selected = [row for row in db
+                              if (pathlib.Path(row["directory"])/row["file"]).resolve(strict=True) == wanted]
+                  h.require(len(selected) == 1, "exact preview compile database row missing or ambiguous")
+                  filtered_db = evidence / "compile_commands.preview.json"
+                  filtered_db.write_text(json.dumps(selected,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+                  guard = step("selected-include-guard",[sys.executable,"-B",
+                               str(source/"tools/architecture_guard/host_includes.py"),
+                               "--root",str(source),"--database",str(filtered_db),"--compiler",compiler])
+                  guard_status = "PASS" if guard else "FAIL"
+                  if passed and guard and not junit["not_passed"]:
+                      status = "PASS"
+          except (OSError, ValueError, KeyError, TypeError) as exc:
+              error = str(exc)
+          unchanged = False
+          try:
+              unchanged = h.checkout(source, commit) == (rows,tree)
+              h.copy_verified(source, None, rows)
+          except (OSError, ValueError) as exc:
+              unchanged = False
+              error = (error + "; " if error else "") + str(exc)
+          if not unchanged:
+              status = "FAIL"
+          receipt = {"schema":1,"kind":"pure-1d-preview-sample-projector-selected-host",
+                     "commit":commit,"tree":tree,"compiler":profile,"status":status,
+                     "source_unchanged":unchanged,"selected_tests":tests,"steps":steps,
+                     "junit":junit,"error":error,"sanitizers":["address","undefined"],
+                     "selected_include_guard":guard_status,"guard_scope":"one preview test TU",
+                     "full_host":"NOT RUN","full_host_guard":"NOT RUN","native":"NOT RUN",
+                     "rate_and_subscriber_lifecycle":"NOT RUN","transport":"NOT RUN","physical":"NOT RUN",
+                     "product":"NOT RUN","flash_authorized":False}
+          (evidence/"receipt.json").write_text(json.dumps(receipt,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+          h.evidence_zip(evidence,work/(profile+"-evidence.zip"))
+          print(json.dumps({"status":status,"compiler":profile,"junit":junit,
+                            "selected_include_guard":guard_status}),flush=True)
+          raise SystemExit(0 if status=="PASS" else 1)
+          PY
+
+      # Instead of billable artifact storage, emit a bounded transport envelope
+      # in normal job logs. The archive contains receipt/log hashes, not binaries.
+      # Decode only the numbered EV171_ZIP_CHUNK records and compare size+SHA256.
+      - name: Export bounded evidence transport in job log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev171/$EV171_COMPILER-evidence.zip" <<'PY'
+          import base64
+          import hashlib
+          import pathlib
+          import sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink():
+              print("EV171_ZIP_NOT_PRODUCED")
+              raise SystemExit(1)
+          size = path.stat().st_size
+          if not 0 < size <= 1024 * 1024:
+              print(f"EV171_ZIP_TRANSPORT_REJECTED bytes={size}")
+              raise SystemExit(1)
+          b = path.read_bytes()
+          digest = hashlib.sha256(b).hexdigest()
+          chunks = [b[i:i+1536] for i in range(0, len(b), 1536)]
+          print(f"EV171_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV171_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV171_ZIP_END sha256={digest}")
+          PY

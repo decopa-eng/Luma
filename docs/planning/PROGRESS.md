@@ -598,3 +598,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-168C / WP09.16: corrected precise static semantics using prior actual EV142C precedent and exact original immutable object, DROM config/range, load/map/image bytes. Local15/15, actual third native run pending; no runtime protection/A11/product claim. [Evidence](../validation/EV-ESP32-168C-exact-immutable-input-drom-placement-correction.md).
 
 - EV-ESP32-170A / WP08.03: actual isolated pinned SDK NVS five type/address relocations and linked vendor owners PASS, Linux13/13,6 inner hashes; unsigned 121104 B, board rev300–399. No NVS API invocation, actual storage/runtime/product or A09. [Evidence](../validation/EV-ESP32-170A-public-nvs-type-address-link-pass.md).
+
+- EV-HOST-171 / WP09.07: first bounded pure final-duty 32-sample preview extractor, supplemental exact MSVC 1024 span lengths/32768 oracle cells/4194304 index checks,8 mutants. Selected dual host/guard requested; not connected to render/transport, rate/subscriber and A15 NOT RUN. [Evidence](../validation/EV-HOST-171-pure-bounded-preview-projector-candidate.md).

@@ -59,6 +59,9 @@ target_include_directories(color_mapping_test PRIVATE ../../firmware/components/
 luma_contract_test(basic_effects_test basic_effects_test.cpp)
 target_include_directories(basic_effects_test PRIVATE ../../firmware/components/domain/include ../../firmware/components/effects/include)
 
+luma_contract_test(preview_samples_test preview_samples_test.cpp)
+target_include_directories(preview_samples_test PRIVATE ../../firmware/components/render/include)
+
 luma_contract_test(power_governor_test power_governor_test.cpp)
 target_include_directories(power_governor_test PRIVATE ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
 
@@ -110,6 +113,9 @@ add_test(NAME color_mapping_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
 add_test(NAME basic_effects_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_basic_effects_mutants.py"
+    "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+add_test(NAME preview_samples_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preview_samples_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
 add_test(NAME power_governor_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_power_governor_mutants.py"
