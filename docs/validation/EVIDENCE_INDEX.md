@@ -1867,3 +1867,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-169A](EV-ESP32-169A-public-ocean-dependency-inventory-rejected.md): actual two object compiles, dependency inventory FAIL for Ocean; Basic report-only, 19 hashes verified; corrected include selection and full rejection evidence retention, rerun pending.
 
 - [EV-ESP32-169B](EV-ESP32-169B-public-pinned-ocean-object-static-comparison-pass.md): actual exact-pinned paired static object PASS (29 inner hashes), unequal workload, static size tradeoff, no adoption or timing/link product claims.
+
+- [EV-ESP32-168B](EV-ESP32-168B-public-aggregate-flash-section-rejection-diagnosed.md): actual repeated failure; exact .flash.rodata aggregate flags3 identified, 8 inner hashes verified, prior EV142B/C precedent, strict new static proof pending.
