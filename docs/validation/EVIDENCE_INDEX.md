@@ -1877,3 +1877,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-170A](EV-ESP32-170A-public-nvs-type-address-link-pass.md): actual isolated NVS public type/address compile/link PASS (5 relocations,13 parser,6 inner hashes); no storage operation or product qualification.
 
 - [EV-HOST-171](EV-HOST-171-pure-bounded-preview-projector-candidate.md): portable pure preview extractor candidate, actual supplemental MSVC oracle+8 compiled mutants, independent dual selected host/guard pending; no rate/transport/adoption.
+
+- [EV-ESP32-168D](EV-ESP32-168D-public-exact-immutable-asset-drom-link-pass.md): actual paired compile/link placement PASS under corrected independent immutable input/DROM/byte semantics,10 inner hashes, both old FAIL retained, no runtime protection or A11/product.
