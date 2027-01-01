@@ -1,3 +1,4 @@
+# EV168A: preserve first failure; exact same acceptance with factual section diagnostic.
 name: EV168 isolated web asset compression and ESP32 embedding (standard public runner)
 on:
   push:

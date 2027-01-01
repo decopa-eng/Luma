@@ -1861,3 +1861,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-ESP32-168](EV-ESP32-168-isolated-web-asset-compression-and-embedding-candidate.md): isolated deterministic local gzip and target static embedding candidate, local11 PASS/1 skip+7 parser PASS; actual independent runner pending, no product/recovery/A11.
 
 - [EV-ESP32-169](EV-ESP32-169-isolated-ocean-prepared-object-cost-candidate.md): isolated static Basic prepared/Ocean target object candidate,11 local parser fixtures, independent target pending; no semantic performance or product claims.
+
+- [EV-ESP32-168A](EV-ESP32-168A-public-web-asset-link-placement-rejected.md): actual native placement FAIL after two successful links; gzip12/12 and baseline witness PASS; 8 inner hashes verified; diagnostic retry without weakened predicate.
+
+- [EV-ESP32-169A](EV-ESP32-169A-public-ocean-dependency-inventory-rejected.md): actual two object compiles, dependency inventory FAIL for Ocean; Basic report-only, 19 hashes verified; corrected include selection and full rejection evidence retention, rerun pending.

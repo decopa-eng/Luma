@@ -93,6 +93,15 @@ class StaticFixtures(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 dependency_set(bad,obj,probe,pinned,expected)
 
+    def test_shadow_dependency_rejected(self):
+        obj = Path("object.o")
+        probe = Path("experiment/qualification/ocean-dynamics/target_ocean_probe.cpp")
+        pinned = Path("pinned")
+        rel = "qualification/ocean-dynamics/ocean_dynamics.hpp"
+        raw = f"{obj}: {probe} {probe.parent / 'ocean_dynamics.hpp'}"
+        with self.assertRaisesRegex(ValueError, r'"unexpected":'):
+            dependency_set(raw, obj, probe, pinned, {rel: "hash"})
+
 
 if __name__ == "__main__":
     unittest.main()

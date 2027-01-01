@@ -1,3 +1,4 @@
+# EV169A: select pinned include path and preserve rejected dependency inventory.
 # EV169 isolated paired target object comparison. Never link or run firmware.
 # Trigger only when this workflow is explicitly changed on the development branch.
 name: EV169 prepared Ocean Dynamics Xtensa static comparison (standard public runner)

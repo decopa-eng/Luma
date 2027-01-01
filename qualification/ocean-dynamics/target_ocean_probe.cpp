@@ -17,7 +17,8 @@
 using Prepared = luma::effects::PreparedBasicEffect;
 constexpr std::uint32_t profile = 1;
 #else
-#include "ocean_dynamics.hpp"
+// Use only the explicit pinned include directory, not this probe's sibling header.
+#include <ocean_dynamics.hpp>
 using Prepared = luma::qualification::ocean::PreparedOcean;
 constexpr std::uint32_t profile = 2;
 #endif

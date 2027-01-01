@@ -145,8 +145,15 @@ def linked_asset(elf, elf_raw, image, map_raw, name, member, build):
             "asset symbol extent/type/alignment")
     sec = elf.sections[sym.section]
     offset = sym.value - sec.addr
+    # Report factual linker metadata before rejecting any mismatched placement.
+    # The acceptance predicate is unchanged; this is diagnosis, not a waiver.
     require(sec.name == ".flash.rodata" and sec.kind == 1 and sec.flags & 7 == 2
-            and 0 <= offset <= sec.size - size, "read-only flash section extent")
+            and 0 <= offset <= sec.size - size,
+            "read-only flash section extent: " + json.dumps({
+                "symbol": name, "symbol_address": sym.value, "symbol_bytes": size,
+                "section": sec.name, "section_kind": sec.kind, "section_flags": sec.flags,
+                "section_address": sec.addr, "section_bytes": sec.size,
+                "offset": offset}, sort_keys=True))
     file_off = sec.offset + offset
     require(elf_raw[file_off:file_off + size] == member, "ELF asset bytes")
     # Independent file-backed read-only PT_LOAD range; section flags alone

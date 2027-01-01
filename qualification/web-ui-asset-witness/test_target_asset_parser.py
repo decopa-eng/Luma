@@ -84,6 +84,12 @@ class ParserFixtures(unittest.TestCase):
         with self.assertRaises(Rejected):
             linked_asset(elf, raw, image, map_bytes(), SYMBOL, DATA, BUILD)
 
+    def test_section_rejection_diagnostic(self):
+        elf, raw, image = fixture()
+        elf.sections[1].flags = 3
+        with self.assertRaisesRegex(Rejected, r'"section_flags": 3'):
+            linked_asset(elf, raw, image, map_bytes(), SYMBOL, DATA, BUILD)
+
     def test_wrong_symbol_extent_or_identity(self):
         for field, value in (("size", 3), ("value", ADDRESS + 1), ("binding", 0), ("kind", 2)):
             elf, raw, image = fixture()

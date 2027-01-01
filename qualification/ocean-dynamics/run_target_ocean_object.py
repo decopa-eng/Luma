@@ -185,7 +185,10 @@ def dependency_set(raw, obj, probe, pinned, expected):
     actual = tokens[1:]
     wanted = {str(probe), *(str(pinned / path) for path in expected)}
     require(len(actual) == len(set(actual)) and set(actual) == wanted,
-            "Exact first-party dependency inventory mismatch")
+            "Exact first-party dependency inventory mismatch: " + json.dumps({
+                "missing": sorted(wanted - set(actual)),
+                "unexpected": sorted(set(actual) - wanted),
+                "duplicate_count": len(actual) - len(set(actual))}, sort_keys=True))
     return sorted(actual)
 
 
@@ -253,8 +256,9 @@ def main():
             flags = (*FLAGS, "-DLUMA_PROFILE_" + variant.upper())
             step(variant + "-build", [tools["g++"], *flags, *includes, "-MMD", "-MF", dep, "-c", probe, "-o", obj])
             require(all(p.is_file() and not p.is_symlink() for p in (obj, dep)), "Missing compile outputs")
-            selected = dependency_set(dep.read_text(), obj, probe, pinned, dependencies)
+            # Preserve observed dependency output even when exact ownership fails.
             shutil.copyfile(dep, evidence / (variant + "-dependencies.txt"))
+            selected = dependency_set(dep.read_text(), obj, probe, pinned, dependencies)
             step(variant + "-format", [tools["objdump"], "-f", obj])
             fmt = log(variant + "-format").lower()
             require("file format elf32-xtensa-le" in fmt and "architecture: xtensa" in fmt and
