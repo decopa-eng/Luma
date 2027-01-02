@@ -604,3 +604,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-ESP32-168D / WP09.16: actual paired exact immutable generated input/DROM/ELF/image placement PASS, gzip12/12 parser15/15 and10 inner hashes; five mock assets8084 B, unsigned image111296→119424 (+8128), rodata24872→32968 (+8096); aggregate output flags3/PT_LOAD6 recorded, runtime protection not claimed. Prior FAIL preserved; no product/A11 recovery/runtime. [Evidence](../validation/EV-ESP32-168D-public-exact-immutable-asset-drom-link-pass.md).
 
 - EV-HOST-171A / WP09.07: actual independent GCC/Clang selected ASan/UBSan2/2 each,1024 spans/32768 oracle cells/4194304 index cases each,8 exact mutants each,1 TU/3-edge guard each,22 inner hashes. Portable extractor host-qualified, runtime/5Hz/subscriber/transport/A15 and full regression NOT RUN. [Evidence](../validation/EV-HOST-171A-public-dual-preview-projector-host-pass.md).
+
+- EV-HOST-171B: full independent existing unit+qualification GCC/Clang regression requested after new preview primitive; YAML/AST PASS; actual complete host runner pending. [Evidence](../validation/EV-HOST-171B-full-dual-host-regression-request.md).

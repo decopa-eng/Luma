@@ -1,0 +1,62 @@
+# Existing full host qualification runner; no native execution, no device access.
+name: EV171B full dual host regression (standard public runner)
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev171b-full-host-regression.yml]
+permissions: {}
+jobs:
+  host:
+    name: EV171B ${{ matrix.compiler }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    env:
+      LUMA_COMPILER: ${{ matrix.compiler }}
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public development source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev171b"
+          mkdir "$work"
+          git init -q "$work/luma"
+          git -C "$work/luma" remote add origin https://github.com/decopa-eng/Luma.git
+          git -C "$work/luma" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$work/luma" checkout --detach -q "$GITHUB_SHA"
+          [[ "$(git -C "$work/luma" rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git -C "$work/luma" status --porcelain --untracked-files=all)" ]]
+          git -C "$work/luma" rev-parse HEAD HEAD^{tree}
+      - name: Existing exact full unit and qualification suite with sanitizers and guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev171b"
+          python3 -B "$work/luma/tools/run_host_qualification.py" \
+            --source-commit "$GITHUB_SHA" --output "$work/result" \
+            --compiler "$LUMA_COMPILER" --jobs 3 --phase-timeout 1800 --test-timeout 300
+      - name: Export bounded actual receipt and logs
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev171b/result/host-evidence.zip" <<'PY'
+          import base64,hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); assert p.is_file() and not p.is_symlink()
+          b=p.read_bytes(); assert 0 < len(b) <= 1024*1024
+          digest=hashlib.sha256(b).hexdigest()
+          chunks=[b[i:i+1536] for i in range(0,len(b),1536)]
+          print(f'EV171B_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}')
+          for i,chunk in enumerate(chunks):
+              print(f'EV171B_ZIP_CHUNK {i:06d} '+base64.b64encode(chunk).decode('ascii'))
+          print(f'EV171B_ZIP_END sha256={digest}')
+          PY
