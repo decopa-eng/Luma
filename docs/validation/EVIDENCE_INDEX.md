@@ -1913,3 +1913,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - EV-HOST-176 | WP11.01–03,08 | HOST_EXECUTION | 2027-01-02 Windows MSVC 19.44.35229 x64. Base 0f8eaf71ba473090f89c1a55f3f891e216bf2add, five pinned dependencies matched. Local work/ev176-timer/run_local.cmd and run_mutants.cmd exit 0, stdout only. 100000 VirtualClock samples, 70 due boundaries, 14 candidates, 56 vetoes, 59 repeated fold boundaries, 42 groups, 23 independently compiled mutants with dependency and assertion witnesses. One rule per owner lifetime, strict elapsed equality, conservative no catch-up, sticky OFF, no real authority or durable history. Dual sanitizer workflow pending. No A16 gate closure.
 
 - [EV-HOST-175A / EV-HOST-176A](EV-HOST-175A-graph-and-176A-timer.md) · Original graph fit FAIL, correction pending CI. Timer dual isolated PASS. 53 total inner hashes verified.
+
+- [EV-HOST-175B](EV-HOST-175B-preview-regression.md) · Corrected GCC/Clang 235/235 each, default ESP32 16/16 PASS and 80 inner hashes verified. Preview-enabled runtime, physical, A15 and A16 open.

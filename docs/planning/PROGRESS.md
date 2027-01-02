@@ -647,3 +647,7 @@ EV-HOST-176: isolated daily timer in qualification/daily-timer, local 42 groups 
 
 ## DEVİR | 2027-01-02 TRT | 01 TESTING / 02 HOST PASS
 [EV175A/176A](../validation/EV-HOST-175A-graph-and-176A-timer.md). Original three graph build failures retained. Check EV160 workflow for corrected source. Keep 8192 B limit. Step 12 preview-enabled product graph and step 13 time authority remain open.
+
+## DEVİR | 2027-01-02 TRT | 01–02 | WP09.07 / WP11 | REVIEW
+[EV175B](../validation/EV-HOST-175B-preview-regression.md) and [EV176A](../validation/EV-HOST-175A-graph-and-176A-timer.md) on docs/wp01-execution-readiness. Latest source 59fad93c573f6f88ddbee4d436ca78cd77225624, rollback reference c343e84923189c6bdfe6aaa30725d3bca0d9f4dc. Both source candidates now in Git. No active run. GCC and Clang 235/235 each, default ESP32 16/16, isolated timer 5/5 each. Preview-enabled runtime graph budget remains open for step 12, actual timer dispatch for 13. No A15/A16 promotion.
+Next independent step 03: fetch branch and run `git diff --stat 59fad93c573f6f88ddbee4d436ca78cd77225624 FETCH_HEAD` to confirm evidence-only delta or inspect newer changes. Reconcile B14 against ADR0080 and F21/HA references, list unresolved B07/B09 owner decisions. If access is blocked, advance step 11 from EV174A. Keep graph limit unchanged and preserve initial failures.
