@@ -1,4 +1,5 @@
 #pragma once
+#include <type_traits>
 
 #include "luma/render/frame_pacer.hpp"
 #include "luma/render/frame_slot.hpp"
@@ -26,7 +27,7 @@ struct OutputOutcome {
 // this token to the real driver token. A failed send is conservatively
 // quarantined. Completion/stop ACK must come from the trusted driver owner.
 // No physical cutoff, authorization, or asynchronous DMA borrow here.
-template<std::size_t Pixels, std::size_t Ports>
+template<std::size_t Pixels, std::size_t Ports, bool PreviewEnabled=false>
 class OutputCoordinator final {
     using Status = contracts::Status;
     using Token = contracts::TxToken;
@@ -45,57 +46,57 @@ public:
 
     // Cold, serialized owner interface. Subscriber correlation is not a grant;
     // the caller owns read authority. Preview errors never change light state.
-    [[nodiscard]] Status subscribe_preview(PreviewSubscription sub,std::uint64_t now) noexcept {
-        const auto s=preview_.subscribe(sub,now);
+    [[nodiscard]] Status subscribe_preview(PreviewSubscription sub,std::uint64_t now) noexcept requires (PreviewEnabled) {
+        const auto s=preview_.box.subscribe(sub,now);
         if (s==Status::ok || s==Status::driver_fault) {
-            preview_completion_admission_.reset(); preview_pending_admission_.reset();
+            preview_.completed.reset(); preview_.pending.reset();
         }
         return s;
     }
-    [[nodiscard]] Status unsubscribe_preview(PreviewSubscription sub,std::uint64_t now) noexcept {
-        const auto s=preview_.unsubscribe(sub,now);
+    [[nodiscard]] Status unsubscribe_preview(PreviewSubscription sub,std::uint64_t now) noexcept requires (PreviewEnabled) {
+        const auto s=preview_.box.unsubscribe(sub,now);
         if (s==Status::ok || s==Status::driver_fault) {
-            preview_completion_admission_.reset(); preview_pending_admission_.reset();
+            preview_.completed.reset(); preview_.pending.reset();
         }
         return s;
     }
-    void observe_preview_admission(std::optional<OutputAdmission> live,std::uint64_t now) noexcept {
-        if (preview_pending_admission_ && (!preview_eligible(live,now) || *preview_pending_admission_!=*live))
+    void observe_preview_admission(std::optional<OutputAdmission> live,std::uint64_t now) noexcept requires (PreviewEnabled) {
+        if (preview_.pending && (!preview_eligible(live,now) || *preview_.pending!=*live))
             invalidate_pending_preview(now);
     }
-    void discard_preview_handoff() noexcept { preview_completion_admission_.reset(); }
+    void discard_preview_handoff() noexcept { if constexpr (PreviewEnabled) preview_.completed.reset(); }
     void invalidate_preview(std::uint64_t now) noexcept {
         discard_preview_handoff(); invalidate_pending_preview(now);
     }
     // This call is not completion proof. The owner must first verify native
     // completion, settle the upstream lease, finish the driver and recheck
     // health. Consume the one-shot handoff before the pixel slot can be reused.
-    void confirm_preview_after_finish(Token completed,std::optional<OutputAdmission> live,std::uint64_t now) noexcept {
-        const auto admission=preview_completion_admission_;
+    void confirm_preview_after_finish(Token completed,std::optional<OutputAdmission> live,std::uint64_t now) noexcept requires (PreviewEnabled) {
+        const auto admission=preview_.completed;
         discard_preview_handoff();
         if (!admission || !last_ || last_->token!=completed || last_->status!=Status::ok ||
             !last_->counted || last_->blackout || phase()!=Phase::free) return;
         static_assert(Pixels>0 && Pixels<=UINT32_MAX);
         constexpr auto capacity=static_cast<std::uint32_t>(Pixels);
         if (!preview_eligible(live,now) || *admission!=*live) {
-            (void)preview_.offer(completed,false,{},capacity,now);
+            (void)preview_.box.offer(completed,false,{},capacity,now);
             invalidate_pending_preview(now); return;
         }
         // A changed scene must not retain a previous record even when this
         // new completion is intentionally rate-limited.
-        if (preview_pending_admission_ && *preview_pending_admission_!=*admission)
+        if (preview_.pending && *preview_.pending!=*admission)
             invalidate_pending_preview(now);
-        const auto result=preview_.offer(completed,true,std::span<const contracts::FinalRgb8>(data_),capacity,now);
-        if (result==PreviewOffer::accepted) preview_pending_admission_=*admission;
+        const auto result=preview_.box.offer(completed,true,std::span<const contracts::FinalRgb8>(data_),capacity,now);
+        if (result==PreviewOffer::accepted) preview_.pending=*admission;
         else if (result!=PreviewOffer::rate_limited) invalidate_pending_preview(now);
     }
     [[nodiscard]] contracts::Result<PreviewRecord> take_preview(PreviewSubscription sub,
-            std::optional<OutputAdmission> live,std::uint64_t now,std::uint64_t max_age_us) noexcept {
-        if (!preview_eligible(live,now) || !preview_pending_admission_ || *preview_pending_admission_!=*live)
+            std::optional<OutputAdmission> live,std::uint64_t now,std::uint64_t max_age_us) noexcept requires (PreviewEnabled) {
+        if (!preview_eligible(live,now) || !preview_.pending || *preview_.pending!=*live)
             invalidate_pending_preview(now);
-        auto result=preview_.take(sub,now,max_age_us);
+        auto result=preview_.box.take(sub,now,max_age_us);
         if (result.ok() || result.status()==Status::busy || result.status()==Status::timeout || result.status()==Status::driver_fault)
-            preview_pending_admission_.reset();
+            preview_.pending.reset();
         return result;
     }
 
@@ -258,8 +259,10 @@ public:
             } else if (opportunity_ && *opportunity_==record.ticket) settle(now,Status::conflict);
         } else veto(now);
         last_=OutputOutcome{event.token,record.blackout,status,counted};
-        if (counted) preview_completion_admission_=record.admission;
-        else invalidate_pending_preview(now);
+        if constexpr (PreviewEnabled) {
+            if (counted) preview_.completed=record.admission;
+            else invalidate_pending_preview(now);
+        }
         return status;
     }
     [[nodiscard]] Status check_timeout(std::uint64_t now) noexcept {
@@ -289,14 +292,16 @@ private:
             live->resource_generation==arm_stamp_.resource_generation;
     }
     void invalidate_pending_preview(std::uint64_t now) noexcept {
-        preview_pending_admission_.reset(); preview_.invalidate(now);
+        if constexpr (PreviewEnabled) { preview_.pending.reset(); preview_.box.invalidate(now); }
     }
     [[nodiscard]] bool sync(std::optional<OutputAdmission> live,std::uint64_t now) noexcept {
         if (!armed_) return false;
         if (!live || !valid(*live,now) || live->scene.request.off_fence!=arm_stamp_.scene.request.off_fence ||
             live->resource_generation!=arm_stamp_.resource_generation) { veto(now); return false; }
-        if (preview_pending_admission_ && *preview_pending_admission_!=*live) invalidate_pending_preview(now);
-        if (preview_completion_admission_ && *preview_completion_admission_!=*live) discard_preview_handoff();
+        if constexpr (PreviewEnabled) {
+            if (preview_.pending && *preview_.pending!=*live) invalidate_pending_preview(now);
+            if (preview_.completed && *preview_.completed!=*live) discard_preview_handoff();
+        }
         return true;
     }
     void discard_ready() noexcept {
@@ -319,7 +324,7 @@ private:
             }
             return false;
         }
-        preview_.observe_time(now);
+        if constexpr (PreviewEnabled) preview_.box.observe_time(now);
         last_now_=now; return true;
     }
     [[nodiscard]] Status expire(Token token,std::uint64_t now) noexcept {
@@ -331,7 +336,22 @@ private:
     std::uint64_t last_now_, model_generation_{}, driver_deadline_{};
     FramePacer pacer_;
     contracts::TxLease<> lease_;
-    PreviewMailbox preview_;
+    // Only a composition that opts in pays for the mailbox and admission copies.
+    struct PreviewState {
+        PreviewMailbox box;
+        std::optional<OutputAdmission> completed, pending;
+        PreviewState(std::uint64_t epoch,std::uint32_t slot,std::uint64_t origin) noexcept
+            : box(epoch,slot,origin) {}
+    };
+    struct NoPreview {
+        NoPreview(std::uint64_t,std::uint32_t,std::uint64_t) noexcept {}
+    };
+#if defined(_MSC_VER) && !defined(__clang__)
+    [[msvc::no_unique_address]]
+#else
+    [[no_unique_address]]
+#endif
+    std::conditional_t<PreviewEnabled,PreviewState,NoPreview> preview_;
     std::array<DutyRgb8,Pixels> data_{};
     std::array<PortBudget,Ports> model_{};
     std::size_t port_count_{};
@@ -340,7 +360,6 @@ private:
     std::optional<FrameTicket> opportunity_;
     std::optional<Active> active_;
     std::optional<OutputOutcome> last_;
-    std::optional<OutputAdmission> preview_completion_admission_, preview_pending_admission_;
     bool model_valid_{}, armed_{}, blackout_{true}, clock_fault_{};
 };
 

@@ -12,7 +12,7 @@ namespace luma::app {
 // Never destroy until close proves callback deregistration AND TX quiescence.
 // A terminal/poisoned owner cannot be rearmed; independent cutoff remains mandatory.
 template<std::size_t Pixels, std::size_t Ports, std::uint16_t Chunk,
-         std::uint32_t Capacity, std::uint32_t Budget, class Port>
+         std::uint32_t Capacity, std::uint32_t Budget, class Port, bool PreviewEnabled=false>
 requires (Budget > 0 && Budget <= Capacity)
 class OutputOwner final {
     using Status=contracts::Status;
@@ -48,17 +48,17 @@ public:
     [[nodiscard]] auto stop_request_status() const noexcept { return driver_.stop_request_status(); }
     // Trusted serialized owner only. An external read-authority adapter must
     // issue/revoke the exact subscriber correlation; no transport endpoint.
-    [[nodiscard]] Status subscribe_preview(render::PreviewSubscription sub) noexcept {
+    [[nodiscard]] Status subscribe_preview(render::PreviewSubscription sub) noexcept requires (PreviewEnabled) {
         const auto now=port_.now_us();
         if (!preview_owner_ready()) {coordinator_.invalidate_preview(now);return Status::conflict;}
         return coordinator_.subscribe_preview(sub,now);
     }
-    [[nodiscard]] Status unsubscribe_preview(render::PreviewSubscription sub) noexcept {
+    [[nodiscard]] Status unsubscribe_preview(render::PreviewSubscription sub) noexcept requires (PreviewEnabled) {
         return coordinator_.unsubscribe_preview(sub,port_.now_us());
     }
     void invalidate_preview() noexcept {coordinator_.invalidate_preview(port_.now_us());}
     [[nodiscard]] contracts::Result<render::PreviewRecord> take_preview(render::PreviewSubscription sub,
-            Live live,std::uint64_t max_age_us) noexcept {
+            Live live,std::uint64_t max_age_us) noexcept requires (PreviewEnabled) {
         using P=contracts::Result<render::PreviewRecord>;
         const auto now=port_.now_us();
         if (!preview_owner_ready()) {coordinator_.invalidate_preview(now);return P::failure(Status::conflict);}
@@ -157,11 +157,11 @@ public:
         // completion. Final health uses the existing observation/check, not an
         // extra clock sample; every early return discards the handoff.
         struct PreviewHandoffGuard {
-            render::OutputCoordinator<Pixels,Ports>& coordinator;
+            render::OutputCoordinator<Pixels,Ports,PreviewEnabled>& coordinator;
             ~PreviewHandoffGuard() noexcept {coordinator.discard_preview_handoff();}
         } guard{coordinator_};
         coordinator_.discard_preview_handoff();
-        std::optional<Token> finished_preview;
+        [[maybe_unused]] std::optional<Token> finished_preview;
         for (std::uint32_t i=0;i<Budget;++i) {
             if (auto s=health();s!=Status::ok) return s;
             const auto active=driver_.tokens();
@@ -183,16 +183,18 @@ public:
                     synchronize(); return Status::driver_fault;
                 }
                 if (driver_.finish(n)!=Status::ok) { trip(); return Status::driver_fault; }
-                finished_preview=active->upstream;
+                if constexpr (PreviewEnabled) finished_preview=active->upstream;
                 break;
             case platform::NativeEventKind::fault: fault(); return Status::driver_fault;
             case platform::NativeEventKind::stop_notice: break; // No proof or reclaim.
             }
         }
         const auto result=health();
-        if (result==Status::ok) coordinator_.observe_preview_admission(bound(live),now_);
-        if (result==Status::ok && finished_preview)
-            coordinator_.confirm_preview_after_finish(*finished_preview,bound(live),now_);
+        if constexpr (PreviewEnabled) {
+            if (result==Status::ok) coordinator_.observe_preview_admission(bound(live),now_);
+            if (result==Status::ok && finished_preview)
+                coordinator_.confirm_preview_after_finish(*finished_preview,bound(live),now_);
+        }
         return result;
     }
     // Independent port observation, works even when inbox is poisoned.
@@ -246,7 +248,7 @@ private:
         return Status::ok;
     }
     Port& port_;
-    render::OutputCoordinator<Pixels,Ports> coordinator_;
+    render::OutputCoordinator<Pixels,Ports,PreviewEnabled> coordinator_;
     Driver driver_;
     platform::NativeOutputInbox<Capacity,Chunk> inbox_;
     const Token idle_token_;

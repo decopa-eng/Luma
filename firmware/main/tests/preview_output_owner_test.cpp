@@ -32,7 +32,8 @@ struct Port {
     Status request_detach(std::uint64_t) noexcept {return Status::ok;}
     Status verify_detached(std::uint64_t e) noexcept {return e&&detached?Status::ok:Status::busy;}
 };
-using Owner=OutputOwner<3,1,48,4,2,Port>;
+using Owner=OutputOwner<3,1,48,4,2,Port,true>;
+static_assert(sizeof(Owner)>=sizeof(OutputOwner<3,1,48,4,2,Port>)+sizeof(PreviewMailbox));
 using Live=std::optional<OutputAdmission>;
 constexpr OutputAdmission first{{{7,1,0},1},1,4,10000000};
 constexpr PreviewSubscription fixture_subscriber{7,1}, fixture_second_subscriber{7,2};
@@ -177,7 +178,7 @@ int main() {
 
     // Direct coordinator proof envelope: the synthetic caller supplies finish
     // correlation explicitly; portable completion alone cannot publish.
-    OutputCoordinator<3,1> c(7,1,0);
+    OutputCoordinator<3,1,true> c(7,1,0);
     auto send=[](TxToken,std::span<const FinalRgb8>) noexcept {return Status::ok;};
     CHECK(c.subscribe_preview(fixture_subscriber,0)==Status::ok && c.install_model(1,model,{0,303},0)==Status::ok,57);
     auto blackout=c.dispatch({},0,1000,send);
@@ -233,5 +234,5 @@ int main() {
     CHECK(render_frame(time_probe,rollback,first,200000) && !time_probe.terminal(),85);
     CHECK(time_probe.take_preview(fixture_subscriber,first,1000000).status()==Status::driver_fault,86);
     rollback.detached=true; CHECK(time_probe.close()==Status::ok,87);
-    std::printf("87 groups; actual portable owner/coordinator preview handoff, post-clamp/modulated digital codes, pacing, lifecycle PASS; sizeof Owner=%zu Coordinator=%zu\n",Owner::storage_bytes(),sizeof(OutputCoordinator<3,1>));
+    std::printf("87 groups; actual portable owner/coordinator preview handoff, post-clamp/modulated digital codes, pacing, lifecycle PASS; sizeof Owner=%zu Coordinator=%zu\n",Owner::storage_bytes(),sizeof(OutputCoordinator<3,1,true>));
 }

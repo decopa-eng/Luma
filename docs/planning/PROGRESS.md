@@ -644,3 +644,6 @@ EV-HOST-175: preview owner, coordinator and mailbox now versioned on docs/wp01-e
 
 ## DEVİR | 2027-01-02 TRT | 02 | WP11.01–03,08 | TESTING
 EV-HOST-176: isolated daily timer in qualification/daily-timer, local 42 groups + 23 mutants. Check EV176 dual CI at this source revision and EV175 run 53319323156 at 0f8eaf71ba473090f89c1a55f3f891e216bf2add. No hardware, time resolver, durable replay protection or command dispatch. Follow step 13 for actual integration.
+
+## DEVİR | 2027-01-02 TRT | 01 TESTING / 02 HOST PASS
+[EV175A/176A](../validation/EV-HOST-175A-graph-and-176A-timer.md). Original three graph build failures retained. Check EV160 workflow for corrected source. Keep 8192 B limit. Step 12 preview-enabled product graph and step 13 time authority remain open.
