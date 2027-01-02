@@ -618,3 +618,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-171C: corrected exact default native-increment16/16 PASS, 61 public+36 private and12/12 negatives,34 raw inner hashes; full dual host still running. Unsigned qualification image149488 B; no device/product.
 
 - EV-HOST-173 / WP09.07: isolated owner-only one-record preview mailbox candidate; local MSVC100000 synthetic offers/8334 accepted/91666 rate drops/5791 reads/40 groups,10 compiled mutants and syntax PASS. Independent scoped dual pending, no native/runtime/transport/A15/production adoption. [Evidence](../validation/EV-HOST-173-isolated-owner-preview-mailbox-candidate.md).
+
+- EV-HOST-173A: original dual strict compile+oracle PASS each but both mutation jobs FAIL due quoted include resolving original; both immutable raw receipts preserved (12 hashes). Correct angle include + actual compiler dependency witness, local corrected 10/10 exact mutants and oracle, actual dual rerun pending.

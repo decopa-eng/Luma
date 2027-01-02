@@ -37,16 +37,24 @@ def main():
             exe = root / ('probe.exe' if msvc else 'probe')
             includes = [root, a.contracts.resolve(), a.render.resolve()]
             if msvc:
-                cmd = [a.compiler, '/nologo', '/std:c++20', '/O2', '/W4', '/WX', '/permissive-', '/EHs-c-', '/GR-',
+                cmd = [a.compiler, '/nologo', '/std:c++20', '/O2', '/W4', '/WX', '/permissive-', '/EHs-c-', '/GR-', '/showIncludes',
                        *['/I'+str(p) for p in includes], str(a.test.resolve()), '/Fe:'+str(exe), '/Fo:'+str(root/'probe.obj')]
             else:
+                depfile = root/'probe.d'
                 cmd = [a.compiler, '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-pedantic', '-fno-exceptions', '-fno-rtti',
                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie',
-                       *['-I'+str(p) for p in includes], str(a.test.resolve()), '-o', str(exe)]
-            subprocess.run(cmd, check=True, timeout=90, cwd=root, capture_output=True, text=True)
+                       '-MMD', '-MF', str(depfile), *['-I'+str(p) for p in includes], str(a.test.resolve()), '-o', str(exe)]
+            build = subprocess.run(cmd, timeout=90, cwd=root, capture_output=True, text=True)
+            assert build.returncode == 0, (name, build.returncode, build.stdout, build.stderr)
+            if msvc:
+                trace = (build.stdout + build.stderr).replace('\\', '/').lower()
+                assert shadow.resolve().as_posix().lower() in trace and a.header.resolve().as_posix().lower() not in trace, (name,trace)
+            else:
+                trace = depfile.read_text(encoding='utf8')
+                assert shadow.resolve().as_posix() in trace and a.header.resolve().as_posix() not in trace, (name,trace)
             run = subprocess.run([str(exe)], timeout=30, capture_output=True, text=True)
             assert run.returncode==expected and run.stderr.strip()==f'assertion {expected}', (name,run.returncode,run.stderr)
-            print(f'{name}: exact exit {expected} PASS', flush=True)
+            print(f'{name}: exact shadow dependency and exit {expected} PASS', flush=True)
     print(f'{len(CASES)}/{len(CASES)} independently compiled semantic mutants rejected', flush=True)
 
 if __name__ == '__main__':

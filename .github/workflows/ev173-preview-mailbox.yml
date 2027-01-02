@@ -115,3 +115,4 @@ jobs:
               print(f'EV173_ZIP_CHUNK {i:06d} '+base64.b64encode(chunk).decode('ascii'))
           print(f'EV173_ZIP_END sha256={digest}')
           PY
+# EV173A: re-run unchanged oracle with exact mutant-header dependency witness.
