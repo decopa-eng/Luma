@@ -46,6 +46,34 @@ public:
     [[nodiscard]] bool blackout_pending() const noexcept { return coordinator_.blackout_pending(); }
     [[nodiscard]] auto last_outcome() const noexcept { return coordinator_.last_outcome(); }
     [[nodiscard]] auto stop_request_status() const noexcept { return driver_.stop_request_status(); }
+    // Trusted serialized owner only. An external read-authority adapter must
+    // issue/revoke the exact subscriber correlation; no transport endpoint.
+    [[nodiscard]] Status subscribe_preview(render::PreviewSubscription sub) noexcept {
+        const auto now=port_.now_us();
+        if (!preview_owner_ready()) {coordinator_.invalidate_preview(now);return Status::conflict;}
+        return coordinator_.subscribe_preview(sub,now);
+    }
+    [[nodiscard]] Status unsubscribe_preview(render::PreviewSubscription sub) noexcept {
+        return coordinator_.unsubscribe_preview(sub,port_.now_us());
+    }
+    void invalidate_preview() noexcept {coordinator_.invalidate_preview(port_.now_us());}
+    [[nodiscard]] contracts::Result<render::PreviewRecord> take_preview(render::PreviewSubscription sub,
+            Live live,std::uint64_t max_age_us) noexcept {
+        using P=contracts::Result<render::PreviewRecord>;
+        const auto now=port_.now_us();
+        if (!preview_owner_ready()) {coordinator_.invalidate_preview(now);return P::failure(Status::conflict);}
+        auto result=coordinator_.take_preview(sub,bound(live),now,max_age_us);
+        if (!result.ok()) return result;
+        // A read copies an owned record only; recheck live lifetime and port
+        // observation before returning. Neither read nor drop trips output.
+        const bool ready=preview_owner_ready();
+        const auto after=port_.now_us();
+        if (!ready || !live || after<now || after>=live->expires_us ||
+            after-result.get()->sampled_us>=max_age_us) {
+            coordinator_.invalidate_preview(after);return P::failure(Status::conflict);
+        }
+        return result;
+    }
     // Producer must stop invoking this entry point before verified detach.
     [[nodiscard]] Status publish(platform::NativeOutputEvent e) noexcept { return inbox_.publish(e); }
     [[nodiscard]] Status install_model(std::uint64_t g,std::span<const render::PortBudget> p,
@@ -125,6 +153,15 @@ public:
     // At most Budget dequeues including stale notices. Sample clock/loss
     // before each action and after the loop. Idle service still detects loss.
     [[nodiscard]] Status service(Live live) noexcept {
+        // No pixel-slot reuse during service, and at most one accepted native
+        // completion. Final health uses the existing observation/check, not an
+        // extra clock sample; every early return discards the handoff.
+        struct PreviewHandoffGuard {
+            render::OutputCoordinator<Pixels,Ports>& coordinator;
+            ~PreviewHandoffGuard() noexcept {coordinator.discard_preview_handoff();}
+        } guard{coordinator_};
+        coordinator_.discard_preview_handoff();
+        std::optional<Token> finished_preview;
         for (std::uint32_t i=0;i<Budget;++i) {
             if (auto s=health();s!=Status::ok) return s;
             const auto active=driver_.tokens();
@@ -146,12 +183,17 @@ public:
                     synchronize(); return Status::driver_fault;
                 }
                 if (driver_.finish(n)!=Status::ok) { trip(); return Status::driver_fault; }
+                finished_preview=active->upstream;
                 break;
             case platform::NativeEventKind::fault: fault(); return Status::driver_fault;
             case platform::NativeEventKind::stop_notice: break; // No proof or reclaim.
             }
         }
-        return health();
+        const auto result=health();
+        if (result==Status::ok) coordinator_.observe_preview_admission(bound(live),now_);
+        if (result==Status::ok && finished_preview)
+            coordinator_.confirm_preview_after_finish(*finished_preview,bound(live),now_);
+        return result;
     }
     // Independent port observation, works even when inbox is poisoned.
     [[nodiscard]] Status reclaim_after_stop() noexcept {
@@ -171,6 +213,13 @@ public:
         return port_.verify_detached(idle_token_.epoch)==Status::ok?Status::ok:Status::busy;
     }
 private:
+    // Observation only. Bad/slow preview consumers do not alter control,
+    // acquire a lease, service callbacks or sample the pacing clock.
+    [[nodiscard]] bool preview_owner_ready() const noexcept {
+        return !terminal_ && !inbox_.lost() && generation_ && reserved_>=storage_bytes() &&
+            port_.resource_generation()==generation_ && port_.resources_ready() &&
+            phase()!=Phase::quarantined && driver_phase()!=Phase::quarantined;
+    }
     [[nodiscard]] Live bound(Live a) const noexcept {
         return a && a->resource_generation==generation_?a:std::nullopt;
     }

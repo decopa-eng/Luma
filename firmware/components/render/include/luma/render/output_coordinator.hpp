@@ -4,6 +4,7 @@
 #include "luma/render/frame_slot.hpp"
 #include "luma/render/power_governor.hpp"
 #include "luma/render/audio_modulation.hpp"
+#include "luma/render/preview_mailbox.hpp"
 
 namespace luma::render {
 
@@ -33,7 +34,7 @@ class OutputCoordinator final {
     using G = PowerGovernor<Pixels, Ports>;
 public:
     OutputCoordinator(std::uint64_t epoch, std::uint32_t slot, std::uint64_t origin) noexcept
-        : epoch_(epoch), last_now_(origin), pacer_(epoch, origin), lease_(epoch, slot) {}
+        : epoch_(epoch), last_now_(origin), pacer_(epoch, origin), lease_(epoch, slot), preview_(epoch,slot,origin) {}
     OutputCoordinator(const OutputCoordinator&) = delete;
     OutputCoordinator& operator=(const OutputCoordinator&) = delete;
     [[nodiscard]] Phase phase() const noexcept { return lease_.phase(); }
@@ -41,6 +42,62 @@ public:
     [[nodiscard]] bool armed() const noexcept { return armed_; }
     [[nodiscard]] PacingStats stats() const noexcept { return pacer_.stats(); }
     [[nodiscard]] std::optional<OutputOutcome> last_outcome() const noexcept { return last_; }
+
+    // Cold, serialized owner interface. Subscriber correlation is not a grant;
+    // the caller owns read authority. Preview errors never change light state.
+    [[nodiscard]] Status subscribe_preview(PreviewSubscription sub,std::uint64_t now) noexcept {
+        const auto s=preview_.subscribe(sub,now);
+        if (s==Status::ok || s==Status::driver_fault) {
+            preview_completion_admission_.reset(); preview_pending_admission_.reset();
+        }
+        return s;
+    }
+    [[nodiscard]] Status unsubscribe_preview(PreviewSubscription sub,std::uint64_t now) noexcept {
+        const auto s=preview_.unsubscribe(sub,now);
+        if (s==Status::ok || s==Status::driver_fault) {
+            preview_completion_admission_.reset(); preview_pending_admission_.reset();
+        }
+        return s;
+    }
+    void observe_preview_admission(std::optional<OutputAdmission> live,std::uint64_t now) noexcept {
+        if (preview_pending_admission_ && (!preview_eligible(live,now) || *preview_pending_admission_!=*live))
+            invalidate_pending_preview(now);
+    }
+    void discard_preview_handoff() noexcept { preview_completion_admission_.reset(); }
+    void invalidate_preview(std::uint64_t now) noexcept {
+        discard_preview_handoff(); invalidate_pending_preview(now);
+    }
+    // This call is not completion proof. The owner must first verify native
+    // completion, settle the upstream lease, finish the driver and recheck
+    // health. Consume the one-shot handoff before the pixel slot can be reused.
+    void confirm_preview_after_finish(Token completed,std::optional<OutputAdmission> live,std::uint64_t now) noexcept {
+        const auto admission=preview_completion_admission_;
+        discard_preview_handoff();
+        if (!admission || !last_ || last_->token!=completed || last_->status!=Status::ok ||
+            !last_->counted || last_->blackout || phase()!=Phase::free) return;
+        static_assert(Pixels>0 && Pixels<=UINT32_MAX);
+        constexpr auto capacity=static_cast<std::uint32_t>(Pixels);
+        if (!preview_eligible(live,now) || *admission!=*live) {
+            (void)preview_.offer(completed,false,{},capacity,now);
+            invalidate_pending_preview(now); return;
+        }
+        // A changed scene must not retain a previous record even when this
+        // new completion is intentionally rate-limited.
+        if (preview_pending_admission_ && *preview_pending_admission_!=*admission)
+            invalidate_pending_preview(now);
+        const auto result=preview_.offer(completed,true,std::span<const contracts::FinalRgb8>(data_),capacity,now);
+        if (result==PreviewOffer::accepted) preview_pending_admission_=*admission;
+        else if (result!=PreviewOffer::rate_limited) invalidate_pending_preview(now);
+    }
+    [[nodiscard]] contracts::Result<PreviewRecord> take_preview(PreviewSubscription sub,
+            std::optional<OutputAdmission> live,std::uint64_t now,std::uint64_t max_age_us) noexcept {
+        if (!preview_eligible(live,now) || !preview_pending_admission_ || *preview_pending_admission_!=*live)
+            invalidate_pending_preview(now);
+        auto result=preview_.take(sub,now,max_age_us);
+        if (result.ok() || result.status()==Status::busy || result.status()==Status::timeout || result.status()==Status::driver_fault)
+            preview_pending_admission_.reset();
+        return result;
+    }
 
     // A newer model always revokes output permission, even if invalid.
     // Old/repeated generations cannot replace the installed model.
@@ -67,6 +124,7 @@ public:
     [[nodiscard]] Status arm(OutputAdmission live, std::uint64_t now) noexcept {
         if (!time_ok(now)) return Status::driver_fault;
         if (armed_ || blackout_ || phase()!=Phase::free || !valid(live,now)) return Status::conflict;
+        invalidate_preview(now);
         arm_stamp_=live; armed_=true;
         return Status::ok;
     }
@@ -76,6 +134,7 @@ public:
     [[nodiscard]] contracts::Result<FrameTicket> poll(std::optional<OutputAdmission> live,
                                                        std::uint64_t now) noexcept {
         using R=contracts::Result<FrameTicket>;
+        discard_preview_handoff();
         if (!time_ok(now)) return R::failure(Status::driver_fault);
         if (!sync(live,now)) return R::failure(Status::conflict);
         auto t=pacer_.poll(now);
@@ -100,6 +159,7 @@ public:
     [[nodiscard]] Status prepare_generated(FrameTicket ticket,OutputAdmission source,
             std::optional<OutputAdmission> live,std::uint64_t now,Fill&& fill,std::size_t count=Pixels) noexcept {
         static_assert(noexcept(fill(std::span<DutyRgb8>{})));
+        discard_preview_handoff();
         if (!time_ok(now)) return Status::driver_fault;
         if (!sync(live,now) || source!=*live || !pacer_.eligible(ticket,now)) return Status::conflict;
         if (phase()==Phase::in_flight || phase()==Phase::quarantined) return Status::busy;
@@ -141,6 +201,7 @@ public:
         using R=contracts::Result<Token>;
         static_assert(noexcept(select(OutputAdmission{},FrameTicket{},now)) && noexcept(verify()));
         static_assert(noexcept(send(Token{},std::span<const DutyRgb8>{})));
+        discard_preview_handoff();
         if (!time_ok(now)) return R::failure(Status::driver_fault);
         (void)sync(live,now);
         if (phase()==Phase::in_flight || phase()==Phase::quarantined) return R::failure(Status::busy);
@@ -180,6 +241,7 @@ public:
     }
     [[nodiscard]] Status complete(contracts::DriverCompletion event, std::optional<OutputAdmission> live,
                                   std::uint64_t now) noexcept {
+        discard_preview_handoff();
         if (!time_ok(now)) return Status::driver_fault;
         (void)sync(live,now);
         if (!active_ || active_->token!=event.token || phase()!=Phase::in_flight) return Status::conflict;
@@ -196,6 +258,8 @@ public:
             } else if (opportunity_ && *opportunity_==record.ticket) settle(now,Status::conflict);
         } else veto(now);
         last_=OutputOutcome{event.token,record.blackout,status,counted};
+        if (counted) preview_completion_admission_=record.admission;
+        else invalidate_pending_preview(now);
         return status;
     }
     [[nodiscard]] Status check_timeout(std::uint64_t now) noexcept {
@@ -205,6 +269,7 @@ public:
     }
     // Only a verified external stop ACK, not timeout or late completion.
     [[nodiscard]] Status reclaim_after_quiescence(Token token) noexcept {
+        discard_preview_handoff();
         const auto status=lease_.reclaim_after_quiescence(token);
         if (status==Status::ok) active_.reset();
         return status;
@@ -218,10 +283,20 @@ private:
         return model_valid_ && epoch_!=0 && a.scene.request.epoch==epoch_ && a.scene.applied_revision!=0 &&
             a.model_generation==model_generation_ && a.resource_generation!=0 && now<a.expires_us;
     }
+    [[nodiscard]] bool preview_eligible(std::optional<OutputAdmission> live,std::uint64_t now) const noexcept {
+        return !clock_fault_ && now>=last_now_ && armed_ && !blackout_ && live && valid(*live,now) &&
+            live->scene.request.off_fence==arm_stamp_.scene.request.off_fence &&
+            live->resource_generation==arm_stamp_.resource_generation;
+    }
+    void invalidate_pending_preview(std::uint64_t now) noexcept {
+        preview_pending_admission_.reset(); preview_.invalidate(now);
+    }
     [[nodiscard]] bool sync(std::optional<OutputAdmission> live,std::uint64_t now) noexcept {
         if (!armed_) return false;
         if (!live || !valid(*live,now) || live->scene.request.off_fence!=arm_stamp_.scene.request.off_fence ||
             live->resource_generation!=arm_stamp_.resource_generation) { veto(now); return false; }
+        if (preview_pending_admission_ && *preview_pending_admission_!=*live) invalidate_pending_preview(now);
+        if (preview_completion_admission_ && *preview_completion_admission_!=*live) discard_preview_handoff();
         return true;
     }
     void discard_ready() noexcept {
@@ -231,6 +306,7 @@ private:
         if (opportunity_) { (void)pacer_.finish(*opportunity_,now,status); opportunity_.reset(); }
     }
     void veto(std::uint64_t now) noexcept {
+        invalidate_preview(now);
         armed_=false; blackout_=true; discard_ready(); settle(now,Status::conflict);
     }
     [[nodiscard]] bool time_ok(std::uint64_t now) noexcept {
@@ -243,6 +319,7 @@ private:
             }
             return false;
         }
+        preview_.observe_time(now);
         last_now_=now; return true;
     }
     [[nodiscard]] Status expire(Token token,std::uint64_t now) noexcept {
@@ -254,6 +331,7 @@ private:
     std::uint64_t last_now_, model_generation_{}, driver_deadline_{};
     FramePacer pacer_;
     contracts::TxLease<> lease_;
+    PreviewMailbox preview_;
     std::array<DutyRgb8,Pixels> data_{};
     std::array<PortBudget,Ports> model_{};
     std::size_t port_count_{};
@@ -262,6 +340,7 @@ private:
     std::optional<FrameTicket> opportunity_;
     std::optional<Active> active_;
     std::optional<OutputOutcome> last_;
+    std::optional<OutputAdmission> preview_completion_admission_, preview_pending_admission_;
     bool model_valid_{}, armed_{}, blackout_{true}, clock_fault_{};
 };
 

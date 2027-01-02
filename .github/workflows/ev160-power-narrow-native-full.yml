@@ -147,3 +147,5 @@ jobs:
           PY
 
 # EV171C: re-run unchanged full host and default native profiles after inventory correction.
+
+# EV175: qualify owner preview handoff using the same full profiles.

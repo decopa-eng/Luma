@@ -62,6 +62,9 @@ target_include_directories(basic_effects_test PRIVATE ../../firmware/components/
 luma_contract_test(preview_samples_test preview_samples_test.cpp)
 target_include_directories(preview_samples_test PRIVATE ../../firmware/components/render/include)
 
+luma_contract_test(preview_mailbox_test preview_mailbox_test.cpp)
+target_include_directories(preview_mailbox_test PRIVATE ../../firmware/components/render/include)
+
 luma_contract_test(power_governor_test power_governor_test.cpp)
 target_include_directories(power_governor_test PRIVATE ../../firmware/components/render/include ../../firmware/components/domain/include ../../firmware/components/effects/include)
 
@@ -117,6 +120,12 @@ add_test(NAME basic_effects_mutants COMMAND "${Python3_EXECUTABLE}"
 add_test(NAME preview_samples_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_preview_samples_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
+add_test(NAME preview_mailbox_mutants COMMAND "${Python3_EXECUTABLE}"
+    "${LUMA_ROOT}/tests/unit/test_preview_mailbox_mutants.py" --compiler "${CMAKE_CXX_COMPILER}"
+    --header "${LUMA_ROOT}/firmware/components/render/include/luma/render/preview_mailbox.hpp"
+    --test "${LUMA_ROOT}/tests/unit/preview_mailbox_test.cpp"
+    --contracts "${LUMA_ROOT}/firmware/components/contracts/include"
+    --render "${LUMA_ROOT}/firmware/components/render/include")
 add_test(NAME power_governor_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_power_governor_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")
@@ -150,6 +159,8 @@ add_test(NAME native_output_inbox_mutants COMMAND "${Python3_EXECUTABLE}"
 # Host-only app-private composition test; never a firmware translation unit.
 luma_contract_test(output_owner_test ../../firmware/main/tests/output_owner_test.cpp)
 target_include_directories(output_owner_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/render/include)
+luma_contract_test(preview_output_owner_test ../../firmware/main/tests/preview_output_owner_test.cpp)
+target_include_directories(preview_output_owner_test PRIVATE ../../firmware/main ../../firmware/components/platform/include ../../firmware/components/render/include)
 add_test(NAME output_owner_mutants COMMAND "${Python3_EXECUTABLE}"
     "${LUMA_ROOT}/tests/unit/test_output_owner_mutants.py"
     "${LUMA_ROOT}" "${CMAKE_CXX_COMPILER}")

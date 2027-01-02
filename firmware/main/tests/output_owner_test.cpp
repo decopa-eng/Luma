@@ -35,7 +35,7 @@ struct Port {
     Status verify_detached(std::uint64_t e) noexcept { return e!=0&&detached?Status::ok:Status::busy; }
 };
 using Owner=OutputOwner<3,1,48,4,2,Port>;
-constexpr OutputAdmission live{{{7,1,0},1},1,4,100000};
+constexpr OutputAdmission fixture_live{{{7,1,0},1},1,4,100000};
 constexpr std::array<PortBudget,1> model{{{3,1,255,255,255,3000}}};
 constexpr std::array<FinalRgb8,3> rgb{{{1,128,165},{0,0,0},{255,255,255}}};
 int main() {
@@ -54,15 +54,15 @@ int main() {
     p.ack=true;
     CHECK(o.publish({n,K::completion,0})==Status::ok && o.service(std::nullopt)==Status::ok,8);
     CHECK(o.phase()==TxPhase::free && o.driver_phase()==TxPhase::free && !o.blackout_pending() && !o.armed(),9);
-    auto wrong=live; wrong.resource_generation=5;
-    CHECK(o.arm(wrong)==Status::conflict && o.arm(live)==Status::ok,10);
-    auto t=o.poll(live);
-    CHECK(t.ok() && o.prepare(*t.get(),live,rgb,live)==Status::ok,11);
-    auto tx=o.dispatch(live,10000);
+    auto wrong=fixture_live; wrong.resource_generation=5;
+    CHECK(o.arm(wrong)==Status::conflict && o.arm(fixture_live)==Status::ok,10);
+    auto t=o.poll(fixture_live);
+    CHECK(t.ok() && o.prepare(*t.get(),fixture_live,rgb,fixture_live)==Status::ok,11);
+    auto tx=o.dispatch(fixture_live,10000);
     CHECK(tx.ok() && *tx.get()!=n,12);
     auto cur=*tx.get();
-    CHECK(o.publish({n,K::completion,0})==Status::ok && o.publish({cur,K::refill,48})==Status::ok && o.service(live)==Status::ok && p.count==48,13);
-    CHECK(o.publish({cur,K::refill,48})==Status::ok && o.service(live)==Status::ok && p.final,14);
+    CHECK(o.publish({n,K::completion,0})==Status::ok && o.publish({cur,K::refill,48})==Status::ok && o.service(fixture_live)==Status::ok && p.count==48,13);
+    CHECK(o.publish({cur,K::refill,48})==Status::ok && o.service(fixture_live)==Status::ok && p.final,14);
     constexpr std::array<unsigned,9> bytes{128,1,165,0,0,0,255,255,255};
     for(std::size_t i=0;i<72;++i) CHECK(p.words[i]==(((bytes[i/8]>>(7-i%8))&1U)?0x000c800dU:0x00138006U),15);
     o.request_blackout(); p.ack=true;
