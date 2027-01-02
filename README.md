@@ -1,5 +1,7 @@
 # Luma
 
+**[Ajan başlangıcı, çalışma sırası ve kabul kriterleri](docs/planning/AGENT_HANDOFF.md)** · [Son devir kaydı için ilerleme günlüğü](docs/planning/PROGRESS.md)
+
 Local-first independent WS2812B 1D lighting — one product, one source tree, same UX and shared features for two equal reference devices.
 
 | Target | Reference |
