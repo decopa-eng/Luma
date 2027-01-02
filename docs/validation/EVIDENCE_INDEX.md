@@ -1889,3 +1889,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-172A](EV-HOST-172A-public-dual-quiet-aggregate-calibration-pass.md): actual independent dual synthetic quiet aggregate oracle and eleven mutants per compiler PASS,12 inner hashes exact; no gain/capture/production adoption.
 
 - [EV-HOST-171C](EV-HOST-171C-native-header-inventory-correction.md): original real full Clang failure 230/232 preserved; exact missing preview include corrected, unchanged full dual and default native qualification pending; no gate promotion.
+
+- EV-HOST-171B/171C: real original GCC 230/232 as well as Clang 230/232, exact same manifest predicate, 46 total verified inner hashes; correction rerun 53221961637 pending.

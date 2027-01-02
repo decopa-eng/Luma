@@ -612,3 +612,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-172A / WP07.11/.12: actual independent GCC/Clang ASan/UBSan quiet synthetic oracle256 windows/84352 observations/30 groups each,11 exact mutants each,12 inner hashes, five source hashes each match local. Candidate only, no gain/live consent/capture/persistence/native/A05/A06/product. [Evidence](../validation/EV-HOST-172A-public-dual-quiet-aggregate-calibration-pass.md).
 
 - EV-HOST-171C: EV171B real Clang 230/232 FAIL (duplicate registration of exact native header manifest rejection), raw preserved; add omitted preview header to ordered parse inventory without changing checker; full dual and default native rerun pending, original GCC pending. [Evidence](../validation/EV-HOST-171C-native-header-inventory-correction.md).
+
+- EV-HOST-171B/171C: Original GCC also 230/232 FAIL with same two manifest registrations; exact GCC ZIP validated/retained, both failures preserved; repair run 53221961637 in progress.

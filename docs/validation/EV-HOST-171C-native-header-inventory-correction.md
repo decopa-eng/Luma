@@ -15,3 +15,7 @@ Both failures are the same registered static checker: `qualification_native_head
 
 Re-execute the existing EV160 standard public runner (host-gcc, host-clang, native-increment) against this exact correction revision; only the workflow trigger comment changes. Real full host and SDK compile/link receipts pending. Previous selected EV171A PASS is scoped only; no product/transport/A15/board/flash approval or runtime claim.
 
+
+## Completed original GCC result
+
+GCC job 164807896984 **FAIL** on identical input, unchanged source true; unit normal 116/117, guard 2/2, mutation 94/94, qualification normal 16/17, mutation 2/2 = 230/232. Both JUnit errors are exactly `Rejected: header inventory/order`, all other registered groups pass. [Original GCC ZIP](raw-public-runner-evidence/Luma-EV171B-CI-Full-Gcc-Result-53219942221.zip), 65259 B, SHA-256 `84c30e69785fae1973192949861165aebbedc8dc2445bef52b5cfbf52a1a1f7e` and blob `3517a1ba1fbeac46fb785f334b036ca4879a043f`; transport size/hash/order, CRC, 23 inner hashes and exact source identity verified. Both independent initial failures retained (46 inner hashes). Corrected input `0cac3454824a9de42a304ec0735525f736e58cb0`, tree `55cb5d492270bd3e7f39f3aba918cc975676b0c5`, [actual rerun 53221961637](https://github.com/decopa-eng/Luma/actions/runs/53221961637) running as of this record. No inferred pass.
