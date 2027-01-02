@@ -145,3 +145,5 @@ jobs:
               print(f"EV160_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
           print(f"EV160_ZIP_END sha256={digest}")
           PY
+
+# EV171C: re-run unchanged full host and default native profiles after inventory correction.

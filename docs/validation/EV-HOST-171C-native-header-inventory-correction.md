@@ -1,0 +1,17 @@
+# EV-HOST-171C — preserve failed full regression; correct native header inventory
+
+EV171B exact source `5708f0a49f1c2e5c6067ea8ee0ead3a71f826dde`, tree `84eaeb4b407b8328a7ec3f36a000abc1b86e0943`: [run 53219942221](https://github.com/decopa-eng/Luma/actions/runs/53219942221), Clang job 164807897479 **FAIL**. Original ZIP [Luma-EV171B-CI-Full-Clang-Result-53219942221.zip](raw-public-runner-evidence/Luma-EV171B-CI-Full-Clang-Result-53219942221.zip), 65255 B, SHA-256 `710adc43baee7dd1e023c257c1474e0083bb5cf71ac3e3a53a505f2b8c98d1e6`, Git blob `0a39c00ed3395c0c8d1cdef3521b5f1e2556b2ec`; numbered transport, CRC, 23 inner hashes and source identity verified. GCC was still running when this record was written; no result inferred.
+
+| Registered groups | Clang |
+|---|---:|
+| Unit normal | 116/117 |
+| Unit guard | 2/2 |
+| Unit mutation | 94/94 |
+| Qualification normal | 16/17 |
+| Qualification mutation | 2/2 |
+| Total | 230/232 |
+
+Both failures are the same registered static checker: `qualification_native_header_manifest`, exact rejection `header inventory/order` from `tests/qualification/test_native_header_manifest.py`. Root cause: EV171 added `luma/render/preview_samples.hpp` (blob `86c36c35ef18d8a17a40fca2e54971c59a5666a5`) without updating the required parse-only native inventory. The new header is now inserted directly after `power_governor.hpp` in the explicit ordered `firmware/main/qualification_portable_headers.hpp`. This is a source inventory correction, not a modified acceptance predicate or an inferred target PASS. Projector logic, original check, dependencies, and regression runner commands are unchanged.
+
+Re-execute the existing EV160 standard public runner (host-gcc, host-clang, native-increment) against this exact correction revision; only the workflow trigger comment changes. Real full host and SDK compile/link receipts pending. Previous selected EV171A PASS is scoped only; no product/transport/A15/board/flash approval or runtime claim.
+

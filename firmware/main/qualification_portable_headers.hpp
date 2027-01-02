@@ -57,6 +57,7 @@
 #include "luma/render/frame_slot.hpp"
 #include "luma/render/output_coordinator.hpp"
 #include "luma/render/power_governor.hpp"
+#include "luma/render/preview_samples.hpp"
 #include "luma/resources/exclusive_lease.hpp"
 #include "luma/resources/fixed_byte_pool.hpp"
 #include "luma/resources/reservation_ledger.hpp"
