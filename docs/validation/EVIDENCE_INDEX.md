@@ -1883,3 +1883,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-171A](EV-HOST-171A-public-dual-preview-projector-host-pass.md): actual dual selected host 2/2 and guard per compiler, exhaustive oracle and8 exact mutants each,22 inner hashes; pure projector not integrated; no A15/product.
 
 - [EV-HOST-171B](EV-HOST-171B-full-dual-host-regression-request.md): unchanged full host runner after scoped EV171A, real independent results pending.
+
+- [EV-HOST-172](EV-HOST-172-isolated-quiet-aggregate-calibration-candidate.md): isolated synthetic quiet calibration candidate, local MSVC oracle+11 compiled faults, actual dual host pending; no gain/actual capture/adoption.
