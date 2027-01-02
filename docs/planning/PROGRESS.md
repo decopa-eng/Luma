@@ -641,3 +641,6 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 
 ## DEVİR | 2027-01-02 TRT | 01 | WP09.07 | TESTING
 EV-HOST-175: preview owner, coordinator and mailbox now versioned on docs/wp01-execution-readiness. Base c343e84923189c6bdfe6aaa30725d3bca0d9f4dc. Local 87+52+48+40 groups and 10 mutants passed. Check EV160 workflow at this source SHA for full GCC/Clang + default ESP32. Preserve failed receipts. A15 network and physical qualification remain open.
+
+## DEVİR | 2027-01-02 TRT | 02 | WP11.01–03,08 | TESTING
+EV-HOST-176: isolated daily timer in qualification/daily-timer, local 42 groups + 23 mutants. Check EV176 dual CI at this source revision and EV175 run 53319323156 at 0f8eaf71ba473090f89c1a55f3f891e216bf2add. No hardware, time resolver, durable replay protection or command dispatch. Follow step 13 for actual integration.
