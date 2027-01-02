@@ -608,3 +608,5 @@ Owner-provided esptool v5.7.0 read-only transcript identifies two ESP32-D0WD-V3 
 - EV-HOST-171B: full independent existing unit+qualification GCC/Clang regression requested after new preview primitive; YAML/AST PASS; actual complete host runner pending. [Evidence](../validation/EV-HOST-171B-full-dual-host-regression-request.md).
 
 - EV-HOST-172 / WP07.11/.12: isolated quiet-only synthetic aggregate statistics/floor suggestion candidate; finite consent/continuity/quiet checks, local MSVC256 windows/84352 aggregate levels/30 groups,11 exact faults PASS. Dual host actual pending. No gain inference/application, capture/persistence/A05/A06/product. [Evidence](../validation/EV-HOST-172-isolated-quiet-aggregate-calibration-candidate.md).
+
+- EV-HOST-172A / WP07.11/.12: actual independent GCC/Clang ASan/UBSan quiet synthetic oracle256 windows/84352 observations/30 groups each,11 exact mutants each,12 inner hashes, five source hashes each match local. Candidate only, no gain/live consent/capture/persistence/native/A05/A06/product. [Evidence](../validation/EV-HOST-172A-public-dual-quiet-aggregate-calibration-pass.md).
