@@ -36,4 +36,4 @@ DFS design check 15 nodes/32 edges DAG PASS, 3/3 cycle fixtures rejected. HA off
 [ADR 0003](../adr/0003-sdk6-toolchain-qualification.md) · [Toolchain qualification protocol](TOOLCHAIN_QUALIFICATION.md) · [Candidate manifest](toolchain-candidates.json). C++20 retained, v6.1.1/Picolibc/ESP-DSP 1.8.2 preferred, not release-qualified.
 
 ## Execution planning
-[Master plan](../planning/MASTER_WORK_PLAN.md) · [Work packages](../planning/WORK_PACKAGES.md) · [Progress](../planning/PROGRESS.md) · [Evidence](../validation/EVIDENCE_INDEX.md). Planning-only checker `node tests/reference/work_plan_consistency.js`. Implementation and product tests remain NOT RUN.
+[Master plan](../planning/MASTER_WORK_PLAN.md) · [Work packages](../planning/WORK_PACKAGES.md) · [Progress](../planning/PROGRESS.md) · [Evidence](../validation/EVIDENCE_INDEX.md). Planning-only checker `node tests/reference/work_plan_consistency.js`. [ADR 0006](../adr/0006-focused-development-execution.md) defines the current execution method and canonical-record map. Current implementation and qualification status is in the linked progress/evidence records; this index is not a test ledger.

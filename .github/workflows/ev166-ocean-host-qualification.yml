@@ -1,0 +1,83 @@
+name: EV166 isolated original ocean dynamics oracle (standard public runner)
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev166-ocean-host-qualification.yml]
+permissions: {}
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact baseline and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev166"
+          mkdir "$work" "$work/evidence"
+          fetch_exact() {
+            git init -q "$1"
+            git -C "$1" remote add origin https://github.com/decopa-eng/Luma.git
+            git -C "$1" fetch --no-tags --depth=1 origin "$2"
+            git -C "$1" checkout --detach -q "$2"
+            [[ "$(git -C "$1" rev-parse HEAD)" == "$2" ]]
+            [[ -z "$(git -C "$1" status --porcelain --untracked-files=all)" ]]
+            printf 'commit=%s tree=%s\n' "$2" "$(git -C "$1" rev-parse HEAD^{tree})"
+          }
+          fetch_exact "$work/baseline" 9c9f7bd51550393eeb79cf5948fd8e86f5f27aa9 | tee "$work/evidence/baseline.log"
+          [[ "$(git -C "$work/baseline" rev-parse HEAD^{tree})" == e05ac6ad2da8561496a8687f3cff3f41c5971800 ]]
+          fetch_exact "$work/candidate" "$GITHUB_SHA" | tee "$work/evidence/candidate.log"
+      - name: Dual strict sanitizer oracle and five targeted mutations per compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev166"
+          q="$work/candidate/qualification/ocean-dynamics"
+          ev="$work/evidence"
+          status=0
+          python3 -B "$q/run_host_ocean.py" --source "$work/baseline" --out "$work/results" > "$ev/runner.log" 2>&1 || status=1
+          cat "$ev/runner.log"
+          python3 -B - "$work" <<'PY'
+          import pathlib, shutil, sys
+          root=pathlib.Path(sys.argv[1])
+          out=root/'results'
+          for p in sorted(out.glob('*')):
+              if p.suffix == '.txt' or p.name == 'oracle-receipt.json':
+                  assert p.is_file() and not p.is_symlink() and p.stat().st_size <= 65536
+                  shutil.copyfile(p,root/'evidence'/p.name)
+          PY
+          [[ -z "$(git -C "$work/candidate" status --porcelain --untracked-files=all)" ]] || status=1
+          [[ -z "$(git -C "$work/baseline" status --porcelain --untracked-files=all)" ]] || status=1
+          python3 -B - "$work" <<'PY'
+          import pathlib, sys
+          root=pathlib.Path(sys.argv[1])
+          sys.path.insert(0,str(root/'candidate'/'tools'))
+          from run_host_qualification import evidence_zip
+          evidence_zip(root/'evidence',root/'evidence.zip')
+          PY
+          exit "$status"
+      - name: Export bounded evidence in normal job log
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev166/evidence.zip" <<'PY'
+          import base64, hashlib, pathlib, sys
+          p=pathlib.Path(sys.argv[1])
+          assert p.is_file() and not p.is_symlink()
+          b=p.read_bytes()
+          assert 0 < len(b) <= 1024*1024
+          digest=hashlib.sha256(b).hexdigest()
+          chunks=[b[i:i+1536] for i in range(0,len(b),1536)]
+          print(f'EV166_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}')
+          for i,chunk in enumerate(chunks):
+              print(f'EV166_ZIP_CHUNK {i:06d} '+base64.b64encode(chunk).decode('ascii'))
+          print(f'EV166_ZIP_END sha256={digest}')
+          PY

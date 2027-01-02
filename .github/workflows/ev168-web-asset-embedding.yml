@@ -1,0 +1,99 @@
+# EV168C: exact input immutability + pinned flash DROM placement (EV142C aggregate flag distinction).
+name: EV168 isolated web asset compression and ESP32 embedding (standard public runner)
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev168-web-asset-embedding.yml]
+permissions: {}
+jobs:
+  asset-witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+      IDF_COMPONENT_MANAGER: "0"
+      SDK_COMMIT: 051e4c4eb20346e043cdd47bc388fde75ff8af63
+      SDK_TREE: 798452144f9675ca32cd3700eac2f0b961da279a
+    steps:
+      - name: Fetch exact public source and pinned SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev168"
+          mkdir "$work" "$work/evidence"
+          fetch_exact() {
+            local repo="$1" sha="$2" out="$3"
+            git init -q "$out"
+            git -C "$out" remote add origin "$repo"
+            git -C "$out" fetch --no-tags --depth=1 origin "$sha"
+            git -C "$out" checkout --detach -q "$sha"
+            git -C "$out" submodule update --init --recursive --depth=1 --jobs 4
+            [[ "$(git -C "$out" rev-parse HEAD)" == "$sha" ]]
+            [[ -z "$(git -C "$out" status --porcelain --untracked-files=normal --ignore-submodules=none)" ]]
+            printf 'commit=%s tree=%s\n' "$sha" "$(git -C "$out" rev-parse HEAD^{tree})"
+          }
+          fetch_exact https://github.com/decopa-eng/Luma.git "$GITHUB_SHA" "$work/luma" | tee "$work/evidence/source.log"
+          fetch_exact https://github.com/espressif/esp-idf.git "$SDK_COMMIT" "$work/esp-idf" | tee "$work/evidence/sdk.log"
+          [[ "$(git -C "$work/esp-idf" rev-parse HEAD^{tree})" == "$SDK_TREE" ]]
+          export IDF_TOOLS_PATH="$work/esp-tools"
+          bash "$work/esp-idf/install.sh" esp32
+      - name: Exact gzip fixtures and two isolated ESP32 compile link profiles (no flash)
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev168"
+          root="$work/luma"
+          q="$root/qualification/web-ui-asset-witness"
+          ev="$work/evidence"
+          export IDF_TOOLS_PATH="$work/esp-tools"
+          set +u
+          source "$work/esp-idf/export.sh"
+          set -u
+          [[ "$(realpath "$IDF_PATH")" == "$work/esp-idf" ]]
+          [[ "$(xtensa-esp32-elf-g++ -dumpfullversion)" == "15.2.0" ]]
+          python --version > "$ev/toolchain.log"
+          xtensa-esp32-elf-g++ --version >> "$ev/toolchain.log"
+          status=0
+          python -B "$q/test_prepare_assets.py" --assets "$root/qualification/web-ui-mock" > "$ev/gzip-fixtures.log" 2>&1 || status=1
+          python -B "$q/test_target_asset_parser.py" > "$ev/target-parser-fixtures.log" 2>&1 || status=1
+          python -B "$q/run_target_assets.py" --source-commit "$GITHUB_SHA" --output "$work/result" > "$ev/target.log" 2>&1 || status=1
+          cat "$ev/gzip-fixtures.log" "$ev/target-parser-fixtures.log"
+          tail -n 25 "$ev/target.log"
+          for p in receipt.json generated/receipt.json baseline/asset-link-receipt.json embedded/asset-link-receipt.json; do
+            if [[ -f "$work/result/$p" && ! -L "$work/result/$p" ]]; then
+              name=$(printf '%s' "$p" | tr / -)
+              cp "$work/result/$p" "$ev/$name"
+            fi
+          done
+          [[ -z "$(git -C "$root" status --porcelain --untracked-files=normal --ignore-submodules=none)" ]] || status=1
+          [[ -z "$(git -C "$work/esp-idf" status --porcelain --untracked-files=normal --ignore-submodules=none)" ]] || status=1
+          python -B - "$work" <<'PY'
+          import pathlib,sys
+          r=pathlib.Path(sys.argv[1])
+          sys.path.insert(0,str(r/'luma'/'tools'))
+          from run_host_qualification import evidence_zip
+          evidence_zip(r/'evidence',r/'evidence.zip')
+          PY
+          exit "$status"
+      - name: Export bounded evidence in normal job log
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev168/evidence.zip" <<'PY'
+          import base64,hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); assert p.is_file() and not p.is_symlink()
+          b=p.read_bytes(); assert 0 < len(b) <= 1024*1024
+          digest=hashlib.sha256(b).hexdigest()
+          chunks=[b[i:i+1536] for i in range(0,len(b),1536)]
+          print(f'EV168_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}')
+          for i,chunk in enumerate(chunks):
+              print(f'EV168_ZIP_CHUNK {i:06d} '+base64.b64encode(chunk).decode('ascii'))
+          print(f'EV168_ZIP_END sha256={digest}')
+          PY
+

@@ -1,0 +1,9 @@
+# EV-ESP32-162B — paired gradient recurrence static target comparison candidate
+
+Exact base `fd759c1c78ff957972a6d18937d7034357869c35`, tree `6674304eefd8cc68532774ee7a8b3fda7d67ca9e`; EV162A actual host equality retained. Mixed host timing (GCC aggregate ratio1.0176, Clang .8466) and increased isolated host code/stack observations do not justify product adoption. Separate paired actual Xtensa C++20 -Os compile-only qualification using exact fixed baseline `8b7fedbd0469febe291a6add5a0668cc3e1285eb` / tree `336e5bcc8cf61d7ddb1d304ce76f3f26bbc0fb36`, separate exact experiment checkout, two header overlays per variant and probe pinned to EV162 exact blobs, all transitive source from fixed baseline. Pinned SDK `051e4c4eb20346e043cdd47bc388fde75ff8af63` / tree `798452144f9675ca32cd3700eac2f0b961da279a`, verified Xtensa GCC15.2.0 compiler SHA-256 and corrected generic machine triplet/object architecture from EV157D. Require exact original baseline bytes, both overlay dependency witnesses, two retained wrapper symbols and source-located stack records. Retain actual raw section sizes, symbols, disassembly, raw stack/relocations and parsed exact 64-bit div/mod helper relocation names by section (not calls or runtime timing). Baseline and candidate production files unchanged.
+
+Author local AST/YAML PASS;12 parser checks PASS (6 actual EV162 host artifact checks, one synthetic helper relocation, five negative fixtures). Actual public target static runner requested, no link, execution, target timing, peak stack, measured resource/physical or product claim. Candidate remains NOT ADOPTED unless justified by further real evidence; no flash authority.
+
+Frozen files:
+- `qualification/gradient-position-comparison/run_target_object_comparison.py` SHA-256 `5e2ca0706f89bb9c76d4d0c3da81ce2ed4cdaed61da21356753e20177063d6d2`
+- `.github/workflows/ev162b-gradient-target-object.yml` SHA-256 `eab481553dc683d1af7d6e5a0073e3c8477d5ab122ab802f726b8a80a9c6c2b3`

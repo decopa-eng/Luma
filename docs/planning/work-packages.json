@@ -3,8 +3,7 @@
   "baseline_commit": "d6d2bfa3a5e806b286452d76dfb66a5087995b71",
   "status": "approved-planning-only",
   "targets": [
-    "esp32",
-    "esp32c3"
+    "esp32"
   ],
   "dependency_semantics": "Prerequisite contract or minimum deliverable ready for implementation; not whole-package completion; explicit acceptance/physical interlocks remain. WP16 continuous.",
   "packages": [
@@ -106,7 +105,7 @@
         },
         {
           "id": "WP02.03",
-          "title": "esp32c3 rev1.1 hedef yapılandırması"
+          "title": "ESP32 DEV-02 rev3.0 profile/flash qualification"
         },
         {
           "id": "WP02.04",
@@ -130,7 +129,7 @@
         },
         {
           "id": "WP02.09",
-          "title": "C3 min101/ECO7 linker/header"
+          "title": "ESP32 rev3.0/3.1 image header/min-revision and profile guards"
         },
         {
           "id": "WP02.10",
@@ -444,7 +443,7 @@
         },
         {
           "id": "WP06.03",
-          "title": "ESP32-C3 RMT adapter"
+          "title": "DEV-02 ESP32 RMT board-profile qualification (no unverified GPIO)"
         },
         {
           "id": "WP06.04",
@@ -543,7 +542,7 @@
         },
         {
           "id": "WP07.02",
-          "title": "ESP32 ve C3 adapter"
+          "title": "DEV-01/DEV-02 ESP32 I2S profile qualification"
         },
         {
           "id": "WP07.03",
@@ -1350,5 +1349,9 @@
         }
       ]
     }
+  ],
+  "reference_boards": [
+    "LUMA-DEV-01",
+    "LUMA-DEV-02"
   ]
 }

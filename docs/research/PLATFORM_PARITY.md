@@ -1,8 +1,10 @@
+> **ADR0080 current hardware override (2026-12-17):** DEV-01 ESP32-D0WD-V3 rev3.1, DEV-02 ESP32-D0WD-V3 rev3.0, both ESP-IDF `esp32`, distinct physical profile/JEDEC and two-board HIL acceptance; earlier C3 references in legacy evidence are historical, **not** active device requirements. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # Product parity — equal reference devices
 
 > **LMA 2.0 (2026-12-13):** [Mimari indeks](../architecture/README.md) / [HA](../architecture/HOME_ASSISTANT_INTEGRATION.md) kullanıcı onaylı ek karardır: F21/A20 P0, MQTT opt-in, local core broker bağımsız, her iki hedef eşit. V5 donanım, güvenlik ve kabul kapıları korunur. Ürün testleri NOT RUN.
 
-All rows are owner-required shared product capabilities, not currently implemented. P0/P1/P2 indicate common delivery sequencing, never hardware SKU. Both DEV-01 and DEV-02 required for completion. Shared ID/schema/catalog/bundle and tests; physical capacity may vary only when measured. 25 rows reconcile the owner list. A missing core feature on either target blocks that feature and release; no C3 Lite.
+All rows are owner-required shared product capabilities, not currently implemented. P0/P1/P2 indicate common delivery sequencing, never hardware SKU. Both DEV-01 and DEV-02 required for completion. Shared ID/schema/catalog/bundle and tests; physical capacity may vary only when measured. 25 rows reconcile the owner list. A missing core feature on either target blocks that feature and release; no board-specific Lite.
 
 | Yetkinlik | Faz | DEV-01 | DEV-02 | Ortak sözleşme / farkın sınırı | İz |
 |---|---|---|---|---|---|
@@ -29,7 +31,7 @@ All rows are owner-required shared product capabilities, not currently implement
 |Otomatik toparlanma|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|bounded recovery and eligible rollback, no auto rearm|F48,A09,A10|
 |Güvenlik|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same roles/trust/secret redaction; target crypto backend measured|F07,F49,A07,A26|
 |Tanılama|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same report fields incl target-specific measurements|F14,A13|
-|Performans izleme|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same counters/method, C3 one core vs two|A13,A25|
+|Performans izleme|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|same counters/method, both two-core; compare actual per-core occupancy|A13,A25|
 |Uzun süreli kararlılık|P0|REQUIRED / NOT RUN|REQUIRED / NOT RUN|both 24h smoke,72h/168h later, zero unexpected reset under test|A25,A27|
 
 Not parity obligations: identical core count, FPU, pin numbers, Classic Bluetooth, RMT channels, actual max pixels, binary bytes. Report capabilities with physical evidence. Same initial qualified workload target and UX; optimize backend or block acceptance rather than device tier. Additional channels, sensors, remote sync, etc. only if qualified; no matrix/2D. Common test fixtures and visible resource limits. User explicitly requires both to work as well as WLED; matched tests, not assumed superiority.

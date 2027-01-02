@@ -7,7 +7,7 @@ Separate design, implementation, release qualification. Applicable checklist (NA
 - [ ] Module responsibility/contract/ADR/impact documented.
 - [ ] Architecture guard and private boundaries pass.
 - [ ] Unit/contract tests pass.
-- [ ] ESP32 and ESP32-C3 builds pass.
+- [ ] Active ESP-IDF esp32 build passes and both ESP32-D0WD-V3 board/revision profiles are independently qualified (ADR0080).
 - [ ] Flash/RAM/stack/DMA/peak budget verified.
 - [ ] RT behavior not regressed.
 - [ ] Security/privacy/safety preserved.
@@ -27,7 +27,7 @@ Separate design, implementation, release qualification. Applicable checklist (NA
 | 04/G2c | INMP441/DSP/10–15 representative effects |
 | 05/G2c-d | native web, HA MQTT discovery/light/preset |
 | 06/G2d | security/OTA/migration/recovery qualification |
-| 07/G3 | integrated both targets A/E/HA gates and soak |
+| 07/G3 | integrated two physical boards A/E/HA gates and soak |
 | 08/G4 | Signature, Composer, advanced HA, automation |
 | 09/G5 | bounded Effect Studio and optional native HA |
 | 10 | catalog/maintenance/regression/security |

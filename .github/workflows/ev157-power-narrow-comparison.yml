@@ -1,0 +1,124 @@
+# EV157 isolated paired host measurement; never changes product power header.
+name: EV157 exact narrow accumulator comparison (standard public runner)
+
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev157-power-narrow-comparison.yml]
+
+permissions: {}
+
+jobs:
+  comparison:
+    name: EV157 GCC and Clang paired host comparison
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+      BASELINE: 4bdd48447b079c585929e764e13e750cf45fd61c
+    steps:
+      - name: Fetch exact experiment and baseline source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev157"
+          mkdir "$work"
+          fetch_exact() {
+            git init -q "$2"
+            git -C "$2" remote add origin https://github.com/decopa-eng/Luma.git
+            git -C "$2" fetch --no-tags --depth=1 origin "$1"
+            git -C "$2" checkout --detach -q "$1"
+            [[ "$(git -C "$2" rev-parse HEAD)" == "$1" ]]
+            [[ -z "$(git -C "$2" status --porcelain --untracked-files=all)" ]]
+            git -C "$2" rev-parse HEAD HEAD^{tree}
+          }
+          fetch_exact "$GITHUB_SHA" "$work/experiment"
+          fetch_exact "$BASELINE" "$work/baseline"
+
+      - name: Dual baseline/candidate exact oracle and paired host measurements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - "$RUNNER_TEMP/luma-ev157" <<'PY'
+          import json
+          import os
+          import pathlib
+          import shutil
+          import sys
+          work=pathlib.Path(sys.argv[1])
+          experiment=work/"experiment"
+          source=work/"baseline"
+          sys.path.insert(0,str(experiment/"tools"))
+          import run_host_qualification as h
+          commit=os.environ["GITHUB_SHA"]
+          base=os.environ["BASELINE"]
+          erows,etree=h.checkout(experiment,commit)
+          brows,btree=h.checkout(source,base)
+          h.copy_verified(experiment,None,erows)
+          h.copy_verified(source,None,brows)
+          evidence=work/"evidence"
+          evidence.mkdir()
+          results=work/"comparison"
+          env=h.environment()
+          env["ASAN_OPTIONS"]="detect_leaks=1:halt_on_error=1"
+          env["UBSAN_OPTIONS"]="halt_on_error=1"
+          tool=experiment/"qualification/power-narrow-comparison/run_host_comparison.py"
+          row=h.run([sys.executable,"-B",str(tool),"--source",str(source),"--out",str(results),
+                     "--pairs","5","--pixel-ops","2000000"],experiment,env,evidence/"comparison.log",900)
+          if results.is_dir():
+              for p in sorted(results.rglob("*")):
+                  if p.is_file() and not p.is_symlink() and p.suffix in (".txt",".csv",".su",".json"):
+                      assert p.stat().st_size<=2*1024*1024
+                      filename="__".join(p.relative_to(results).parts)
+                      dst=evidence/filename
+                      assert not dst.exists()
+                      shutil.copyfile(p,dst)
+          unchanged=(h.checkout(experiment,commit)==(erows,etree) and h.checkout(source,base)==(brows,btree))
+          h.copy_verified(experiment,None,erows)
+          h.copy_verified(source,None,brows)
+          status="PASS" if unchanged and row["status"]=="PASS" else "FAIL"
+          receipt={"schema":1,"kind":"isolated-power-narrow-host-comparison",
+                   "commit":commit,"tree":etree,"baseline_commit":base,"baseline_tree":btree,
+                   "status":status,"source_unchanged":unchanged,"execution":row,
+                   "native":"NOT RUN","physical":"NOT RUN","product":"NOT RUN",
+                   "candidate_adopted":False,"flash_authorized":False}
+          (evidence/"receipt.json").write_text(json.dumps(receipt,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+          h.evidence_zip(evidence,work/"comparison-evidence.zip")
+          print(json.dumps(receipt),flush=True)
+          raise SystemExit(0 if status=="PASS" else 1)
+          PY
+
+      # Instead of billable artifact storage, emit a bounded transport envelope
+      # in normal job logs. The archive contains receipt/log hashes, not binaries.
+      # Decode only the numbered EV157_ZIP_CHUNK records and compare size+SHA256.
+      - name: Export bounded evidence transport in job log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev157/comparison-evidence.zip" <<'PY'
+          import base64
+          import hashlib
+          import pathlib
+          import sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink():
+              print("EV157_ZIP_NOT_PRODUCED")
+              raise SystemExit(1)
+          size = path.stat().st_size
+          if not 0 < size <= 1024 * 1024:
+              print(f"EV157_ZIP_TRANSPORT_REJECTED bytes={size}")
+              raise SystemExit(1)
+          b = path.read_bytes()
+          digest = hashlib.sha256(b).hexdigest()
+          chunks = [b[i:i+1536] for i in range(0, len(b), 1536)]
+          print(f"EV157_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV157_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV157_ZIP_END sha256={digest}")
+          PY

@@ -1,0 +1,11 @@
+# EV-HOST-167 — inert single daily wall observation candidate
+
+Date 2026-12-31. Parent `ff74e45ba923ab0a903393dc6965488d53074910`, tree `bb69062e3652f5d9a234c71e1473a26b86ccecc3`.
+
+WP11.01/.03/.08 partial candidate: approved Runtime Model uses wall clock only for schedule, monotonic animation; F17/A16 require invalid clock, backward/overlap, skip/no surprise catch-up and manual OFF precedence. No approved real timezone conversion or new schedule authority. Author review of approved records before local disconnection. This experiment is entirely separate from firmware/product CMake and any command path.
+
+Exactly one immutable fixture minute and caller-supplied already resolved day ordinal/minute, clock-quality, continuity, monotonic observation and veto flags. Reason-only output, never creates an event, command, ON authority, lease, transition, stored schedule or wall/RTC/UTC interpretation. Observes adjacent civil minutes with external continuity and strictly increasing monotonic sample; skips (does not queue) first/recovered/gapped/repeated/malformed/vetoed observations and latches monotonic regression terminal. Civil high-water is held only in one serialized object's lifetime; reconstruction discards history, **not** a safe reboot or persistence contract. Conservative adjacency/high-water behavior after a future correction can suppress legitimate occurrences and is explicitly not approved product scheduling or polling policy. DST calendar/offset resolution itself remains unresolved.
+
+Author supplied source text directly after local host became unavailable, **zero local compilation or test execution**. Expected 60,078 exact reason assertions: 78 directed and 60,000 synthetic observations across 10,000 days plus constexpr static checks. Distinguishes external veto reasons and invalid civil/enum fields. Request actual two strict C++20 GCC and Clang sanitizer builds/tests in standard public ubuntu-24.04 runner, exact commit/tree and bounded logs; no local result claim.
+
+Product authority, clock resolution, actual DST/NTP/RTC, persistence, trigger arbitration, command admission, native execution, hardware/product qualification, flashing and deployment **NOT RUN**. F17/A16/R19 remain open; no production registration or gates changed.

@@ -1,0 +1,79 @@
+# Isolated first-party MQTT receive-prefix contract; no vendor, native or network execution.
+name: EV152 bounded receive prefix contract (standard public runner)
+on:
+  push:
+    branches:
+      - docs/wp01-execution-readiness
+    paths:
+      - .github/workflows/ev152-mqtt-receive-prefix.yml
+permissions: {}
+jobs:
+  experiment:
+    name: EV152 ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [host-gcc, host-clang]
+    env:
+      EV152_PROFILE: ${{ matrix.profile }}
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact immutable source checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev152"
+          mkdir "$work"
+          git init -q "$work/luma"
+          git -C "$work/luma" remote add origin https://github.com/decopa-eng/Luma.git
+          git -C "$work/luma" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$work/luma" checkout --detach -q "$GITHUB_SHA"
+          [[ "$(git -C "$work/luma" rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git -C "$work/luma" status --porcelain --untracked-files=all)" ]]
+          uname -sm
+          python3 --version
+      - name: Bounded C11 receive prefix and compiled mutants under host sanitizers
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev152"
+          compiler="${EV152_PROFILE#host-}"
+          python3 -B "$work/luma/tools/qualify_mqtt_receive_prefix.py" \
+            --source-commit "$GITHUB_SHA" --compiler "$compiler" --output "$work/$EV152_PROFILE-evidence.zip"
+
+      # Instead of billable artifact storage, emit a bounded transport envelope
+      # in normal job logs. The archive contains receipt/log hashes, not binaries.
+      # Decode only the numbered EV152_ZIP_CHUNK records and compare size+SHA256.
+      - name: Export bounded evidence transport in job log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev152/$EV152_PROFILE-evidence.zip" <<'PY'
+          import base64
+          import hashlib
+          import pathlib
+          import sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink():
+              print("EV152_ZIP_NOT_PRODUCED")
+              raise SystemExit(1)
+          size = path.stat().st_size
+          if not 0 < size <= 1024 * 1024:
+              print(f"EV152_ZIP_TRANSPORT_REJECTED bytes={size}")
+              raise SystemExit(1)
+          b = path.read_bytes()
+          digest = hashlib.sha256(b).hexdigest()
+          chunks = [b[i:i+1536] for i in range(0, len(b), 1536)]
+          print(f"EV152_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV152_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV152_ZIP_END sha256={digest}")
+          PY

@@ -1,0 +1,11 @@
+# EV-ESP32-169 — isolated Ocean Dynamics prepared renderer object cost candidate
+
+Date 2027-01-01. Parent `c987c8bc8daa7c2df8e1ba6d78f3162e87e4bd16`; tree `bad449b3f3c04acf94bbebb52602de8bfb90a425`. Recovered two unfinished source files from delegated work. Root completed strict static parser fixture and workflow. EV166A independently verified original Ocean Dynamics host numerics and exact header hash. Preserve that original header, its six dependency blobs and the exact Basic reference from pinned commit `ff74e45ba923ab0a903393dc6965488d53074910` tree `bb69062e3652f5d9a234c71e1473a26b86ccecc3`.
+
+Compile two separate relocatable ESP32 Xtensa C++20/-Os objects only, exact pinned SDK and GNU15.2.0 compiler binary SHA. Identical digest sink and prepared render_each calling boundary. Existing Basic prepared reference retains dynamic BasicInput branches and optional second scene storage; it is NOT a gradient-only implementation, equivalent renderer workload or measure of incremental production cost. Ocean candidate owns its mapping/palette/period; no product registry change. Measure selected section extents (.text/.literal/.rodata/.data/.bss excluding explicit layout witness when appropriate), retained wrapper/layout symbols, exact layout extents/alignment, first-party dependency inventory, undefined symbol and exact section-level 64-bit division/modulo helper relocation records, selected static .su wrapper. Object evidence only, no final linked image, allocator peak, timing, call chain or target execution.
+
+Actual local synthetic parser fixture 11/11 PASS; YAML and embedded Python AST PASS. Unexecuted local Xtensa build; independent actual public runner **NOT RUN** at this checkpoint. Root recovered previously saved files, no author/supplemental native result. No adoption, actual target timing, performance, hardware, physical, product registration, release or flash. Existing EV166A host results and EV162C baseline-retained decision unchanged.
+
+Recovered source SHA-256:
+- `qualification/ocean-dynamics/run_target_ocean_object.py`: `312a15c6ec0291953777a32c41aa49940a11998fc250bf861b6fd413edd606e7`
+- `qualification/ocean-dynamics/target_ocean_probe.cpp`: `7da1dc92e8e6e333d9064a3dfbb1276366839bf72cb44f1b86f360f69fb05780`

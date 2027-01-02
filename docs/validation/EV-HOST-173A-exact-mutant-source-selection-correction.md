@@ -1,0 +1,13 @@
+# EV-HOST-173A — preserve original dual failures and verify actual mutant header
+
+Original input `36b61a16bdf94d3fbc337aeaee76db500f309e78` tree `7ec8148b02378555d7fd7932c3228d57138d4763`, [run 53222578656](https://github.com/decopa-eng/Luma/actions/runs/53222578656). Both GCC 164816537569 and Clang 164816537807: actual compiler, machine, strict ASan/UBSan compile and 100000 synthetic-offer oracle PASS (8334 accepted,91666 rate drops,5791 reads,40 groups each), but mutation step **FAIL** on first mutant `('accept_replayed_frame', 0, '')`. Source unchanged, eight selected SHA-256 records exact and identical across profiles. No complete dual PASS. Both original archives verified numbered transport/size/hash/CRC and six inner hashes each:
+- [Luma-EV173-CI-Gcc-Result-53222578656.zip](raw-public-runner-evidence/Luma-EV173-CI-Gcc-Result-53222578656.zip) 2801 B, SHA-256 `058e17abb1b07651043844c42e56e634dd1bb66d1bb914b9d64df1281234c9dc`, blob `4f021c990d1f89ba8aabf42b4eb33e95a385432c`
+- [Luma-EV173-CI-Clang-Result-53222578656.zip](raw-public-runner-evidence/Luma-EV173-CI-Clang-Result-53222578656.zip) 2713 B, SHA-256 `e1dac6b926c0f3b4db0a5759c2e46a097c414aeac5161a232f719fca54cf3d82`, blob `4d57d9e5f762741483d96ff76eb82edfb163ddac`
+
+Root cause: the qualification directory contains both test TU and `luma/render/preview_mailbox.hpp`, so the original quoted include resolved the original header before the mutant shadow -I directory. Local MSVC initially used a different directory layout. Correction: angle include in test TU, preserve same candidate algorithm and exact expected exits; verify the exact shadow header appears and the original header does not appear in compiler dependency output per independently compiled mutant (Linux -MMD/-MF; MSVC /showIncludes). Preserve full compile stdout/stderr on failure. No acceptance weakening. Actual supplemental MSVC corrected oracle 40 groups, 10/10 exact shadow dependency and exit witnesses, YAML and Python AST PASS. Corrected inputs:
+- `qualification/preview-mailbox/test_preview_mailbox.cpp`: `592a65b77dbb06b84f34cf3e407b65b8ee2fcf2cf04435b3836c0a842df018ea`
+- `qualification/preview-mailbox/test_mutants.py`: `3befcf5a6717a3986cdf91b4168b600348f6b2b0d877a8e36d383f957a054733`
+- `.github/workflows/ev173-preview-mailbox.yml`: `90f272fa1534a5a665e9d08374a7e7bd66cb4e0753f022981002f2931e8088e9`
+Original candidate SHA-256 unchanged `7fcd556da2aea8a230413eeceb365eb80f938de3cb6417666cd94b835d74e654`.
+
+Re-run existing independent GCC/Clang qualification under corrected exact revision. Actual result pending. Still qualification-only; no actual authority, output completion, transport, A15, native, physical, product or release. No production source change.

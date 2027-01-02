@@ -1,4 +1,4 @@
-# Candidate only; NOT flash authorization. CONFIG_PARTITION_TABLE_OFFSET=0xE000 for both. ROM bootloader offset esp32=0x1000, esp32c3=0x0.
+# Candidate only, NOT flash authorization. ADR0080 both boards use target esp32, bootloader 0x1000; table 0xE000. Actual generator/signature/rollback NOT RUN.
 # Name,Type,SubType,Offset,Size,Flags
 nvs,data,nvs,0xF000,0x6000,
 otadata,data,ota,0x15000,0x2000,

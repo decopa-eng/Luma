@@ -1,6 +1,8 @@
+> **ADR0080 current hardware override (2026-12-17):** DEV-01 ESP32-D0WD-V3 rev3.1, DEV-02 ESP32-D0WD-V3 rev3.0, both ESP-IDF `esp32`, distinct physical profile/JEDEC and two-board HIL acceptance; earlier C3 references in legacy evidence are historical, **not** active device requirements. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # LUMA — Gereksinim, görev, risk ve test izlenebilirliği
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 [Features](../research/FEATURE_DECISIONS.md), [acceptance](../research/ACCEPTANCE_CRITERIA.md), [risk register](../research/RISK_REGISTER.md), [effect gates](../research/LUMA_EFFECT_ENGINE_VISION.md), [HA tests](../architecture/TEST_STRATEGY.md), [C tests](../architecture/TECHNOLOGY_STACK.md), [T tests](../architecture/TOOLCHAIN_QUALIFICATION.md), [HW tests](../research/DUAL_PLATFORM_TEST_PLAN.md). [WP görevleri](WORK_PACKAGES.md). Bir ana sorumlu, ortak/yardımcı testleri dışlamaz. Kapı tanımları bu matriste yeniden yazılmaz. Tüm gerçek testler NOT RUN.
 
@@ -120,11 +122,11 @@
 | R22 | Preview/client flood | WP09 | A15,A25 |
 | R23 | Incompatible rollback data/no eligible slot | WP08 | A09,A10 |
 | R24 | Power estimation mistaken for measurement | WP05 | A14 |
-| R25 | C3 single-core/soft-float contention | WP07 | A05,A25,A28 |
-| R26 | C3 v1.1 ROM/revision mismatch or wrong target artifact | WP02 | A10,A26,A30 |
+| R25 | two ESP32 physical-board CPU/DSP/ISR contention | WP07 | A05,A25,A28 |
+| R26 | ESP32 rev3.0/3.1 image/header or wrong board profile | WP02 | A10,A26,A30 |
 | R27 | Cross-target feature divergence | WP13 | A28 |
 | R28 | Backup identity mixup or unverified DEV-02 backup | WP05 | A29,A30 |
-| R29 | HA/TLS peak exhaustion C3 | WP10 | A20,A25,HA21 |
+| R29 | HA/TLS peak exhaustion on either ESP32 reference board | WP10 | A20,A25,HA21 |
 | R30 | Retained/duplicate commands energize output | WP10 | A20,HA13–16 |
 | R31 | Ghost/duplicate entities and identity | WP10 | A20,HA02,HA18,HA19,HA22,HA24 |
 | R32 | Architecture drift | WP03 | A26 |
@@ -163,3 +165,47 @@
 F12 preset/segment/palette WP06 + WP08; F49 supply-chain WP02 + WP12; A14 independent physical safety WP06 + WP05/04; A22 P0 geometry rejection WP03/06 even though P2 graph owner WP15; A18 P0 safe data import/undo under A09, optional WLED import WP14. R assignments are planning lead disciplines, not named owners or closure. Cross-effects follow reverse dependency and resource analysis. A20/A27/A28 and all applicable P0 tests not deferred. P0 full coverage does not mean implementation complete.
 
 51 F, 30 A, 38 R checked for unique main package. P0/P1/P2/P3/X counts from repository, not guessed. [Plan evidence](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-020 partial implementation evidence for F03/F12 and applicable E01/E02/E04: candidate Solid/Gradient, palette, typed preparation and deterministic golden/oracle host tests. No change to task ownership/IDs, feature phase or gate criteria. See [evidence index](../validation/EVIDENCE_INDEX.md); target, UI/HA/schema parity, calibration/power and physical acceptance remain open.
+
+EV-HOST-021 partial F15/WP06.10 host implementation evidence: final-code PowerGovernor estimate and conservative per-port/total clamp, idle/shared load and final-byte check. F15 scope/priority unchanged; no physical A14 acceptance, R02/R03/R24 remain open. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-022 partial WP06.04/.11/.12/.17 host evidence for F02/A02, F15/A14 and related A25/A28: absolute pacing and host composition completion/blackout fixture; no physical LED/target/throughput or acceptance closure. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+EV-HOST-023 partial WP06.04/.10/.12/.17 evidence for F02/A02 and F15/A14, A25/A28: host OutputCoordinator with fresh admission, final-code guard, correlated TX and priority blackout. No change to scope, phase or gate criteria. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+
+EV-HOST-024 partial WP06.01/.04/.17 and WP03.15 for F02/A02, A25/A28/T04 and R04/R33: bounded portable wire encoding, candidate datasheet timing, golden and mutation tests; real native adapters and qualification not yet implemented/tested. A14 and linked safety risks remain open; no changed gate/phase. See [evidence index](../validation/EVIDENCE_INDEX.md).
+
+
+EV-HOST-025 partial WP06.01/.04/.17 and WP03.15 evidence for F02/A02, F15/A14, A25/A28/T04, R04/R33 and linked safety/resource risks: reusable platform adapter, triple token and exact handoff, synthetic idle/completion/stop, actual coordinator host integration. Common FinalRgb8 avoids third conversion buffer. No native adapter, physical or gate closure; see evidence index.
+
+
+EV-HOST-026 partial WP06.01/.04/.17, WP03.15 for F02/A02, A25/A28/T04 and R04/R09/R10/R32/R33: bounded native event publication and sticky loss with exact token. Actual callback/ISR integration, measured target queue/refill, safety and resource admission open. No changed ownership, phase or gate criteria.
+
+
+EV-HOST-027 partial WP06.01/.04/.12/.17 and WP03.15 for F02/A02, A25/A28/T04, R04/R09/R10/R32/R33: private app owner composition, bounded event pump, attempted-start token/dual quarantine and detach proof boundary. Actual native port, callback deregistration, resource issuer, independent cutoff and target gates open; no ownership/phase changes.
+
+
+EV-HOST-028 partial WP03.04/.07/.08/.15 and WP06.01/.04/.12/.17 evidence for F02/A02, A14/A25/A28/T04 and R04/R09/R10/R32/R33: real portable exclusive resource claim and callback lifetime fence, app port binding with exact stop/absence and detach/release proof boundary. Actual native acquisition, board mask, physical proof, scheduling/ISR and gates remain open; no ownership/phase changes.
+
+
+EV-HOST-029 partial WP03.04/.07/.08/.15, WP06.04/.12/.17, WP08.13, WP12.05/.06 host implementation: bounded service, independent safety notification, monotonic epoch, checked runtime credit minimum and one-way maintenance proof boundary. Related A02/A04/A10/A14/A25/A28/T04 and R04/R09/R10/R32/R33 remain open; actual native/audio/global worker and physical proof unimplemented. No ownership/phase/gate changes.
+
+
+EV-HOST-030 partial WP03.04/.07/.08/.15, WP07.01/.14/.16, WP08.13, WP12.05/.06 with existing WP06 output composition: held same-issuer admission, exact epoch/generation and audio capture lease/stop, verified unbound rollback, bounded synchronous maintenance worker proof lifetime. Related A02/A04/A10/A14/A25/A28/T04 and R04/R09/R10/R32/R33 remain open. No ownership/phase/gate changes.
+
+
+EV-HOST-031 partial WP03.05/.07/.12/.15, WP07.01/.03/.04/.06/.13/.14/.16, WP12.05/.06: real local bounded PCM ingress, signed24/Q15 candidate, exact capture token and feature age, minimum resource admission, mute/loss and verified stop/delete/absence. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No ownership/phase/gate changes.
+
+
+EV-HOST-032 partial WP03.05/.07/.12/.15, WP07.05/.06/.08/.13/.14/.16 and WP12.05/.06: actual streaming N512/H256 preparation, integer mean/Hann/half-scale, Float64 oracle, clipping/gap and value mailbox, interlock checked snapshot and cleanup. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. WP07.07/.09 actual FFT/bands not yet implemented. No ownership/phase/gate changes.
+
+
+EV-HOST-033 partial WP03.05/.07/.12/.15, WP07.07/.08/.09/.13/.14/.16 and WP12.05/.06: real reference FFT and bounded spectral workspace, normalized fractional bands, independent DFT oracle, opt-in feature validity and capture/interlock integration. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. WP07.07 actual ESP-DSP target implementation/qualification not completed; WP07.17/.18 measured target timing not run. No status promotion or changed gates.
+
+
+EV-HOST-034 partial WP03.05/.07/.12/.15, WP06.17/.18, WP07.05/.08/.10/.12/.13/.14/.15/.16, WP12.05/.06: concurrent 5347b4e source reconciled, consumer/dispatch/reader lifetime and candidate filter evidence, fractional timing and selected-amplitude stamp regression. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No gate or status promotion.
+
+
+EV-HOST-035 partial WP03.05/.07/.12/.15, WP06.17/.18, WP07.01/.03/.13/.14/.15/.16 and WP12.05/.06: actual stable restartable capture composition, fresh consent/epoch/lease, held proof and same-address reuse, resident credit accounting, native-proof/ambiguous attach/absence rollback and scheduler/consumer integration. F04/F06/A04/A05/A06/A25/A28/T04/T06 and R05/R06/R09/R10/R32/R33 remain open. No status promotion.

@@ -1,0 +1,105 @@
+# EV141: same pinned actual ANSI spectral vectors direct versus gate-owned.
+name: EV141 ESP-DSP owned spectral parity (standard public runner)
+
+on:
+  push:
+    branches:
+      - docs/wp01-execution-readiness
+    paths:
+      - .github/workflows/ev141-esp-dsp-owned-spectral.yml
+
+permissions: {}
+
+jobs:
+  experiment:
+    name: EV141 direct/owned ANSI comparison
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LUMA_REPOSITORY: https://github.com/decopa-eng/Luma.git
+      DSP_REPOSITORY: https://github.com/espressif/esp-dsp.git
+      DSP_COMMIT: a53a0756833c045311ea1d79a2badf495cdfde4c
+      DSP_TREE: f68540c0dfc7b312e8b750b3e1916b7634e6268a
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev141"
+          mkdir "$work"
+          fetch_exact() {
+            local repo="$1" sha="$2" destination="$3" expected_tree="${4:-}"
+            git init -q "$destination"
+            git -C "$destination" remote add origin "$repo"
+            git -C "$destination" fetch --no-tags --depth=1 origin "$sha"
+            git -C "$destination" checkout --detach -q "$sha"
+            git -C "$destination" submodule update --init --recursive --depth=1 --jobs 4
+            [[ "$(git -C "$destination" rev-parse HEAD)" == "$sha" ]]
+            if [[ -n "$expected_tree" ]]; then
+              [[ "$(git -C "$destination" rev-parse HEAD^{tree})" == "$expected_tree" ]]
+            fi
+            [[ -z "$(git -C "$destination" status --porcelain --untracked-files=normal --ignore-submodules=none)" ]]
+            printf 'checkout %s commit=%s tree=%s\n' "$destination" "$sha" "$(git -C "$destination" rev-parse HEAD^{tree})"
+          }
+          fetch_exact "$LUMA_REPOSITORY" "$GITHUB_SHA" "$work/luma"
+          fetch_exact "$DSP_REPOSITORY" "$DSP_COMMIT" "$work/esp-dsp" "$DSP_TREE"
+          uname -sm
+          python3 --version
+          gcc --version
+          g++ --version
+
+      - name: Actual pinned direct and owned ANSI spectral parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev141"
+          evidence="$work/evidence"
+          mkdir "$evidence"
+          status=0
+          python3 -B "$work/luma/tests/qualification/test_esp_dsp_spectral.py" \
+            > "$evidence/parser-fixtures.log" 2>&1 || status=1
+          python3 -B "$work/luma/tools/qualify_esp_dsp_spectral.py" \
+            --source-root "$work/luma" --source-commit "$GITHUB_SHA" \
+            --esp-dsp "$work/esp-dsp" --output "$evidence/direct.json" \
+            > "$evidence/direct.log" 2>&1 || status=1
+          python3 -B "$work/luma/tools/qualify_esp_dsp_spectral.py" \
+            --source-root "$work/luma" --source-commit "$GITHUB_SHA" \
+            --esp-dsp "$work/esp-dsp" --output "$evidence/owned.json" --table-owner \
+            > "$evidence/owned.log" 2>&1 || status=1
+          python3 -B "$work/luma/tools/compare_esp_dsp_spectral_owner.py" \
+            --direct "$evidence/direct.json" --owned "$evidence/owned.json" --output "$evidence/comparison.json" \
+            > "$evidence/comparison.log" 2>&1 || status=1
+          cat "$evidence/parser-fixtures.log" "$evidence/direct.log" "$evidence/owned.log" "$evidence/comparison.log"
+          python3 -B - "$work/luma" "$evidence" "$work/evidence.zip" <<'PY'
+          import pathlib, sys
+          sys.path.insert(0, str(pathlib.Path(sys.argv[1]) / "tools"))
+          from run_host_qualification import evidence_zip
+          evidence_zip(pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]))
+          PY
+          exit "$status"
+
+      - name: Export bounded evidence transport in job log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev141/evidence.zip" <<'PY'
+          import base64, hashlib, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink() or not 0 < path.stat().st_size <= 1024 * 1024:
+              print("EV141_ZIP_TRANSPORT_REJECTED_OR_NOT_PRODUCED")
+              raise SystemExit(1)
+          b = path.read_bytes()
+          digest = hashlib.sha256(b).hexdigest()
+          chunks = [b[i:i+1536] for i in range(0, len(b), 1536)]
+          print(f"EV141_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV141_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV141_ZIP_END sha256={digest}")
+          PY

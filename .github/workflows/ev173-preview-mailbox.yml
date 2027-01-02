@@ -1,0 +1,118 @@
+name: EV173 bounded preview mailbox candidate (standard public runner)
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev173-preview-mailbox.yml]
+permissions: {}
+jobs:
+  host:
+    name: EV173 ${{ matrix.compiler }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    env:
+      LUMA_COMPILER: ${{ matrix.compiler }}
+      GIT_OPTIONAL_LOCKS: "0"
+      GIT_TERMINAL_PROMPT: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev173"
+          mkdir "$work"
+          git init -q "$work/luma"
+          git -C "$work/luma" remote add origin https://github.com/decopa-eng/Luma.git
+          git -C "$work/luma" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$work/luma" checkout --detach -q "$GITHUB_SHA"
+          [[ "$(git -C "$work/luma" rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git -C "$work/luma" status --porcelain --untracked-files=all)" ]]
+          git -C "$work/luma" rev-parse HEAD HEAD^{tree}
+      - name: Pure synthetic owner preview oracle and mutants (no output or transport)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - "$RUNNER_TEMP/luma-ev173" <<'PY'
+          import hashlib,json,os,pathlib,shutil,sys
+          work=pathlib.Path(sys.argv[1]); source=work/'luma'
+          sys.path.insert(0,str(source/'tools'))
+          import run_host_qualification as h
+          commit=os.environ['GITHUB_SHA']; rows,tree=h.checkout(source,commit)
+          h.copy_verified(source,None,rows)
+          profile=os.environ['LUMA_COMPILER']
+          compiler=shutil.which({'gcc':'g++','clang':'clang++'}[profile])
+          h.require(compiler is not None,'required compiler missing')
+          evidence=work/'evidence'; evidence.mkdir()
+          q=source/'qualification/preview-mailbox'
+          selected=["qualification/preview-mailbox/luma/render/preview_mailbox.hpp","qualification/preview-mailbox/test_preview_mailbox.cpp","qualification/preview-mailbox/test_mutants.py","firmware/components/render/include/luma/render/preview_samples.hpp","firmware/components/contracts/include/luma/contracts/tx_lease.hpp","firmware/components/contracts/include/luma/contracts/checked_arithmetic.hpp","firmware/components/contracts/include/luma/contracts/result.hpp","firmware/components/contracts/include/luma/contracts/final_rgb8.hpp"]
+          expected_deps=["86c36c35ef18d8a17a40fca2e54971c59a5666a5","73b903fe2123da11c364241018ff8722a29b6291","154e2b78384bab56958b0353d93b00b7ab5b94aa","9f49cf39b339c8a5619c70e9ab16ff29b3680f09","75fc5be62f945a590491de3ccc10d5e47aa3722a"]
+          h.require([rows[x][1] for x in selected[-5:]]==expected_deps,'exact pinned dependency mismatch')
+          env=h.environment()
+          env['ASAN_OPTIONS']='detect_leaks=1:halt_on_error=1'
+          env['UBSAN_OPTIONS']='halt_on_error=1'
+          steps=[]
+          def run(name,argv):
+              r=h.run([str(x) for x in argv],source,env,evidence/(name+'.log'),300)
+              steps.append(r); print(name,r['status'],flush=True)
+              return r['status']=='PASS'
+          status='FAIL'; error=None; unchanged=False
+          try:
+              flags=['-std=c++20','-Os','-Wall','-Wextra','-Wconversion','-Wsign-conversion',
+                     '-Werror','-pedantic','-fno-exceptions','-fno-rtti','-fsanitize=address,undefined',
+                     '-fno-omit-frame-pointer','-fno-sanitize-recover=all','-fno-pie','-no-pie']
+              binary=work/'probe'
+              if run('compiler',[compiler,'--version']) and run('machine',[compiler,'-dumpmachine']) and \
+                 run('compile',[compiler,*flags,'-I',q,'-I',source/'firmware/components/contracts/include',
+                                '-I',source/'firmware/components/render/include',
+                                q/'test_preview_mailbox.cpp','-o',binary]) and run('oracle',[binary]) and \
+                 run('mutants',[sys.executable,'-B',q/'test_mutants.py','--compiler',compiler,
+                                '--header',q/'luma/render/preview_mailbox.hpp',
+                                '--test',q/'test_preview_mailbox.cpp',
+                                '--contracts',source/'firmware/components/contracts/include',
+                                '--render',source/'firmware/components/render/include']):
+                  status='PASS'
+          except (OSError,ValueError,KeyError,TypeError) as e:
+              error=str(e)
+          try:
+              unchanged=h.checkout(source,commit)==(rows,tree)
+              h.copy_verified(source,None,rows)
+          except (OSError,ValueError) as e:
+              error=(error+'; ' if error else '')+str(e); unchanged=False
+          if not unchanged: status='FAIL'
+          receipt={'schema':1,'kind':'isolated-bounded-preview-mailbox-candidate',
+                   'commit':commit,'tree':tree,'compiler':profile,'source_unchanged':unchanged,
+                   'source_sha256':{x:hashlib.sha256((source/x).read_bytes()).hexdigest() for x in selected},
+                   'steps':steps,'status':status,'error':error,'sanitizers':['address','undefined'],
+                   'owner_only':True,'synthetic_clock':True,'driver_completion':'NOT RUN',
+                   'subscriber_authority':'NOT RUN','transport':'NOT RUN','product':'NOT RUN','native':'NOT RUN',
+                   'physical':'NOT RUN','actual_cadence':'NOT RUN',
+                   'flash_authorized':False}
+          (evidence/'receipt.json').write_text(json.dumps(receipt,indent=2,sort_keys=True)+'\n',encoding='utf-8')
+          h.evidence_zip(evidence,work/'evidence.zip')
+          print(json.dumps({'status':status,'compiler':profile,'error':error}))
+          raise SystemExit(0 if status=='PASS' else 1)
+          PY
+      - name: Export bounded receipt transport
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev173/evidence.zip" <<'PY'
+          import base64,hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); assert p.is_file() and not p.is_symlink()
+          b=p.read_bytes(); assert 0 < len(b) <= 1024*1024
+          digest=hashlib.sha256(b).hexdigest()
+          chunks=[b[i:i+1536] for i in range(0,len(b),1536)]
+          print(f'EV173_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}')
+          for i,chunk in enumerate(chunks):
+              print(f'EV173_ZIP_CHUNK {i:06d} '+base64.b64encode(chunk).decode('ascii'))
+          print(f'EV173_ZIP_END sha256={digest}')
+          PY
+# EV173A: re-run unchanged oracle with exact mutant-header dependency witness.

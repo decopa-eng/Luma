@@ -1,6 +1,8 @@
+> **ADR0080 (2026-12-17):** Both physical reference boards are ESP32-D0WD-V3 v3.1/v3.0, common IDF target esp32. Prior C3 responsibilities re-scoped without renumbering work IDs. Native/physical tests remain NOT RUN. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+
 # LUMA — İş paketleri ve ayrıntılı görevler
 
-2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. Yalnız planlama yetkisi; üretim kodu/build ve donanım/release yetkileri ayrı.
+2026-12-13 · Kullanıcı onaylı iş planı · Başlangıç main: `d6d2bfa3a5e806b286452d76dfb66a5087995b71`. İlk planlama kaydı; 2026-12-13 itibarıyla B01 kapsamında geliştirme/build yetkisi verilmiştir. Donanım/release ve diğer ayrı izinler saklıdır.
 
 [Makine planı](work-packages.json) görev kimlikleri/bağımlılık/owner otoritesidir; bu belge aynı kayıttan üretilmiştir. [İlerleme](PROGRESS.md) durum kaynağı. Tüm görevler planlanmış olup uygulama/cihaz kanıtı yok; WP01 plan kayıtları teslim, kalan WP01 görevleri açık. Görev ID değişikliği etkisi incelenmeden tekrar kullanılmaz.
 
@@ -33,13 +35,13 @@ Ana özellikler: F49. Kapsam reddi: —. Ana A kapıları: A26, A30. Ana riskler
 |---|---|
 | WP02.01 | Native ESP-IDF proje iskeleti |
 | WP02.02 | esp32 hedef yapılandırması |
-| WP02.03 | esp32c3 rev1.1 hedef yapılandırması |
+| WP02.03 | ESP32 DEV-02 rev3.0 profile/flash qualification |
 | WP02.04 | Efektif C++20 ve C ABI |
 | WP02.05 | Exceptions/RTTI off kontrolü |
 | WP02.06 | Ayrı hedef build dizinleri |
 | WP02.07 | SDK/component/toolchain hash ve lock |
 | WP02.08 | Partition generator ve boot alanları |
-| WP02.09 | C3 min101/ECO7 linker/header |
+| WP02.09 | ESP32 rev3.0/3.1 image header/min-revision and profile guards |
 | WP02.10 | Picolibc/Newlib ABI ve karşılaştırma |
 | WP02.11 | ESP-DSP gerçek backend compile/link |
 | WP02.12 | Managed MQTT/cJSON, PSA TLS, WebSocket uyumluluk probe |
@@ -119,7 +121,7 @@ Ana özellikler: F02, F03, F12, F15. Kapsam reddi: F39. Ana A kapıları: A02, A
 |---|---|
 | WP06.01 | RMT portu |
 | WP06.02 | ESP32 RMT adapter |
-| WP06.03 | ESP32-C3 RMT adapter |
+| WP06.03 | DEV-02 ESP32 RMT board-profile qualification (no unverified GPIO) |
 | WP06.04 | Frame ownership, latest-ready ve completion fence |
 | WP06.05 | Linear RGB16 modeli |
 | WP06.06 | Integer/Q-format checked math |
@@ -144,7 +146,7 @@ Ana özellikler: F04, F05, F06, F23. Kapsam reddi: F45. Ana A kapıları: A04, A
 | Görev | Çıktı/iş |
 |---|---|
 | WP07.01 | I2S capture portu |
-| WP07.02 | ESP32 ve C3 adapter |
+| WP07.02 | DEV-01/DEV-02 ESP32 I2S profile qualification |
 | WP07.03 | DMA ve bounded PCM ring |
 | WP07.04 | Signed24 slot/alignment decode |
 | WP07.05 | DC offset filtresi |

@@ -41,9 +41,35 @@ function runOperationalModels(){
  check("unknown preset",choose(s,"deleted")===s);
  check("preset edited manual",patch(picked,{brightness:99}).preset==="Manual");
  let a=patch(on,{brightness:100}),b=patch(a,{brightness:200}),replay=patch(b,{brightness:100});check("interleaved replay not exactly once",replay.brightness===100);
- // Abstract durable state, not SDK behavior: pending image selects verified staged gen only after validity.
- function recover(imageValid,oldVerified,newVerified,selector){if(!imageValid)return oldVerified?"old":"safe";if(newVerified)return "new";return "safe"}
- let ota=0;for(const [valid,old,newV,sel,want] of [[false,true,false,"old","old"],[false,true,true,"old","old"],[true,true,true,"old","new"],[true,true,true,"new","new"],[true,true,false,"old","safe"],[false,false,true,"old","safe"]]){assert(recover(valid,old,newV,sel)===want,"OTA abstract state");ota++}
+ // Abstract boot recovery plan, not a flash/SDK simulation. A verified selector
+ // is distinct from a verified generation. Controls stay disabled until the
+ // selector is committed and read back; pending image health is tested elsewhere.
+ function recover(imageValid,oldVerified,newVerified,selector){
+  if(!imageValid)return oldVerified?"old":"safe";
+  if(!newVerified)return "safe";
+  return selector==="new-verified"?"new-ready":"commit-selector";
+ }
+ let ota=0;
+ for(const [valid,old,newV,sel,want] of [
+  [false,true,false,"old","old"],
+  [false,true,true,"old","old"],
+  [false,true,true,"new-verified","old"],
+  [false,false,true,"old","safe"],
+  [true,true,true,"old","commit-selector"],
+  [true,true,true,"new-verified","new-ready"],
+  [true,true,true,"torn","commit-selector"],
+  [true,true,true,"new-unverified","commit-selector"],
+  [true,true,false,"old","safe"],
+  [true,true,false,"new-verified","safe"],
+  [true,false,true,"old","commit-selector"],
+  [true,false,false,"torn","safe"]
+ ]){assert(recover(valid,old,newV,sel)===want,"OTA abstract state: "+[valid,old,newV,sel]);ota++}
+ // Power loss or failed readback leaves selection unverified. Reboot must
+ // repeat the same bounded recovery action, never enable normal controls.
+ for(const interrupted of ["old","torn","new-unverified"]){
+  assert(recover(true,true,true,interrupted)==="commit-selector","OTA retry");ota++;
+  assert(recover(true,true,true,"new-verified")==="new-ready","OTA verified completion");ota++;
+ }
  return {commandAndPresetCases:cases,abstractOtaCases:ota,total:cases+ota};
 }
 console.log(JSON.stringify(runOperationalModels(),null,2));

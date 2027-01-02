@@ -1,0 +1,166 @@
+# Isolated synthetic FFT workspace bridge. Not a product DSP backend.
+name: EV156 DSP typed workspace bridge (standard public runner)
+
+on:
+  push:
+    branches: [docs/wp01-execution-readiness]
+    paths: [.github/workflows/ev156-dsp-owner-workspace.yml]
+
+permissions: {}
+
+jobs:
+  host:
+    name: EV156 ${{ matrix.compiler }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    env:
+      EV156_COMPILER: ${{ matrix.compiler }}
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev156"
+          mkdir "$work"
+          git init -q "$work/luma"
+          git -C "$work/luma" remote add origin https://github.com/decopa-eng/Luma.git
+          git -C "$work/luma" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$work/luma" checkout --detach -q "$GITHUB_SHA"
+          [[ "$(git -C "$work/luma" rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git -C "$work/luma" status --porcelain --untracked-files=all)" ]]
+          git -C "$work/luma" rev-parse HEAD HEAD^{tree}
+
+      - name: Strict synthetic ownership bridge tests and exact diagnostic mutants
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - "$RUNNER_TEMP/luma-ev156" <<'PY'
+          import json
+          import os
+          import pathlib
+          import shutil
+          import sys
+          work = pathlib.Path(sys.argv[1])
+          source = work / "luma"
+          sys.path.insert(0,str(source/"tools"))
+          import run_host_qualification as h
+          commit = os.environ["GITHUB_SHA"]
+          rows,tree = h.checkout(source,commit)
+          h.copy_verified(source,None,rows)
+          profile = os.environ["EV156_COMPILER"]
+          compiler = shutil.which({"gcc":"g++","clang":"clang++"}[profile])
+          assert compiler
+          evidence = work/"evidence"
+          evidence.mkdir()
+          env = h.environment()
+          env["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+          env["UBSAN_OPTIONS"] = "halt_on_error=1"
+          header = source/"qualification/esp-dsp/owner_workspace_bridge.hpp"
+          fixture = source/"qualification/esp-dsp-host/owner_workspace_bridge_test.cpp"
+          original = header.read_text(encoding="utf-8")
+          flags = ["-std=c++20","-Os","-fno-exceptions","-fno-rtti","-Wall","-Wextra","-Wconversion",
+                   "-Wsign-conversion","-Werror","-fsanitize=address,undefined","-fno-omit-frame-pointer",
+                   "-fno-sanitize-recover=all", "-I",str(source/"firmware/main"),
+                   "-I",str(source/"firmware/components/audio_dsp/include"),
+                   "-I",str(source/"firmware/components/contracts/include")]
+          steps = []
+          results = []
+          mode_names = ("vendor-failure","post-observation")
+          def step(name, argv):
+              row = h.run(argv,source,env,evidence/(name+".log"),90)
+              steps.append(row)
+              print(name,row["status"],flush=True)
+              return row
+          status = "FAIL"
+          error = None
+          try:
+              assert step("compiler",[compiler,"--version"])["status"]=="PASS"
+              baseline = work/"baseline"
+              assert step("baseline-build",[compiler,*flags,str(fixture),"-o",str(baseline)])["status"]=="PASS"
+              for mode in mode_names:
+                  row=step(mode,[str(baseline),mode])
+                  assert row["status"]=="PASS"
+                  log=(evidence/(mode+".log")).read_text()
+                  assert "PASS synthetic owner workspace bridge" in log and "checks=2649" in log
+                  results.append({"case":mode,"status":"PASS","output":log.strip()})
+              mutations = [
+                  ("wrong-input-component","scalar_[2 * i] = canonical[i].re;",
+                   "scalar_[2 * i] = canonical[i].im;","exact rejection status"),
+                  ("wrong-output-order","canonical[i] = {scalar_[2 * i], scalar_[2 * i + 1]};",
+                   "canonical[i] = {scalar_[2 * i + 1], scalar_[2 * i]};","exact output component handoff"),
+                  ("commit-on-failure","if (status == Status::ok) {","if (true) {",
+                   "canonical input unchanged after vendor mutation"),
+                  ("omit-wipe","scalar_.fill(0);","/* isolated fault */","idle scratch cleared after rejection"),
+              ]
+              for name,anchor,replacement,expected in mutations:
+                  assert original.count(anchor)==1
+                  folder=work/name
+                  mutant_header=folder/"esp-dsp"/header.name
+                  mutant_fixture=folder/"esp-dsp-host"/fixture.name
+                  mutant_header.parent.mkdir(parents=True)
+                  mutant_fixture.parent.mkdir(parents=True)
+                  mutant_header.write_text(original.replace(anchor,replacement),encoding="utf-8")
+                  shutil.copyfile(fixture,mutant_fixture)
+                  binary=folder/"probe"
+                  assert step(name+"-build",[compiler,*flags,str(mutant_fixture),"-o",str(binary)])["status"]=="PASS"
+                  run=step(name+"-reject",[str(binary),"vendor-failure"])
+                  log=(evidence/(name+"-reject.log")).read_text()
+                  assert run["exit_code"]==1 and "owner workspace bridge failed: "+expected in log
+                  assert "AddressSanitizer" not in log and "runtime error:" not in log
+                  results.append({"case":name,"status":"PASS","expected_diagnostic":expected})
+              status="PASS"
+          except (AssertionError, OSError,ValueError) as exc:
+              error=repr(exc)
+          unchanged=h.checkout(source,commit)==(rows,tree)
+          h.copy_verified(source,None,rows)
+          if not unchanged:
+              status="FAIL"
+          receipt={"schema":1,"kind":"synthetic-dsp-workspace-bridge-host","commit":commit,"tree":tree,
+                   "compiler":profile,"status":status,"source_unchanged":unchanged,
+                   "steps":steps,"results":results,"error":error,"native":"NOT RUN","vendor_fft":"NOT RUN",
+                   "physical":"NOT RUN","product":"NOT RUN","flash_authorized":False}
+          (evidence/"receipt.json").write_text(json.dumps(receipt,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+          h.evidence_zip(evidence,work/(profile+"-evidence.zip"))
+          print(json.dumps({"status":status,"results":results}),flush=True)
+          raise SystemExit(0 if status=="PASS" else 1)
+          PY
+
+      # Instead of billable artifact storage, emit a bounded transport envelope
+      # in normal job logs. The archive contains receipt/log hashes, not binaries.
+      # Decode only the numbered EV156_ZIP_CHUNK records and compare size+SHA256.
+      - name: Export bounded evidence transport in job log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev156/$EV156_COMPILER-evidence.zip" <<'PY'
+          import base64
+          import hashlib
+          import pathlib
+          import sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink():
+              print("EV156_ZIP_NOT_PRODUCED")
+              raise SystemExit(1)
+          size = path.stat().st_size
+          if not 0 < size <= 1024 * 1024:
+              print(f"EV156_ZIP_TRANSPORT_REJECTED bytes={size}")
+              raise SystemExit(1)
+          b = path.read_bytes()
+          digest = hashlib.sha256(b).hexdigest()
+          chunks = [b[i:i+1536] for i in range(0, len(b), 1536)]
+          print(f"EV156_ZIP_BEGIN bytes={len(b)} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV156_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV156_ZIP_END sha256={digest}")
+          PY

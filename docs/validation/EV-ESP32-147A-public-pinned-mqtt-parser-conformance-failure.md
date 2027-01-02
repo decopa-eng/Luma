@@ -1,0 +1,10 @@
+# EV-ESP32-147A — Actual pinned direct helper host qualification FAIL
+
+2026-12-30 · source 4783526d8a55bd39aaaf086cf16923ab95a85e86 / tree c07385728c02fcc2bb44041cef5a9d1bf359b9ef · [run 52676127526](https://github.com/decopa-eng/Luma/actions/runs/52676127526). Standard public ubuntu-24.04, exact pinned ESP-MQTT commit 2c3e1e0942afcc5b3cea2710ffe220fe699da02a/tree f3b5a05eccfc42412d055f7afed8c02859565918. Both jobs FAIL independently, original whole-TU direct defensive host conformance with nonrecovering ASan/UBSan. Static classifier six tests PASS on candidate before run; workflow exit + raw static logs retained in each archive. Complete 22/22 observations each: **18/18 valid/control PASS, 0/4 independent rejected-oracle PASS**. Three cases return an unchecked numeric result in each run; one case each has a sanitizer diagnostic. The direct helper result is not actual wire acceptance/remote exploitability nor target ABI, timing or native product execution. Do not infer vulnerability severity/attack impact from isolated host test. Do not bypass by downstream callbacks: earlier vendor-helper validation remains an explicit dependency gate. No firmware, library pin or vendor source changed by this qualification. Candidate remediation must be separately auditable and repeat unchanged oracle; any residual failure retained. Native, network, transport, HIL, release NOT RUN. R17/R30/R35 and B02/B07/B09 OPEN.
+
+Both original transport archive size/SHA256, ordered chunks, CRC and 116 outer hashes verified; both independent internal parser manifests (55 each) verified, original raw receipts/logs retained in /Luma. No source/binary or real runtime data included.
+
+| Profile | Job | Bytes | SHA256 | Library ID |
+|---|---|---:|---|---|
+| host-gcc | failure | 19487 | `31526fb6d102de05aaa456591164f8c66e249eb0985b61a2cebdbb259f89e38b` | `libfile_a522fe50c2b48191a45d2e5bc3d7cfc7` |
+| host-clang | failure | 19692 | `f33ff58d0e1483b61d7405e7b575d2c4780b639f28accd7120bf17b3f179b057` | `libfile_1f4ad9817f508191a0d90880c2b1b57b` |

@@ -5,7 +5,7 @@
 13 Aralık kullanıcı onayı ile aşağıdaki ürün/mimari yön bağlayıcıdır. Önceki V5 F21=P1 varsayımını değiştirir; V5 çift hedef donanım ve güvenlik şartları korunur. Teknik eşikler aday; ADR ve etki analizi olmadan kural değişmez.
 
 1. Tek ürün, ortak kaynak kodu, ayrı doğru hedef binary.
-2. ESP32 ve ESP32-C3 eşit öncelikli.
+2. İki fiziksel ESP32-D0WD-V3 (DEV-01 v3.1, DEV-02 v3.0; her ikisi IDF `esp32`) eşit öncelikli. Eski ESP32-C3 varsayımı ADR0080 ile düzeltilmiştir.
 3. Full/Lite ayrımı yok.
 4. 4 MiB flash; hedefe özel boot/partition doğrulaması.
 5. PSRAM, çift çekirdek ve FPU zorunlu değil.

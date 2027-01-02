@@ -3,7 +3,7 @@
 function validatePlan(m,featureText,acceptanceText,riskText){
  const ok=(v,msg)=>{if(!v)throw Error(msg)},rows=(s,re)=>s.split(/\r?\n/).filter(l=>re.test(l)).map(l=>l.split("|").slice(1,-1).map(x=>x.trim()));
  const F=rows(featureText,/^\| F\d+ \|/), A=rows(acceptanceText,/^\| A\d+ \|/), R=rows(riskText,/^\| R\d+ \|/);
- const p=m.packages,by=new Map(p.map(x=>[x.id,x])),counts={};ok(m.targets.join(",")==="esp32,esp32c3"&&m.status==="approved-planning-only","scope");ok(p.length===16&&by.size===16,"packages");
+ const p=m.packages,by=new Map(p.map(x=>[x.id,x])),counts={};ok(m.targets.join(",")==="esp32"&&m.reference_boards.join(",")==="LUMA-DEV-01,LUMA-DEV-02"&&m.status==="approved-planning-only","scope");ok(p.length===16&&by.size===16,"packages");
  const seen=new Set(),active=new Set();
  function dfs(k){ok(by.has(k),"unknown dependency "+k);ok(!active.has(k),"cycle "+k);if(seen.has(k))return;active.add(k);const x=by.get(k);ok(new Set(x.depends_on).size===x.depends_on.length,"duplicate dependency "+k);for(const q of x.depends_on)dfs(q);active.delete(k);seen.add(k)}
  for(let n=1;n<=16;n++){const k="WP"+String(n).padStart(2,"0");ok(by.has(k),"missing package "+k);dfs(k)}
@@ -36,6 +36,7 @@ function negativePlan(m,f,a,r){
  ["duplicate task",x=>x.packages[0].tasks.push(x.packages[0].tasks[0])],
  ["physical gate bypass",x=>x.packages[12].depends_on=x.packages[12].depends_on.filter(k=>k!=="WP05")]
  ];
- return variants.map(([name,mutate])=>{const x=JSON.parse(JSON.stringify(m));mutate(x);try{validatePlan(x,f,a,r)}catch(e){return {name,rejected:true,reason:e.message}}throw Error("accepted invalid fixture "+name)});
+ const expected=["cycle WP01","unknown dependency WP99","unassigned feature F21","duplicate owner F21","P0 deferred F21","scope rejection F28","unassigned gate A28","unassigned risk R37","invalid/duplicate task WP01.01","physical qualification bypass"];
+ return variants.map(([name,mutate],i)=>{const x=JSON.parse(JSON.stringify(m));mutate(x);if(JSON.stringify(x)===JSON.stringify(m))throw Error("fixture unchanged "+name);try{validatePlan(x,f,a,r)}catch(e){if(e.message!==expected[i])throw Error("unexpected rejection "+name+": "+e.message);return {name,rejected:true,reason:e.message}}throw Error("accepted invalid fixture "+name)});
 }
 const fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'../..');const read=p=>fs.readFileSync(path.join(root,p),'utf8');const m=JSON.parse(read('docs/planning/work-packages.json'));const f=read('docs/research/FEATURE_DECISIONS.md'),a=read('docs/research/ACCEPTANCE_CRITERIA.md'),r=read('docs/research/RISK_REGISTER.md');console.log(JSON.stringify({result:validatePlan(m,f,a,r),negative:negativePlan(m,f,a,r)},null,2));

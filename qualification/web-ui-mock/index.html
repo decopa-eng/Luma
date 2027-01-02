@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Luma — Yerel demo</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="registry.generated.js"></script>
+  <script defer src="demo-model.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-text="skip">İçeriğe geç</a>
+  <header class="shell topbar">
+    <div class="brand" aria-label="Luma"><span aria-hidden="true" class="brand-mark"></span>Luma</div>
+    <div class="language">
+      <label for="locale" data-text="language">Dil</label>
+      <select id="locale"><option value="tr">Türkçe</option><option value="en">English</option></select>
+    </div>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <div class="intro">
+      <p class="simulation" data-text="simulation">YEREL SİMÜLASYON · CİHAZ BAĞLI DEĞİL</p>
+      <h1 data-text="title">Işık ayarları</h1>
+      <p data-text="intro">Ayarları deneyin. Değişiklikler yalnızca bu sayfadaki demo durumuna uygulanır.</p>
+    </div>
+    <div class="dashboard">
+      <section class="panel preferences" aria-labelledby="draft-title">
+        <div class="panel-heading">
+          <h2 id="draft-title" data-text="draftTitle">Taslak ayarlar</h2>
+          <span class="draft-note" id="draft-indicator" data-text="ready">Hazır</span>
+        </div>
+        <div class="field">
+          <label for="effect" data-text="effect">Efekt adayı</label>
+          <select id="effect"></select>
+        </div>
+        <div class="field range-field">
+          <div class="label-row"><label for="brightness" data-text="brightness">Parlaklık</label><output id="brightness-value" for="brightness">128 / 255</output></div>
+          <input id="brightness" type="range" min="0" max="255" step="1" value="128">
+        </div>
+        <div class="color-fields">
+          <div class="field">
+            <label for="primary" data-text="primary">Ana renk</label>
+            <div class="color-control"><input id="primary" type="color" value="#62b8d9"><output id="primary-value" for="primary">#62b8d9</output></div>
+          </div>
+          <div class="field" id="endpoint-field" hidden>
+            <label for="endpoint" data-text="endpoint">Son renk</label>
+            <div class="color-control"><input id="endpoint" type="color" value="#de9a76"><output id="endpoint-value" for="endpoint">#de9a76</output></div>
+          </div>
+        </div>
+        <div id="parameter-fields" class="dynamic-fields"></div>
+        <button id="apply" type="button" class="primary-button" data-text="apply">Demoya uygula</button>
+        <p id="draft-help" class="hint" data-text="draftHelp">Ayar uygulamak kapalı demoyu açmaz.</p>
+      </section>
+      <div class="side">
+        <section class="panel preview" aria-labelledby="preview-title">
+          <h2 id="preview-title" data-text="previewTitle">Taslak renk örneği</h2>
+          <p data-text="previewHelp">32 hücre · statik renk gösterimi; efekt animasyonu veya gerçek LED çıktısı değildir.</p>
+          <div id="samples" class="samples" role="img" aria-labelledby="sample-description"></div>
+          <p id="sample-description" class="sample-description">#62b8d9</p>
+        </section>
+        <section class="panel snapshot" aria-labelledby="snapshot-title">
+          <div class="panel-heading"><h2 id="snapshot-title" data-text="snapshotTitle">Demo durumu</h2><strong class="power-display" id="power-display">Kapalı</strong></div>
+          <div class="power-controls" role="group" aria-labelledby="snapshot-title">
+            <button id="demo-off" type="button" aria-pressed="true" data-text="off">Kapat</button>
+            <button id="demo-on" type="button" aria-pressed="false" data-text="on">Aç</button>
+          </div>
+          <dl class="snapshot-values">
+            <div><dt data-text="effect">Efekt adayı</dt><dd id="snapshot-effect">Düz renk</dd></div>
+            <div><dt data-text="brightness">Parlaklık</dt><dd id="snapshot-brightness">128 / 255</dd></div>
+            <div><dt data-text="primary">Ana renk</dt><dd id="snapshot-primary">#62b8d9</dd></div>
+          </dl>
+          <p class="message" id="message" role="status" data-text="readyMessage">Demo hazır. Fiziksel işlem yapılmaz.</p>
+        </section>
+      </div>
+    </div>
+    <noscript><p>Bu yerel demo JavaScript gerektirir. This local demo requires JavaScript.</p></noscript>
+  </main>
+</body>
+</html>

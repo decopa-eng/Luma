@@ -1,0 +1,522 @@
+{
+  "kind": "qualification-only-cdp-css-viewport-and-synthesized-key-fixture",
+  "status": "PASS",
+  "assets": {
+    "index.html": "2081c905692d7a6354e0580e53131367489ac085",
+    "app.js": "68f07a7ad6dac5bd030da314c1d317abea9e5533",
+    "style.css": "b32688740fcb7e396eead24273bf3d895acdefe3",
+    "demo-model.js": "0d9897421fb79403b8c9b3d02d0facb3ba7d84af",
+    "registry.generated.js": "4b16d6abe5c65ddb7bcf495117e0f8c66192e5cc"
+  },
+  "profiles": [
+    {
+      "width": 375,
+      "status": "PASS",
+      "required_checks": 39,
+      "checks": [
+        {
+          "name": "exact CSS viewport width",
+          "result": "PASS",
+          "actual": 375,
+          "expected": 375
+        },
+        {
+          "name": "exact CSS viewport height",
+          "result": "PASS",
+          "actual": 800,
+          "expected": 800
+        },
+        {
+          "name": "initial no horizontal overflow",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "single narrow dashboard column",
+          "result": "PASS",
+          "actual": 1,
+          "expected": 1
+        },
+        {
+          "name": "initial visible controls >=44px",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "initial visible controls horizontally contained",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "actual TR initial locale",
+          "result": "PASS",
+          "actual": "tr",
+          "expected": "tr"
+        },
+        {
+          "name": "32 static swatch cells",
+          "result": "PASS",
+          "actual": 32,
+          "expected": 32
+        },
+        {
+          "name": "initial demo off",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "initial apply disabled",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus skip",
+          "result": "PASS",
+          "actual": "skip",
+          "expected": "skip"
+        },
+        {
+          "name": "skip keyboard-visible outline",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus main",
+          "result": "PASS",
+          "actual": "main",
+          "expected": "main"
+        },
+        {
+          "name": "skip main focus outline",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus skip",
+          "result": "PASS",
+          "actual": "skip",
+          "expected": "skip"
+        },
+        {
+          "name": "focus locale",
+          "result": "PASS",
+          "actual": "locale",
+          "expected": "locale"
+        },
+        {
+          "name": "keyboard native locale selection",
+          "result": "PASS",
+          "actual": "en",
+          "expected": "en"
+        },
+        {
+          "name": "focus effect",
+          "result": "PASS",
+          "actual": "effect",
+          "expected": "effect"
+        },
+        {
+          "name": "keyboard native gradient selection",
+          "result": "PASS",
+          "actual": "candidate-gradient",
+          "expected": "candidate-gradient"
+        },
+        {
+          "name": "gradient endpoint reveals",
+          "result": "PASS",
+          "actual": false,
+          "expected": false
+        },
+        {
+          "name": "gradient narrow no horizontal overflow",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus brightness",
+          "result": "PASS",
+          "actual": "brightness",
+          "expected": "brightness"
+        },
+        {
+          "name": "keyboard native range increment",
+          "result": "PASS",
+          "actual": "129",
+          "expected": "129"
+        },
+        {
+          "name": "dirty draft does not commit",
+          "result": "PASS",
+          "actual": "128 / 255",
+          "expected": "128 / 255"
+        },
+        {
+          "name": "focus primary",
+          "result": "PASS",
+          "actual": "primary",
+          "expected": "primary"
+        },
+        {
+          "name": "focus endpoint",
+          "result": "PASS",
+          "actual": "endpoint",
+          "expected": "endpoint"
+        },
+        {
+          "name": "focus apply",
+          "result": "PASS",
+          "actual": "apply",
+          "expected": "apply"
+        },
+        {
+          "name": "apply keyboard focus-visible outline",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "Space applies gradient mock",
+          "result": "PASS",
+          "actual": "Gradient",
+          "expected": "Gradient"
+        },
+        {
+          "name": "Space applies draft brightness",
+          "result": "PASS",
+          "actual": "129 / 255",
+          "expected": "129 / 255"
+        },
+        {
+          "name": "applying draft remains off",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "focus demo-off",
+          "result": "PASS",
+          "actual": "demo-off",
+          "expected": "demo-off"
+        },
+        {
+          "name": "focus demo-on",
+          "result": "PASS",
+          "actual": "demo-on",
+          "expected": "demo-on"
+        },
+        {
+          "name": "Enter explicitly activates demo on",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "focus demo-off",
+          "result": "PASS",
+          "actual": "demo-off",
+          "expected": "demo-off"
+        },
+        {
+          "name": "reverse Tab and Space turns demo off",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "final visible controls contained",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "final no horizontal overflow",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "all observed page resource entries file-only",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        }
+      ],
+      "viewport": {
+        "innerWidth": 375,
+        "innerHeight": 800,
+        "clientWidth": 360,
+        "scrollWidth": 360
+      },
+      "resource_timing_count": 0,
+      "page_request_count": 5,
+      "page_requests_file_or_blank_only": true,
+      "exact_candidate_files_requested": true
+    },
+    {
+      "width": 320,
+      "status": "PASS",
+      "required_checks": 39,
+      "checks": [
+        {
+          "name": "exact CSS viewport width",
+          "result": "PASS",
+          "actual": 320,
+          "expected": 320
+        },
+        {
+          "name": "exact CSS viewport height",
+          "result": "PASS",
+          "actual": 800,
+          "expected": 800
+        },
+        {
+          "name": "initial no horizontal overflow",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "single narrow dashboard column",
+          "result": "PASS",
+          "actual": 1,
+          "expected": 1
+        },
+        {
+          "name": "initial visible controls >=44px",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "initial visible controls horizontally contained",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "actual TR initial locale",
+          "result": "PASS",
+          "actual": "tr",
+          "expected": "tr"
+        },
+        {
+          "name": "32 static swatch cells",
+          "result": "PASS",
+          "actual": 32,
+          "expected": 32
+        },
+        {
+          "name": "initial demo off",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "initial apply disabled",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus skip",
+          "result": "PASS",
+          "actual": "skip",
+          "expected": "skip"
+        },
+        {
+          "name": "skip keyboard-visible outline",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus main",
+          "result": "PASS",
+          "actual": "main",
+          "expected": "main"
+        },
+        {
+          "name": "skip main focus outline",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus skip",
+          "result": "PASS",
+          "actual": "skip",
+          "expected": "skip"
+        },
+        {
+          "name": "focus locale",
+          "result": "PASS",
+          "actual": "locale",
+          "expected": "locale"
+        },
+        {
+          "name": "keyboard native locale selection",
+          "result": "PASS",
+          "actual": "en",
+          "expected": "en"
+        },
+        {
+          "name": "focus effect",
+          "result": "PASS",
+          "actual": "effect",
+          "expected": "effect"
+        },
+        {
+          "name": "keyboard native gradient selection",
+          "result": "PASS",
+          "actual": "candidate-gradient",
+          "expected": "candidate-gradient"
+        },
+        {
+          "name": "gradient endpoint reveals",
+          "result": "PASS",
+          "actual": false,
+          "expected": false
+        },
+        {
+          "name": "gradient narrow no horizontal overflow",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "focus brightness",
+          "result": "PASS",
+          "actual": "brightness",
+          "expected": "brightness"
+        },
+        {
+          "name": "keyboard native range increment",
+          "result": "PASS",
+          "actual": "129",
+          "expected": "129"
+        },
+        {
+          "name": "dirty draft does not commit",
+          "result": "PASS",
+          "actual": "128 / 255",
+          "expected": "128 / 255"
+        },
+        {
+          "name": "focus primary",
+          "result": "PASS",
+          "actual": "primary",
+          "expected": "primary"
+        },
+        {
+          "name": "focus endpoint",
+          "result": "PASS",
+          "actual": "endpoint",
+          "expected": "endpoint"
+        },
+        {
+          "name": "focus apply",
+          "result": "PASS",
+          "actual": "apply",
+          "expected": "apply"
+        },
+        {
+          "name": "apply keyboard focus-visible outline",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "Space applies gradient mock",
+          "result": "PASS",
+          "actual": "Gradient",
+          "expected": "Gradient"
+        },
+        {
+          "name": "Space applies draft brightness",
+          "result": "PASS",
+          "actual": "129 / 255",
+          "expected": "129 / 255"
+        },
+        {
+          "name": "applying draft remains off",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "focus demo-off",
+          "result": "PASS",
+          "actual": "demo-off",
+          "expected": "demo-off"
+        },
+        {
+          "name": "focus demo-on",
+          "result": "PASS",
+          "actual": "demo-on",
+          "expected": "demo-on"
+        },
+        {
+          "name": "Enter explicitly activates demo on",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "focus demo-off",
+          "result": "PASS",
+          "actual": "demo-off",
+          "expected": "demo-off"
+        },
+        {
+          "name": "reverse Tab and Space turns demo off",
+          "result": "PASS",
+          "actual": "true",
+          "expected": "true"
+        },
+        {
+          "name": "final visible controls contained",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "final no horizontal overflow",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        },
+        {
+          "name": "all observed page resource entries file-only",
+          "result": "PASS",
+          "actual": true,
+          "expected": true
+        }
+      ],
+      "viewport": {
+        "innerWidth": 320,
+        "innerHeight": 800,
+        "clientWidth": 305,
+        "scrollWidth": 305
+      },
+      "resource_timing_count": 0,
+      "page_request_count": 5,
+      "page_requests_file_or_blank_only": true,
+      "exact_candidate_files_requested": true
+    }
+  ],
+  "actual_human_keyboard": "NOT RUN",
+  "assistive_technology": "NOT RUN",
+  "mobile_os_touch": "NOT RUN",
+  "product_network": "NOT RUN",
+  "hardware": "NOT RUN",
+  "product": "NOT RUN",
+  "browser": "Edg/159.0.4402.78"
+}

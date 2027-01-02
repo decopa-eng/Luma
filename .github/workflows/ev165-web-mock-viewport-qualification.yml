@@ -1,0 +1,108 @@
+# EV165 qualification-only exact CSS viewport and synthesized keyboard fixture.
+name: EV165 local web UI narrow CSS viewport qualification (standard public runner)
+
+on:
+  push:
+    branches:
+      - docs/wp01-execution-readiness
+    paths:
+      - .github/workflows/ev165-web-mock-viewport-qualification.yml
+
+permissions: {}
+jobs:
+  viewport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_OPTIONAL_LOCKS: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public development source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "decopa-eng/Luma" ]]
+          [[ "$GITHUB_REF" == "refs/heads/docs/wp01-execution-readiness" ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$RUNNER_TEMP/luma-ev165"
+          mkdir "$work" "$work/evidence"
+          git init -q "$work/luma"
+          git -C "$work/luma" remote add origin https://github.com/decopa-eng/Luma.git
+          git -C "$work/luma" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$work/luma" checkout --detach -q "$GITHUB_SHA"
+          [[ "$(git -C "$work/luma" rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git -C "$work/luma" status --porcelain --untracked-files=normal)" ]]
+          printf 'commit=%s\ntree=%s\n' "$GITHUB_SHA" "$(git -C "$work/luma" rev-parse HEAD^{tree})" | tee "$work/evidence/source.log"
+
+      - name: Browser exact 375 and 320 CSS viewport and synthesized keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/luma-ev165"
+          root="$work/luma"
+          q="$root/qualification/web-ui-mock"
+          ev="$work/evidence"
+          status=0
+          run_step() {
+            local name="$1"; shift
+            local rc=0 verdict=PASS
+            "$@" >"$ev/$name.log" 2>&1 || rc=$?
+            if [[ "$rc" != 0 ]]; then status=1; verdict=FAIL; fi
+            printf '%s\t%s\t%s\n' "$name" "$verdict" "$rc" | tee -a "$ev/steps.tsv"
+          }
+          run_step tool_identity bash -c 'set -e; uname -sm; node --version; python3 --version; google-chrome --version; node -e "if(typeof WebSocket!==\"function\")process.exit(1)"'
+          run_step node_syntax node --check "$q/run_mock_viewport.js"
+          # Standard browser sandbox, fresh disposable local file-only fixture
+          # and profile, CDP on an ephemeral loopback-only endpoint.
+          run_step browser_viewport node "$q/run_mock_viewport.js" --browser google-chrome --output "$work/browser"
+          for name in viewport-receipt.json browser.stderr; do
+            source="$work/browser/$name"
+            if [[ -f "$source" && ! -L "$source" && "$(stat -c%s "$source")" -le 65536 ]]; then
+              cp "$source" "$ev/$name"
+            else
+              printf 'browser_evidence_%s\tFAIL\t1\n' "$name" | tee -a "$ev/steps.tsv"
+              status=1
+            fi
+          done
+          run_step source_unchanged bash -c 'set -e; [[ "$(git -C "$1" rev-parse HEAD)" == "$GITHUB_SHA" ]]; [[ -z "$(git -C "$1" status --porcelain --untracked-files=normal)" ]]' bash "$root"
+          python3 -B - "$ev" "$GITHUB_SHA" "$(git -C "$root" rev-parse HEAD^{tree})" "$status" <<'PY'
+          import json, pathlib, sys
+          directory = pathlib.Path(sys.argv[1])
+          steps = [dict(zip(("name", "status", "exit_code"), line.split("\t"))) for line in (directory/"steps.tsv").read_text().splitlines()]
+          report = {"kind":"qualification-only-exact-css-viewport-and-browser-synthesized-keys",
+                    "commit":sys.argv[2], "tree":sys.argv[3],
+                    "status":"PASS" if sys.argv[4] == "0" else "FAIL", "steps":steps,
+                    "source_unchanged":any(s["name"] == "source_unchanged" and s["status"] == "PASS" for s in steps),
+                    "actual_human_keyboard":"NOT RUN", "assistive_technology":"NOT RUN", "mobile_os_touch":"NOT RUN",
+                    "product_network":"NOT RUN", "hardware":"NOT RUN", "product":"NOT RUN", "flash_authorized":False}
+          (directory/"receipt.json").write_text(json.dumps(report, indent=2, sort_keys=True)+"\n")
+          PY
+          python3 -B - "$root" "$ev" "$work/evidence.zip" <<'PY'
+          import pathlib, sys
+          sys.path.insert(0, str(pathlib.Path(sys.argv[1])/"tools"))
+          from run_host_qualification import evidence_zip
+          evidence_zip(pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]))
+          PY
+          exit "$status"
+
+      - name: Export bounded evidence in normal job log, not artifact storage
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/luma-ev165/evidence.zip" <<'PY'
+          import base64, hashlib, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.is_file() or path.is_symlink():
+              print("EV165_ZIP_NOT_PRODUCED"); raise SystemExit(1)
+          size = path.stat().st_size
+          if not 0 < size <= 1024*1024:
+              print(f"EV165_ZIP_TRANSPORT_REJECTED bytes={size}"); raise SystemExit(1)
+          raw = path.read_bytes(); digest = hashlib.sha256(raw).hexdigest()
+          chunks = [raw[i:i+1536] for i in range(0,len(raw),1536)]
+          print(f"EV165_ZIP_BEGIN bytes={size} sha256={digest} chunks={len(chunks)}")
+          for i, chunk in enumerate(chunks):
+              print(f"EV165_ZIP_CHUNK {i:06d} " + base64.b64encode(chunk).decode("ascii"))
+          print(f"EV165_ZIP_END sha256={digest}")
+          PY
