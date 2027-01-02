@@ -1891,3 +1891,7 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-171C](EV-HOST-171C-native-header-inventory-correction.md): original real full Clang failure 230/232 preserved; exact missing preview include corrected, unchanged full dual and default native qualification pending; no gate promotion.
 
 - EV-HOST-171B/171C: real original GCC 230/232 as well as Clang 230/232, exact same manifest predicate, 46 total verified inner hashes; correction rerun 53221961637 pending.
+
+- EV-HOST-171C: actual default native16/16,34 inner hashes exact; corrected manifest and native build PASS, full independent host pending.
+
+- [EV-HOST-173](EV-HOST-173-isolated-owner-preview-mailbox-candidate.md): local isolated synthetic owner preview cadence/latest-value oracle and ten exact compiled mutations PASS; selected actual dual pending; no actual A15, authority, transport, output or production adoption.
