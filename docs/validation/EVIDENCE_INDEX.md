@@ -1901,3 +1901,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-173B](EV-HOST-173B-public-dual-owner-preview-mailbox-pass.md): real corrected dual isolated synthetic oracle and ten exact mutant dependency+exit witnesses per compiler,12 inner hashes; original failed tests preserved, no actual authority/output/transport/A15/native/product.
 
 - [EV-HOST-174](EV-HOST-174-isolated-bounded-typed-diagnostics-candidate.md): agent actual local bounded typed logical diagnostics candidate +14 compiled semantic faults PASS; pinned dependencies confirmed, actual dual pending; no product export, A13 or physical telemetry.
+
+- [EV-HOST-174A](EV-HOST-174A-public-dual-bounded-typed-diagnostics-pass.md): actual dual isolated typed pacing/ring diagnostic oracle and14 independently compiled exact faults each,12 inner hashes, six exact source hashes each; no real device metrics/export/A13/product.
