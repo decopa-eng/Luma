@@ -16,12 +16,20 @@ Plan kaydı engelleri kapatmaz. Risk asıl kaydı [R01–38](../research/RISK_RE
 | B06 | TLS trust bootstrap, time/CA/ownership | WP04/09/10, A07/A20 | Güvenli pairing/trust tasarımı ve gerçek test; plaintext fallback yok | Threat model |
 | B07 | Lisans, rights holder, provenance, SBOM/advisories | WP01/02/12/16, A26 | Hak sahibinin lisans kararı, bağımlılık/lisans ve dağıtım denetimi | Kaynak kökeni envanteri |
 | B08 | HA/broker sürüm ve gerçek test ortamı | WP10/13, A20 | Pinned min/current version, real instance, scoped TLS/ACL | Discovery schema ve host fixtures |
-| B09 | Gerçek CI, source guard ve branch protection yetkisi | WP03, A26/A28 | Uygulanabilir CI, negatif fixture, required checks/ruleset doğrulaması | Plan/host testleri |
+| B09 | CI sonuçlarının zorunlu kontrol ve dal kurallarıyla eşleşmesi | WP03, A26/A28 | Depo yöneticisi etkin kuralları ve zorunlu kontrolleri doğrular. Mühendislik ekibi aynı SHA için CI ve negatif test sonuçlarını eşler | Plan/host testleri |
 | B10 | Flash/eFuse/secure boot/provisioning/secret key/release izinleri | WP05/12/13 | Ayrı işlem bazlı kullanıcı onayı, yedek/recovery, key custody | OTA manifest ve cut model |
-| B11 | İki hedef mixed load/optical/power/WLED matched bench | WP13, A25/A27/A28 | Gerçek araç, cihaz ve eş koşul testleri | Bench protokol/threshold |
+| B11 | İki fiziksel kartta mixed load/optical/power/WLED matched bench | WP13, A25/A27/A28 | Gerçek araç, cihaz ve eş koşul testleri | Bench protokol/threshold |
 | B12 | Browser/tooling ve gerçek UX/erişilebilirlik | WP09/13, A12/E10 | Erişilebilir gerçek test ortamı; sınırlamalar raporlanır | Host UI/contract design |
 | B13 | Support lifetime, release channel, vulnerability policy | WP16/13 | Hak sahibi kararı public release öncesi | Politika taslağı |
-| B14 | Eski belge senkronizasyonları | WP01 | SDK aday ve F21/HA aralığı bu plan commit'inde güncellenir; diğer çelişkiler kanıtla açılır | Plan denetimi |
+| B14 | Aktif belgelerde donanım ve HA kapsamı | WP01 | EV177 kapsamında ADR0080, SDK adayı ve F21/A20 eşlemesi incelendi. Diğer aktif belgelerdeki eski atıfları belge sahipleri kanıtla düzeltir | Plan denetimi |
+
+### EV177 · Açık kararların sahipleri ve kapanış kanıtı
+
+- B02 ve B14 için mühendislik ekibi ortak esp32 hedefini iki ayrı kart profiliyle izler. ADR0080 öncesi C3 kayıtları tarihsel kanıttır. SDK 6.1.1 aday, 5.5.6 karşılaştırma sürümüdür. Nihai bağımlılık kilidi B02 kapsamındadır. F21 ve A20 için HA01–34 uygulanır, HA24 P2 kalır.
+- B03–05 ve B11 için kart sahibi cihaz ve düzenek bilgilerini sağlar. Test sorumlusu her kartın kimliğini, yedeklerini ve ölçümlerini ayrı doğrular. B10 işlemleri için cihaz sahibi her işleme ayrıca izin verir.
+- B06 ve B08 için entegrasyon sorumlusu güven kurulumunu ve sürümü sabitlenmiş HA/broker ortamını gerçek testlerle doğrular. B12 için arayüz sorumlusu tarayıcı ve erişilebilirlik sonuçlarını kaydeder.
+- B07 ve B13 için hak sahibi lisans, dağıtım, destek süresi ve yayın kanalı kararlarını kaydeder. Mühendislik ekibi kaynak kökeni, tam SBOM, lisans uyumu ve bağımlılık bildirimlerini ayrıca denetler. Mevcut envanter başlangıç düzeyindedir.
+- B09 için depo yöneticisi korunan dalı, zorunlu kontrol adlarını ve birleştirme kurallarını doğrular. Ücretli koşu izni varsayılmaz. Önceki başarılı koşular kuralların etkinliğini kanıtlamaz.
 
 B14 yalnız burada belirtilen iki metin senkronizasyonu için plan commit'iyle çözülmesi beklenen kalemdir; uzak içerik doğrulaması gerekir. B01 hariç diğer engeller OPEN; fiziksel doğrulama yoksa HIL/ürün kapıları NOT RUN. İstek üzerine tekrar tekrar kullanıcıdan erişemeyeceği laboratuvar talep edilmez; bağımsız yetkili iş sürdürülür.
 

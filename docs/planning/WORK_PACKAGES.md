@@ -1,4 +1,4 @@
-> **ADR0080 (2026-12-17):** Both physical reference boards are ESP32-D0WD-V3 v3.1/v3.0, common IDF target esp32. Prior C3 responsibilities re-scoped without renumbering work IDs. Native/physical tests remain NOT RUN. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
+> **ADR0080 (2026-12-17):** Both physical reference boards are ESP32-D0WD-V3 v3.1/v3.0, common IDF target esp32. Prior C3 responsibilities re-scoped without renumbering work IDs. Native build evidence is tracked per revision of the source in the evidence index. Physical qualification remains open. [Decision](../adr/0080-corrected-two-esp32-reference-boards.md).
 
 # LUMA — İş paketleri ve ayrıntılı görevler
 
@@ -115,7 +115,7 @@ Ana özellikler: F01. Kapsam reddi: F50. Ana A kapıları: A01, A29. Ana riskler
 ## WP06 — LED, renk, render ve efekt motoru
 Aşama: G2c. Ön koşullar: WP02, WP03.
 Başlangıç: WP02/03 portları ve host fixture; WP05 onayı fiziksel çıktı için; WP07 AudioFeatures sözleşmesi ses efektlerinden önce.
-Çıkış: RMT non-DMA güvenli TX, 1D scene/renk/segment/palet, ortak registry, son güç clamp, 10–15 temsilî algoritma ve golden; gerçek E/A kapsamı iki hedefte.
+Çıkış: RMT non-DMA güvenli TX, 1D scene/renk/segment/palet, ortak registry, son güç clamp, 10–15 temsilî algoritma ve golden; gerçek E/A kapsamı iki fiziksel kartta.
 Ana özellikler: F02, F03, F12, F15. Kapsam reddi: F39. Ana A kapıları: A02, A03, A14, A21. Ana riskler: R04, R15.
 | Görev | Çıktı/iş |
 |---|---|
@@ -141,7 +141,7 @@ Ana özellikler: F02, F03, F12, F15. Kapsam reddi: F39. Ana A kapıları: A02, A
 ## WP07 — INMP441, DSP ve ses modülasyonu
 Aşama: G2c. Ön koşullar: WP02, WP03.
 Başlangıç: WP02/03 port ve DSP aday backend; gerçek capture WP05 pin/lot ve WP04 yerel izin vetosu sonrası.
-Çıkış: I2S STD RX DMA, 24k/N512/H256 Q15 aday backend; Float64 oracle, calibration/manual fallback, mute/stale/gap, CPU/gecikme ve eşdeğerlik iki gerçek hedefte.
+Çıkış: I2S STD RX DMA, 24k/N512/H256 Q15 aday backend; Float64 oracle, calibration/manual fallback, mute/stale/gap, CPU/gecikme ve eşdeğerlik iki fiziksel kartta.
 Ana özellikler: F04, F05, F06, F23. Kapsam reddi: F45. Ana A kapıları: A04, A05, A06. Ana riskler: R05, R25.
 | Görev | Çıktı/iş |
 |---|---|
@@ -215,7 +215,7 @@ Ana özellikler: F11, F13, F16. Kapsam reddi: —. Ana A kapıları: A11, A12, A
 ## WP10 — MQTT ve Home Assistant
 Aşama: G2c–G2d. Ön koşullar: WP04, WP06, WP08.
 Başlangıç: WP04 TLS/ACL, WP06 registry, WP08 stable IDs/preset; host discovery ve fixtures daha erken; gerçek broker/HA ve WP07/09/12 birlikte stres.
-Çıkış: P0 Light/Select Discovery, nonoptimistic state, LWT, replay bounds, cleanup, offline core; HA01–34 uygulanabilir P0 her iki hedef, HA24 P2.
+Çıkış: P0 Light/Select Discovery, nonoptimistic state, LWT, replay bounds, cleanup, offline core; HA01–34 uygulanabilir P0 her iki fiziksel kartta, HA24 P2.
 Ana özellikler: F21. Kapsam reddi: —. Ana A kapıları: A20. Ana riskler: R29, R30, R31, R35.
 | Görev | Çıktı/iş |
 |---|---|
@@ -257,7 +257,7 @@ Ana özellikler: F14, F17. Kapsam reddi: —. Ana A kapıları: A13, A16. Ana ri
 ## WP12 — OTA, recovery ve güvenli yaşam döngüsü
 Aşama: G2d. Ön koşullar: WP02, WP04, WP08.
 Başlangıç: WP02 image/partition, WP04 trust/signature, WP08 staged data; fiziksel flash ayrı izin ve WP05 backup; RT maintenance WP06/07.
-Çıkış: İmzalı A/B, target/profile/revision checks, maintenance/ACK, staged generation and image-valid/selector power-cut, eligible rollback veya wired recovery; gerçek iki hedef.
+Çıkış: İmzalı A/B, target/profile/revision checks, maintenance/ACK, staged generation and image-valid/selector power-cut, eligible rollback veya wired recovery; iki fiziksel kartta doğrulama.
 Ana özellikler: F10. Kapsam reddi: —. Ana A kapıları: A10. Ana riskler: R12, R36.
 | Görev | Çıktı/iş |
 |---|---|
@@ -302,7 +302,7 @@ Ana özellikler: —. Kapsam reddi: —. Ana A kapıları: A25, A27, A28. Ana ri
 ## WP14 — Gelişmiş premium özellikler
 Aşama: G4. Ön koşullar: WP13.
 Başlangıç: G3 P0 kabulünden sonra, her özelliğin demand/resource/safety/owner koşulları. Ek donanım veya çıkış zorunlu değil.
-Çıkış: Kabul edilen P1 kapsamı her iki hedefte ilgili A/E/HA kapıları ve P0 regresyonu; talep/ölçüm gerektiren F24/F25 ayrı onay.
+Çıkış: Kabul edilen P1 kapsamı her iki fiziksel kartta ilgili A/E/HA kapıları ve P0 regresyonu; talep/ölçüm gerektiren F24/F25 ayrı onay.
 Ana özellikler: F18, F19, F20, F22, F24, F25, F26, F34, F35, F44, F46, F51. Kapsam reddi: F36. Ana A kapıları: A17, A18, A19. Ana riskler: R13, R14.
 | Görev | Çıktı/iş |
 |---|---|

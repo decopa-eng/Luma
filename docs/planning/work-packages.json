@@ -431,7 +431,7 @@
         "R15"
       ],
       "entry": "WP02/03 portları ve host fixture; WP05 onayı fiziksel çıktı için; WP07 AudioFeatures sözleşmesi ses efektlerinden önce.",
-      "exit": "RMT non-DMA güvenli TX, 1D scene/renk/segment/palet, ortak registry, son güç clamp, 10–15 temsilî algoritma ve golden; gerçek E/A kapsamı iki hedefte.",
+      "exit": "RMT non-DMA güvenli TX, 1D scene/renk/segment/palet, ortak registry, son güç clamp, 10–15 temsilî algoritma ve golden; gerçek E/A kapsamı iki fiziksel kartta.",
       "tasks": [
         {
           "id": "WP06.01",
@@ -534,7 +534,7 @@
         "R25"
       ],
       "entry": "WP02/03 port ve DSP aday backend; gerçek capture WP05 pin/lot ve WP04 yerel izin vetosu sonrası.",
-      "exit": "I2S STD RX DMA, 24k/N512/H256 Q15 aday backend; Float64 oracle, calibration/manual fallback, mute/stale/gap, CPU/gecikme ve eşdeğerlik iki gerçek hedefte.",
+      "exit": "I2S STD RX DMA, 24k/N512/H256 Q15 aday backend; Float64 oracle, calibration/manual fallback, mute/stale/gap, CPU/gecikme ve eşdeğerlik iki fiziksel kartta.",
       "tasks": [
         {
           "id": "WP07.01",
@@ -817,7 +817,7 @@
         "R35"
       ],
       "entry": "WP04 TLS/ACL, WP06 registry, WP08 stable IDs/preset; host discovery ve fixtures daha erken; gerçek broker/HA ve WP07/09/12 birlikte stres.",
-      "exit": "P0 Light/Select Discovery, nonoptimistic state, LWT, replay bounds, cleanup, offline core; HA01–34 uygulanabilir P0 her iki hedef, HA24 P2.",
+      "exit": "P0 Light/Select Discovery, nonoptimistic state, LWT, replay bounds, cleanup, offline core; HA01–34 uygulanabilir P0 her iki fiziksel kartta, HA24 P2.",
       "tasks": [
         {
           "id": "WP10.01",
@@ -971,7 +971,7 @@
         "R36"
       ],
       "entry": "WP02 image/partition, WP04 trust/signature, WP08 staged data; fiziksel flash ayrı izin ve WP05 backup; RT maintenance WP06/07.",
-      "exit": "İmzalı A/B, target/profile/revision checks, maintenance/ACK, staged generation and image-valid/selector power-cut, eligible rollback veya wired recovery; gerçek iki hedef.",
+      "exit": "İmzalı A/B, target/profile/revision checks, maintenance/ACK, staged generation and image-valid/selector power-cut, eligible rollback veya wired recovery; iki fiziksel kartta doğrulama.",
       "tasks": [
         {
           "id": "WP12.01",
@@ -1153,7 +1153,7 @@
         "R14"
       ],
       "entry": "G3 P0 kabulünden sonra, her özelliğin demand/resource/safety/owner koşulları. Ek donanım veya çıkış zorunlu değil.",
-      "exit": "Kabul edilen P1 kapsamı her iki hedefte ilgili A/E/HA kapıları ve P0 regresyonu; talep/ölçüm gerektiren F24/F25 ayrı onay.",
+      "exit": "Kabul edilen P1 kapsamı her iki fiziksel kartta ilgili A/E/HA kapıları ve P0 regresyonu; talep/ölçüm gerektiren F24/F25 ayrı onay.",
       "tasks": [
         {
           "id": "WP14.01",

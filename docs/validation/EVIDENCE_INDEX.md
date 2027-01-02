@@ -1915,3 +1915,5 @@ Raw `/mnt/data/Luma_EV-HOST-122_full_mutation_guard_evidence.zip`: **SHA256 `12b
 - [EV-HOST-175A / EV-HOST-176A](EV-HOST-175A-graph-and-176A-timer.md) · Original graph fit FAIL, correction pending CI. Timer dual isolated PASS. 53 total inner hashes verified.
 
 - [EV-HOST-175B](EV-HOST-175B-preview-regression.md) · Corrected GCC/Clang 235/235 each, default ESP32 16/16 PASS and 80 inner hashes verified. Preview-enabled runtime, physical, A15 and A16 open.
+
+- EV177 · WP01.06/08/09/11, WP10, A20 · STATIC PASS on Windows Node, input dbdde8ccdc290234aeb903a0b1a21e4d14bf1da8 plus this patch. Verified 15 cached Git blobs before editing. Run node tests/reference/decision_consistency.js (14/14 expected rejections including truncated F21/A20, stale strategy link and HA34 downgrade), node tests/reference/work_plan_consistency.js (16 packages, 225 tasks, 10/10 expected rejections), node tests/reference/operational_contract_models.js (42/42). All 16 package exit statements matched JSON. No firmware or dependency change. No live HA, HIL or ruleset verification.

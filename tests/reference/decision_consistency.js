@@ -12,6 +12,11 @@ function checkDesign(f){
  for(const x of features){const v=x[4].split("/").map(Number);assert(v.length===4&&v.every(x=>Number.isInteger(x)&&x>=1&&x<=5),"score range "+x[0]);assert(3*v[0]+2*v[1]-v[2]-2*v[3]===+x[5],"score "+x[0]);phases[x[2]]=(phases[x[2]]||0)+1;for(const m of x[7].matchAll(/\bA\d{2}\b/g)){assert(gateIds.has(m[0]),"unknown gate "+m[0]);gateRefs++}}
  for(const [k,v] of Object.entries({P0:21,P1:12,P2:7,P3:1,X:10}))assert(phases[k]===v,"phase "+k);
  assert(features.find(x=>x[0]==="F21")[2]==="P0","F21 P0");assert(accept.find(x=>x[0]==="A20")[2].includes("P0 both"),"A20 P0");assert(get(R+"ACCEPTANCE_CRITERIA.md").match(/Critical gates ([^.]*) cannot be waived/)?.[1].includes("A20"),"A20 critical");assert(get(R+"ACCEPTANCE_CRITERIA.md").includes("A27 is required for owner final quality acceptance"),"A27 qualification");assert(ha.find(x=>x[0]==="HA24")[2]==="P2","HA24 P2");
+ const family="applicable HA01–34 (HA24 P2)";
+ assert(features.find(x=>x[0]==="F21")[7].includes(family),"F21 HA coverage");
+ assert(accept.find(x=>x[0]==="A20")[2].includes(family),"A20 HA coverage");
+ assert(get(R+"ACCEPTANCE_CRITERIA.md").includes("[HA01–34](../architecture/TEST_STRATEGY.md)"),"A20 strategy link");
+ assert(ha.every(([id,,phase])=>id==="HA24" || /^P0(?: |$)/.test(phase)),"HA P0 coverage");
  for(const x of risks){assert(x.length===5&&["Critical","High","Medium","Low"].includes(x[2]),"risk columns "+x[0]);for(const m of x[4].matchAll(/\b(?:HA|A)\d{2}\b/g)){assert((m[0].startsWith("HA")?haIds:gateIds).has(m[0]),"risk gate "+m[0]);gateRefs++}}
  const pol=JSON.parse(get(A+"dependency-policy.json")),g=pol.dependencies;assert(pol.targets.join(",")==="esp32"&&pol.reference_boards.join(",")==="LUMA-DEV-01,LUMA-DEV-02"&&pol.home_assistant.priority==="P0"&&!pol.home_assistant.broker_required_for_local_core,"target/HA policy");
  function dag(q){const a=new Set(),b=new Set();function v(k){if(a.has(k)||!Object.hasOwn(q,k))return false;if(b.has(k))return true;a.add(k);if(!Array.isArray(q[k])||new Set(q[k]).size!==q[k].length||!q[k].every(v))return false;a.delete(k);b.add(k);return true}return Object.keys(q).every(v)}
@@ -36,9 +41,13 @@ function negativeFixtures(f){
  ["overlap",x=>x[R+"DUAL_PARTITIONS_CANDIDATE.csv"]=x[R+"DUAL_PARTITIONS_CANDIDATE.csv"].replace("0x1E0000,0x1C0000","0x20000,0x1C0000")],
  ["transition advertised",x=>x[A+"MQTT_PROTOCOL.md"]=x[A+"MQTT_PROTOCOL.md"].replace('"transition": false','"transition": true')],
  ["cycle",x=>{const p=JSON.parse(x[A+"dependency-policy.json"]);p.dependencies.domain=["effects"];x[A+"dependency-policy.json"]=JSON.stringify(p)}],
+ ["short F21 range",x=>x[R+"FEATURE_DECISIONS.md"]=x[R+"FEATURE_DECISIONS.md"].replace("applicable HA01–34","applicable HA01–25")],
+ ["short A20 range",x=>x[R+"ACCEPTANCE_CRITERIA.md"]=x[R+"ACCEPTANCE_CRITERIA.md"].replace("applicable HA01–34","applicable HA01–25")],
+ ["stale A20 link",x=>x[R+"ACCEPTANCE_CRITERIA.md"]=x[R+"ACCEPTANCE_CRITERIA.md"].replace("[HA01–34]","[HA01–25]")],
+ ["downgrade HA34",x=>x[A+"TEST_STRATEGY.md"]=x[A+"TEST_STRATEGY.md"].replace(/^(\| HA34 .*?\| )P0/m,"$1P2")],
  ["risk missing gate",x=>x[R+"RISK_REGISTER.md"]=x[R+"RISK_REGISTER.md"].replace("| A20,A25,HA21 |","| A99 |")]
  ];
- const expected=[" count/duplicate","phase P0","score F01","hw parity","hw parity","unknown DEV-02 pins","partition ota_1","light example","dependency DAG","risk gate A99"];
+ const expected=[" count/duplicate","phase P0","score F01","hw parity","hw parity","unknown DEV-02 pins","partition ota_1","light example","dependency DAG","F21 HA coverage","A20 HA coverage","A20 strategy link","HA P0 coverage","risk gate A99"];
  return fixtures.map(([name,mutate],i)=>{const x={...f};mutate(x);if(JSON.stringify(x)===JSON.stringify(f))throw Error("fixture unchanged "+name);try{checkDesign(x)}catch(e){if(e.message!==expected[i])throw Error("unexpected rejection "+name+": "+e.message);return {name,rejected:true,reason:e.message}}throw Error("negative fixture accepted "+name)});
 }
 const fs=require('node:fs'),path=require('node:path');
